@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "./auth-context";
+import type { CurrencyCode } from "./money";
 import { useI18n } from "./i18n/context";
 import { ClinicContext, type ClinicValue, type CurrentClinic, type PendingInvitation } from "./clinic-context";
 import { getSupabase } from "./supabase";
@@ -8,7 +9,7 @@ interface MembershipRow {
   id: string;
   organization_id: string;
   status: "active" | "invited" | "suspended";
-  organizations: { name: string; slug: string; logo_path: string | null; default_locale: "fr-CM" | "en-CM" } | null;
+  organizations: { name: string; slug: string; logo_path: string | null; default_locale: "fr-CM" | "en-CM"; default_currency?: string } | null;
   membership_roles: { roles: { key: string; role_permissions: { permission_key: string }[] } | null }[];
 }
 
@@ -28,6 +29,7 @@ function toClinic(row: MembershipRow | undefined): CurrentClinic | null {
     slug: row.organizations?.slug ?? "",
     logoPath: row.organizations?.logo_path ?? null,
     defaultLocale: row.organizations?.default_locale ?? "fr-CM",
+    defaultCurrency: (row.organizations?.default_currency ?? "XAF") as CurrencyCode,
     roleKeys: roleKeys(row),
     permissions: new Set(
       row.membership_roles.flatMap((mr) => mr.roles?.role_permissions.map((p) => p.permission_key) ?? []),
@@ -57,7 +59,7 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
     getSupabase()
       .from("memberships")
       .select(
-        "id, organization_id, status, organizations(name, slug, logo_path, default_locale), membership_roles(roles(key, role_permissions(permission_key)))",
+        "id, organization_id, status, organizations(name, slug, logo_path, default_locale, default_currency), membership_roles(roles(key, role_permissions(permission_key)))",
       )
       .eq("user_id", userId)
       .in("status", ["active", "invited", "suspended"])

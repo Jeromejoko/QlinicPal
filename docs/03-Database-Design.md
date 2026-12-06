@@ -15,7 +15,7 @@ Permissions are specified in 04-Roles-and-Permissions.md. Open questions are in 
 - **Nothing important is erased.** Signed notes, issued invoices, payments and stock movements are never edited or deleted. Mistakes are corrected with a new record that points to the original.
 - **Every sensitive action leaves a trace.** An append-only audit log records who did what and when.
 - **Money is exact.** Amounts are whole numbers in the currency's smallest unit (for XAF, the franc), never decimals.
-- **Numbers people see are tidy.** Patients and receipts get short readable numbers per facility, such as `KIN-000123`. Internally, every record also has a long unique ID.
+- **Numbers people see are tidy.** Patients and receipts get short readable numbers per facility, such as `ESP-000123`. Each clinic chooses its own short code (here `ESP`, for an example "Clinique Espoir") when it signs up. Internally, every record also has a long unique ID.
 
 ---
 
@@ -82,7 +82,7 @@ Permissions are specified in 04-Roles-and-Permissions.md. Open questions are in 
 | id | uuid pk | |
 | organization_id | uuid not null → organizations | |
 | name | text not null | |
-| code | text not null | Prefix for patient and receipt numbers, e.g. `KIN`. Unique within the organization. |
+| code | text not null | Prefix for patient and receipt numbers, e.g. `ESP`. Chosen by the clinic at onboarding (01.02): 2–6 capital letters or digits, suggested from the clinic name. Unique within the organization; two different clinics may use the same code, because their numbers never mix. Changing it later affects only new numbers; existing numbers are never rewritten. |
 | timezone | text not null | IANA name, e.g. `Africa/Douala` |
 | address, phone, email | text | Printed on receipts and reports |
 | archived_at | timestamptz | |
@@ -139,7 +139,7 @@ A profile is not tenant-owned: one person can work at two clinics. What they can
 `private.number_sequences (organization_id, facility_id, kind, period, next_value)`
 - `kind` is `patient`, `receipt` or `invoice`. `period` is the year for receipts and invoices, and `all` for patients.
 - A number is taken inside the same transaction that creates the record, using `select … for update`. If the transaction fails, the number is not used. **Receipt and invoice numbers therefore have no gaps,** which auditors usually require.
-- Formats: patient `KIN-000123`; invoice `KIN-INV-2027-000045`; receipt `KIN-REC-2027-000045`. Facility code + kind + year + zero-padded number.
+- Formats: patient `ESP-000123`; invoice `ESP-INV-2027-000045`; receipt `ESP-REC-2027-000045`. Facility code + kind + year + zero-padded number. `ESP` stands for whatever code the clinic chose; nothing is fixed to any one customer.
 
 #### 4.9 Storage (documents and logos)
 - One private bucket. Object paths start with the organization ID: `org/<organization_id>/patients/<patient_id>/<document_id>`.
@@ -216,7 +216,7 @@ Indexes: `(organization_id, patient_number)`; a trigram index on `search_name`; 
 | # | Question | Proposed default |
 |---|---|---|
 | D1 | Are patients shared across branches of the same clinic business? | **Yes**: patients belong to the organization; visits belong to a facility. |
-| D2 | Format of patient numbers | `<facility code>-<6 digits>`, e.g. `KIN-000123` |
+| D2 | Format of patient numbers | `<clinic's own code>-<6 digits>`, e.g. `ESP-000123`; each clinic picks its code at sign-up |
 | D3 | Must receipt numbers be gapless and restart every year? | **Yes** to both (confirm with Kintsugi's accountant) |
 | D4 | Is date of birth required? | **No**: allow an estimated age, since many patients do not know their exact date of birth |
 | D5 | Which ID documents to record | National ID card (CNI), passport, insurance number, other |

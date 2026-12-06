@@ -82,6 +82,7 @@ test("a new staff member chooses a password from the invitation link", async ({ 
   state.invitations = [{ id: "m-inv", clinic: "Clinique Espoir", roles: ["doctor"] }];
   await mockSupabase(page, state);
   await signIn(page); // stands in for the session the email link creates
+  await expect(page.getByRole("heading", { name: "Vos invitations" })).toBeVisible(); // signed in before moving on
   await page.goto("/welcome");
   await expect(page.getByRole("heading", { name: "Bienvenue Aline Mbarga" })).toBeVisible();
   await page.getByLabel("Nouveau mot de passe").fill("short");

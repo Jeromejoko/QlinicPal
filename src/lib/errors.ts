@@ -36,6 +36,13 @@ const KNOWN_CODES = [
   "DATE_OF_BIRTH_REQUIRED",
   "DOB_OR_AGE",
   "UNKNOWN_SPECIALTY",
+  "PATIENT_MERGED",
+  "INVALID_RELATIONSHIP",
+  "INVALID_INSURER",
+  "INVALID_POLICY_NUMBER",
+  "INVALID_COVERAGE",
+  // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).
+  "INVALID_DATE",
 ] as const;
 
 /** Turn any error (Supabase, network, our command codes) into a translation key the UI can show. */

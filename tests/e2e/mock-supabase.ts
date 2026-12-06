@@ -16,7 +16,12 @@ export interface MockState {
   /** Patient searches (read-only, so kept apart from rpcCalls). */
   searches: Record<string, unknown>[];
   /** Who opened patient records (newest first), as list_patient_access returns it. */
-  access: { occurred_at: string; actor_name: string; action: string }[];
+  access: { occurred_at: string; actor_name: string; action: string; section?: string | null; fields?: string[] }[];
+  /** Saved record details beyond the list columns, per patient id. */
+  details: Record<string, Partial<{ row_version: number; city: string | null; address_text: string | null; occupation: string | null;
+    phone_secondary: string | null; emergency_contacts: unknown[]; insurance: unknown[] }>>;
+  /** The next record save fails as if a colleague had saved first. */
+  conflictNextSave?: boolean;
   /** Error code the next set_member_roles call should fail with, if any. */
   failNextRoleChange?: string;
   members: { id: string; user_id: string; status: string; job_title: string | null; full_name: string; roles: string[] }[];
@@ -245,13 +250,39 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "open_patient_record") {
         const p = state.patients.find((x) => x.id === body.p_patient_id);
         if (!p) return json(route, { code: "P0001", message: "NOT_FOUND", details: null, hint: null }, 400);
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.open" });
-        return json(route, {
-          ...p, phone_secondary: null, address_text: "Akwa, près de la pharmacie", city: "Douala", preferred_language: "fr",
-          occupation: null, merged_into_number: null, row_version: 1, updated_at: p.created_at,
-          registered_site: { id: state.facility.id, name: state.facility.name, code: state.facility.code, timezone: state.facility.timezone },
-          registered_by: "Aline Mbarga", identifiers: p.ids.map((d, i) => ({ id: `d-${i}`, ...d })),
-        });
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.open", section: null, fields: [] });
+        return json(route, recordJson(state, p));
+      }
+      if (["update_patient", "set_patient_emergency_contacts", "set_patient_insurance"].includes(name)) {
+        const p = state.patients.find((x) => x.id === body.p_patient_id)!;
+        const d = (state.details[p.id] ??= {});
+        const version = d.row_version ?? 1;
+        if (state.conflictNextSave || body.p_row_version !== version) {
+          // Someone else saved first: their change is what the record now holds.
+          state.conflictNextSave = false;
+          d.row_version = version + 1;
+          d.city = "Yaoundé (changed by a colleague)";
+          return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        }
+        let section = "details";
+        let fields: string[];
+        if (name === "update_patient") {
+          fields = ["phone_primary", "city"].filter((f) => (f === "city" ? body.p_city !== (d.city ?? "Douala") : body.p_phone_primary !== p.phone_primary));
+          Object.assign(p, { family_name: body.p_family_name, given_names: body.p_given_names, phone_primary: body.p_phone_primary,
+            ids: body.p_identifiers as { type: string; value: string }[] });
+          Object.assign(d, { city: body.p_city, address_text: body.p_address_text, occupation: body.p_occupation, phone_secondary: body.p_phone_secondary });
+        } else if (name === "set_patient_emergency_contacts") {
+          section = "emergency_contacts";
+          fields = [section];
+          d.emergency_contacts = (body.p_contacts as Record<string, unknown>[]).map((c, i) => ({ id: `c-${i}`, ...c }));
+        } else {
+          section = "insurance";
+          fields = [section];
+          d.insurance = (body.p_policies as Record<string, unknown>[]).map((n, i) => ({ id: `n-${i}`, ...n }));
+        }
+        d.row_version = version + 1;
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section, fields });
+        return json(route, { row_version: d.row_version, changed_fields: fields, record: recordJson(state, p) });
       }
       if (name === "list_patient_access") return json(route, state.access);
       if (name === "update_patient_settings") {
@@ -298,6 +329,7 @@ export function freshState(): MockState {
     rpcCalls: [],
     searches: [],
     access: [],
+    details: {},
     functionCalls: [],
     uploads: [],
     departments: [],
@@ -313,5 +345,19 @@ export function freshState(): MockState {
       { id: "m-owner", user_id: USER.id, status: "active", job_title: null, full_name: USER.fullName, roles: ["owner"] },
       { id: "m-grace", user_id: "33333333-3333-4333-8333-333333333333", status: "active", job_title: "Accueil", full_name: "Grâce Fotso", roles: ["receptionist"] },
     ],
+  };
+}
+
+/** A patient record as open_patient_record returns it. */
+function recordJson(state: MockState, p: MockState["patients"][number]) {
+  const d = state.details[p.id] ?? {};
+  return {
+    ...p, phone_secondary: d.phone_secondary ?? null, address_text: d.address_text ?? "Akwa, près de la pharmacie",
+    city: d.city ?? "Douala", preferred_language: "fr", occupation: d.occupation ?? null, merged_into_number: null,
+    row_version: d.row_version ?? 1, updated_at: new Date().toISOString(),
+    registered_site: { id: state.facility.id, name: state.facility.name, code: state.facility.code, timezone: state.facility.timezone },
+    registered_by: "Aline Mbarga", updated_by: d.row_version ? "Aline Mbarga" : null,
+    identifiers: p.ids.map((x, i) => ({ id: `d-${i}`, ...x })),
+    emergency_contacts: d.emergency_contacts ?? [], insurance: d.insurance ?? [],
   };
 }

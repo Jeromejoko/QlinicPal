@@ -161,6 +161,20 @@ export async function registerPatient(organizationId: string, p: NewPatient, ide
   return data as { patient_id: string; patient_number: string };
 }
 
+export const RELATIONSHIPS = ["parent", "spouse", "child", "sibling", "other_family", "friend", "guardian", "other"] as const;
+export type Relationship = (typeof RELATIONSHIPS)[number];
+
+export interface EmergencyContact { fullName: string; relationship: Relationship; phone: string }
+export interface InsurancePolicy {
+  insurerName: string;
+  policyNumber: string;
+  policyHolder: string | null;
+  /** Whole percentage 0 to 100, or null when not known. Information only: billing comes with Epic 04. */
+  coveragePercent: number | null;
+  /** yyyy-mm-dd, or null when open-ended. */
+  validUntil: string | null;
+}
+
 export interface PatientRecord extends PatientSummary {
   phoneSecondary: string | null;
   addressText: string | null;
@@ -173,8 +187,33 @@ export interface PatientRecord extends PatientSummary {
   updatedAt: string;
   registeredSite: { id: string; name: string; code: string; timezone: string } | null;
   registeredBy: string | null;
+  updatedBy: string | null;
   identifiers: { id: string; type: IdentifierType; value: string }[];
+  emergencyContacts: (EmergencyContact & { id: string })[];
+  insurance: (InsurancePolicy & { id: string })[];
 }
+
+interface RecordJson extends PatientRow {
+  phone_secondary: string | null; address_text: string | null; city: string | null; preferred_language: "fr" | "en" | null;
+  occupation: string | null; status: PatientRecord["status"]; merged_into_number: string | null; row_version: number;
+  updated_at: string; registered_site: PatientRecord["registeredSite"]; registered_by: string | null; updated_by?: string | null;
+  identifiers: PatientRecord["identifiers"];
+  emergency_contacts?: { id: string; full_name: string; relationship: Relationship; phone: string }[];
+  insurance?: { id: string; insurer_name: string; policy_number: string; policy_holder: string | null;
+    coverage_percent: number | null; valid_until: string | null }[];
+}
+
+const toRecord = (r: RecordJson): PatientRecord => ({
+  ...toSummary(r), phoneSecondary: r.phone_secondary, addressText: r.address_text, city: r.city,
+  preferredLanguage: r.preferred_language, occupation: r.occupation, status: r.status, mergedIntoNumber: r.merged_into_number,
+  rowVersion: r.row_version, updatedAt: r.updated_at, registeredSite: r.registered_site,
+  registeredBy: r.registered_by || null, updatedBy: r.updated_by || null, identifiers: r.identifiers,
+  emergencyContacts: (r.emergency_contacts ?? []).map((c) => ({ id: c.id, fullName: c.full_name, relationship: c.relationship, phone: c.phone })),
+  insurance: (r.insurance ?? []).map((n) => ({
+    id: n.id, insurerName: n.insurer_name, policyNumber: n.policy_number, policyHolder: n.policy_holder,
+    coveragePercent: n.coverage_percent, validUntil: n.valid_until,
+  })),
+});
 
 /** Open a patient's full record. The server logs every opening (decision D7). */
 export async function openPatientRecord(organizationId: string, patientId: string): Promise<PatientRecord> {
@@ -183,21 +222,64 @@ export async function openPatientRecord(organizationId: string, patientId: strin
     p_patient_id: patientId,
   });
   if (error) throw error;
-  const r = data as PatientRow & {
-    phone_secondary: string | null; address_text: string | null; city: string | null; preferred_language: "fr" | "en" | null;
-    occupation: string | null; status: PatientRecord["status"]; merged_into_number: string | null; row_version: number;
-    updated_at: string; registered_site: PatientRecord["registeredSite"]; registered_by: string | null;
-    identifiers: PatientRecord["identifiers"];
-  };
-  return {
-    ...toSummary(r), phoneSecondary: r.phone_secondary, addressText: r.address_text, city: r.city,
-    preferredLanguage: r.preferred_language, occupation: r.occupation, status: r.status, mergedIntoNumber: r.merged_into_number,
-    rowVersion: r.row_version, updatedAt: r.updated_at, registeredSite: r.registered_site,
-    registeredBy: r.registered_by || null, identifiers: r.identifiers,
-  };
+  return toRecord(data as RecordJson);
 }
 
-export interface AccessEntry { occurredAt: string; actorName: string; action: string }
+/** 02.06: save identity, contact details and documents. Refused with CONFLICT if someone saved first. */
+export async function updatePatient(organizationId: string, current: PatientRecord, p: NewPatient, idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("update_patient", {
+    p_organization_id: organizationId,
+    p_patient_id: current.id,
+    p_row_version: current.rowVersion,
+    p_family_name: p.familyName,
+    p_given_names: p.givenNames,
+    p_sex: p.sex,
+    p_date_of_birth: p.dateOfBirth,
+    p_estimated_age_years: p.estimatedAgeYears,
+    p_phone_primary: p.phonePrimary,
+    p_phone_secondary: p.phoneSecondary,
+    p_address_text: p.addressText,
+    p_city: p.city,
+    p_preferred_language: p.preferredLanguage,
+    p_occupation: p.occupation,
+    p_identifiers: p.identifiers,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  const r = data as { changed_fields: string[]; record: RecordJson };
+  return { changedFields: r.changed_fields, record: toRecord(r.record) };
+}
+
+/** 02.07: replace the emergency contacts (up to 3, first one called first). */
+export async function setEmergencyContacts(organizationId: string, current: PatientRecord, contacts: EmergencyContact[], idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("set_patient_emergency_contacts", {
+    p_organization_id: organizationId,
+    p_patient_id: current.id,
+    p_row_version: current.rowVersion,
+    p_contacts: contacts.map((c) => ({ full_name: c.fullName, relationship: c.relationship, phone: c.phone })),
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toRecord((data as { record: RecordJson }).record);
+}
+
+/** 02.08: replace the insurance policies (up to 3, main one first). */
+export async function setInsurance(organizationId: string, current: PatientRecord, policies: InsurancePolicy[], idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("set_patient_insurance", {
+    p_organization_id: organizationId,
+    p_patient_id: current.id,
+    p_row_version: current.rowVersion,
+    p_policies: policies.map((n) => ({
+      insurer_name: n.insurerName, policy_number: n.policyNumber, policy_holder: n.policyHolder,
+      coverage_percent: n.coveragePercent, valid_until: n.validUntil,
+    })),
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toRecord((data as { record: RecordJson }).record);
+}
+
+export interface AccessEntry { occurredAt: string; actorName: string; action: string; section: string | null; fields: string[] }
 
 /** Who opened or changed this record, most recent first (people with audit.read). */
 export async function listPatientAccess(organizationId: string, patientId: string): Promise<AccessEntry[]> {
@@ -206,6 +288,6 @@ export async function listPatientAccess(organizationId: string, patientId: strin
     p_patient_id: patientId,
   });
   if (error) throw error;
-  return ((data ?? []) as { occurred_at: string; actor_name: string; action: string }[])
-    .map((r) => ({ occurredAt: r.occurred_at, actorName: r.actor_name, action: r.action }));
+  return ((data ?? []) as { occurred_at: string; actor_name: string; action: string; section: string | null; fields: string[] | null }[])
+    .map((r) => ({ occurredAt: r.occurred_at, actorName: r.actor_name, action: r.action, section: r.section, fields: r.fields ?? [] }));
 }

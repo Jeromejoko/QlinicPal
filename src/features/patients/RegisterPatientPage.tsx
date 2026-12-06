@@ -8,11 +8,12 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import { ageInYears } from "@/lib/age";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  findSimilarPatients, loadRegistrationSetup, registerPatient, SEXES,
-  type IdentifierType, type NewPatient, type RegistrationSetup, type Sex, type SimilarPatient,
+  findSimilarPatients, loadRegistrationSetup, registerPatient, SEXES, updatePatient,
+  type IdentifierType, type NewPatient, type PatientRecord, type RegistrationSetup, type Sex, type SimilarPatient,
 } from "./api";
 import { patientAge, patientName } from "./format";
 
@@ -76,25 +77,39 @@ export function RegisterPatientPage() {
   );
 }
 
-function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
+/**
+ * The patient's details form: registration (02.01), or editing an existing record (02.06) when
+ * `editing` is given. Editing skips the duplicate check and the site choice.
+ */
+export function RegistrationForm({ organizationId, setup, canSearch, onDone, editing, onSaved, onConflict, cancel }: {
   organizationId: string; setup: RegistrationSetup; canSearch: boolean;
-  onDone: (r: { id: string; number: string; name: string }) => void;
+  onDone?: (r: { id: string; number: string; name: string }) => void;
+  editing?: PatientRecord;
+  onSaved?: (record: PatientRecord) => void;
+  /** Someone else saved the record first: the page reloads it and says so. */
+  onConflict?: () => void;
+  cancel?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const init = editing;
   const [facilityId, setFacilityId] = useState(setup.sites[0]?.id ?? "");
-  const [familyName, setFamilyName] = useState("");
-  const [givenNames, setGivenNames] = useState("");
-  const [sex, setSex] = useState<Sex | "">("");
-  const [birthMode, setBirthMode] = useState<"date" | "age">("date");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [age, setAge] = useState("");
-  const [phonePrimary, setPhonePrimary] = useState("");
-  const [phoneSecondary, setPhoneSecondary] = useState("");
-  const [addressText, setAddressText] = useState("");
-  const [city, setCity] = useState("");
-  const [preferredLanguage, setPreferredLanguage] = useState<"" | "fr" | "en">("");
-  const [occupation, setOccupation] = useState("");
-  const [identifiers, setIdentifiers] = useState<{ type: IdentifierType; value: string }[]>([]);
+  const [familyName, setFamilyName] = useState(init?.familyName ?? "");
+  const [givenNames, setGivenNames] = useState(init?.givenNames ?? "");
+  const [sex, setSex] = useState<Sex | "">(init?.sex ?? "");
+  const [birthMode, setBirthMode] = useState<"date" | "age">(init?.dobIsEstimated ? "age" : "date");
+  const [dateOfBirth, setDateOfBirth] = useState(init && !init.dobIsEstimated ? (init.dateOfBirth ?? "") : "");
+  const [age, setAge] = useState(init?.dobIsEstimated && init.dateOfBirth ? String(ageInYears(init.dateOfBirth)) : "");
+  const [phonePrimary, setPhonePrimary] = useState(init?.phone ? formatPhone(init.phone) : "");
+  const [phoneSecondary, setPhoneSecondary] = useState(init?.phoneSecondary ? formatPhone(init.phoneSecondary) : "");
+  const [addressText, setAddressText] = useState(init?.addressText ?? "");
+  const [city, setCity] = useState(init?.city ?? "");
+  const [preferredLanguage, setPreferredLanguage] = useState<"" | "fr" | "en">(init?.preferredLanguage ?? "");
+  const [occupation, setOccupation] = useState(init?.occupation ?? "");
+  const [identifiers, setIdentifiers] = useState<{ type: IdentifierType; value: string }[]>(
+    init?.identifiers.map(({ type, value }) => ({ type, value })) ?? []);
+  // A document kept from before may be of a type the clinic no longer offers for new documents.
+  const typesFor = (current: IdentifierType) =>
+    setup.identifierTypes.includes(current) ? setup.identifierTypes : [current, ...setup.identifierTypes];
   const [errors, setErrors] = useState<Partial<Record<Field, TranslationKey>>>({});
   const [formError, setFormError] = useState<TranslationKey | null>(null);
   const [similar, setSimilar] = useState<SimilarPatient[] | null>(null);
@@ -150,6 +165,11 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
     setBusy(true);
     setFormError(null);
     try {
+      if (editing) {
+        const saved = await updatePatient(organizationId, editing, patient, requestKey);
+        onSaved?.(saved.record);
+        return;
+      }
       // Check for an existing record first, unless the person already looked and confirmed.
       if (canSearch && !confirmedNew) {
         const matches = await findSimilarPatients(organizationId, patient);
@@ -160,9 +180,14 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
         }
       }
       const result = await registerPatient(organizationId, patient, requestKey);
-      onDone({ id: result.patient_id, number: result.patient_number, name: `${patient.familyName.trim().toLocaleUpperCase("fr")} ${patient.givenNames.trim()}` });
+      onDone?.({ id: result.patient_id, number: result.patient_number, name: `${patient.familyName.trim().toLocaleUpperCase("fr")} ${patient.givenNames.trim()}` });
     } catch (caught) {
-      setFormError(errorMessageKey(caught));
+      const code = errorMessageKey(caught);
+      if (editing && code === "error.CONFLICT" && onConflict) {
+        onConflict();
+        return;
+      }
+      setFormError(code);
       setBusy(false);
     }
   }
@@ -238,7 +263,7 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
           onChange={(e) => setOccupation(e.target.value)} />
       </Section>
 
-      {setup.identifierTypes.length > 0 && (
+      {(setup.identifierTypes.length > 0 || identifiers.length > 0) && (
         <Section title={t("register.documents")} intro={t("register.documentsIntro")}>
           <div className="flex flex-col gap-3 sm:col-span-2">
             {identifiers.map((identifier, index) => (
@@ -246,7 +271,7 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
                 <div className="w-full sm:w-56">
                   <SelectField label={t("register.documentType")} value={identifier.type}
                     onChange={(e) => setIdentifiers((list) => list.map((x, i) => (i === index ? { ...x, type: e.target.value as IdentifierType } : x)))}>
-                    {setup.identifierTypes.map((type) => <option key={type} value={type}>{t(`identifier.${type}`)}</option>)}
+                    {typesFor(identifier.type).map((type) => <option key={type} value={type}>{t(`identifier.${type}`)}</option>)}
                   </SelectField>
                 </div>
                 <div className="min-w-0 flex-[1_1_12rem]">
@@ -259,7 +284,7 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
               </div>
             ))}
             {errors.identifiers && <p className="text-[13px] text-danger">{t(errors.identifiers)}</p>}
-            {identifiers.length < 5 && (
+            {identifiers.length < 5 && setup.identifierTypes.length > 0 && (
               <div>
                 <Button variant="secondary" onClick={() => setIdentifiers((list) => [...list, { type: setup.identifierTypes[0]!, value: "" }])}>
                   + {t("register.addDocument")}
@@ -270,7 +295,7 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
         </Section>
       )}
 
-      {setup.sites.length > 1 && (
+      {!editing && setup.sites.length > 1 && (
         <Section title={t("register.site")}>
           <SelectField label={t("register.site")} hint={t("register.siteHint")} value={facilityId} onChange={(e) => setFacilityId(e.target.value)}>
             {setup.sites.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
@@ -303,8 +328,11 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
       )}
 
       {!similar && (
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("register.submit")}</Button>
+        <div className="flex flex-wrap justify-end gap-3">
+          {cancel}
+          <Button type="submit" disabled={busy}>
+            {busy ? t("common.loading") : t(editing ? "edit.save" : "register.submit")}
+          </Button>
         </div>
       )}
     </form>

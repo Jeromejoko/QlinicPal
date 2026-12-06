@@ -27,6 +27,8 @@ and things the roadmap does not cover.
 | TD-036 | Age groups in the patient search use today's date on the server (UTC), not the clinic's timezone | Around midnight a patient's birthday can count one day early or late in the age filter | `search_patients` | 🟢 |
 | TD-038 | Every record opening takes the clinic's audit lock for a moment | With many staff opening records at once, openings wait in line briefly; fine for one clinic, to measure before larger clinics | `private.write_audit` | 🟢 |
 | TD-039 | No page yet to browse the whole activity log | Owners see openings per patient only; a full log with filters belongs to 01.11 audit logging | 01.11 | 🟠 |
+| TD-040 | Previous values of a patient record are kept but there is no screen to see them | Owners see who changed which fields, not the old values; reading `patient_revisions` needs a page | 02.06 | 🟢 |
+| TD-041 | No way yet to mark a patient as deceased | The status exists in the database; a controlled command (who, date, reason) is needed | 02.06 follow-up | 🟠 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

@@ -212,12 +212,16 @@ Indexes: `(organization_id, patient_number)`; a trigram index on `search_name`; 
 - Every migration that adds a tenant table must also add its RLS policies and its isolation tests.
 - Seed data is synthetic only.
 
-### 10. Decisions needed from you
-| # | Question | Proposed default |
-|---|---|---|
-| D1 | Are patients shared across branches of the same clinic business? | **Yes**: patients belong to the organization; visits belong to a facility. |
-| D2 | Format of patient numbers | `<clinic's own code>-<6 digits>`, e.g. `ESP-000123`; each clinic picks its code at sign-up |
-| D3 | Must receipt numbers be gapless and restart every year? | **Yes** to both (confirm with Kintsugi's accountant) |
-| D4 | Is date of birth required? | **No**: allow an estimated age, since many patients do not know their exact date of birth |
-| D5 | Which ID documents to record | National ID card (CNI), passport, insurance number, other |
-| D6 | Retention period for clinical and financial records | To be confirmed with local counsel |
+### 10. Decisions (defaults approved, December 2026)
+"Clinic setting" means each clinic can change it in its settings screen. "Fixed" means it is part of the design and is hard to change later.
+
+| # | Decision | Approved | Changeable later? |
+|---|---|---|---|
+| D1 | Patients shared across branches of the same clinic business | **Yes**: patients belong to the organization; visits belong to a facility | Fixed |
+| D2 | Format of patient numbers | `<clinic's own code>-<6 digits>`, e.g. `ESP-000123`; each clinic picks its code at sign-up | Clinic setting (code); only new numbers change |
+| D3 | Receipt and invoice numbers gapless and restart every year | **Yes** to both (confirm with Kintsugi's accountant) | Gapless is fixed; yearly restart can change only at the start of a year |
+| D4 | Date of birth required | **No**: an estimated age is allowed | Clinic setting |
+| D5 | ID documents to record | National ID card (CNI), passport, insurance number, other | Clinic setting (list) |
+| D6 | Retention period for clinical and financial records | To be confirmed with local counsel | Platform policy set by law, not per clinic |
+
+Clinic-changeable items become fields in the clinic settings (01.03, 01.10). Every change is audited.

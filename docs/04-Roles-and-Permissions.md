@@ -124,11 +124,13 @@ For every permission:
 
 The no-self-approval and last-owner rules get their own tests.
 
-### 6. Decisions needed from you
-| # | Question | Proposed default |
-|---|---|---|
-| D7 | Can doctors and nurses open **any** patient in their facility, or only patients assigned to them? | **Any patient in their facility**, with every opening logged. Assignment-only access is too rigid for small clinics and risky in emergencies. |
-| D8 | Discount threshold above which owner approval is required | **10%** of the invoice, or a fixed XAF amount set per clinic |
-| D9 | Must lab results be validated by a **second** technician? | **Off by default**, switchable per clinic. Small labs often have one technician on shift. |
-| D10 | Should nurses be able to issue prescriptions (e.g. for standing orders)? | **No** in the MVP |
-| D11 | Is an *Accountant* role needed (read-only finance, exports, no patient data)? | **Yes**: add it if Kintsugi uses an outside accountant |
+### 6. Decisions (defaults approved, December 2026)
+| # | Decision | Approved | Changeable later? |
+|---|---|---|---|
+| D7 | Doctors and nurses can open **any** patient in their facility, with every opening logged | **Yes** | An "assigned patients only" option can be added later as a feature |
+| D8 | Discount threshold above which owner approval is required | **10%** of the invoice, or a fixed XAF amount | Clinic setting |
+| D9 | Lab results validated by a **second** technician | **Off by default** | Clinic setting |
+| D10 | Nurses can issue prescriptions | **No** in the MVP | Possible once clinics can edit roles (after the pilot) |
+| D11 | *Accountant* role (read-only finance, exports, no patient data) | **Yes**: add it if Kintsugi uses an outside accountant | Can be added at any time |
+
+Every settings change is audited.

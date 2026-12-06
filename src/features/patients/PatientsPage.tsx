@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -29,6 +29,7 @@ export function PatientsPage() {
 
   // Filters live in the address, so "back" and a refresh keep the search.
   const [params, setParams] = useSearchParams();
+  const { search: currentSearch } = useLocation();
   const [typed, setTyped] = useState(params.get("q") ?? "");
   const filters: PatientFilters = {
     query: params.get("q") ?? "",
@@ -176,9 +177,10 @@ export function PatientsPage() {
                 <ul className="flex flex-col gap-2 sm:hidden">
                   {patients.map((p) => (
                     <li key={p.id}>
-                      <Card className="flex flex-col gap-1 p-4">
+                      <Card className="relative flex flex-col gap-1 p-4 hover:border-brand">
                         <div className="flex items-baseline justify-between gap-3">
-                          <span className="font-semibold">{patientName(p)}</span>
+                          <Link to={`/patients/${p.id}`} state={{ search: currentSearch }}
+                            className="font-semibold after:absolute after:inset-0">{patientName(p)}</Link>
                           <span className="font-mono text-[13px] text-muted">{p.patientNumber}</span>
                         </div>
                         <div className="text-sm text-muted">
@@ -207,7 +209,8 @@ export function PatientsPage() {
                         <tr key={p.id}>
                           <td className="border-b border-line-soft px-5 py-3 font-mono text-[13px]">{p.patientNumber}</td>
                           <td className="border-b border-line-soft px-5 py-3">
-                            <span className="font-semibold">{patientName(p)}</span> {matchBadge(p)}
+                            <Link to={`/patients/${p.id}`} state={{ search: currentSearch }}
+                              className="font-semibold text-brand-hover underline-offset-2 hover:underline">{patientName(p)}</Link> {matchBadge(p)}
                           </td>
                           <td className="border-b border-line-soft px-5 py-3">{t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}</td>
                           <td className="border-b border-line-soft px-5 py-3">{formatPhone(p.phone)}</td>

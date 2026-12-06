@@ -160,3 +160,52 @@ export async function registerPatient(organizationId: string, p: NewPatient, ide
   if (error) throw error;
   return data as { patient_id: string; patient_number: string };
 }
+
+export interface PatientRecord extends PatientSummary {
+  phoneSecondary: string | null;
+  addressText: string | null;
+  city: string | null;
+  preferredLanguage: "fr" | "en" | null;
+  occupation: string | null;
+  status: "active" | "deceased" | "merged";
+  mergedIntoNumber: string | null;
+  rowVersion: number;
+  updatedAt: string;
+  registeredSite: { id: string; name: string; code: string; timezone: string } | null;
+  registeredBy: string | null;
+  identifiers: { id: string; type: IdentifierType; value: string }[];
+}
+
+/** Open a patient's full record. The server logs every opening (decision D7). */
+export async function openPatientRecord(organizationId: string, patientId: string): Promise<PatientRecord> {
+  const { data, error } = await getSupabase().rpc("open_patient_record", {
+    p_organization_id: organizationId,
+    p_patient_id: patientId,
+  });
+  if (error) throw error;
+  const r = data as PatientRow & {
+    phone_secondary: string | null; address_text: string | null; city: string | null; preferred_language: "fr" | "en" | null;
+    occupation: string | null; status: PatientRecord["status"]; merged_into_number: string | null; row_version: number;
+    updated_at: string; registered_site: PatientRecord["registeredSite"]; registered_by: string | null;
+    identifiers: PatientRecord["identifiers"];
+  };
+  return {
+    ...toSummary(r), phoneSecondary: r.phone_secondary, addressText: r.address_text, city: r.city,
+    preferredLanguage: r.preferred_language, occupation: r.occupation, status: r.status, mergedIntoNumber: r.merged_into_number,
+    rowVersion: r.row_version, updatedAt: r.updated_at, registeredSite: r.registered_site,
+    registeredBy: r.registered_by || null, identifiers: r.identifiers,
+  };
+}
+
+export interface AccessEntry { occurredAt: string; actorName: string; action: string }
+
+/** Who opened or changed this record, most recent first (people with audit.read). */
+export async function listPatientAccess(organizationId: string, patientId: string): Promise<AccessEntry[]> {
+  const { data, error } = await getSupabase().rpc("list_patient_access", {
+    p_organization_id: organizationId,
+    p_patient_id: patientId,
+  });
+  if (error) throw error;
+  return ((data ?? []) as { occurred_at: string; actor_name: string; action: string }[])
+    .map((r) => ({ occurredAt: r.occurred_at, actorName: r.actor_name, action: r.action }));
+}

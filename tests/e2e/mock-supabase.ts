@@ -15,6 +15,8 @@ export interface MockState {
   rpcCalls: { name: string; body: Record<string, unknown> }[];
   /** Patient searches (read-only, so kept apart from rpcCalls). */
   searches: Record<string, unknown>[];
+  /** Who opened patient records (newest first), as list_patient_access returns it. */
+  access: { occurred_at: string; actor_name: string; action: string }[];
   /** Error code the next set_member_roles call should fail with, if any. */
   failNextRoleChange?: string;
   members: { id: string; user_id: string; status: string; job_title: string | null; full_name: string; roles: string[] }[];
@@ -240,6 +242,18 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         });
         return json(route, { patient_id: `p-${state.patients.length}`, patient_number: number });
       }
+      if (name === "open_patient_record") {
+        const p = state.patients.find((x) => x.id === body.p_patient_id);
+        if (!p) return json(route, { code: "P0001", message: "NOT_FOUND", details: null, hint: null }, 400);
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.open" });
+        return json(route, {
+          ...p, phone_secondary: null, address_text: "Akwa, près de la pharmacie", city: "Douala", preferred_language: "fr",
+          occupation: null, merged_into_number: null, row_version: 1, updated_at: p.created_at,
+          registered_site: { id: state.facility.id, name: state.facility.name, code: state.facility.code, timezone: state.facility.timezone },
+          registered_by: "Aline Mbarga", identifiers: p.ids.map((d, i) => ({ id: `d-${i}`, ...d })),
+        });
+      }
+      if (name === "list_patient_access") return json(route, state.access);
       if (name === "update_patient_settings") {
         Object.assign(state.org, { require_date_of_birth: body.p_require_date_of_birth, patient_identifier_types: body.p_identifier_types });
         state.org.row_version += 1;
@@ -283,6 +297,7 @@ export function freshState(): MockState {
     hasClinic: false,
     rpcCalls: [],
     searches: [],
+    access: [],
     functionCalls: [],
     uploads: [],
     departments: [],

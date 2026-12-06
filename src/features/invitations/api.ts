@@ -10,8 +10,3 @@ export async function respondToInvitation(membershipId: string, accept: boolean)
   if (error) throw error;
 }
 
-/** First visit from the invitation email: the person chooses their password. */
-export async function setPassword(password: string): Promise<void> {
-  const { error } = await getSupabase().auth.updateUser({ password });
-  if (error) throw error;
-}

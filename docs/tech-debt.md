@@ -21,7 +21,7 @@ and things the roadmap does not cover.
 | TD-004 | Choose between several clinics | A person in two clinics always lands in the first one | `ClinicProvider` | 🟢 |
 | TD-005 | Confirmations use the browser's `confirm()` box | Looks foreign, not translated by us, weak on phones. Replace with a design-system dialog | Staff, Invitations pages | 🟢 |
 | TD-006 | Language choice is saved only in the browser | A person switching phone or computer gets French again | `I18nProvider`, `profiles` | 🟢 |
-| TD-007 | Invitation email wording is Supabase's default (English) | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
+| TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability
 
@@ -36,6 +36,7 @@ and things the roadmap does not cover.
 | TD-016 | No error monitoring | We only learn about crashes when someone tells us. Must never send medical data | app + server functions | 🔴 |
 | TD-017 | Only a development Supabase project | No separate production database, and no tested way to undo a bad migration | deploy workflow, runbook | 🔴 |
 | TD-018 | Error message matching is loose | Codes are matched by text, so `USER_NOT_FOUND` shows the "no longer exists" message | `src/lib/errors.ts` | 🟢 |
+| TD-019 | Changing a password does not ask for the current one, nor sign out other devices | A stolen, unlocked phone could change the password; an old session elsewhere stays open | Supabase "Secure password change", `ResetPasswordPage` | 🟠 |
 
 ## Testing and code health
 
@@ -50,6 +51,6 @@ and things the roadmap does not cover.
 
 | ID | Item | Who | Priority |
 |---|---|---|---|
-| TD-030 | Runbook steps 2–3: Supabase sign-in addresses and Vercel settings, then test sign-up live | Product owner | 🔴 |
+| TD-030 | Runbook steps 2–3: Supabase sign-in addresses and Vercel settings, then test live: sign-up, invitation, password reset (also for an invited person who never chose a password) | Product owner | 🔴 |
 | TD-031 | Ask Kintsugi about decisions D3 and D11 | Product owner | 🔴 |
 | TD-032 | Legal advice on D6 (data protection) and where data may be hosted | Product owner + counsel | 🔴 |

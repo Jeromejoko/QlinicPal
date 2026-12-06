@@ -24,6 +24,8 @@ export interface MockState {
   failNextInvite?: string;
   functionCalls: { name: string; body: Record<string, unknown>; authorization: string | null }[];
   passwordSet?: string;
+  resetRequestedFor?: string;
+  resetRedirect?: string | null;
 }
 
 export async function mockSupabase(page: Page, state: MockState): Promise<void> {
@@ -54,6 +56,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       });
     }
     if (path === "/auth/v1/logout") return route.fulfill({ status: 204 });
+    if (path === "/auth/v1/recover") {
+      state.resetRequestedFor = (request.postDataJSON() as { email: string }).email;
+      state.resetRedirect = url.searchParams.get("redirect_to");
+      return json(route, {});
+    }
     if (path === "/auth/v1/user" && request.method() === "PUT") {
       state.passwordSet = (request.postDataJSON() as { password: string }).password;
       return json(route, { id: USER.id, aud: "authenticated", email: USER.email, user_metadata: { full_name: USER.fullName }, app_metadata: {} });

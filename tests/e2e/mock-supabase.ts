@@ -13,6 +13,8 @@ function fakeJwt(): string {
 export interface MockState {
   hasClinic: boolean;
   rpcCalls: { name: string; body: Record<string, unknown> }[];
+  /** Patient searches (read-only, so kept apart from rpcCalls). */
+  searches: Record<string, unknown>[];
   /** Error code the next set_member_roles call should fail with, if any. */
   failNextRoleChange?: string;
   members: { id: string; user_id: string; status: string; job_title: string | null; full_name: string; roles: string[] }[];
@@ -111,13 +113,6 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       return json(route, [{ ...state.facility }]);
     }
     if (path === "/rest/v1/departments") return json(route, state.departments);
-    if (path === "/rest/v1/patients") {
-      return json(route, [...state.patients].reverse().map((p) => {
-        const row: Partial<typeof p> = { ...p };
-        delete row.ids; // identifiers live in their own table
-        return row;
-      }));
-    }
     if (path === "/rest/v1/specialties") return json(route, state.specialties);
     if (path === "/rest/v1/organizations") {
       const row = { id: ORG_ID, ...state.org };
@@ -158,6 +153,27 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     if (path.startsWith("/rest/v1/rpc/")) {
       const name = path.replace("/rest/v1/rpc/", "");
       const body = request.postDataJSON() as Record<string, unknown>;
+      if (name === "search_patients") {
+        // A simplified search: name words, patient number, phone digits and sex. Enough for browser tests.
+        state.searches.push(body);
+        const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const q = fold(String(body.p_query ?? "").trim());
+        const digits = q.replace(/\D/g, "");
+        let rows = [...state.patients].reverse().filter((p) => (!body.p_sex || p.sex === body.p_sex)).map((p) => {
+          let match: string | null = null;
+          if (q) {
+            if (p.patient_number.toLowerCase() === q || (/^\d{1,6}$/.test(q) && p.patient_number.endsWith(`-${q.padStart(6, "0")}`))) match = "number";
+            else if (digits.length >= 6 && digits.length === q.replace(/[\s+().-]/g, "").length && p.phone_primary?.includes(digits)) match = "phone";
+            else if (q.split(/\s+/).every((w) => fold(`${p.family_name} ${p.given_names}`).includes(w))) match = "name";
+          }
+          return { ...p, match };
+        }).filter((p) => !q || p.match);
+        if (body.p_sort === "name") rows = rows.sort((a, b) => a.family_name.localeCompare(b.family_name));
+        const offset = Number(body.p_offset ?? 0);
+        return json(route, rows.slice(offset, offset + Number(body.p_limit ?? 25)).map(({ ids, id, ...p }) => ({
+          ...p, patient_id: id, identifier_count: ids.length, city: null, registered_facility_id: state.facility.id, total_count: rows.length,
+        })));
+      }
       state.rpcCalls.push({ name, body });
       if (name === "create_organization") {
         state.hasClinic = true;
@@ -266,6 +282,7 @@ export function freshState(): MockState {
   return {
     hasClinic: false,
     rpcCalls: [],
+    searches: [],
     functionCalls: [],
     uploads: [],
     departments: [],

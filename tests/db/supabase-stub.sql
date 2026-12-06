@@ -7,6 +7,7 @@ do $$ begin
 end $$;
 
 create schema if not exists auth;
+create schema if not exists extensions; -- Supabase installs extensions here
 grant usage on schema auth to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 

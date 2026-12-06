@@ -34,18 +34,53 @@ const toSummary = (r: PatientRow): PatientSummary => ({
   dateOfBirth: r.date_of_birth, dobIsEstimated: r.dob_is_estimated, phone: r.phone_primary, createdAt: r.created_at,
 });
 
-/** The most recently registered patients (the full directory and search come with 02.03 and 02.04). */
-export async function loadRecentPatients(organizationId: string, limit = 50): Promise<PatientSummary[]> {
-  const { data, error } = await getSupabase()
-    .from("patients")
-    .select("id, patient_number, family_name, given_names, sex, date_of_birth, dob_is_estimated, phone_primary, created_at")
-    .eq("organization_id", organizationId)
-    .neq("status", "merged")
-    .order("created_at", { ascending: false })
-    .limit(limit)
-    .returns<PatientRow[]>();
+export const AGE_GROUPS = {
+  child: { min: null, max: 17 },
+  adult: { min: 18, max: 59 },
+  senior: { min: 60, max: null },
+} as const;
+export type AgeGroup = keyof typeof AGE_GROUPS;
+export const PAGE_SIZE = 25;
+
+export interface PatientFilters {
+  /** Name, patient number, phone or document number. */
+  query: string;
+  sex: Sex | null;
+  facilityId: string | null;
+  ageGroup: AgeGroup | null;
+  sort: "recent" | "name";
+}
+
+export interface PatientListItem extends PatientSummary {
+  city: string | null;
+  facilityId: string;
+  /** How a search found this patient (null when not searching). */
+  match: "number" | "document" | "phone" | "name" | null;
+}
+
+/** One page of the patient directory, filtered and searched on the server (02.03, 02.04). */
+export async function searchPatients(organizationId: string, f: PatientFilters, offset = 0) {
+  const age = f.ageGroup ? AGE_GROUPS[f.ageGroup] : null;
+  const { data, error } = await getSupabase().rpc("search_patients", {
+    p_organization_id: organizationId,
+    p_query: f.query.trim() || null,
+    p_sex: f.sex,
+    p_facility_id: f.facilityId,
+    p_age_min: age?.min ?? null,
+    p_age_max: age?.max ?? null,
+    p_sort: f.sort,
+    p_limit: PAGE_SIZE,
+    p_offset: offset,
+  });
   if (error) throw error;
-  return (data ?? []).map(toSummary);
+  const rows = (data ?? []) as (Omit<PatientRow, "id"> & { patient_id: string; city: string | null;
+    registered_facility_id: string; match: PatientListItem["match"]; total_count: number })[];
+  return {
+    total: rows.length ? Number(rows[0]!.total_count) : 0,
+    patients: rows.map((r): PatientListItem => ({
+      ...toSummary({ ...r, id: r.patient_id }), city: r.city, facilityId: r.registered_facility_id, match: r.match,
+    })),
+  };
 }
 
 export interface RegistrationSetup {

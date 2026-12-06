@@ -25,6 +25,7 @@ and things the roadmap does not cover.
 | TD-009 | Date fields follow the device's language, not the app's | On a phone set to English, dates show as month/day even in the French app | `type="date"` inputs | 🟢 |
 | TD-034 | Lab technicians' limited patient view (name, number, sex, age) not built | They currently see no patient data at all; needed for the lab worklist | `patient.read_basic`, Epic 06 | 🟠 (with Epic 06) |
 | TD-035 | Opening a patient's record is not logged yet (D7) | Required so clinics can see who looked at which patient; must come with the patient profile | 02.05 | 🔴 (with 02.05) |
+| TD-036 | Age groups in the patient search use today's date on the server (UTC), not the clinic's timezone | Around midnight a patient's birthday can count one day early or late in the age filter | `search_patients` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

@@ -80,11 +80,13 @@ test("a doctor views a file (the opening is logged) and removes one added to the
   await expect(first).toContainText("Résultat extérieur");
   await expect(first).toContainText("Aline Reception · PDF · 240 Ko");
 
+  // The new tab asks storage for this file (a PDF may open or download, depending on the browser).
+  const fileRequest = page.context().waitForEvent("request", (r) =>
+    r.url().includes(`/storage/v1/object/sign/clinic-files/org/${ORG_ID}/patients/p-1/doc-1.pdf`) && r.method() === "GET");
   const popup = page.waitForEvent("popup");
   await first.getByRole("button", { name: "Voir" }).click();
-  const tab = await popup;
-  await expect.poll(() => tab.url()).toContain(`/storage/v1/object/sign/clinic-files/org/${ORG_ID}/patients/p-1/doc-1.pdf`);
-  await tab.close();
+  await fileRequest;
+  await (await popup).close();
   await expect(page.getByText("a consulté un fichier (Résultat extérieur)")).toBeVisible();
 
   const second = box.getByTestId("attachment").filter({ hasText: "CNI d'un autre patient" });

@@ -45,9 +45,15 @@ export function RegisterPatientPage() {
           <p className="mt-1 font-mono text-4xl font-bold tracking-wide" data-testid="patient-number">{done.number}</p>
           <p className="mt-4 text-sm text-muted">{t("register.numberHint")}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {clinic?.permissions.has("patient.read") && clinic.permissions.has("visit.checkin") && (
+              <Link to={`/patients/${done.id}?checkin=1`}
+                className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+                {t("checkin.now")}
+              </Link>
+            )}
             {clinic?.permissions.has("patient.read") && (
               <Link to={`/patients/${done.id}`}
-                className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+                className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4.5 text-[15px] font-semibold hover:bg-canvas">
                 {t("register.openRecord")}
               </Link>
             )}

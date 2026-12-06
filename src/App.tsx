@@ -13,6 +13,7 @@ import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
 import { AppShell } from "@/features/shell/AppShell";
 import { DepartmentsPage } from "@/features/settings/DepartmentsPage";
 import { PatientProfilePage } from "@/features/patients/PatientProfilePage";
+import { QueuePage } from "@/features/visits/QueuePage";
 import { PatientsPage } from "@/features/patients/PatientsPage";
 import { RegisterPatientPage } from "@/features/patients/RegisterPatientPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -46,6 +47,7 @@ export default function App() {
                 <Route path="/patients" element={<PatientsPage />} />
                 <Route path="/patients/new" element={<RegisterPatientPage />} />
                 <Route path="/patients/:patientId" element={<PatientProfilePage />} />
+                <Route path="/visits" element={<QueuePage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/departments" element={<DepartmentsPage />} />

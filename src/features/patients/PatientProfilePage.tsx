@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +16,7 @@ import {
 import { patientAge, patientName } from "./format";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
 import { RegistrationForm } from "./RegisterPatientPage";
+import { CheckInForm } from "@/features/visits/CheckInForm";
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -38,7 +39,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   );
 }
 
-type Editing = null | "details" | "contacts" | "insurance";
+type Editing = null | "details" | "contacts" | "insurance" | "checkin";
 
 /** A patient's record (02.05), with editing (02.06), emergency contacts (02.07) and insurance (02.08). */
 export function PatientProfilePage() {
@@ -50,10 +51,13 @@ export function PatientProfilePage() {
   const canRead = clinic?.permissions.has("patient.read") ?? false;
   const canUpdate = clinic?.permissions.has("patient.update") ?? false;
   const canSeeAccess = clinic?.permissions.has("audit.read") ?? false;
+  const canCheckIn = clinic?.permissions.has("visit.checkin") ?? false;
+  const [params, setParams] = useSearchParams();
   const [record, setRecord] = useState<PatientRecord | null>(null);
   const [access, setAccess] = useState<AccessEntry[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [editing, setEditing] = useState<Editing>(null);
+  // "?checkin=1" (from the registration confirmation) opens the check-in form straight away.
+  const [editing, setEditing] = useState<Editing>(params.get("checkin") === "1" ? "checkin" : null);
   const [setup, setSetup] = useState<RegistrationSetup | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   // Open each record once per visit, so the log shows real openings, not screen refreshes.
@@ -149,6 +153,35 @@ export function PatientProfilePage() {
               {t(notice)}
             </div>
           )}
+          {record.activeVisit ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-4 py-3" data-testid="active-visit">
+              <span className="text-[15px]">
+                <span className="font-semibold">{t("visit.ticket", { n: record.activeVisit.ticketNumber })}</span>
+                {" · "}{t(record.activeVisit.status === "in_care" ? "visit.inCare" : record.activeVisit.waitingFor === "doctor" ? "visit.waitingDoctor" : "visit.waitingNurse")}
+                {" · "}{record.activeVisit.facilityName}
+                {" · "}{t("visit.since", { time: dateTime.format(new Date(record.activeVisit.checkedInAt)) })}
+                {record.activeVisit.priority === "urgent" && <> {" "}<Badge tone="danger">{t("queue.urgent")}</Badge></>}
+              </span>
+              <Link to="/visits" className="text-sm font-semibold text-brand-hover underline">{t("visit.openQueue")}</Link>
+            </div>
+          ) : editing === "checkin" && organizationId ? (
+            <Card className="flex flex-col gap-4 p-5">
+              <h2 className="text-lg font-bold">{t("checkin.title")}</h2>
+              <CheckInForm organizationId={organizationId} patientId={record.id}
+                onDone={(v, siteName) => {
+                  setRecord({ ...record, activeVisit: { ...v, facilityName: siteName } });
+                  setEditing(null);
+                  setNotice("checkin.done");
+                  setParams({}, { replace: true });
+                }}
+                onCancel={() => { setEditing(null); setParams({}, { replace: true }); }} />
+            </Card>
+          ) : canCheckIn && record.status !== "merged" && editing === null ? (
+            <div>
+              <Button onClick={() => { setNotice(null); setEditing("checkin"); }}>{t("checkin.button")}</Button>
+            </div>
+          ) : null}
+
           {record.status === "merged" && record.mergedIntoNumber && (
             <Alert>{t("profile.mergedInto", { number: record.mergedIntoNumber })}</Alert>
           )}

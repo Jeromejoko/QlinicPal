@@ -20,6 +20,12 @@ export interface MockState {
   /** Saved record details beyond the list columns, per patient id. */
   details: Record<string, Partial<{ row_version: number; city: string | null; address_text: string | null; occupation: string | null;
     phone_secondary: string | null; emergency_contacts: unknown[]; insurance: unknown[] }>>;
+  /** Visits of the clinic's single site (03.05-03.10). */
+  visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
+    waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
+    department_id: string | null; assigned_membership_id: string | null }[];
+  /** Nurses and doctors of the site. */
+  clinicians: { membership_id: string; full_name: string; roles: string[] }[];
   /** The next record save fails as if a colleague had saved first. */
   conflictNextSave?: boolean;
   /** Error code the next set_member_roles call should fail with, if any. */
@@ -160,6 +166,20 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     if (path.startsWith("/rest/v1/rpc/")) {
       const name = path.replace("/rest/v1/rpc/", "");
       const body = request.postDataJSON() as Record<string, unknown>;
+      if (name === "list_queue") {
+        const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
+        const active = state.visits.filter((v) => ["checked_in", "in_care"].includes(v.status))
+          .sort((a, b) => order(a) - order(b) || a.ticket_number - b.ticket_number);
+        return json(route, active.map((v) => {
+          const p = state.patients.find((x) => x.id === v.patient_id)!;
+          const dept = state.departments.find((d) => d.id === v.department_id);
+          const who = state.clinicians.find((c) => c.membership_id === v.assigned_membership_id);
+          return { ...visitJson(state, v), visit_id: v.id, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
+            given_names: p.given_names, sex: p.sex, date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated,
+            department_id: dept?.id ?? null, department_name: dept?.name ?? null, assigned_membership_id: who?.membership_id ?? null,
+            assigned_name: who?.full_name ?? null, with_membership_id: v.with_name ? "m-me" : null, with_name: v.with_name };
+        }));
+      }
       if (name === "search_patients") {
         // A simplified search: name words, patient number, phone digits and sex. Enough for browser tests.
         state.searches.push(body);
@@ -251,7 +271,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const p = state.patients.find((x) => x.id === body.p_patient_id);
         if (!p) return json(route, { code: "P0001", message: "NOT_FOUND", details: null, hint: null }, 400);
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.open", section: null, fields: [] });
-        return json(route, recordJson(state, p));
+        const active = state.visits.find((v) => v.patient_id === p.id && ["checked_in", "in_care"].includes(v.status));
+        return json(route, { ...recordJson(state, p), active_visit: active ? { ...visitJson(state, active), facility_name: state.facility.name } : null });
       }
       if (["update_patient", "set_patient_emergency_contacts", "set_patient_insurance"].includes(name)) {
         const p = state.patients.find((x) => x.id === body.p_patient_id)!;
@@ -285,6 +306,34 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, { row_version: d.row_version, changed_fields: fields, record: recordJson(state, p) });
       }
       if (name === "list_patient_access") return json(route, state.access);
+      if (name === "list_site_clinicians") return json(route, state.clinicians);
+      if (name === "check_in_patient") {
+        if (state.visits.some((v) => v.patient_id === body.p_patient_id && ["checked_in", "in_care"].includes(v.status))) {
+          return json(route, { code: "P0001", message: "ALREADY_CHECKED_IN", details: null, hint: null }, 400);
+        }
+        const v = { id: `v-${state.visits.length + 1}`, patient_id: String(body.p_patient_id), ticket_number: state.visits.length + 1,
+          visit_type: String(body.p_visit_type), priority: String(body.p_priority), status: "checked_in", waiting_for: String(body.p_waiting_for),
+          checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+          department_id: (body.p_department_id as string | null) ?? null, assigned_membership_id: (body.p_assigned_membership_id as string | null) ?? null };
+        state.visits.push(v);
+        return json(route, visitJson(state, v));
+      }
+      if (name === "move_visit" || name === "update_visit_assignment") {
+        const v = state.visits.find((x) => x.id === body.p_visit_id)!;
+        if (body.p_row_version !== v.row_version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        if (name === "update_visit_assignment") {
+          Object.assign(v, { priority: body.p_priority, department_id: body.p_department_id, assigned_membership_id: body.p_assigned_membership_id });
+        } else {
+          const action = body.p_action;
+          if (action === "call") Object.assign(v, { status: "in_care", called_at: new Date().toISOString(), with_name: "Aline Mbarga" });
+          if (action === "send_to_doctor") Object.assign(v, { status: "checked_in", waiting_for: "doctor", with_name: null });
+          if (action === "return") Object.assign(v, { status: "checked_in", with_name: null });
+          if (action === "close") Object.assign(v, { status: "clinically_closed", with_name: null });
+          if (action === "cancel") Object.assign(v, { status: "cancelled" });
+        }
+        v.row_version += 1;
+        return json(route, visitJson(state, v));
+      }
       if (name === "update_patient_settings") {
         Object.assign(state.org, { require_date_of_birth: body.p_require_date_of_birth, patient_identifier_types: body.p_identifier_types });
         state.org.row_version += 1;
@@ -330,6 +379,9 @@ export function freshState(): MockState {
     searches: [],
     access: [],
     details: {},
+    visits: [],
+    clinicians: [{ membership_id: "m-nurse", full_name: "Nadia Nurse", roles: ["nurse"] },
+                 { membership_id: "m-doctor", full_name: "Dr Daniel", roles: ["doctor"] }],
     functionCalls: [],
     uploads: [],
     departments: [],
@@ -360,4 +412,11 @@ function recordJson(state: MockState, p: MockState["patients"][number]) {
     identifiers: p.ids.map((x, i) => ({ id: `d-${i}`, ...x })),
     emergency_contacts: d.emergency_contacts ?? [], insurance: d.insurance ?? [],
   };
+}
+
+function visitJson(state: MockState, v: MockState["visits"][number]) {
+  return { id: v.id, facility_id: state.facility.id, patient_id: v.patient_id, ticket_number: v.ticket_number, ticket_date: "2026-12-06",
+    visit_type: v.visit_type, priority: v.priority, status: v.status, waiting_for: v.waiting_for, department_id: v.department_id,
+    assigned_membership_id: v.assigned_membership_id, with_membership_id: v.with_name ? "m-me" : null,
+    checked_in_at: v.checked_in_at, called_at: v.called_at, row_version: v.row_version };
 }

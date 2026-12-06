@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase";
+import { toVisit, type Visit } from "@/features/visits/api";
 
 export const SEXES = ["female", "male", "other", "unknown"] as const;
 export type Sex = (typeof SEXES)[number];
@@ -191,6 +192,8 @@ export interface PatientRecord extends PatientSummary {
   identifiers: { id: string; type: IdentifierType; value: string }[];
   emergencyContacts: (EmergencyContact & { id: string })[];
   insurance: (InsurancePolicy & { id: string })[];
+  /** The visit under way (waiting or in care), if any. */
+  activeVisit: (Visit & { facilityName: string }) | null;
 }
 
 interface RecordJson extends PatientRow {
@@ -201,6 +204,7 @@ interface RecordJson extends PatientRow {
   emergency_contacts?: { id: string; full_name: string; relationship: Relationship; phone: string }[];
   insurance?: { id: string; insurer_name: string; policy_number: string; policy_holder: string | null;
     coverage_percent: number | null; valid_until: string | null }[];
+  active_visit?: (Parameters<typeof toVisit>[0] & { facility_name: string }) | null;
 }
 
 const toRecord = (r: RecordJson): PatientRecord => ({
@@ -213,6 +217,7 @@ const toRecord = (r: RecordJson): PatientRecord => ({
     id: n.id, insurerName: n.insurer_name, policyNumber: n.policy_number, policyHolder: n.policy_holder,
     coveragePercent: n.coverage_percent, validUntil: n.valid_until,
   })),
+  activeVisit: r.active_visit ? { ...toVisit(r.active_visit), facilityName: r.active_visit.facility_name } : null,
 });
 
 /** Open a patient's full record. The server logs every opening (decision D7). */

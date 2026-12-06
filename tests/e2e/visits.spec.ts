@@ -1,0 +1,149 @@
+import { expect, test, type Page } from "@playwright/test";
+import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+
+// Group 3: walk-in, check-in, queue, assignment, visit steps. Synthetic patients only.
+function seed(state: MockState, permissions: string[]) {
+  state.hasClinic = true;
+  state.permissions = permissions;
+  state.patients = ["Ngo Testa", "Mballa", "Ébodé"].map((family, i) => ({
+    id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family, given_names: i === 1 ? "Paul" : "Hélène",
+    sex: i === 1 ? "male" : "female", date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null,
+    created_at: new Date(2026, 0, i + 1).toISOString(), status: "active", ids: [],
+  }));
+}
+const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign"];
+const NURSE = [...RECEPTION, "triage.record"];
+
+async function signIn(page: Page, state: MockState) {
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+}
+
+test("reception checks a patient in from the record and sees them in the waiting room", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  state.departments = [{ id: "d-1", facility_id: "f-1", name: "Pédiatrie", archived_at: null, row_version: 1 }];
+  await signIn(page, state);
+  await page.goto("/patients/p-1");
+  await page.getByRole("button", { name: "Enregistrer l'arrivée" }).click();
+  await page.getByLabel("Motif de venue").selectOption("follow_up");
+  await page.getByRole("radio", { name: "Directement le médecin" }).check();
+  await page.getByLabel("Service").selectOption("d-1");
+  await page.getByLabel("Infirmier(ère) ou médecin").selectOption("m-doctor");
+  await page.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Arrivée enregistrée. Donnez au patient son numéro de ticket.");
+  await expect(page.getByTestId("active-visit")).toContainText("Ticket 1 · attend le médecin · Clinique Espoir");
+  expect(state.rpcCalls.find((c) => c.name === "check_in_patient")!.body).toMatchObject({
+    p_organization_id: ORG_ID, p_facility_id: "f-1", p_patient_id: "p-1", p_visit_type: "follow_up", p_priority: "normal",
+    p_waiting_for: "doctor", p_department_id: "d-1", p_assigned_membership_id: "m-doctor",
+  });
+  await expect(page.getByRole("button", { name: "Enregistrer l'arrivée" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Ouvrir la salle d'attente" }).click();
+  const doctorColumn = page.getByRole("region", { name: /Attente médecin/ });
+  await expect(doctorColumn).toContainText("NGO TESTA Hélène");
+  await expect(doctorColumn).toContainText("Pédiatrie");
+  await expect(doctorColumn).toContainText("Dr Daniel");
+  // Reception cannot take a patient to the doctor.
+  await expect(doctorColumn.getByRole("button", { name: "Appeler" })).toHaveCount(0);
+});
+
+test("an emergency is always urgent and goes to the top of the queue", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  await signIn(page, state);
+  await page.goto("/patients/p-2");
+  await page.getByRole("button", { name: "Enregistrer l'arrivée" }).click();
+  await page.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
+  await expect(page.getByTestId("active-visit")).toBeVisible();
+  await page.goto("/patients/p-3");
+  await page.getByRole("button", { name: "Enregistrer l'arrivée" }).click();
+  await page.getByLabel("Motif de venue").selectOption("emergency");
+  await expect(page.getByRole("checkbox", { name: /Urgent/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Urgent/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
+  await expect(page.getByTestId("active-visit")).toContainText("Urgent");
+  expect(state.rpcCalls.filter((c) => c.name === "check_in_patient").at(-1)!.body).toMatchObject({ p_priority: "urgent", p_visit_type: "emergency" });
+
+  await page.goto("/visits");
+  const nurseColumn = page.getByRole("region", { name: /Attente infirmier/ });
+  await expect(nurseColumn.locator("a")).toHaveText(["ÉBODÉ Hélène", "MBALLA Paul"]);
+});
+
+test("the nurse calls, sends to the doctor; a patient who left is removed with a reason", async ({ page }) => {
+  const state = freshState();
+  seed(state, NURSE);
+  const now = new Date().toISOString();
+  state.visits = [
+    { id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "triage",
+      checked_in_at: now, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null },
+    { id: "v-2", patient_id: "p-2", ticket_number: 2, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "triage",
+      checked_in_at: now, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null },
+  ];
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Visites" }).click();
+  await expect(page.getByRole("heading", { name: "Salle d'attente" })).toBeVisible();
+
+  const nurseColumn = page.getByRole("region", { name: /Attente infirmier/ });
+  const first = nurseColumn.locator("div").filter({ hasText: "NGO TESTA Hélène" }).first();
+  await first.getByRole("button", { name: "Appeler" }).click();
+  const inCare = page.getByRole("region", { name: /En cours/ });
+  await expect(inCare).toContainText("NGO TESTA Hélène");
+  await expect(inCare).toContainText("Avec Aline Mbarga");
+  await inCare.getByRole("button", { name: "Envoyer au médecin" }).click();
+  await expect(page.getByRole("region", { name: /Attente médecin/ })).toContainText("NGO TESTA Hélène");
+  expect(state.rpcCalls.filter((c) => c.name === "move_visit").map((c) => [c.body.p_action, c.body.p_row_version]))
+    .toEqual([["call", 1], ["send_to_doctor", 2]]);
+
+  const second = nurseColumn.locator("div").filter({ hasText: "MBALLA Paul" }).first();
+  await second.getByRole("button", { name: "Parti / annuler" }).click();
+  await page.getByLabel("Motif").selectOption("left_without_being_seen");
+  await page.getByRole("button", { name: "Retirer de la file" }).click();
+  await expect(nurseColumn).toContainText("Personne en attente.");
+  expect(state.rpcCalls.at(-1)!.body).toMatchObject({ p_action: "cancel", p_cancel_reason: "left_without_being_seen" });
+});
+
+test("if a colleague moved the patient first, the queue refreshes and says so", async ({ page }) => {
+  const state = freshState();
+  seed(state, NURSE);
+  state.visits = [{ id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in",
+    waiting_for: "triage", checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+    department_id: null, assigned_membership_id: null }];
+  await signIn(page, state);
+  await page.goto("/visits");
+  await expect(page.getByRole("region", { name: /Attente infirmier/ })).toContainText("NGO TESTA Hélène");
+  state.visits[0]!.row_version = 5; // a colleague acted on another screen
+  await page.getByRole("button", { name: "Appeler" }).click();
+  await expect(page.getByRole("status")).toContainText("Un collègue a mis à jour ce patient");
+});
+
+test("people without visit access do not see the waiting room", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["staff.manage"]);
+  await signIn(page, state);
+  await expect(page.getByRole("link", { name: "Visites" })).toHaveCount(0);
+  await page.goto("/visits");
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+});
+
+test("after registering, reception can check the new patient in straight away", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = RECEPTION;
+  await signIn(page, state);
+  await page.goto("/patients/new");
+  await page.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
+  await page.getByLabel("Prénoms").fill("Hélène");
+  await page.getByRole("radio", { name: "Femme" }).check();
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+  await page.getByRole("link", { name: "Enregistrer l'arrivée maintenant" }).click();
+  await expect(page.getByRole("heading", { name: "Enregistrer l'arrivée du patient" })).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
+  await expect(page.getByTestId("active-visit")).toContainText("Ticket 1");
+  await expect(page).toHaveURL(/\/patients\/p-1$/);
+});

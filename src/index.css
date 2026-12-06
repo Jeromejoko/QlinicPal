@@ -1,1 +1,33 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Design direction A, "Calme clinique" (docs/05-Design-System.md). Use these tokens, not raw hex values. */
+@theme {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+
+  --color-canvas: #f6f8f9;      /* page background */
+  --color-surface: #ffffff;     /* cards, menu, tables */
+  --color-line: #e2e8f0;        /* borders */
+  --color-line-soft: #f1f5f9;   /* row dividers */
+  --color-line-strong: #cbd5e1; /* input and secondary button borders */
+  --color-ink: #0f172a;         /* main text */
+  --color-muted: #475569;       /* secondary text (7.5:1 on white) */
+  --color-brand: #0f766e;       /* primary actions, logo */
+  --color-brand-hover: #115e59;
+  --color-brand-soft: #e6f4f2;  /* selected menu item, role chips */
+  --color-success-soft: #dcfce7;
+  --color-success: #166534;
+  --color-danger-soft: #fef2f2;
+  --color-danger: #b91c1c;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}

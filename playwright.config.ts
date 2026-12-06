@@ -7,6 +7,8 @@ export default defineConfig({
     command: "npm run build && npm run preview -- --port 4173",
     url: "http://localhost:4173",
     reuseExistingServer: !process.env.CI,
+    // The browser tests talk to a simulated Supabase (tests/e2e/mock-supabase.ts), never a real one.
+    env: { VITE_SUPABASE_URL: "http://supabase.test", VITE_SUPABASE_ANON_KEY: "test-anon-key" },
   },
   projects: [
     {

@@ -4,13 +4,14 @@ AI native Clinic Management System for Africa
 Bilingual (French/English) clinic management for private outpatient clinics: patients, visits,
 billing, clinical records, laboratory, finance, inventory and reporting. Starting in Cameroon.
 
-**Status:** Epic 00 (foundation). The app is an empty shell; no features are built yet.
+**Status:** Epic 01 in progress: sign-in, clinic creation and staff management work; other modules are coming.
 
 ## Documents
 - [Product features, epics & roadmap](docs/01-Product-Features-and-Epics.md)
 - [Software architecture](docs/02-Software-Architecture.md)
 - [Database design](docs/03-Database-Design.md) (draft)
-- [Roles and permissions](docs/04-Roles-and-Permissions.md) (draft)
+- [Roles and permissions](docs/04-Roles-and-Permissions.md)
+- [Design system](docs/05-Design-System.md)
 - [Rules for AI coding agents](CLAUDE.md)
 - [Connecting Supabase, GitHub and Vercel](docs/runbooks/supabase-setup.md)
 

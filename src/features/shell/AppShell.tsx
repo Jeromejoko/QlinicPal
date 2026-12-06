@@ -1,0 +1,83 @@
+import { NavLink, Outlet } from "react-router";
+import { Button } from "@/components/ui/Button";
+import { LanguageSelect } from "@/components/ui/LanguageSelect";
+import { Logo } from "@/components/ui/Logo";
+import { useAuth } from "@/lib/auth-context";
+import { useClinic } from "@/lib/clinic-context";
+import { useI18n } from "@/lib/i18n/context";
+import type { TranslationKey } from "@/lib/i18n";
+
+/** Menu in roadmap order. Items without a path are shown greyed out until their epic is built. */
+const MENU: { key: TranslationKey; path?: string }[] = [
+  { key: "nav.dashboard" },
+  { key: "nav.patients" },
+  { key: "nav.visits" },
+  { key: "nav.billing" },
+  { key: "nav.lab" },
+  { key: "nav.finance" },
+  { key: "nav.stock" },
+  { key: "nav.staff", path: "/staff" },
+  { key: "nav.settings" },
+];
+
+export function AppShell() {
+  const { t } = useI18n();
+  const { session, signOut } = useAuth();
+  const { clinic } = useClinic();
+  const fullName = (session?.user.user_metadata?.full_name as string | undefined) || session?.user.email;
+
+  return (
+    <div className="flex min-h-screen flex-wrap">
+      <nav
+        aria-label={t("app.name")}
+        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 pt-4 md:w-60 md:border-r md:border-b-0 md:py-6"
+      >
+        <div className="px-2 pb-2 md:pb-5">
+          <Logo />
+        </div>
+        {/* Phone: one swipeable row of the built modules. Desktop: the full menu, unbuilt modules greyed out. */}
+        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
+          {MENU.map((item) =>
+            item.path ? (
+              <NavLink
+                key={item.key}
+                to={item.path}
+                className={({ isActive }) =>
+                  `flex min-h-11 shrink-0 items-center rounded-lg px-3 text-[15px] ${
+                    isActive ? "bg-brand-soft font-semibold text-brand-hover" : "text-ink hover:bg-canvas"
+                  }`
+                }
+              >
+                {t(item.key)}
+              </NavLink>
+            ) : (
+              <span
+                key={item.key}
+                aria-disabled="true"
+                className="hidden min-h-11 items-center justify-between rounded-lg px-3 text-[15px] text-muted/70 md:flex"
+              >
+                {t(item.key)}
+                <span className="text-[12px]">{t("common.comingSoon")}</span>
+              </span>
+            ),
+          )}
+        </div>
+      </nav>
+      <div className="min-w-0 flex-[999_1_560px]">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-8">
+          <div className="text-sm text-muted">{clinic?.name}</div>
+          <div className="flex flex-wrap items-center gap-3">
+            <LanguageSelect />
+            <span className="text-sm font-medium">{fullName}</span>
+            <Button variant="secondary" size="sm" onClick={() => void signOut()}>
+              {t("common.signOut")}
+            </Button>
+          </div>
+        </header>
+        <main className="px-4 py-6 md:px-8 md:py-7">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

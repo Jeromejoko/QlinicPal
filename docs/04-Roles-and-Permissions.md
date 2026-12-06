@@ -100,13 +100,20 @@ Notes:
 - **Lab `clinical.read` lim:** only the clinical information written on the lab request.
 - **Role-scoped reports (lim):** each role sees only reports about its own work. A doctor sees their own consultations, the lab sees lab turnaround, and so on.
 
+The exact permission keys are listed in `supabase/migrations/20261206000001_tenant_foundation.sql`. Rows that combine several keys above are split there (e.g. `patient.documents.read` and `patient.documents.upload`). Cells marked **req** are a separate request permission: `billing.adjustment.request` for the cashier, and `stock.adjust.request` for the inventory officer.
+
 ### 4. Rules that cut across roles
 1. **No self-approval.** The person who requests a discount above the threshold, a void, a refund, an expense or a stock adjustment cannot approve it. This holds even if they hold the approving role, for example an owner who is also the cashier.
 2. **Cash sessions:** a cashier can only see and close their own session. Only an owner can accept a shortfall or surplus, and that owner must not be the cashier of the session.
 3. **Signing:** only the author can sign a clinical note. Once signed, it can only be amended, and every amendment keeps the previous version.
 4. **The last owner cannot be removed or demoted.**
-5. **Giving someone a clinical role** (Doctor, Nurse, Lab) requires their professional registration number, if one applies. The owner is notified of every role change.
-6. **Nobody can grant a permission they do not have themselves,** except the owner.
+5. **Giving someone a clinical role** (Doctor, Nurse, Lab) requires their professional registration number, if one applies. The owner is notified of every role change. *(Not yet enforced: the registration number is stored, but the requirement and the notification come with staff invitations, 01.07.)*
+6. **Who can change roles:**
+   - Clinic admins can give and take away any role **except** *Owner* and *Clinic admin*. Only owners can grant or remove those two.
+   - Only owners can change an owner's roles or status.
+   - Nobody can change their own status. Nobody except an owner can change their own roles, so an admin cannot give themselves *Doctor*. An owner can give themselves *Doctor*.
+
+   This replaces the draft rule "nobody can grant a permission they do not have themselves". That rule would have stopped clinic admins from adding doctors or receptionists, which is their main job.
 7. **Suspension takes effect immediately.** A suspended staff member is refused on their next request, not at their next login.
 8. **Logged in the audit trail:**
    - opening a patient's clinical record

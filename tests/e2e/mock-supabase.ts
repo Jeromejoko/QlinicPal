@@ -27,6 +27,9 @@ export interface MockState {
   /** Files attached to patient records (02.09). */
   documents: { id: string; patient_id: string; category: string; title: string; mime_type: string; size_bytes: number;
     uploaded_at: string; uploaded_by: string; removed?: string }[];
+  /** Billable services (04.01) with their price history, newest first (04.02). */
+  services: { id: string; name: string; code: string | null; category: string; archived: boolean; row_version: number;
+    prices: { amount_minor: number; valid_from: string; set_by: string }[] }[];
   /** Pairs marked "not the same person" (02.10), as "a:b". */
   dismissed: string[];
   /** Nurses and doctors of the site. */
@@ -106,7 +109,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const rows: unknown[] = [];
       if (state.hasClinic) rows.push({
         id: "m-owner", organization_id: ORG_ID, status: "active",
-        organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale },
+        organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale,
+          default_currency: state.org.default_currency },
         membership_roles: [{ roles: { key: "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({ permission_key })) } }],
       });
       if (state.suspended) rows.push({
@@ -317,6 +321,41 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         size_bytes: d.size_bytes, uploaded_at: d.uploaded_at, uploaded_by: d.uploaded_by });
       const logAccess = (action: string, section: string | null) =>
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action, section, fields: [] });
+      const serviceJson = (x: MockState["services"][number]) => ({ id: x.id, name: x.name, code: x.code, category: x.category,
+        archived: x.archived, row_version: x.row_version, amount_minor: x.prices[0]?.amount_minor ?? null, currency: state.org.default_currency,
+        price_since: x.prices[0]?.valid_from ?? null, price_set_by: x.prices[0]?.set_by ?? null });
+      if (name === "list_services") {
+        return json(route, state.services.filter((x) => body.p_include_archived || !x.archived).map(serviceJson));
+      }
+      if (name === "list_service_prices") {
+        const x = state.services.find((v) => v.id === body.p_service_id)!;
+        return json(route, x.prices.map((p) => ({ ...p, currency: state.org.default_currency })));
+      }
+      if (name === "create_service" || name === "update_service") {
+        const nameValue = String(body.p_name).trim().replace(/\s+/g, " ");
+        const code = body.p_code ? String(body.p_code).toUpperCase() : null;
+        const others = state.services.filter((v) => !v.archived && v.id !== body.p_service_id);
+        if (!body.p_archived && others.some((v) => v.name.toLowerCase() === nameValue.toLowerCase())) return fail("NAME_TAKEN");
+        if (!body.p_archived && code && others.some((v) => v.code === code)) return fail("SERVICE_CODE_TAKEN");
+        if (name === "create_service") {
+          const x = { id: `svc-${state.services.length + 1}`, name: nameValue, code, category: String(body.p_category), archived: false,
+            row_version: 1, prices: [{ amount_minor: Number(body.p_amount_minor), valid_from: new Date().toISOString(), set_by: "Aline Mbarga" }] };
+          state.services.push(x);
+          return json(route, serviceJson(x));
+        }
+        const x = state.services.find((v) => v.id === body.p_service_id)!;
+        if (x.row_version !== body.p_row_version) return fail("CONFLICT");
+        Object.assign(x, { name: nameValue, code, category: String(body.p_category), archived: Boolean(body.p_archived) });
+        x.row_version += 1;
+        return json(route, serviceJson(x));
+      }
+      if (name === "set_service_price") {
+        const x = state.services.find((v) => v.id === body.p_service_id)!;
+        if (x.row_version !== body.p_row_version) return fail("CONFLICT");
+        x.prices.unshift({ amount_minor: Number(body.p_amount_minor), valid_from: new Date().toISOString(), set_by: "Aline Mbarga" });
+        x.row_version += 1;
+        return json(route, serviceJson(x));
+      }
       if (name === "list_patient_documents") {
         return json(route, state.documents.filter((d) => d.patient_id === body.p_patient_id && !d.removed).reverse().map(docJson));
       }
@@ -464,6 +503,7 @@ export function freshState(): MockState {
     visits: [],
     documents: [],
     dismissed: [],
+    services: [],
     clinicians: [{ membership_id: "m-nurse", full_name: "Nadia Nurse", roles: ["nurse"] },
                  { membership_id: "m-doctor", full_name: "Dr Daniel", roles: ["doctor"] }],
     functionCalls: [],

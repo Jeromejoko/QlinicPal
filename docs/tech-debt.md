@@ -36,6 +36,8 @@ and things the roadmap does not cover.
 | TD-046 | A merge cannot be undone in the app | Everything needed to undo it is kept (`patient_merges`: the closed record as it was and what moved), but there is no command or screen; a mistaken merge needs a developer | 02.10 follow-up | 🟠 |
 | TD-047 | Possible duplicates are found by comparing every pair of records on request | Fine for one clinic (a few thousand records); for large clinics it should run as a nightly job or use an index | `list_possible_duplicates` | 🟢 |
 | TD-048 | Files moved by a merge keep the old patient's id in their storage path | Harmless (access is checked by document, not by path), but confusing for anyone browsing storage | `merge_patients` | 🟢 |
+| TD-050 | A new price applies at once; it cannot be scheduled for a later date | Clinics announcing new prices from 1 January must change them that day | `set_service_price` (the table already has `valid_from`) | 🟢 |
+| TD-051 | One price per service for the whole clinic | A clinic whose sites charge differently, or with insured/uninsured price lists, cannot express it yet | `service_prices` | 🟠 (ask Kintsugi) |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability
@@ -63,7 +65,6 @@ and things the roadmap does not cover.
 | TD-021 | Server function not tested against real Supabase sign-in | Its logic is unit-tested; the Supabase calls themselves are not | `invite-staff` | 🟠 |
 | TD-022 | No generated database types | Mistyped column or command names are only caught by tests, not by the editor | `src/`, `supabase gen types` | 🟢 |
 | TD-023 | One JavaScript bundle for the whole app | Fine now (about 95 kB compressed); split per module as epics are added, for slow networks | `vite.config.ts` | 🟢 |
-| TD-024 | Currency can still be changed after billing starts | Changing it later would make old amounts wrong. The screen warns; the billing epic must block it in the database | `update_clinic_profile` | 🟠 (with Epic 05) |
 | TD-025 | A replaced logo file may stay in storage if its deletion fails | Harmless (private, unused) but wastes space | `src/features/settings/api.ts` | 🟢 |
 | TD-026 | The logo link expires after one hour | A page left open all day shows a broken logo until reloaded | `useLogoUrl` | 🟢 |
 

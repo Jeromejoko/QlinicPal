@@ -1,3 +1,4 @@
+import type { CurrencyCode } from "./money";
 import { createContext, useContext } from "react";
 
 export interface CurrentClinic {
@@ -7,6 +8,8 @@ export interface CurrentClinic {
   slug: string;
   logoPath: string | null;
   defaultLocale: "fr-CM" | "en-CM";
+  /** Prices and invoices are in this currency (fixed once a price exists). */
+  defaultCurrency: CurrencyCode;
   roleKeys: string[];
   /** Used only to show or hide buttons. The database checks every action again. */
   permissions: Set<string>;

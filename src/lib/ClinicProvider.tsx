@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "./auth-context";
-import { ClinicContext, type CurrentClinic } from "./clinic-context";
+import { ClinicContext, type ClinicValue, type CurrentClinic, type PendingInvitation } from "./clinic-context";
 import { getSupabase } from "./supabase";
 
 interface MembershipRow {
   id: string;
   organization_id: string;
+  status: "active" | "invited" | "suspended";
   organizations: { name: string; slug: string } | null;
   membership_roles: { roles: { key: string; role_permissions: { permission_key: string }[] } | null }[];
 }
 
-/** Loads the signed-in person's active clinic. (Choosing between several clinics comes later.) */
 interface Result {
   key: string;
-  clinic: CurrentClinic | null;
-  error: unknown;
+  value: Pick<ClinicValue, "clinic" | "invitations" | "suspended" | "error">;
 }
+
+const roleKeys = (row: MembershipRow) => row.membership_roles.flatMap((mr) => (mr.roles ? [mr.roles.key] : []));
 
 function toClinic(row: MembershipRow | undefined): CurrentClinic | null {
   if (!row) return null;
@@ -24,14 +25,21 @@ function toClinic(row: MembershipRow | undefined): CurrentClinic | null {
     organizationId: row.organization_id,
     name: row.organizations?.name ?? "",
     slug: row.organizations?.slug ?? "",
-    roleKeys: row.membership_roles.flatMap((mr) => (mr.roles ? [mr.roles.key] : [])),
+    roleKeys: roleKeys(row),
     permissions: new Set(
       row.membership_roles.flatMap((mr) => mr.roles?.role_permissions.map((p) => p.permission_key) ?? []),
     ),
   };
 }
 
-/** Loads the signed-in person's active clinic. (Choosing between several clinics comes later.) */
+function toInvitation(row: MembershipRow): PendingInvitation {
+  return { membershipId: row.id, clinicName: row.organizations?.name ?? "", roleKeys: roleKeys(row) };
+}
+
+/**
+ * Loads the signed-in person's memberships: their active clinic (choosing between several comes later),
+ * the invitations waiting for an answer, and whether they have been suspended.
+ */
 export function ClinicProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -46,15 +54,25 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
     getSupabase()
       .from("memberships")
       .select(
-        "id, organization_id, organizations(name, slug), membership_roles(roles(key, role_permissions(permission_key)))",
+        "id, organization_id, status, organizations(name, slug), membership_roles(roles(key, role_permissions(permission_key)))",
       )
       .eq("user_id", userId)
-      .eq("status", "active")
+      .in("status", ["active", "invited", "suspended"])
       .order("created_at")
-      .limit(1)
       .returns<MembershipRow[]>()
       .then(({ data, error }) => {
-        if (active) setResult({ key, clinic: toClinic(data?.[0]), error });
+        if (!active) return;
+        const rows = data ?? [];
+        const clinic = toClinic(rows.find((r) => r.status === "active"));
+        setResult({
+          key,
+          value: {
+            clinic,
+            invitations: rows.filter((r) => r.status === "invited").map(toInvitation),
+            suspended: !clinic && rows.some((r) => r.status === "suspended"),
+            error,
+          },
+        });
       });
     return () => {
       active = false;
@@ -62,10 +80,12 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
   }, [key, userId]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  const current = key !== null && result?.key === key ? result : null;
-  const value = useMemo(
+  const current = key !== null && result?.key === key ? result.value : null;
+  const value = useMemo<ClinicValue>(
     () => ({
       clinic: current?.clinic ?? null,
+      invitations: current?.invitations ?? [],
+      suspended: current?.suspended ?? false,
       loading: key !== null && current === null,
       error: current?.error ?? null,
       reload,

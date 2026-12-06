@@ -76,3 +76,34 @@ export async function addStaff(actor: string, org: string, roles: string[], name
   );
   return { user, membership: rows[0]!.r.membership_id };
 }
+
+/** Run SQL as the Supabase service role, which only server functions hold. */
+export async function asServiceRole<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  sql: string,
+  params: unknown[] = [],
+): Promise<pg.QueryResult<T>> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("set local role service_role");
+    await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: "service_role" })]);
+    const result = await client.query<T>(sql, params);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function invite(actor: string, org: string, roles: string[], name = "Invitee") {
+  const user = await createUser(name);
+  const { rows } = await asUser<{ r: { membership_id: string } }>(
+    actor,
+    "select public.invite_staff_member($1, $2, $3, $4) as r",
+    [org, user, roles, key()],
+  );
+  return { user, membership: rows[0]!.r.membership_id };
+}

@@ -22,7 +22,7 @@ Inside it, add:
 | Variable | `SUPABASE_PROJECT_REF` | The project's ID: the part after `/project/` in the Supabase dashboard address (about 20 letters) |
 
 Then run it once: **Actions → Apply database migrations → Run workflow**. It should finish green and
-list `20261206000001_tenant_foundation` as applied.
+list the migrations as applied, then deploy the server functions (`invite-staff`).
 
 ## 2. Supabase: sign-in settings
 **Authentication → URL Configuration**
@@ -30,6 +30,11 @@ list `20261206000001_tenant_foundation` as applied.
 - **Redirect URLs:** add `https://*.vercel.app/**` (preview links) and `http://localhost:5173/**` (local)
 
 **Authentication → Sign In / Providers → Email**: leave email sign-in on, with **Confirm email** on.
+
+**Staff invitation emails** (feature 01.07): Supabase sends them with its built-in mail service, which only
+allows a few emails per hour and is meant for testing. Before the pilot, set your own email sender in
+**Project Settings → Authentication → SMTP Settings**. The wording is in **Authentication → Emails → Invite user**
+(you can write it in French and English).
 
 ## 3. Vercel: point the app at Supabase
 In Vercel: **QlinicPal project → Settings → Environment Variables**, for Production and Preview:
@@ -46,3 +51,4 @@ Redeploy after adding variables (Deployments → ⋯ → Redeploy).
 - Supabase → **Table Editor** shows `organizations`, `facilities`, `memberships`, `roles` (8 rows),
   `permissions` (53 rows).
 - Supabase → **Database → Policies**: every table shows RLS enabled.
+- Supabase → **Edge Functions** lists `invite-staff`.

@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
@@ -23,7 +23,7 @@ const MENU: { key: TranslationKey; path?: string }[] = [
 export function AppShell() {
   const { t } = useI18n();
   const { session, signOut } = useAuth();
-  const { clinic } = useClinic();
+  const { clinic, invitations } = useClinic();
   const fullName = (session?.user.user_metadata?.full_name as string | undefined) || session?.user.email;
 
   return (
@@ -74,6 +74,12 @@ export function AppShell() {
             </Button>
           </div>
         </header>
+        {invitations.length > 0 && (
+          <div role="status" className="flex flex-wrap items-center gap-3 border-b border-brand/20 bg-brand-soft px-4 py-2.5 text-sm text-brand-hover md:px-8">
+            {t("invitations.banner", { count: invitations.length })}
+            <Link to="/invitations" className="font-semibold underline">{t("invitations.view")}</Link>
+          </div>
+        )}
         <main className="px-4 py-6 md:px-8 md:py-7">
           <Outlet />
         </main>

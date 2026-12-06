@@ -78,7 +78,12 @@ export async function setMemberRoles(organizationId: string, membershipId: strin
   if (error) throw error;
 }
 
-export async function setMemberStatus(organizationId: string, membershipId: string, status: "active" | "suspended") {
+/** "removed" on an invited person cancels the invitation. */
+export async function setMemberStatus(
+  organizationId: string,
+  membershipId: string,
+  status: "active" | "suspended" | "removed",
+) {
   const { error } = await getSupabase().rpc("set_member_status", {
     p_organization_id: organizationId,
     p_membership_id: membershipId,
@@ -86,4 +91,41 @@ export async function setMemberStatus(organizationId: string, membershipId: stri
     p_idempotency_key: newIdempotencyKey(),
   });
   if (error) throw error;
+}
+
+export interface InviteInput {
+  email: string;
+  fullName: string;
+  jobTitle: string;
+  roleKeys: string[];
+}
+
+/** "email_sent": a new account was created and emailed. "existing_account": they see it at next sign-in. */
+export type InviteDelivery = "email_sent" | "existing_account";
+
+/**
+ * Invite a person by email through the invite-staff server function (it needs the service role to
+ * create accounts, which the browser must never hold). Throws an Error whose message is a stable code.
+ */
+export async function inviteStaff(organizationId: string, input: InviteInput, idempotencyKey: string): Promise<InviteDelivery> {
+  const { data, error } = await getSupabase().functions.invoke<{ delivery: InviteDelivery }>("invite-staff", {
+    body: {
+      organization_id: organizationId,
+      email: input.email.trim(),
+      full_name: input.fullName.trim(),
+      job_title: input.jobTitle.trim() || null,
+      role_keys: input.roleKeys,
+      idempotency_key: idempotencyKey,
+      redirect_to: `${window.location.origin}/welcome`,
+    },
+  });
+  if (error) {
+    const context = (error as { context?: unknown }).context;
+    if (context instanceof Response) {
+      const body = (await context.json().catch(() => null)) as { error?: string } | null;
+      if (body?.error) throw new Error(body.error);
+    }
+    throw error;
+  }
+  return data?.delivery ?? "email_sent";
 }

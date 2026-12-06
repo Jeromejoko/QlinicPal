@@ -10,8 +10,18 @@ export interface CurrentClinic {
   permissions: Set<string>;
 }
 
+/** A clinic that has invited the signed-in person and is waiting for their answer. */
+export interface PendingInvitation {
+  membershipId: string;
+  clinicName: string;
+  roleKeys: string[];
+}
+
 export interface ClinicValue {
   clinic: CurrentClinic | null;
+  invitations: PendingInvitation[];
+  /** True when the person's only clinic has suspended them. */
+  suspended: boolean;
   loading: boolean;
   error: unknown;
   reload: () => void;

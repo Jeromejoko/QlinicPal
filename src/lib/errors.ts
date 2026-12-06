@@ -10,6 +10,12 @@ const KNOWN_CODES = [
   "ROLES_REQUIRED",
   "SLUG_TAKEN",
   "NOT_FOUND",
+  "ALREADY_INVITED",
+  "ALREADY_A_MEMBER",
+  "INVITATION_PENDING",
+  "NO_PENDING_INVITATION",
+  "EMAIL_NOT_SENT",
+  "INVALID_REQUEST",
 ] as const;
 
 /** Turn any error (Supabase, network, our command codes) into a translation key the UI can show. */

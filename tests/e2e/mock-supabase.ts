@@ -112,7 +112,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     }
     if (path === "/rest/v1/departments") return json(route, state.departments);
     if (path === "/rest/v1/patients") {
-      return json(route, [...state.patients].reverse().map(({ ids: _ids, ...p }) => p));
+      return json(route, [...state.patients].reverse().map((p) => {
+        const row: Partial<typeof p> = { ...p };
+        delete row.ids; // identifiers live in their own table
+        return row;
+      }));
     }
     if (path === "/rest/v1/specialties") return json(route, state.specialties);
     if (path === "/rest/v1/organizations") {

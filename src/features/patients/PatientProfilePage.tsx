@@ -2,14 +2,20 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
-import type { TranslationKey } from "@/lib/i18n";
+import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
-import { listPatientAccess, openPatientRecord, type AccessEntry, type PatientRecord } from "./api";
+import {
+  listPatientAccess, loadRegistrationSetup, openPatientRecord,
+  type AccessEntry, type PatientRecord, type RegistrationSetup,
+} from "./api";
 import { patientAge, patientName } from "./format";
+import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
+import { RegistrationForm } from "./RegisterPatientPage";
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -20,16 +26,21 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <Card className="flex flex-col gap-4 p-5">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {action}
+      </div>
       {children}
     </Card>
   );
 }
 
-/** A patient's record (02.05). Opening it is logged on the server. */
+type Editing = null | "details" | "contacts" | "insurance";
+
+/** A patient's record (02.05), with editing (02.06), emergency contacts (02.07) and insurance (02.08). */
 export function PatientProfilePage() {
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
@@ -37,33 +48,81 @@ export function PatientProfilePage() {
   const location = useLocation();
   const organizationId = clinic?.organizationId;
   const canRead = clinic?.permissions.has("patient.read") ?? false;
+  const canUpdate = clinic?.permissions.has("patient.update") ?? false;
   const canSeeAccess = clinic?.permissions.has("audit.read") ?? false;
   const [record, setRecord] = useState<PatientRecord | null>(null);
   const [access, setAccess] = useState<AccessEntry[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [setup, setSetup] = useState<RegistrationSetup | null>(null);
+  const [notice, setNotice] = useState<TranslationKey | null>(null);
   // Open each record once per visit, so the log shows real openings, not screen refreshes.
   const opened = useRef<string | null>(null);
+
+  async function load(id: string) {
+    if (!organizationId) return;
+    const r = await openPatientRecord(organizationId, id);
+    if (opened.current !== id) return; // another patient was opened meanwhile
+    setRecord(r);
+    if (canSeeAccess) setAccess(await listPatientAccess(organizationId, id));
+  }
 
   useEffect(() => {
     if (!organizationId || !canRead || opened.current === patientId) return;
     opened.current = patientId;
-    openPatientRecord(organizationId, patientId)
-      .then(async (r) => {
-        if (opened.current !== patientId) return; // another patient was opened meanwhile
-        setRecord(r);
-        if (canSeeAccess) setAccess(await listPatientAccess(organizationId, patientId));
-      })
-      .catch((caught: unknown) => setError(errorMessageKey(caught)));
+    load(patientId).catch((caught: unknown) => setError(errorMessageKey(caught)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load is recreated each render; the ids are what matter
   }, [organizationId, canRead, canSeeAccess, patientId]);
+
+  // The details form needs the clinic's registration settings (allowed documents, birth date rule).
+  useEffect(() => {
+    if (editing !== "details" || setup || !organizationId) return;
+    loadRegistrationSetup(organizationId).then(setSetup, (caught: unknown) => setError(errorMessageKey(caught)));
+  }, [editing, setup, organizationId]);
 
   if (clinic && !canRead) return <Navigate to="/patients" replace />;
   const back = `/patients${(location.state as { search?: string } | null)?.search ?? ""}`;
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
-  const date = new Intl.DateTimeFormat(fmt, { dateStyle: "long" });
+  const timeZone = record?.registeredSite?.timezone ?? "Africa/Douala";
+  const date = new Intl.DateTimeFormat(fmt, { dateStyle: "long", timeZone: "UTC" });
   // Times in the clinic site's timezone, whatever the device's setting.
-  const dateTime = new Intl.DateTimeFormat(fmt, {
-    dateStyle: "medium", timeStyle: "short", timeZone: record?.registeredSite?.timezone ?? "Africa/Douala",
-  });
+  const dateTime = new Intl.DateTimeFormat(fmt, { dateStyle: "medium", timeStyle: "short", timeZone });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()); // yyyy-mm-dd at the clinic
+  const editable = canUpdate && record?.status !== "merged";
+
+  function saved(r: PatientRecord) {
+    setRecord(r);
+    setEditing(null);
+    setNotice("edit.saved");
+    if (canSeeAccess && organizationId) void listPatientAccess(organizationId, r.id).then(setAccess, () => undefined);
+  }
+
+  // Someone else saved first: show their version and say so. Nothing of ours was saved.
+  function conflict() {
+    setEditing(null);
+    setNotice("edit.conflict");
+    load(patientId).catch((caught: unknown) => setError(errorMessageKey(caught)));
+  }
+
+  const editButton = (section: Exclude<Editing, null>) =>
+    editable && editing === null ? (
+      <Button variant="secondary" size="sm" onClick={() => { setNotice(null); setEditing(section); }}>
+        {t("edit.edit")}
+      </Button>
+    ) : null;
+
+  const fieldLabel = (field: string) => {
+    const key = `edit.field.${field}`;
+    return isTranslationKey(key) ? t(key) : field;
+  };
+  const describe = (a: AccessEntry) => {
+    if (a.action === "patient.open") return t("profile.action.open");
+    if (a.action === "patient.register") return t("profile.action.register");
+    if (a.section === "emergency_contacts") return t("profile.action.contacts");
+    if (a.section === "insurance") return t("profile.action.insurance");
+    if (a.fields.length) return t("profile.action.fields", { fields: a.fields.filter((f) => f !== "dob_is_estimated").map(fieldLabel).join(", ") });
+    return t("profile.action.other");
+  };
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -85,63 +144,135 @@ export function PatientProfilePage() {
             </p>
           </div>
 
+          {notice && (
+            <div role="status" className={`rounded-lg px-4 py-3 text-[15px] ${notice === "edit.conflict" ? "bg-danger-soft text-danger" : "bg-success-soft text-success"}`}>
+              {t(notice)}
+            </div>
+          )}
           {record.status === "merged" && record.mergedIntoNumber && (
             <Alert>{t("profile.mergedInto", { number: record.mergedIntoNumber })}</Alert>
           )}
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Section title={t("profile.identity")}>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <Detail label={t("register.familyName")}>{record.familyName}</Detail>
-                <Detail label={t("register.givenNames")}>{record.givenNames}</Detail>
-                <Detail label={t("register.sex")}>{t(`patients.sex.${record.sex}`)}</Detail>
-                <Detail label={t("register.dateOfBirth")}>
-                  {record.dateOfBirth
-                    ? record.dobIsEstimated
-                      ? t("profile.estimatedFrom", { age: patientAge(t, record) })
-                      : date.format(new Date(`${record.dateOfBirth}T12:00:00`))
-                    : null}
-                </Detail>
-                <Detail label={t("register.occupation")}>{record.occupation}</Detail>
-                <Detail label={t("register.language")}>
-                  {record.preferredLanguage ? t(record.preferredLanguage === "fr" ? "profile.langFr" : "profile.langEn") : null}
-                </Detail>
-              </dl>
-            </Section>
-
-            <Section title={t("profile.contact")}>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <Detail label={t("register.phonePrimary")}>
-                  {record.phone && <a className="underline" href={`tel:${record.phone}`}>{formatPhone(record.phone)}</a>}
-                </Detail>
-                <Detail label={t("register.phoneSecondary")}>
-                  {record.phoneSecondary && <a className="underline" href={`tel:${record.phoneSecondary}`}>{formatPhone(record.phoneSecondary)}</a>}
-                </Detail>
-                <Detail label={t("settings.address")}>{record.addressText}</Detail>
-                <Detail label={t("register.city")}>{record.city}</Detail>
-              </dl>
-            </Section>
-
-            <Section title={t("profile.documents")}>
-              {record.identifiers.length === 0 ? (
-                <p className="text-muted">{t("profile.noDocuments")}</p>
-              ) : (
-                <dl className="grid gap-4 sm:grid-cols-2">
-                  {record.identifiers.map((d) => (
-                    <Detail key={d.id} label={t(`identifier.${d.type}`)}><span className="font-mono">{d.value}</span></Detail>
-                  ))}
-                </dl>
+          {editing === "details" ? (
+            <Card className="flex flex-col gap-4 p-5">
+              <h2 className="text-lg font-bold">{t("edit.title")}</h2>
+              {!setup && <p className="text-muted">{t("common.loading")}</p>}
+              {setup && organizationId && (
+                <RegistrationForm organizationId={organizationId} setup={setup} canSearch={false} editing={record}
+                  onSaved={saved} onConflict={conflict}
+                  cancel={<Button variant="secondary" onClick={() => setEditing(null)}>{t("common.cancel")}</Button>} />
               )}
-            </Section>
+            </Card>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Section title={t("profile.identity")} action={editButton("details")}>
+                <dl className="grid gap-4 sm:grid-cols-2">
+                  <Detail label={t("register.familyName")}>{record.familyName}</Detail>
+                  <Detail label={t("register.givenNames")}>{record.givenNames}</Detail>
+                  <Detail label={t("register.sex")}>{t(`patients.sex.${record.sex}`)}</Detail>
+                  <Detail label={t("register.dateOfBirth")}>
+                    {record.dateOfBirth
+                      ? record.dobIsEstimated
+                        ? t("profile.estimatedFrom", { age: patientAge(t, record) })
+                        : date.format(new Date(`${record.dateOfBirth}T00:00:00Z`))
+                      : null}
+                  </Detail>
+                  <Detail label={t("register.occupation")}>{record.occupation}</Detail>
+                  <Detail label={t("register.language")}>
+                    {record.preferredLanguage ? t(record.preferredLanguage === "fr" ? "profile.langFr" : "profile.langEn") : null}
+                  </Detail>
+                </dl>
+              </Section>
 
-            <Section title={t("profile.registration")}>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <Detail label={t("profile.registeredOn")}>{dateTime.format(new Date(record.createdAt))}</Detail>
-                <Detail label={t("profile.registeredAt")}>{record.registeredSite?.name}</Detail>
-                <Detail label={t("profile.registeredBy")}>{record.registeredBy}</Detail>
-              </dl>
-            </Section>
-          </div>
+              <Section title={t("profile.contact")} action={editButton("details")}>
+                <dl className="grid gap-4 sm:grid-cols-2">
+                  <Detail label={t("register.phonePrimary")}>
+                    {record.phone && <a className="underline" href={`tel:${record.phone}`}>{formatPhone(record.phone)}</a>}
+                  </Detail>
+                  <Detail label={t("register.phoneSecondary")}>
+                    {record.phoneSecondary && <a className="underline" href={`tel:${record.phoneSecondary}`}>{formatPhone(record.phoneSecondary)}</a>}
+                  </Detail>
+                  <Detail label={t("settings.address")}>{record.addressText}</Detail>
+                  <Detail label={t("register.city")}>{record.city}</Detail>
+                </dl>
+              </Section>
+
+              <Section title={t("profile.documents")} action={editButton("details")}>
+                {record.identifiers.length === 0 ? (
+                  <p className="text-muted">{t("profile.noDocuments")}</p>
+                ) : (
+                  <dl className="grid gap-4 sm:grid-cols-2">
+                    {record.identifiers.map((d) => (
+                      <Detail key={d.id} label={t(`identifier.${d.type}`)}><span className="font-mono">{d.value}</span></Detail>
+                    ))}
+                  </dl>
+                )}
+              </Section>
+
+              <Section title={t("profile.registration")}>
+                <dl className="grid gap-4 sm:grid-cols-2">
+                  <Detail label={t("profile.registeredOn")}>{dateTime.format(new Date(record.createdAt))}</Detail>
+                  <Detail label={t("profile.registeredAt")}>{record.registeredSite?.name}</Detail>
+                  <Detail label={t("profile.registeredBy")}>{record.registeredBy}</Detail>
+                  {record.rowVersion > 1 && (
+                    <Detail label={t("profile.lastChange")}>
+                      {dateTime.format(new Date(record.updatedAt))}{record.updatedBy ? ` · ${record.updatedBy}` : ""}
+                    </Detail>
+                  )}
+                </dl>
+              </Section>
+            </div>
+          )}
+
+          <Section title={t("contacts.title")} action={editButton("contacts")}>
+            {editing === "contacts" && organizationId ? (
+              <EmergencyContactsEditor organizationId={organizationId} record={record} onSaved={saved}
+                onConflict={conflict} onCancel={() => setEditing(null)} />
+            ) : record.emergencyContacts.length === 0 ? (
+              <p className="text-muted">{t("contacts.none")}</p>
+            ) : (
+              <ol className="flex flex-col divide-y divide-line-soft">
+                {record.emergencyContacts.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                    <span><span className="font-semibold">{c.fullName}</span> · {t(`relationship.${c.relationship}`)}</span>
+                    <a className="underline" href={`tel:${c.phone}`}>{formatPhone(c.phone)}</a>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Section>
+
+          <Section title={t("insurance.title")} action={editButton("insurance")}>
+            {editing === "insurance" && organizationId ? (
+              <InsuranceEditor organizationId={organizationId} record={record} onSaved={saved}
+                onConflict={conflict} onCancel={() => setEditing(null)} />
+            ) : record.insurance.length === 0 ? (
+              <p className="text-muted">{t("insurance.none")}</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {record.insurance.map((n, index) => {
+                  const expired = n.validUntil !== null && n.validUntil < today;
+                  return (
+                    <li key={n.id} className="rounded-lg border border-line p-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{n.insurerName}</span>
+                        {index === 0 && record.insurance.length > 1 && <Badge tone="neutral">{t("insurance.mainBadge")}</Badge>}
+                        {expired && <Badge tone="danger">{t("insurance.expired")}</Badge>}
+                      </div>
+                      <dl className="mt-3 grid gap-3 sm:grid-cols-4">
+                        <Detail label={t("insurance.policyNumber")}><span className="font-mono">{n.policyNumber}</span></Detail>
+                        <Detail label={t("insurance.holder")}>{n.policyHolder ?? t("insurance.holderSelf")}</Detail>
+                        <Detail label={t("insurance.coverage")}>{n.coveragePercent === null ? null : `${n.coveragePercent} %`}</Detail>
+                        <Detail label={t("insurance.validUntil")}>
+                          {n.validUntil ? date.format(new Date(`${n.validUntil}T00:00:00Z`)) : t("insurance.noEnd")}
+                        </Detail>
+                      </dl>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
 
           <Section title={t("profile.visits")}>
             <p className="text-muted">{t("profile.visitsSoon")}</p>
@@ -153,7 +284,7 @@ export function PatientProfilePage() {
               <ul className="flex flex-col divide-y divide-line-soft">
                 {access.map((a, i) => (
                   <li key={i} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                    <span><span className="font-semibold">{a.actorName}</span> · {t(a.action === "patient.open" ? "profile.action.open" : a.action === "patient.register" ? "profile.action.register" : "profile.action.other")}</span>
+                    <span><span className="font-semibold">{a.actorName}</span> · {describe(a)}</span>
                     <span className="text-muted">{dateTime.format(new Date(a.occurredAt))}</span>
                   </li>
                 ))}

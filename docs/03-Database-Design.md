@@ -58,7 +58,7 @@ Permissions are specified in 04-Roles-and-Permissions.md. Open questions are in 
    - writes the outbox event, if needed
    - records the idempotency key
 5. **Suspended or removed staff lose access immediately.** The helper functions check `memberships.status = 'active'` on every query, not only at login.
-6. **Tests:** every table gets automated tests that try to read and write another clinic's data and must fail (pgTAP, `supabase/tests/`).
+6. **Tests:** every table gets automated tests that try to read and write another clinic's data and must fail (Vitest acting as real users against the real migrations, `tests/db/`).
 
 ---
 

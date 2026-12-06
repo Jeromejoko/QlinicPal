@@ -1,0 +1,48 @@
+# Connecting Supabase, GitHub and Vercel (development)
+
+This is the development project: synthetic data only, never real patients.
+Production gets its own Supabase project with separate credentials, set up before the pilot.
+
+## How it fits together
+- **GitHub** holds the code. When a change is merged into `main` and the checks pass, the workflow
+  `.github/workflows/deploy-database.yml` applies any new database migrations to Supabase.
+- **Supabase** holds the database and sign-in accounts.
+- **Vercel** shows the app. It needs the Supabase web address and the *public* key.
+
+No password or secret key is ever written in the code or pasted into a chat.
+
+## 1. GitHub: let the workflow reach Supabase
+In GitHub: **QlinicPal → Settings → Environments → New environment** named `development`.
+Inside it, add:
+
+| Kind | Name | Where to find the value |
+|---|---|---|
+| Secret | `SUPABASE_ACCESS_TOKEN` | supabase.com → your avatar → **Account preferences → Access tokens → Generate new token** |
+| Secret | `SUPABASE_DB_PASSWORD` | The database password chosen when the project was created. If lost: **Project Settings → Database → Reset database password** |
+| Variable | `SUPABASE_PROJECT_REF` | The project's ID: the part after `/project/` in the Supabase dashboard address (about 20 letters) |
+
+Then run it once: **Actions → Apply database migrations → Run workflow**. It should finish green and
+list `20261206000001_tenant_foundation` as applied.
+
+## 2. Supabase: sign-in settings
+**Authentication → URL Configuration**
+- **Site URL:** your Vercel production address, e.g. `https://qlinicpal.vercel.app`
+- **Redirect URLs:** add `https://*.vercel.app/**` (preview links) and `http://localhost:5173/**` (local)
+
+**Authentication → Sign In / Providers → Email**: leave email sign-in on, with **Confirm email** on.
+
+## 3. Vercel: point the app at Supabase
+In Vercel: **QlinicPal project → Settings → Environment Variables**, for Production and Preview:
+
+| Name | Value (Supabase → **Project Settings → API keys** / **Data API**) |
+|---|---|
+| `VITE_SUPABASE_URL` | Project URL, e.g. `https://abcd1234.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | The **publishable** key (`sb_publishable_…`) or the legacy **anon public** key |
+
+Never use the **secret** / **service_role** key here: it bypasses all security rules.
+Redeploy after adding variables (Deployments → ⋯ → Redeploy).
+
+## 4. Check
+- Supabase → **Table Editor** shows `organizations`, `facilities`, `memberships`, `roles` (8 rows),
+  `permissions` (53 rows).
+- Supabase → **Database → Policies**: every table shows RLS enabled.

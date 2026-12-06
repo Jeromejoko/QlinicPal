@@ -4,6 +4,8 @@ import type { Locale, TranslationKey } from "./index";
 export interface I18nValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  /** Use this language unless the person has chosen one themselves. */
+  adoptDefault: (locale: Locale) => void;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 

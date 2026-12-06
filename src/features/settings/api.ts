@@ -1,0 +1,143 @@
+import { useEffect, useState } from "react";
+import { getSupabase, newIdempotencyKey } from "@/lib/supabase";
+
+export const FILES_BUCKET = "clinic-files";
+export const LOGO_MAX_BYTES = 1024 * 1024;
+export const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
+export interface ClinicProfile {
+  id: string;
+  name: string;
+  slug: string;
+  defaultLocale: "fr-CM" | "en-CM";
+  defaultCurrency: string;
+  logoPath: string | null;
+  rowVersion: number;
+}
+
+export interface Facility {
+  id: string;
+  name: string;
+  code: string;
+  timezone: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  rowVersion: number;
+}
+
+export async function loadSettings(organizationId: string): Promise<{ clinic: ClinicProfile; facilities: Facility[] }> {
+  const supabase = getSupabase();
+  const [org, facilities] = await Promise.all([
+    supabase
+      .from("organizations")
+      .select("id, name, slug, default_locale, default_currency, logo_path, row_version")
+      .eq("id", organizationId)
+      .single(),
+    supabase
+      .from("facilities")
+      .select("id, name, code, timezone, address, phone, email, row_version")
+      .eq("organization_id", organizationId)
+      .is("archived_at", null)
+      .order("created_at"),
+  ]);
+  if (org.error) throw org.error;
+  if (facilities.error) throw facilities.error;
+  const o = org.data;
+  return {
+    clinic: {
+      id: o.id, name: o.name, slug: o.slug, defaultLocale: o.default_locale, defaultCurrency: o.default_currency,
+      logoPath: o.logo_path, rowVersion: o.row_version,
+    },
+    facilities: (facilities.data ?? []).map((f) => ({
+      id: f.id, name: f.name, code: f.code, timezone: f.timezone, address: f.address, phone: f.phone,
+      email: f.email, rowVersion: f.row_version,
+    })),
+  };
+}
+
+export async function updateClinicProfile(
+  clinic: ClinicProfile,
+  changes: { name: string; defaultLocale: string; defaultCurrency: string },
+  idempotencyKey: string,
+) {
+  const { error } = await getSupabase().rpc("update_clinic_profile", {
+    p_organization_id: clinic.id,
+    p_row_version: clinic.rowVersion,
+    p_name: changes.name,
+    p_default_locale: changes.defaultLocale,
+    p_default_currency: changes.defaultCurrency,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+}
+
+export async function updateFacility(
+  organizationId: string,
+  facility: Facility,
+  changes: Omit<Facility, "id" | "rowVersion">,
+  idempotencyKey: string,
+) {
+  const { error } = await getSupabase().rpc("update_facility", {
+    p_organization_id: organizationId,
+    p_facility_id: facility.id,
+    p_row_version: facility.rowVersion,
+    p_name: changes.name,
+    p_code: changes.code,
+    p_timezone: changes.timezone,
+    p_address: changes.address,
+    p_phone: changes.phone,
+    p_email: changes.email,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+}
+
+/** Upload a new logo, make it the clinic's logo, then delete the previous file. */
+export async function replaceLogo(organizationId: string, file: File): Promise<void> {
+  const extension = LOGO_TYPES[file.type];
+  if (!extension || file.size > LOGO_MAX_BYTES) throw new Error("INVALID_LOGO");
+  const path = `org/${organizationId}/branding/logo-${crypto.randomUUID()}.${extension}`;
+  const storage = getSupabase().storage.from(FILES_BUCKET);
+  const upload = await storage.upload(path, file, { contentType: file.type, upsert: false });
+  if (upload.error) throw upload.error;
+  await setLogo(organizationId, path);
+}
+
+export async function removeLogo(organizationId: string): Promise<void> {
+  await setLogo(organizationId, null);
+}
+
+async function setLogo(organizationId: string, path: string | null) {
+  const { data, error } = await getSupabase().rpc("set_clinic_logo", {
+    p_organization_id: organizationId,
+    p_logo_path: path,
+    p_idempotency_key: newIdempotencyKey(),
+  });
+  if (error) {
+    if (path) await getSupabase().storage.from(FILES_BUCKET).remove([path]);
+    throw error;
+  }
+  const previous = (data as { previous_logo_path?: string | null } | null)?.previous_logo_path;
+  // Best effort: an old file left behind is harmless (it is private and no longer referenced).
+  if (previous && previous !== path) await getSupabase().storage.from(FILES_BUCKET).remove([previous]);
+}
+
+/** A short-lived link to the private logo file, or null. */
+export function useLogoUrl(path: string | null | undefined): string | null {
+  const [result, setResult] = useState<{ path: string; url: string | null } | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    void getSupabase()
+      .storage.from(FILES_BUCKET)
+      .createSignedUrl(path, 3600)
+      .then(({ data }) => {
+        if (active) setResult({ path, url: data?.signedUrl ?? null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [path]);
+  return path && result?.path === path ? result.url : null;
+}

@@ -2,13 +2,14 @@ import { Link, NavLink, Outlet } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
+import { useLogoUrl } from "@/features/settings/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 
 /** Menu in roadmap order. Items without a path are shown greyed out until their epic is built. */
-const MENU: { key: TranslationKey; path?: string }[] = [
+const MENU: { key: TranslationKey; path?: string; permission?: string }[] = [
   { key: "nav.dashboard" },
   { key: "nav.patients" },
   { key: "nav.visits" },
@@ -17,13 +18,14 @@ const MENU: { key: TranslationKey; path?: string }[] = [
   { key: "nav.finance" },
   { key: "nav.stock" },
   { key: "nav.staff", path: "/staff" },
-  { key: "nav.settings" },
+  { key: "nav.settings", path: "/settings", permission: "clinic.settings.manage" },
 ];
 
 export function AppShell() {
   const { t } = useI18n();
   const { session, signOut } = useAuth();
   const { clinic, invitations } = useClinic();
+  const logoUrl = useLogoUrl(clinic?.logoPath);
   const fullName = (session?.user.user_metadata?.full_name as string | undefined) || session?.user.email;
 
   return (
@@ -37,7 +39,7 @@ export function AppShell() {
         </div>
         {/* Phone: one swipeable row of the built modules. Desktop: the full menu, unbuilt modules greyed out. */}
         <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
-          {MENU.map((item) =>
+          {MENU.filter((item) => !item.permission || clinic?.permissions.has(item.permission)).map((item) =>
             item.path ? (
               <NavLink
                 key={item.key}
@@ -65,7 +67,10 @@ export function AppShell() {
       </nav>
       <div className="min-w-0 flex-[999_1_560px]">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-8">
-          <div className="text-sm text-muted">{clinic?.name}</div>
+          <div className="flex items-center gap-2.5 text-sm text-muted">
+            {logoUrl && <img src={logoUrl} alt="" className="size-8 rounded object-contain" />}
+            {clinic?.name}
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <LanguageSelect />
             <span className="text-sm font-medium">{fullName}</span>

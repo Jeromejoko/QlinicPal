@@ -18,13 +18,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = next;
   }, []);
 
+  const adoptDefault = useCallback((next: Locale) => {
+    if (localStorage.getItem(STORAGE_KEY)) return;
+    setLocaleState(next);
+    document.documentElement.lang = next;
+  }, []);
+
   const value = useMemo(
     () => ({
       locale,
       setLocale,
+      adoptDefault,
       t: (key: TranslationKey, params?: Record<string, string | number>) => translate(locale, key, params),
     }),
-    [locale, setLocale],
+    [locale, setLocale, adoptDefault],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

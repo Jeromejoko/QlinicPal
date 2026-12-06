@@ -25,6 +25,14 @@ export interface MockState {
   functionCalls: { name: string; body: Record<string, unknown>; authorization: string | null }[];
   passwordSet?: string;
   resetRequestedFor?: string;
+  /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
+  permissions?: string[];
+  org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null; row_version: number };
+  facility: { id: string; name: string; code: string; timezone: string; address: string | null; phone: string | null; email: string | null; row_version: number };
+  /** Error code the next settings command should fail with, if any. */
+  failNextSettings?: string;
+  uploads: string[];
+  removed: string[];
   resetRedirect?: string | null;
 }
 
@@ -70,8 +78,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const rows: unknown[] = [];
       if (state.hasClinic) rows.push({
         id: "m-owner", organization_id: ORG_ID, status: "active",
-        organizations: { name: "Clinique Espoir", slug: "clinique-espoir" },
-        membership_roles: [{ roles: { key: "owner", role_permissions: [{ permission_key: "staff.manage" }, { permission_key: "audit.read" }] } }],
+        organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale },
+        membership_roles: [{ roles: { key: "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({ permission_key })) } }],
       });
       if (state.suspended) rows.push({
         id: "m-suspended", organization_id: "org-old", status: "suspended",
@@ -92,7 +100,30 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       })));
     }
     if (path === "/rest/v1/facilities") {
-      return json(route, [{ id: "f-1" }]);
+      return json(route, [{ ...state.facility }]);
+    }
+    if (path === "/rest/v1/organizations") {
+      const row = { id: ORG_ID, ...state.org };
+      // .single() asks for one object rather than a list.
+      return json(route, (request.headers()["accept"] ?? "").includes("vnd.pgrst.object") ? row : [row]);
+    }
+    if (path.startsWith("/storage/v1/object/sign/clinic-files/") && request.method() === "POST") {
+      const file = path.replace("/storage/v1/object/sign/clinic-files/", "");
+      return json(route, { signedURL: `/object/sign/clinic-files/${file}?token=t` });
+    }
+    if (path.startsWith("/storage/v1/object/sign/") && request.method() === "GET") {
+      // A 1x1 PNG stands in for the logo picture.
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+      return route.fulfill({ status: 200, contentType: "image/png", body: png });
+    }
+    if (path.startsWith("/storage/v1/object/clinic-files/") && request.method() === "POST") {
+      const file = path.replace("/storage/v1/object/", "");
+      state.uploads.push(file.replace("clinic-files/", ""));
+      return json(route, { Key: file, Id: "obj-1" });
+    }
+    if (path === "/storage/v1/object/clinic-files" && request.method() === "DELETE") {
+      state.removed.push(...((request.postDataJSON() as { prefixes: string[] }).prefixes));
+      return json(route, []);
     }
     if (path === "/functions/v1/invite-staff") {
       const body = request.postDataJSON() as Record<string, unknown>;
@@ -130,6 +161,30 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (member) member.status = body.p_status as string;
         return json(route, { membership_id: body.p_membership_id });
       }
+      if (name === "update_clinic_profile" || name === "update_facility" || name === "set_clinic_logo") {
+        if (state.failNextSettings) {
+          const code = state.failNextSettings;
+          state.failNextSettings = undefined;
+          // Someone else saved first: their version is what the page reloads.
+          if (code === "CONFLICT") { state.org.name = "Saved by someone else"; state.org.row_version += 1; }
+          return json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+        }
+        if (name === "update_clinic_profile") {
+          Object.assign(state.org, { name: body.p_name, default_locale: body.p_default_locale, default_currency: body.p_default_currency });
+          state.org.row_version += 1;
+          return json(route, { organization_id: ORG_ID, row_version: state.org.row_version });
+        }
+        if (name === "update_facility") {
+          Object.assign(state.facility, { name: body.p_name, code: body.p_code, timezone: body.p_timezone,
+            address: body.p_address, phone: body.p_phone, email: body.p_email });
+          state.facility.row_version += 1;
+          return json(route, { facility_id: state.facility.id, row_version: state.facility.row_version });
+        }
+        const previous = state.org.logo_path;
+        state.org.logo_path = (body.p_logo_path as string | null) ?? null;
+        state.org.row_version += 1;
+        return json(route, { organization_id: ORG_ID, row_version: state.org.row_version, previous_logo_path: previous });
+      }
       if (name === "respond_to_invitation") {
         state.invitations = state.invitations.filter((i) => i.id !== body.p_membership_id);
         if (body.p_accept) state.hasClinic = true;
@@ -145,6 +200,10 @@ export function freshState(): MockState {
     hasClinic: false,
     rpcCalls: [],
     functionCalls: [],
+    uploads: [],
+    removed: [],
+    org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null, row_version: 1 },
+    facility: { id: "f-1", name: "Clinique Espoir", code: "ESP", timezone: "Africa/Douala", address: null, phone: null, email: null, row_version: 1 },
     invitations: [],
     members: [
       { id: "m-owner", user_id: USER.id, status: "active", job_title: null, full_name: USER.fullName, roles: ["owner"] },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "./auth-context";
+import { useI18n } from "./i18n/context";
 import { ClinicContext, type ClinicValue, type CurrentClinic, type PendingInvitation } from "./clinic-context";
 import { getSupabase } from "./supabase";
 
@@ -7,7 +8,7 @@ interface MembershipRow {
   id: string;
   organization_id: string;
   status: "active" | "invited" | "suspended";
-  organizations: { name: string; slug: string } | null;
+  organizations: { name: string; slug: string; logo_path: string | null; default_locale: "fr-CM" | "en-CM" } | null;
   membership_roles: { roles: { key: string; role_permissions: { permission_key: string }[] } | null }[];
 }
 
@@ -25,6 +26,8 @@ function toClinic(row: MembershipRow | undefined): CurrentClinic | null {
     organizationId: row.organization_id,
     name: row.organizations?.name ?? "",
     slug: row.organizations?.slug ?? "",
+    logoPath: row.organizations?.logo_path ?? null,
+    defaultLocale: row.organizations?.default_locale ?? "fr-CM",
     roleKeys: roleKeys(row),
     permissions: new Set(
       row.membership_roles.flatMap((mr) => mr.roles?.role_permissions.map((p) => p.permission_key) ?? []),
@@ -54,7 +57,7 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
     getSupabase()
       .from("memberships")
       .select(
-        "id, organization_id, status, organizations(name, slug), membership_roles(roles(key, role_permissions(permission_key)))",
+        "id, organization_id, status, organizations(name, slug, logo_path, default_locale), membership_roles(roles(key, role_permissions(permission_key)))",
       )
       .eq("user_id", userId)
       .in("status", ["active", "invited", "suspended"])
@@ -79,18 +82,29 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
     };
   }, [key, userId]);
 
+  // While reloading, keep showing the same person's previous result so pages are not torn down.
+  const current = userId && result?.key.startsWith(`${userId}:`) ? result.value : null;
+
+  // People who never picked a language see the app in their clinic's language.
+  const { adoptDefault } = useI18n();
+  const clinicLocale = current?.clinic?.defaultLocale;
+  useEffect(() => {
+    if (clinicLocale) adoptDefault(clinicLocale === "en-CM" ? "en" : "fr");
+  }, [clinicLocale, adoptDefault]);
+
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  const current = key !== null && result?.key === key ? result.value : null;
+
   const value = useMemo<ClinicValue>(
     () => ({
       clinic: current?.clinic ?? null,
       invitations: current?.invitations ?? [],
       suspended: current?.suspended ?? false,
-      loading: key !== null && current === null,
+      // A stale "no clinic" answer could send the person to the wrong page, so wait for the fresh one.
+      loading: key !== null && (current === null || (result?.key !== key && !current.clinic)),
       error: current?.error ?? null,
       reload,
     }),
-    [current, key, reload],
+    [current, key, result?.key, reload],
   );
   return <ClinicContext.Provider value={value}>{children}</ClinicContext.Provider>;
 }

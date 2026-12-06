@@ -52,3 +52,4 @@ Redeploy after adding variables (Deployments → ⋯ → Redeploy).
   `permissions` (53 rows).
 - Supabase → **Database → Policies**: every table shows RLS enabled.
 - Supabase → **Edge Functions** lists `invite-staff`.
+- Supabase → **Storage** shows a private bucket `clinic-files` (clinic logos; later patient documents).

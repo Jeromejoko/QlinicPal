@@ -29,6 +29,9 @@ and things the roadmap does not cover.
 | TD-039 | No page yet to browse the whole activity log | Owners see openings per patient only; a full log with filters belongs to 01.11 audit logging | 01.11 | 🟠 |
 | TD-040 | Previous values of a patient record are kept but there is no screen to see them | Owners see who changed which fields, not the old values; reading `patient_revisions` needs a page | 02.06 | 🟢 |
 | TD-041 | No way yet to mark a patient as deceased | The status exists in the database; a controlled command (who, date, reason) is needed | 02.06 follow-up | 🟠 |
+| TD-042 | The waiting room refreshes every 15 seconds instead of updating instantly | A colleague's action can take up to 15 s to appear; realtime updates would remove the delay | `QueuePage` | 🟢 |
+| TD-043 | Payment before the doctor (D12) is not enforced yet | Patients can be called before paying until billing exists; must never apply to urgent patients | Epic 04 | 🔴 (with Epic 04) |
+| TD-044 | No visit history on the patient's record yet | Only the current visit shows; past visits come with 02.11 | 02.11 | 🟠 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

@@ -13,7 +13,7 @@ import type { TranslationKey } from "@/lib/i18n";
 const MENU: { key: TranslationKey; path?: string; permissions?: string[] }[] = [
   { key: "nav.dashboard" },
   { key: "nav.patients", path: "/patients", permissions: ["patient.read", "patient.create"] },
-  { key: "nav.visits" },
+  { key: "nav.visits", path: "/visits", permissions: ["queue.manage", "visit.assign"] },
   { key: "nav.billing" },
   { key: "nav.lab" },
   { key: "nav.finance" },

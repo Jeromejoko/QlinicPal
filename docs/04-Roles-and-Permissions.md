@@ -133,6 +133,14 @@ For every permission:
 
 The no-self-approval and last-owner rules get their own tests.
 
+### 5b. Who moves a visit along (03.10)
+Every visit step is checked on the server. Calling a patient from the nurse's queue needs `triage.record`
+(nurse, doctor); from the doctor's queue, `visit.close_clinical` (doctor). Sending to the doctor after vital
+signs needs `triage.record`; ending the visit, `visit.close_clinical`. Putting a patient back in the queue
+and removing a patient who left need `queue.manage` (receptionist, nurse, doctor). Changing priority,
+department or assigned nurse/doctor needs `visit.assign` (owner too). Staff limited to some sites can only
+work on the queues of those sites.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|
@@ -141,5 +149,6 @@ The no-self-approval and last-owner rules get their own tests.
 | D9 | Lab results validated by a **second** technician | **Off by default** | Clinic setting |
 | D10 | Nurses can issue prescriptions | **No** in the MVP | Possible once clinics can edit roles (after the pilot) |
 | D11 | *Accountant* role (read-only finance, exports, no patient data) | **Yes**: add it if Kintsugi uses an outside accountant | Can be added at any time |
+| D12 | When patients pay for a consultation | **Before seeing the doctor** by default; each clinic chooses (before, or at the end of the visit) | Clinic setting, built with billing (Epic 04). Urgent patients are never held up by payment |
 
 Every settings change is audited.

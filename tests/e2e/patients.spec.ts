@@ -141,3 +141,73 @@ test("people without patient access do not see Patients", async ({ page }) => {
   await page.goto("/patients/new");
   await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
 });
+
+// 02.03 / 02.04: directory and search. Synthetic patients only.
+function seedPatients(state: MockState, count: number) {
+  const families = ["Ngo Testa", "Mballa", "Ébodé", "Zang", "Onana"];
+  state.patients = Array.from({ length: count }, (_, i) => ({
+    id: `p-${i + 1}`, patient_number: `ESP-${String(i + 1).padStart(6, "0")}`,
+    family_name: i < families.length ? families[i]! : `Testa ${i + 1}`, given_names: i % 2 ? "Paul" : "Hélène",
+    sex: i % 2 ? "male" : "female", date_of_birth: "1990-01-01", dob_is_estimated: false,
+    phone_primary: `+2376990000${String(i + 1).padStart(2, "0")}`, created_at: new Date(2026, 0, i + 1).toISOString(),
+    status: "active", ids: [],
+  }));
+}
+
+test("reception finds a patient by name, number or phone, and filters the list", async ({ page }) => {
+  const state = freshState();
+  seedPatients(state, 5);
+  await signInAsReception(page, state);
+  await expect(page.getByRole("heading", { name: "5 patients" })).toBeVisible();
+
+  const search = page.getByRole("searchbox", { name: "Rechercher un patient" });
+  await search.fill("ebode helene");
+  await expect(page.getByRole("heading", { name: "1 patient" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /ESP-000003/ })).toContainText("ÉBODÉ Hélène");
+  await expect(page).toHaveURL(/q=ebode\+helene/);
+
+  await search.fill("2");
+  await expect(page.getByRole("row", { name: /ESP-000002/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "1 patient" })).toBeVisible();
+
+  await search.fill("699 00 00 04");
+  const byPhone = page.getByRole("row", { name: /ESP-000004/ });
+  await expect(byPhone).toContainText("téléphone");
+
+  await search.fill("personne");
+  await expect(page.getByText("Aucun patient ne correspond.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Enregistrer un nouveau patient" })).toBeVisible();
+
+  await search.fill("");
+  await page.getByLabel("Sexe").selectOption("male");
+  await expect(page.getByRole("heading", { name: "2 patients" })).toBeVisible();
+  await page.getByLabel("Âge").selectOption("child");
+  await expect.poll(() => state.searches.at(-1)).toMatchObject({ p_sex: "male", p_age_min: null, p_age_max: 17, p_query: null });
+
+  // The search survives a refresh because it lives in the address.
+  await page.reload();
+  await expect(page.getByLabel("Sexe")).toHaveValue("male");
+  await expect(page.getByLabel("Âge")).toHaveValue("child");
+});
+
+test("long lists load 25 at a time", async ({ page }) => {
+  const state = freshState();
+  seedPatients(state, 30);
+  await signInAsReception(page, state);
+  await expect(page.getByRole("heading", { name: "30 patients" })).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(25);
+  await page.getByRole("button", { name: "Afficher plus (25 sur 30)" }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(30);
+  await expect(page.getByRole("button", { name: /Afficher plus/ })).toHaveCount(0);
+  await page.getByLabel("Ordre").selectOption("name");
+  await expect(page.locator("tbody tr").first()).toContainText("ÉBODÉ");
+});
+
+test("on a phone, patients are shown as cards", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = freshState();
+  seedPatients(state, 3);
+  await signInAsReception(page, state);
+  await expect(page.getByRole("listitem").filter({ hasText: "ESP-000003" })).toContainText("ÉBODÉ Hélène");
+  await expect(page.getByRole("table")).toBeHidden();
+});

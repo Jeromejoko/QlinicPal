@@ -1,0 +1,78 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+
+const adminUrl = new URL(process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres@127.0.0.1:54329/postgres");
+adminUrl.pathname = "/qlinicpal_test";
+
+export const pool = new pg.Pool({ connectionString: adminUrl.toString(), max: 4 });
+
+/** Run SQL as the database owner (bypasses RLS). Only for test setup and inspection. */
+export async function asSuperuser<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  sql: string,
+  params: unknown[] = [],
+): Promise<pg.QueryResult<T>> {
+  return pool.query<T>(sql, params);
+}
+
+/** Create a synthetic sign-in account; returns its user id. */
+export async function createUser(fullName: string): Promise<string> {
+  const id = randomUUID();
+  await pool.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [
+    id,
+    `${id}@example.test`,
+    { full_name: fullName },
+  ]);
+  return id;
+}
+
+/**
+ * Run SQL exactly as the app would for a signed-in user: role `authenticated`, JWT `sub` = userId.
+ * Pass userId null to act as an anonymous (signed-out) visitor.
+ */
+export async function asUser<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  userId: string | null,
+  sql: string,
+  params: unknown[] = [],
+): Promise<pg.QueryResult<T>> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(`set local role ${userId ? "authenticated" : "anon"}`);
+    await client.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify(userId ? { sub: userId, role: "authenticated" } : { role: "anon" }),
+    ]);
+    const result = await client.query<T>(sql, params);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export const key = (): string => `test-${randomUUID()}`;
+
+/** Create a clinic owned by a new user; returns ids. */
+export async function createClinic(label: string) {
+  const owner = await createUser(`Owner ${label}`);
+  const slug = `clinic-${label.toLowerCase()}-${randomUUID().slice(0, 8)}`;
+  const { rows } = await asUser<{ r: { organization_id: string; facility_id: string; membership_id: string } }>(
+    owner,
+    "select public.create_organization($1, $2, $3, $4, $5) as r",
+    [`Clinique ${label}`, slug, `${label} Centre`, label.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase(), key()],
+  );
+  const r = rows[0]!.r;
+  return { owner, slug, org: r.organization_id, facility: r.facility_id, ownerMembership: r.membership_id };
+}
+
+export async function addStaff(actor: string, org: string, roles: string[], name = "Staff") {
+  const user = await createUser(name);
+  const { rows } = await asUser<{ r: { membership_id: string } }>(
+    actor,
+    "select public.add_staff_member($1, $2, $3, $4) as r",
+    [org, user, roles, key()],
+  );
+  return { user, membership: rows[0]!.r.membership_id };
+}

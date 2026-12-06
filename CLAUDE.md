@@ -42,9 +42,10 @@ stop and say so instead of guessing. Record deviations as an ADR in `docs/adr/`.
 - `src/components/`: shared design system
 - `src/lib/`: API client, auth, localization, money
 - `supabase/migrations/`, `supabase/functions/`: database and server commands
-- `tests/unit/`, `tests/e2e/`: Vitest and Playwright tests
+- `tests/unit/`, `tests/db/`, `tests/e2e/`: unit, database security and browser tests
 
 ## Commands
 - `npm run dev`: start the app
 - `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`: must all pass before a commit
+- `npm run test:db`: database security tests against a disposable PostgreSQL (see `tests/db/README.md`)
 - `npm run test:e2e`: Playwright (run `npx playwright install chromium` first, or set `PW_CHROMIUM_PATH`)

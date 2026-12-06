@@ -15,6 +15,7 @@ import {
   type ClinicProfile, type Facility,
 } from "./api";
 import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
+import { SettingsTabs } from "./SettingsTabs";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
 
@@ -54,6 +55,7 @@ export function SettingsPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
+      <SettingsTabs />
       {error && <Alert>{t(error)}</Alert>}
       {saved && <Alert tone="info">{t("settings.saved")}</Alert>}
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}

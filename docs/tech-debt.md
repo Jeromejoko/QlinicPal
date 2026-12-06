@@ -21,6 +21,7 @@ and things the roadmap does not cover.
 | TD-004 | Choose between several clinics | A person in two clinics always lands in the first one | `ClinicProvider` | 🟢 |
 | TD-005 | Confirmations use the browser's `confirm()` box | Looks foreign, not translated by us, weak on phones. Replace with a design-system dialog | Staff, Invitations, Settings pages | 🟢 |
 | TD-006 | Language choice is saved only in the browser | A person switching phone or computer gets French again | `I18nProvider`, `profiles` | 🟢 |
+| TD-008 | Department and specialty suggestions follow the screen language | A bilingual team may end up with a mix of French and English names (they can rename) | `DepartmentsPage` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

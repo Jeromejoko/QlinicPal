@@ -4,13 +4,15 @@ import { Button } from "@/components/ui/Button";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { ROLE_KEYS, setMemberRoles, sortRoles, type StaffMember } from "./api";
+import { ROLE_KEYS, setMemberRoles, setMemberSpecialties, sortRoles, type Specialty, type StaffMember } from "./api";
 import { roleLabel } from "./roleLabel";
 
 interface Props {
   organizationId: string;
   member: StaffMember;
   actorIsOwner: boolean;
+  /** The clinic's specialties (archived ones are offered only to people who already have them). */
+  specialties: Specialty[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -18,10 +20,12 @@ interface Props {
 /** Only owners may give or take away the owner and clinic admin roles (the database enforces this too). */
 const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin"]);
 
-export function EditRolesDialog({ organizationId, member, actorIsOwner, onClose, onSaved }: Props) {
+export function EditRolesDialog({ organizationId, member, actorIsOwner, specialties, onClose, onSaved }: Props) {
   const { t } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set(member.roleKeys));
+  const [chosenSpecialties, setChosenSpecialties] = useState<Set<string>>(new Set(member.specialtyIds));
+  const offeredSpecialties = specialties.filter((s) => !s.archived || member.specialtyIds.includes(s.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
 
@@ -38,6 +42,15 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, onClose,
     });
   }
 
+  function toggleSpecialty(id: string) {
+    setChosenSpecialties((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   async function save() {
     if (selected.size === 0) {
       setError("error.ROLES_REQUIRED");
@@ -46,7 +59,11 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, onClose,
     setBusy(true);
     setError(null);
     try {
-      await setMemberRoles(organizationId, member.id, sortRoles([...selected]));
+      const rolesChanged = sortRoles([...selected]).join() !== member.roleKeys.join();
+      const specialtyIds = [...chosenSpecialties].sort();
+      const specialtiesChanged = specialtyIds.join() !== [...member.specialtyIds].sort().join();
+      if (rolesChanged) await setMemberRoles(organizationId, member.id, sortRoles([...selected]));
+      if (specialtiesChanged) await setMemberSpecialties(organizationId, member.id, specialtyIds);
       onSaved();
     } catch (caught) {
       setError(errorMessageKey(caught));
@@ -90,6 +107,19 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, onClose,
             );
           })}
         </fieldset>
+        {offeredSpecialties.length > 0 && (
+          <fieldset className="flex flex-col gap-1 border-t border-line-soft pt-3">
+            <legend className="mb-1 pt-3 text-sm font-semibold">{t("spec.title")}</legend>
+            {offeredSpecialties.map((specialty) => (
+              <label key={specialty.id} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] hover:bg-canvas">
+                <input type="checkbox" className="size-5 accent-brand" checked={chosenSpecialties.has(specialty.id)}
+                  disabled={busy} onChange={() => toggleSpecialty(specialty.id)} />
+                {specialty.name}
+                {specialty.archived && <span className="text-[13px] text-muted">{t("spec.archivedTag")}</span>}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="secondary" onClick={() => dialog.current?.close()} disabled={busy}>
             {t("common.cancel")}

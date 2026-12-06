@@ -11,6 +11,7 @@ import { SuspendedPage } from "@/features/invitations/SuspendedPage";
 import { WelcomePage } from "@/features/invitations/WelcomePage";
 import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
 import { AppShell } from "@/features/shell/AppShell";
+import { DepartmentsPage } from "@/features/settings/DepartmentsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { StaffPage } from "@/features/staff/StaffPage";
 import { useAuth } from "@/lib/auth-context";
@@ -41,6 +42,7 @@ export default function App() {
               <Route element={<AppShell />}>
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/settings/departments" element={<DepartmentsPage />} />
               </Route>
             </Route>
           </Route>

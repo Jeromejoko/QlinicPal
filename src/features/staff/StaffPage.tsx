@@ -8,7 +8,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { loadStaff, setMemberStatus, type InviteDelivery, type StaffMember } from "./api";
+import { loadStaff, setMemberStatus, type InviteDelivery, type Specialty, type StaffMember } from "./api";
 import { EditRolesDialog } from "./EditRolesDialog";
 import { InviteDialog } from "./InviteDialog";
 import { roleLabel } from "./roleLabel";
@@ -21,6 +21,7 @@ export function StaffPage() {
   const { clinic } = useClinic();
   const [members, setMembers] = useState<StaffMember[] | null>(null);
   const [siteCount, setSiteCount] = useState(0);
+  const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -37,6 +38,7 @@ export function StaffPage() {
       const result = await loadStaff(organizationId);
       setMembers(result.members);
       setSiteCount(result.siteCount);
+      setSpecialties(result.specialties);
       setError(null);
     } catch (caught) {
       setError(errorMessageKey(caught));
@@ -118,6 +120,11 @@ export function StaffPage() {
                       {member.fullName} {isSelf && <span className="font-normal text-muted">{t("staff.you")}</span>}
                     </div>
                     {member.jobTitle && <div className="text-[13px] text-muted">{member.jobTitle}</div>}
+                    {member.specialtyIds.length > 0 && (
+                      <div className="text-[13px] text-muted">
+                        {specialties.filter((s) => member.specialtyIds.includes(s.id)).map((s) => s.name).join(" · ")}
+                      </div>
+                    )}
                   </td>
                   <td className="border-b border-line-soft px-5 py-3.5">
                     <div className="flex flex-wrap gap-1.5">
@@ -179,6 +186,7 @@ export function StaffPage() {
           organizationId={organizationId}
           member={editing}
           actorIsOwner={actorIsOwner}
+          specialties={specialties}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

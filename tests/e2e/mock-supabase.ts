@@ -32,6 +32,10 @@ export interface MockState {
   /** Error code the next settings command should fail with, if any. */
   failNextSettings?: string;
   uploads: string[];
+  departments: { id: string; facility_id: string; name: string; archived_at: string | null; row_version: number }[];
+  specialties: { id: string; name: string; archived_at: string | null; row_version: number }[];
+  /** Specialties per membership id. */
+  memberSpecialties: Record<string, string[]>;
   removed: string[];
   resetRedirect?: string | null;
 }
@@ -97,11 +101,14 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         id: m.id, user_id: m.user_id, status: m.status, job_title: m.job_title,
         profiles: { full_name: m.full_name },
         membership_roles: m.roles.map((key) => ({ roles: { key } })),
+        membership_specialties: (state.memberSpecialties[m.id] ?? []).map((specialty_id) => ({ specialty_id })),
       })));
     }
     if (path === "/rest/v1/facilities") {
       return json(route, [{ ...state.facility }]);
     }
+    if (path === "/rest/v1/departments") return json(route, state.departments);
+    if (path === "/rest/v1/specialties") return json(route, state.specialties);
     if (path === "/rest/v1/organizations") {
       const row = { id: ORG_ID, ...state.org };
       // .single() asks for one object rather than a list.
@@ -185,6 +192,29 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.org.row_version += 1;
         return json(route, { organization_id: ORG_ID, row_version: state.org.row_version, previous_logo_path: previous });
       }
+      if (name === "create_department" || name === "create_specialty") {
+        const list = name === "create_department" ? state.departments : state.specialties;
+        const clash = list.some((d) => !d.archived_at && d.name.toLowerCase() === String(body.p_name).trim().toLowerCase());
+        if (clash) return json(route, { code: "P0001", message: "NAME_TAKEN", details: null, hint: null }, 400);
+        const id = `${name === "create_department" ? "d" : "s"}-${list.length + 1}`;
+        const row = { id, facility_id: String(body.p_facility_id ?? ""), name: String(body.p_name).trim(), archived_at: null, row_version: 1 };
+        (list as typeof row[]).push(row);
+        return json(route, { id, row_version: 1 });
+      }
+      if (name === "update_department" || name === "update_specialty") {
+        const list: { id: string; name: string; archived_at: string | null; row_version: number }[] =
+          name === "update_department" ? state.departments : state.specialties;
+        const item = list.find((d) => d.id === (body.p_department_id ?? body.p_specialty_id))!;
+        if (item.row_version !== body.p_row_version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        item.name = String(body.p_name);
+        item.archived_at = body.p_archived ? (item.archived_at ?? new Date().toISOString()) : null;
+        item.row_version += 1;
+        return json(route, { row_version: item.row_version });
+      }
+      if (name === "set_member_specialties") {
+        state.memberSpecialties[String(body.p_membership_id)] = body.p_specialty_ids as string[];
+        return json(route, { membership_id: body.p_membership_id });
+      }
       if (name === "respond_to_invitation") {
         state.invitations = state.invitations.filter((i) => i.id !== body.p_membership_id);
         if (body.p_accept) state.hasClinic = true;
@@ -201,6 +231,9 @@ export function freshState(): MockState {
     rpcCalls: [],
     functionCalls: [],
     uploads: [],
+    departments: [],
+    specialties: [],
+    memberSpecialties: {},
     removed: [],
     org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null, row_version: 1 },
     facility: { id: "f-1", name: "Clinique Espoir", code: "ESP", timezone: "Africa/Douala", address: null, phone: null, email: null, row_version: 1 },

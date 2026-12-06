@@ -27,6 +27,8 @@ const KNOWN_CODES = [
   "INVALID_LOGO",
   "INVALID_CURRENCY",
   "INVALID_LOCALE",
+  "NAME_TAKEN",
+  "UNKNOWN_SPECIALTY",
 ] as const;
 
 /** Turn any error (Supabase, network, our command codes) into a translation key the UI can show. */

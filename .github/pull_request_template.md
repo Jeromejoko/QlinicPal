@@ -13,3 +13,4 @@ Migrations, new tables/columns, RLS policies. Write "none" if none.
 - [ ] English and French strings added
 - [ ] No real patient data, no secrets
 - [ ] Migrations, RLS and clinical/financial logic flagged for human review
+- [ ] Anything skipped or noticed is added to `docs/tech-debt.md`; items fixed here are removed (write "Fixes TD-0xx")

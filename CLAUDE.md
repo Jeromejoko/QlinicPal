@@ -9,6 +9,8 @@ The source of truth is in `docs/`:
 - `docs/03-Database-Design.md`: table conventions, isolation pattern, detailed tables (once approved)
 - `docs/04-Roles-and-Permissions.md`: roles, permission keys and matrix, separation-of-duty rules
 - `docs/05-Design-System.md`: approved look (direction A); use the tokens in `src/index.css` and `src/components/ui/`, never raw colours
+- `docs/tech-debt.md`: known gaps and postponed work. Add a row whenever you skip, simplify or notice something;
+  remove the row in the pull request that fixes it
 
 Read the relevant sections before changing anything. If a request conflicts with these documents,
 stop and say so instead of guessing. Record deviations as an ADR in `docs/adr/`.

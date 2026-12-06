@@ -1,0 +1,55 @@
+# Tech debt and open items
+
+Everything we knowingly left out, postponed or noticed along the way, so nothing gets lost.
+Feature work from the roadmap (docs/01) is **not** listed here, only gaps in what is already built
+and things the roadmap does not cover.
+
+**Priority:** 🔴 before the Kintsugi pilot · 🟠 before selling to a second clinic · 🟢 when convenient
+
+**How to use it**
+- Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
+- A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
+- Review this list at the end of each epic and pick the 🔴 items into the next work.
+
+## Product gaps in built features
+
+| ID | Item | Why it matters | Where | Priority |
+|---|---|---|---|---|
+| TD-001 | Resend an invitation email | If the email is lost, the admin must cancel and invite again | 01.07, `invite-staff` | 🟠 |
+| TD-002 | Invitations never expire | An old, forgotten invitation can still be accepted months later | 01.07 migration | 🟠 |
+| TD-003 | Choose which sites each staff member can access | All staff see all sites today (`membership_facilities` is not used by the screens) | 01.07, Staff page | 🟠 (needed with a 2nd site) |
+| TD-004 | Choose between several clinics | A person in two clinics always lands in the first one | `ClinicProvider` | 🟢 |
+| TD-005 | Confirmations use the browser's `confirm()` box | Looks foreign, not translated by us, weak on phones. Replace with a design-system dialog | Staff, Invitations pages | 🟢 |
+| TD-006 | Language choice is saved only in the browser | A person switching phone or computer gets French again | `I18nProvider`, `profiles` | 🟢 |
+| TD-007 | Invitation email wording is Supabase's default (English) | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
+
+## Security and reliability
+
+| ID | Item | Why it matters | Where | Priority |
+|---|---|---|---|---|
+| TD-010 | Own email sender (SMTP) | Supabase's built-in sender allows only a few emails per hour and is for testing | Supabase settings, runbook §2 | 🔴 |
+| TD-011 | No limit on how many invitations an admin sends | A compromised admin account could send many emails | `invite-staff` | 🟠 |
+| TD-012 | Server function accepts calls from any website (CORS `*`) | Safe because every call needs the person's token, but tighter is better | `invite-staff/index.ts` | 🟢 |
+| TD-013 | Nothing checks the audit chain regularly | Tampering would only be found if someone runs `verify_audit_chain` | scheduled job | 🟠 |
+| TD-014 | Old idempotency keys are never cleaned up | The table grows forever | `private.idempotency_keys` | 🟢 |
+| TD-015 | Outbox events have no worker yet | Events are recorded but nothing sends them (needed once notifications/sync start) | `private.outbox_events` | 🟠 |
+| TD-016 | No error monitoring | We only learn about crashes when someone tells us. Must never send medical data | app + server functions | 🔴 |
+| TD-017 | Only a development Supabase project | No separate production database, and no tested way to undo a bad migration | deploy workflow, runbook | 🔴 |
+| TD-018 | Error message matching is loose | Codes are matched by text, so `USER_NOT_FOUND` shows the "no longer exists" message | `src/lib/errors.ts` | 🟢 |
+
+## Testing and code health
+
+| ID | Item | Why it matters | Where | Priority |
+|---|---|---|---|---|
+| TD-020 | Browser tests use a simulated Supabase | Screens are tested, but not against real sign-in and real database rules together | `tests/e2e` | 🟠 |
+| TD-021 | Server function not tested against real Supabase sign-in | Its logic is unit-tested; the Supabase calls themselves are not | `invite-staff` | 🟠 |
+| TD-022 | No generated database types | Mistyped column or command names are only caught by tests, not by the editor | `src/`, `supabase gen types` | 🟢 |
+| TD-023 | One JavaScript bundle for the whole app | Fine now (about 95 kB compressed); split per module as epics are added, for slow networks | `vite.config.ts` | 🟢 |
+
+## Waiting on decisions or outside work (not code)
+
+| ID | Item | Who | Priority |
+|---|---|---|---|
+| TD-030 | Runbook steps 2–3: Supabase sign-in addresses and Vercel settings, then test sign-up live | Product owner | 🔴 |
+| TD-031 | Ask Kintsugi about decisions D3 and D11 | Product owner | 🔴 |
+| TD-032 | Legal advice on D6 (data protection) and where data may be hosted | Product owner + counsel | 🔴 |

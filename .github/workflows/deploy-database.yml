@@ -46,4 +46,4 @@ jobs:
         run: npx supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
       # Server functions (supabase/functions/). Bundled by Supabase, so no Docker is needed.
       - name: Deploy server functions
-        run: npx supabase functions deploy invite-staff --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+        run: npx supabase functions deploy invite-staff --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes

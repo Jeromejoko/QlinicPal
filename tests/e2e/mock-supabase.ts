@@ -27,7 +27,10 @@ export interface MockState {
   resetRequestedFor?: string;
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
-  org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null; row_version: number };
+  org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
+    require_date_of_birth: boolean; patient_identifier_types: string[]; row_version: number };
+  patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
+    dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[] }[];
   facility: { id: string; name: string; code: string; timezone: string; address: string | null; phone: string | null; email: string | null; row_version: number };
   /** Error code the next settings command should fail with, if any. */
   failNextSettings?: string;
@@ -108,6 +111,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       return json(route, [{ ...state.facility }]);
     }
     if (path === "/rest/v1/departments") return json(route, state.departments);
+    if (path === "/rest/v1/patients") {
+      return json(route, [...state.patients].reverse().map(({ ids: _ids, ...p }) => p));
+    }
     if (path === "/rest/v1/specialties") return json(route, state.specialties);
     if (path === "/rest/v1/organizations") {
       const row = { id: ORG_ID, ...state.org };
@@ -192,6 +198,33 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.org.row_version += 1;
         return json(route, { organization_id: ORG_ID, row_version: state.org.row_version, previous_logo_path: previous });
       }
+      if (name === "find_similar_patients") {
+        const family = String(body.p_family_name).trim().toLowerCase();
+        const matches = state.patients.filter((p) =>
+          p.family_name.toLowerCase() === family || (body.p_phone && p.phone_primary === body.p_phone));
+        return json(route, matches.map((p) => ({ ...p, patient_id: p.id, reason: p.phone_primary === body.p_phone ? "phone" : "name" })));
+      }
+      if (name === "register_patient") {
+        const ids = body.p_identifiers as { type: string; value: string }[];
+        if (ids.some((i) => state.patients.some((p) => p.ids.some((x) => x.type === i.type && x.value === i.value)))) {
+          return json(route, { code: "P0001", message: "IDENTIFIER_TAKEN", details: null, hint: null }, 400);
+        }
+        const number = `${state.facility.code}-${String(state.patients.length + 1).padStart(6, "0")}`;
+        const age = body.p_estimated_age_years as number | null;
+        state.patients.push({
+          id: `p-${state.patients.length + 1}`, patient_number: number, family_name: String(body.p_family_name).trim(),
+          given_names: String(body.p_given_names).trim(), sex: String(body.p_sex),
+          date_of_birth: (body.p_date_of_birth as string | null) ?? (age !== null ? `${new Date().getFullYear() - age}-01-01` : null),
+          dob_is_estimated: age !== null, phone_primary: (body.p_phone_primary as string | null) ?? null,
+          created_at: new Date().toISOString(), status: "active", ids,
+        });
+        return json(route, { patient_id: `p-${state.patients.length}`, patient_number: number });
+      }
+      if (name === "update_patient_settings") {
+        Object.assign(state.org, { require_date_of_birth: body.p_require_date_of_birth, patient_identifier_types: body.p_identifier_types });
+        state.org.row_version += 1;
+        return json(route, { row_version: state.org.row_version });
+      }
       if (name === "create_department" || name === "create_specialty") {
         const list = name === "create_department" ? state.departments : state.specialties;
         const clash = list.some((d) => !d.archived_at && d.name.toLowerCase() === String(body.p_name).trim().toLowerCase());
@@ -235,7 +268,9 @@ export function freshState(): MockState {
     specialties: [],
     memberSpecialties: {},
     removed: [],
-    org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null, row_version: 1 },
+    org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null,
+      require_date_of_birth: false, patient_identifier_types: ["national_id", "passport", "insurance_number", "other"], row_version: 1 },
+    patients: [],
     facility: { id: "f-1", name: "Clinique Espoir", code: "ESP", timezone: "Africa/Douala", address: null, phone: null, email: null, row_version: 1 },
     invitations: [],
     members: [

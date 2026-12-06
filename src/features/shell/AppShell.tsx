@@ -9,16 +9,17 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 
 /** Menu in roadmap order. Items without a path are shown greyed out until their epic is built. */
-const MENU: { key: TranslationKey; path?: string; permission?: string }[] = [
+/** An item with permissions is shown to people who have at least one of them. */
+const MENU: { key: TranslationKey; path?: string; permissions?: string[] }[] = [
   { key: "nav.dashboard" },
-  { key: "nav.patients" },
+  { key: "nav.patients", path: "/patients", permissions: ["patient.read", "patient.create"] },
   { key: "nav.visits" },
   { key: "nav.billing" },
   { key: "nav.lab" },
   { key: "nav.finance" },
   { key: "nav.stock" },
   { key: "nav.staff", path: "/staff" },
-  { key: "nav.settings", path: "/settings", permission: "clinic.settings.manage" },
+  { key: "nav.settings", path: "/settings", permissions: ["clinic.settings.manage"] },
 ];
 
 export function AppShell() {
@@ -39,7 +40,7 @@ export function AppShell() {
         </div>
         {/* Phone: one swipeable row of the built modules. Desktop: the full menu, unbuilt modules greyed out. */}
         <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
-          {MENU.filter((item) => !item.permission || clinic?.permissions.has(item.permission)).map((item) =>
+          {MENU.filter((item) => !item.permissions || item.permissions.some((p) => clinic?.permissions.has(p))).map((item) =>
             item.path ? (
               <NavLink
                 key={item.key}

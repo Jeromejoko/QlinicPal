@@ -12,6 +12,8 @@ export interface ClinicProfile {
   defaultLocale: "fr-CM" | "en-CM";
   defaultCurrency: string;
   logoPath: string | null;
+  requireDateOfBirth: boolean;
+  patientIdentifierTypes: string[];
   rowVersion: number;
 }
 
@@ -31,7 +33,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   const [org, facilities] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, default_locale, default_currency, logo_path, row_version")
+      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, row_version")
       .eq("id", organizationId)
       .single(),
     supabase
@@ -47,7 +49,8 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   return {
     clinic: {
       id: o.id, name: o.name, slug: o.slug, defaultLocale: o.default_locale, defaultCurrency: o.default_currency,
-      logoPath: o.logo_path, rowVersion: o.row_version,
+      logoPath: o.logo_path, requireDateOfBirth: o.require_date_of_birth, patientIdentifierTypes: o.patient_identifier_types,
+      rowVersion: o.row_version,
     },
     facilities: (facilities.data ?? []).map((f) => ({
       id: f.id, name: f.name, code: f.code, timezone: f.timezone, address: f.address, phone: f.phone,
@@ -67,6 +70,21 @@ export async function updateClinicProfile(
     p_name: changes.name,
     p_default_locale: changes.defaultLocale,
     p_default_currency: changes.defaultCurrency,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+}
+
+export async function updatePatientSettings(
+  clinic: ClinicProfile,
+  changes: { requireDateOfBirth: boolean; identifierTypes: string[] },
+  idempotencyKey: string,
+) {
+  const { error } = await getSupabase().rpc("update_patient_settings", {
+    p_organization_id: clinic.id,
+    p_row_version: clinic.rowVersion,
+    p_require_date_of_birth: changes.requireDateOfBirth,
+    p_identifier_types: changes.identifierTypes,
     p_idempotency_key: idempotencyKey,
   });
   if (error) throw error;

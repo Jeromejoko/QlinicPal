@@ -12,6 +12,8 @@ import { WelcomePage } from "@/features/invitations/WelcomePage";
 import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
 import { AppShell } from "@/features/shell/AppShell";
 import { DepartmentsPage } from "@/features/settings/DepartmentsPage";
+import { PatientsPage } from "@/features/patients/PatientsPage";
+import { RegisterPatientPage } from "@/features/patients/RegisterPatientPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { StaffPage } from "@/features/staff/StaffPage";
 import { useAuth } from "@/lib/auth-context";
@@ -40,6 +42,8 @@ export default function App() {
             <Route path="/create-clinic" element={<CreateClinicPage />} />
             <Route element={<WithClinic />}>
               <Route element={<AppShell />}>
+                <Route path="/patients" element={<PatientsPage />} />
+                <Route path="/patients/new" element={<RegisterPatientPage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/departments" element={<DepartmentsPage />} />

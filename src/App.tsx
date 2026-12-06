@@ -4,6 +4,9 @@ import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { SignUpPage } from "@/features/auth/SignUpPage";
+import { InvitationsPage } from "@/features/invitations/InvitationsPage";
+import { SuspendedPage } from "@/features/invitations/SuspendedPage";
+import { WelcomePage } from "@/features/invitations/WelcomePage";
 import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
 import { AppShell } from "@/features/shell/AppShell";
 import { StaffPage } from "@/features/staff/StaffPage";
@@ -25,6 +28,8 @@ export default function App() {
             <Route path="/sign-up" element={<SignUpPage />} />
           </Route>
           <Route element={<SignedInOnly />}>
+            <Route path="/welcome" element={<WelcomePage />} />
+            <Route path="/invitations" element={<InvitationsPage />} />
             <Route path="/create-clinic" element={<CreateClinicPage />} />
             <Route element={<WithClinic />}>
               <Route element={<AppShell />}>
@@ -51,11 +56,17 @@ function SignedInOnly() {
   return session ? <Outlet /> : <Navigate to="/sign-in" replace />;
 }
 
-/** People who belong to no clinic yet are sent to create one. */
+/**
+ * People without an active clinic see their invitations if they have any, a notice if they were
+ * suspended, and otherwise are asked to create a clinic.
+ */
 function WithClinic() {
-  const { clinic, loading } = useClinic();
+  const { clinic, invitations, suspended, loading } = useClinic();
   if (loading) return <FullPageLoading />;
-  return clinic ? <Outlet /> : <Navigate to="/create-clinic" replace />;
+  if (clinic) return <Outlet />;
+  if (invitations.length > 0) return <Navigate to="/invitations" replace />;
+  if (suspended) return <SuspendedPage />;
+  return <Navigate to="/create-clinic" replace />;
 }
 
 function FullPageLoading() {

@@ -1,6 +1,7 @@
 name: Apply database migrations
 
-# Runs only after CI has passed on main, so untested migrations never reach Supabase.
+# Applies migrations and deploys server functions. Runs only after CI has passed on main,
+# so untested changes never reach Supabase.
 # Also runnable by hand from the Actions tab.
 on:
   workflow_run:
@@ -43,3 +44,6 @@ jobs:
         run: npx supabase migration list --remote --password "$SUPABASE_DB_PASSWORD"
       - name: Apply migrations
         run: npx supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+      # Server functions (supabase/functions/). Bundled by Supabase, so no Docker is needed.
+      - name: Deploy server functions
+        run: npx supabase functions deploy invite-staff --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt

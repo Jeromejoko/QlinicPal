@@ -191,7 +191,10 @@ describe("staff and roles (01.07, 01.08)", () => {
     await asUser(a.owner, "select public.set_member_status($1, $2, $3, $4)",
       [a.org, recep.membership, "suspended", key()]);
     expect(await count(recep.user, "select 1 from organizations")).toBe(0);
-    expect(await count(recep.user, "select 1 from memberships")).toBe(0);
+    expect(await count(recep.user, "select 1 from facilities")).toBe(0);
+    // They still see their own membership record (status suspended), and no one else's.
+    const { rows } = await asUser<{ id: string; status: string }>(recep.user, "select id, status from memberships");
+    expect(rows).toEqual([{ id: recep.membership, status: "suspended" }]);
   });
 
   it("rejects unknown roles", async () => {

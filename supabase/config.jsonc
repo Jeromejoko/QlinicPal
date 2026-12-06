@@ -465,6 +465,14 @@
     // },
   },
 
+  // Edge functions. invite-staff checks the caller's token itself (works with the new signing keys),
+  // so the gateway check is off. See supabase/functions/invite-staff/index.ts.
+  "functions": {
+    "invite-staff": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

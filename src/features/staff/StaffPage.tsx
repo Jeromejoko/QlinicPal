@@ -8,8 +8,9 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { loadStaff, setMemberStatus, type StaffMember } from "./api";
+import { loadStaff, setMemberStatus, type InviteDelivery, type StaffMember } from "./api";
 import { EditRolesDialog } from "./EditRolesDialog";
+import { InviteDialog } from "./InviteDialog";
 import { roleLabel } from "./roleLabel";
 
 const STATUS_TONE = { active: "success", invited: "brand", suspended: "danger", removed: "neutral" } as const;
@@ -23,6 +24,8 @@ export function StaffPage() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [editing, setEditing] = useState<StaffMember | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [notice, setNotice] = useState<{ name: string; email: string; delivery: InviteDelivery } | null>(null);
 
   const organizationId = clinic?.organizationId;
   const canManage = clinic?.permissions.has("staff.manage") ?? false;
@@ -46,9 +49,11 @@ export function StaffPage() {
     void refresh();
   }, [refresh]);
 
-  async function changeStatus(member: StaffMember, status: "active" | "suspended") {
+  async function changeStatus(member: StaffMember, status: "active" | "suspended" | "removed") {
     if (!organizationId) return;
     if (status === "suspended" && !window.confirm(t("staff.confirmSuspend", { name: member.fullName }))) return;
+    if (status === "removed" && !window.confirm(t("staff.confirmCancelInvite", { name: member.fullName }))) return;
+    setNotice(null);
     setBusyId(member.id);
     try {
       await setMemberStatus(organizationId, member.id, status);
@@ -68,16 +73,19 @@ export function StaffPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-bold">{t("staff.title")}</h1>
         {canManage && (
-          <div className="flex flex-col items-start gap-1 sm:items-end">
-            <Button disabled title={t("staff.addSoon")}>
-              {t("staff.add")}
-            </Button>
-            <span className="text-[13px] text-muted">{t("staff.addSoon")}</span>
-          </div>
+          <Button onClick={() => { setNotice(null); setInviting(true); }}>{t("staff.add")}</Button>
         )}
       </div>
 
       {error && <Alert>{t(error)}</Alert>}
+      {notice && (
+        <Alert tone="info">
+          {t(notice.delivery === "email_sent" ? "staff.invite.sentEmail" : "staff.invite.sentExisting", {
+            name: notice.name,
+            email: notice.email,
+          })}
+        </Alert>
+      )}
 
       <section className="grid grid-cols-3 gap-3 sm:gap-4">
         <Stat label={t("staff.activeCount")} value={members ? active : "–"} />
@@ -124,9 +132,15 @@ export function StaffPage() {
                   <td className="border-b border-line-soft px-5 py-3.5">
                     {canManage && (!isSelf || actorIsOwner) && (
                       <div className="flex flex-wrap justify-end gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setEditing(member)} disabled={busyId === member.id}>
-                          {t("staff.editRoles")}
-                        </Button>
+                        {member.status === "invited" ? (
+                          <Button variant="secondary" size="sm" onClick={() => void changeStatus(member, "removed")} disabled={busyId === member.id}>
+                            {t("staff.cancelInvite")}
+                          </Button>
+                        ) : (
+                          <Button variant="secondary" size="sm" onClick={() => setEditing(member)} disabled={busyId === member.id}>
+                            {t("staff.editRoles")}
+                          </Button>
+                        )}
                         {!isSelf && member.status === "active" && (
                           <Button variant="danger" size="sm" onClick={() => void changeStatus(member, "suspended")} disabled={busyId === member.id}>
                             {t("staff.suspend")}
@@ -146,6 +160,19 @@ export function StaffPage() {
           </tbody>
         </table>
       </Card>
+
+      {inviting && organizationId && (
+        <InviteDialog
+          organizationId={organizationId}
+          actorIsOwner={actorIsOwner}
+          onClose={() => setInviting(false)}
+          onInvited={(result) => {
+            setInviting(false);
+            setNotice(result);
+            void refresh();
+          }}
+        />
+      )}
 
       {editing && organizationId && (
         <EditRolesDialog

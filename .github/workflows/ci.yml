@@ -17,6 +17,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - name: Type-check server functions (Deno)
+        run: npx -y deno@2 check supabase/functions/*/index.ts
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high

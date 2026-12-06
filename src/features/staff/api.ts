@@ -22,6 +22,13 @@ export interface StaffMember {
   jobTitle: string | null;
   status: MemberStatus;
   roleKeys: string[];
+  specialtyIds: string[];
+}
+
+export interface Specialty {
+  id: string;
+  name: string;
+  archived: boolean;
 }
 
 interface Row {
@@ -31,23 +38,33 @@ interface Row {
   job_title: string | null;
   profiles: { full_name: string } | null;
   membership_roles: { roles: { key: string } | null }[];
+  membership_specialties: { specialty_id: string }[];
 }
 
-export async function loadStaff(organizationId: string): Promise<{ members: StaffMember[]; siteCount: number }> {
+export async function loadStaff(
+  organizationId: string,
+): Promise<{ members: StaffMember[]; siteCount: number; specialties: Specialty[] }> {
   const supabase = getSupabase();
-  const [members, sites] = await Promise.all([
+  const [members, sites, specialties] = await Promise.all([
     supabase
       .from("memberships")
-      .select("id, user_id, status, job_title, profiles!memberships_user_id_fkey(full_name), membership_roles(roles(key))")
+      .select(
+        "id, user_id, status, job_title, profiles!memberships_user_id_fkey(full_name), membership_roles(roles(key)), membership_specialties(specialty_id)",
+      )
       .eq("organization_id", organizationId)
       .neq("status", "removed")
       .order("created_at")
       .returns<Row[]>(),
     supabase.from("facilities").select("id").eq("organization_id", organizationId).is("archived_at", null),
+    supabase.from("specialties").select("id, name, archived_at").eq("organization_id", organizationId).order("name"),
   ]);
   if (members.error) throw members.error;
   if (sites.error) throw sites.error;
+  if (specialties.error) throw specialties.error;
   return {
+    specialties: (specialties.data ?? []).map((s: { id: string; name: string; archived_at: string | null }) => ({
+      id: s.id, name: s.name, archived: s.archived_at !== null,
+    })),
     siteCount: sites.data?.length ?? 0,
     members: (members.data ?? []).map((row) => ({
       id: row.id,
@@ -56,6 +73,7 @@ export async function loadStaff(organizationId: string): Promise<{ members: Staf
       jobTitle: row.job_title,
       status: row.status,
       roleKeys: sortRoles(row.membership_roles.flatMap((mr) => (mr.roles ? [mr.roles.key] : []))),
+      specialtyIds: (row.membership_specialties ?? []).map((ms) => ms.specialty_id),
     })),
   };
 }
@@ -73,6 +91,16 @@ export async function setMemberRoles(organizationId: string, membershipId: strin
     p_organization_id: organizationId,
     p_membership_id: membershipId,
     p_role_keys: roleKeys,
+    p_idempotency_key: newIdempotencyKey(),
+  });
+  if (error) throw error;
+}
+
+export async function setMemberSpecialties(organizationId: string, membershipId: string, specialtyIds: string[]) {
+  const { error } = await getSupabase().rpc("set_member_specialties", {
+    p_organization_id: organizationId,
+    p_membership_id: membershipId,
+    p_specialty_ids: specialtyIds,
     p_idempotency_key: newIdempotencyKey(),
   });
   if (error) throw error;

@@ -1,0 +1,28 @@
+import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
+
+/** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
+const KNOWN_CODES = [
+  "PERMISSION_DENIED",
+  "OWNER_ONLY",
+  "LAST_OWNER",
+  "CANNOT_CHANGE_OWN_ROLES",
+  "CANNOT_CHANGE_OWN_STATUS",
+  "ROLES_REQUIRED",
+  "SLUG_TAKEN",
+  "NOT_FOUND",
+] as const;
+
+/** Turn any error (Supabase, network, our command codes) into a translation key the UI can show. */
+export function errorMessageKey(error: unknown): TranslationKey {
+  const message =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message: unknown }).message)
+      : String(error);
+  for (const code of KNOWN_CODES) {
+    const key = `error.${code}`;
+    if (message.includes(code) && isTranslationKey(key)) return key;
+  }
+  if (/invalid login credentials/i.test(message)) return "auth.invalidCredentials";
+  if (/email not confirmed/i.test(message)) return "auth.emailNotConfirmed";
+  return "common.error";
+}

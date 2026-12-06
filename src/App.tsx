@@ -1,31 +1,85 @@
-import { useState } from "react";
-import { translate, type Locale } from "@/lib/i18n";
+import { Navigate, Outlet, Route, Routes } from "react-router";
+import { Card } from "@/components/ui/Card";
+import { LanguageSelect } from "@/components/ui/LanguageSelect";
+import { Logo } from "@/components/ui/Logo";
+import { SignInPage } from "@/features/auth/SignInPage";
+import { SignUpPage } from "@/features/auth/SignUpPage";
+import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
+import { AppShell } from "@/features/shell/AppShell";
+import { StaffPage } from "@/features/staff/StaffPage";
+import { useAuth } from "@/lib/auth-context";
+import { AuthProvider } from "@/lib/AuthProvider";
+import { useClinic } from "@/lib/clinic-context";
+import { ClinicProvider } from "@/lib/ClinicProvider";
+import { useI18n } from "@/lib/i18n/context";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export default function App() {
-  const [locale, setLocale] = useState<Locale>("fr");
-  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
-
+  if (!isSupabaseConfigured()) return <NotConfigured />;
   return (
-    <div lang={locale} className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="flex items-center justify-between border-b bg-white px-6 py-4">
-        <div>
-          <h1 className="text-xl font-semibold">{t("app.name")}</h1>
-          <p className="text-sm text-slate-600">{t("app.tagline")}</p>
-        </div>
-        <label className="text-sm">
-          {t("shell.language")}{" "}
-          <select
-            className="rounded border px-2 py-1"
-            value={locale}
-            onChange={(event) => setLocale(event.target.value as Locale)}
-          >
-            <option value="fr">Français</option>
-            <option value="en">English</option>
-          </select>
-        </label>
+    <AuthProvider>
+      <ClinicProvider>
+        <Routes>
+          <Route element={<SignedOutOnly />}>
+            <Route path="/sign-in" element={<SignInPage />} />
+            <Route path="/sign-up" element={<SignUpPage />} />
+          </Route>
+          <Route element={<SignedInOnly />}>
+            <Route path="/create-clinic" element={<CreateClinicPage />} />
+            <Route element={<WithClinic />}>
+              <Route element={<AppShell />}>
+                <Route path="/staff" element={<StaffPage />} />
+              </Route>
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/staff" replace />} />
+        </Routes>
+      </ClinicProvider>
+    </AuthProvider>
+  );
+}
+
+function SignedOutOnly() {
+  const { session, loading } = useAuth();
+  if (loading) return <FullPageLoading />;
+  return session ? <Navigate to="/staff" replace /> : <Outlet />;
+}
+
+function SignedInOnly() {
+  const { session, loading } = useAuth();
+  if (loading) return <FullPageLoading />;
+  return session ? <Outlet /> : <Navigate to="/sign-in" replace />;
+}
+
+/** People who belong to no clinic yet are sent to create one. */
+function WithClinic() {
+  const { clinic, loading } = useClinic();
+  if (loading) return <FullPageLoading />;
+  return clinic ? <Outlet /> : <Navigate to="/create-clinic" replace />;
+}
+
+function FullPageLoading() {
+  const { t } = useI18n();
+  return (
+    <div role="status" className="flex min-h-screen items-center justify-center text-muted">
+      {t("common.loading")}
+    </div>
+  );
+}
+
+function NotConfigured() {
+  const { t } = useI18n();
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+        <Logo />
+        <LanguageSelect />
       </header>
-      <main className="p-6">
-        <p>{t("shell.foundation")}</p>
+      <main className="flex flex-1 items-start justify-center px-4 pt-14">
+        <Card className="w-full max-w-md p-8">
+          <h1 className="text-[26px] font-bold">{t("config.missingTitle")}</h1>
+          <p className="mt-2 text-[15px] text-muted">{t("config.missingBody")}</p>
+        </Card>
       </main>
     </div>
   );

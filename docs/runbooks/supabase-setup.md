@@ -34,7 +34,7 @@ list the migrations as applied, then deploy the server functions (`invite-staff`
 **Staff invitation emails** (feature 01.07): Supabase sends them with its built-in mail service, which only
 allows a few emails per hour and is meant for testing. Before the pilot, set your own email sender in
 **Project Settings → Authentication → SMTP Settings**. The wording is in **Authentication → Emails → Invite user**
-(you can write it in French and English).
+(you can write it in French and English). Do the same for **Reset password** and **Confirm signup**.
 
 ## 3. Vercel: point the app at Supabase
 In Vercel: **QlinicPal project → Settings → Environment Variables**, for Production and Preview:

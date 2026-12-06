@@ -2,6 +2,8 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import { Card } from "@/components/ui/Card";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
+import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { SignUpPage } from "@/features/auth/SignUpPage";
 import { InvitationsPage } from "@/features/invitations/InvitationsPage";
@@ -26,7 +28,10 @@ export default function App() {
           <Route element={<SignedOutOnly />}>
             <Route path="/sign-in" element={<SignInPage />} />
             <Route path="/sign-up" element={<SignUpPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           </Route>
+          {/* Open whether or not signed in: the reset link signs the person in, an expired one does not. */}
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route element={<SignedInOnly />}>
             <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/invitations" element={<InvitationsPage />} />

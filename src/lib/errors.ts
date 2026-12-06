@@ -30,5 +30,8 @@ export function errorMessageKey(error: unknown): TranslationKey {
   }
   if (/invalid login credentials/i.test(message)) return "auth.invalidCredentials";
   if (/email not confirmed/i.test(message)) return "auth.emailNotConfirmed";
+  if (/different from the old password/i.test(message)) return "auth.samePassword";
+  if (/password should be at least|weak password/i.test(message)) return "auth.passwordTooShort";
+  if (/only request this after|rate limit|too many requests/i.test(message)) return "auth.tooManyRequests";
   return "common.error";
 }

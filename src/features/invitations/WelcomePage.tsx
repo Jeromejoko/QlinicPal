@@ -4,11 +4,11 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { AuthLayout } from "@/features/auth/AuthLayout";
+import { MIN_PASSWORD_LENGTH, setPassword } from "@/features/auth/password";
 import { useAuth } from "@/lib/auth-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { setPassword } from "./api";
 
 /** Where the invitation email leads: the new staff member chooses a password, then sees the invitation. */
 export function WelcomePage() {
@@ -22,7 +22,7 @@ export function WelcomePage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (password.length < 8) return setError("auth.passwordTooShort");
+    if (password.length < MIN_PASSWORD_LENGTH) return setError("auth.passwordTooShort");
     setBusy(true);
     setError(null);
     try {

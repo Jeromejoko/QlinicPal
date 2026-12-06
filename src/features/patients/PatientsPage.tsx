@@ -26,6 +26,7 @@ export function PatientsPage() {
   const organizationId = clinic?.organizationId;
   const canRead = clinic?.permissions.has("patient.read") ?? false;
   const canCreate = clinic?.permissions.has("patient.create") ?? false;
+  const canMerge = clinic?.permissions.has("patient.merge") ?? false;
 
   // Filters live in the address, so "back" and a refresh keep the search.
   const [params, setParams] = useSearchParams();
@@ -116,12 +117,20 @@ export function PatientsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-bold">{t("patients.title")}</h1>
-        {canCreate && (
-          <Link to="/patients/new"
-            className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
-            {t("patients.register")}
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {canMerge && (
+            <Link to="/patients/duplicates"
+              className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4.5 text-[15px] font-semibold hover:bg-canvas">
+              {t("duplicates.link")}
+            </Link>
+          )}
+          {canCreate && (
+            <Link to="/patients/new"
+              className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+              {t("patients.register")}
+            </Link>
+          )}
+        </div>
       </div>
       {!canRead && canCreate && <p className="text-muted">{t("patients.registerOnly")}</p>}
       {canRead && (

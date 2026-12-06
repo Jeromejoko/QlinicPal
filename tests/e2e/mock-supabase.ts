@@ -24,6 +24,11 @@ export interface MockState {
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
     department_id: string | null; assigned_membership_id: string | null }[];
+  /** Files attached to patient records (02.09). */
+  documents: { id: string; patient_id: string; category: string; title: string; mime_type: string; size_bytes: number;
+    uploaded_at: string; uploaded_by: string; removed?: string }[];
+  /** Pairs marked "not the same person" (02.10), as "a:b". */
+  dismissed: string[];
   /** Nurses and doctors of the site. */
   clinicians: { membership_id: string; full_name: string; roles: string[] }[];
   /** The next record save fails as if a colleague had saved first. */
@@ -45,7 +50,8 @@ export interface MockState {
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
-    dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[] }[];
+    dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
+    merged_into_number?: string | null }[];
   facility: { id: string; name: string; code: string; timezone: string; address: string | null; phone: string | null; email: string | null; row_version: number };
   /** Error code the next settings command should fail with, if any. */
   failNextSettings?: string;
@@ -306,6 +312,82 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, { row_version: d.row_version, changed_fields: fields, record: recordJson(state, p) });
       }
       if (name === "list_patient_access") return json(route, state.access);
+      const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+      const docJson = (d: MockState["documents"][number]) => ({ id: d.id, category: d.category, title: d.title, mime_type: d.mime_type,
+        size_bytes: d.size_bytes, uploaded_at: d.uploaded_at, uploaded_by: d.uploaded_by });
+      const logAccess = (action: string, section: string | null) =>
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action, section, fields: [] });
+      if (name === "list_patient_documents") {
+        return json(route, state.documents.filter((d) => d.patient_id === body.p_patient_id && !d.removed).reverse().map(docJson));
+      }
+      if (name === "add_patient_document") {
+        const upload = state.uploads.find((u) => u.includes(`/patients/${String(body.p_patient_id)}/${String(body.p_document_id)}.`));
+        if (!upload) return fail("FILE_NOT_FOUND");
+        const existing = state.documents.find((d) => d.id === body.p_document_id);
+        if (existing) return json(route, docJson(existing));
+        const d = { id: String(body.p_document_id), patient_id: String(body.p_patient_id), category: String(body.p_category),
+          title: String(body.p_title).trim(), mime_type: upload.endsWith(".pdf") ? "application/pdf" : "image/jpeg", size_bytes: 245_760,
+          uploaded_at: new Date().toISOString(), uploaded_by: "Aline Mbarga" };
+        state.documents.push(d);
+        logAccess("patient.document_add", d.category);
+        return json(route, docJson(d));
+      }
+      if (name === "open_patient_document") {
+        const d = state.documents.find((x) => x.id === body.p_document_id && !x.removed);
+        if (!d) return fail("NOT_FOUND");
+        logAccess("patient.document_open", d.category);
+        const ext = d.mime_type === "application/pdf" ? "pdf" : "jpg";
+        return json(route, { ...docJson(d), storage_path: `org/${ORG_ID}/patients/${d.patient_id}/${d.id}.${ext}` });
+      }
+      if (name === "remove_patient_document") {
+        const d = state.documents.find((x) => x.id === body.p_document_id && !x.removed);
+        if (!d) return fail("NOT_FOUND");
+        d.removed = String(body.p_reason);
+        logAccess("patient.document_remove", null);
+        return json(route, { id: d.id, removed: true });
+      }
+      if (name === "list_possible_duplicates") {
+        const active = state.patients.filter((p) => p.status !== "merged");
+        const rows = [];
+        for (const a of active) {
+          for (const b of active) {
+            if (a.id >= b.id || state.dismissed.includes(`${a.id}:${b.id}`)) continue;
+            const sameName = a.family_name.toLowerCase() === b.family_name.toLowerCase();
+            const samePhone = a.phone_primary !== null && a.phone_primary === b.phone_primary;
+            if (!sameName && !samePhone) continue;
+            const side = (x: typeof a, k: string) => ({ [`patient_${k}`]: x.id, [`${k}_number`]: x.patient_number,
+              [`${k}_family_name`]: x.family_name, [`${k}_given_names`]: x.given_names, [`${k}_sex`]: x.sex,
+              [`${k}_date_of_birth`]: x.date_of_birth, [`${k}_dob_is_estimated`]: x.dob_is_estimated, [`${k}_phone`]: x.phone_primary });
+            rows.push({ ...side(a, "a"), ...side(b, "b"), reason: sameName ? "name" : "phone" });
+          }
+        }
+        return json(route, rows);
+      }
+      if (name === "dismiss_possible_duplicate") {
+        const [a, b] = [String(body.p_patient_a), String(body.p_patient_b)].sort();
+        state.dismissed.push(`${a}:${b}`);
+        return json(route, { dismissed: true });
+      }
+      if (name === "merge_patients") {
+        const keep = state.patients.find((x) => x.id === body.p_keep_id)!;
+        const merge = state.patients.find((x) => x.id === body.p_merge_id)!;
+        const version = (id: string) => state.details[id]?.row_version ?? 1;
+        if (version(keep.id) !== body.p_keep_version || version(merge.id) !== body.p_merge_version) return fail("CONFLICT");
+        if (state.visits.some((v) => v.patient_id === merge.id && ["checked_in", "in_care"].includes(v.status))) return fail("PATIENT_IN_VISIT");
+        const visits = state.visits.filter((v) => v.patient_id === merge.id).map((v) => v.id);
+        state.visits.forEach((v) => { if (v.patient_id === merge.id) v.patient_id = keep.id; });
+        const documents = state.documents.filter((d) => d.patient_id === merge.id).map((d) => d.id);
+        state.documents.forEach((d) => { if (d.patient_id === merge.id) d.patient_id = keep.id; });
+        const identifiers = merge.ids.map((_, i) => `i-${i}`);
+        keep.ids = [...keep.ids, ...merge.ids];
+        merge.ids = [];
+        const fields = !keep.phone_primary && merge.phone_primary ? ["phone_primary"] : [];
+        keep.phone_primary ??= merge.phone_primary;
+        Object.assign(merge, { status: "merged", merged_into_number: keep.patient_number });
+        (state.details[keep.id] ??= {}).row_version = version(keep.id) + 1;
+        return json(route, { kept_patient_id: keep.id, merged_patient_id: merge.id,
+          moved: { visits, documents, identifiers, emergency_contacts: false, insurance: false, fields_filled: fields } });
+      }
       if (name === "list_site_clinicians") return json(route, state.clinicians);
       if (name === "check_in_patient") {
         if (state.visits.some((v) => v.patient_id === body.p_patient_id && ["checked_in", "in_care"].includes(v.status))) {
@@ -380,6 +462,8 @@ export function freshState(): MockState {
     access: [],
     details: {},
     visits: [],
+    documents: [],
+    dismissed: [],
     clinicians: [{ membership_id: "m-nurse", full_name: "Nadia Nurse", roles: ["nurse"] },
                  { membership_id: "m-doctor", full_name: "Dr Daniel", roles: ["doctor"] }],
     functionCalls: [],
@@ -405,7 +489,7 @@ function recordJson(state: MockState, p: MockState["patients"][number]) {
   const d = state.details[p.id] ?? {};
   return {
     ...p, phone_secondary: d.phone_secondary ?? null, address_text: d.address_text ?? "Akwa, près de la pharmacie",
-    city: d.city ?? "Douala", preferred_language: "fr", occupation: d.occupation ?? null, merged_into_number: null,
+    city: d.city ?? "Douala", preferred_language: "fr", occupation: d.occupation ?? null, merged_into_number: p.merged_into_number ?? null,
     row_version: d.row_version ?? 1, updated_at: new Date().toISOString(),
     registered_site: { id: state.facility.id, name: state.facility.name, code: state.facility.code, timezone: state.facility.timezone },
     registered_by: "Aline Mbarga", updated_by: d.row_version ? "Aline Mbarga" : null,

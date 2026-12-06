@@ -14,6 +14,7 @@ import {
   type AccessEntry, type PatientRecord, type RegistrationSetup,
 } from "./api";
 import { patientAge, patientName } from "./format";
+import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
 import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
@@ -52,6 +53,9 @@ export function PatientProfilePage() {
   const canUpdate = clinic?.permissions.has("patient.update") ?? false;
   const canSeeAccess = clinic?.permissions.has("audit.read") ?? false;
   const canCheckIn = clinic?.permissions.has("visit.checkin") ?? false;
+  const canReadFiles = clinic?.permissions.has("patient.documents.read") ?? false;
+  const canUploadFiles = clinic?.permissions.has("patient.documents.upload") ?? false;
+  const canMerge = clinic?.permissions.has("patient.merge") ?? false;
   const [params, setParams] = useSearchParams();
   const [record, setRecord] = useState<PatientRecord | null>(null);
   const [access, setAccess] = useState<AccessEntry[] | null>(null);
@@ -108,6 +112,10 @@ export function PatientProfilePage() {
     load(patientId).catch((caught: unknown) => setError(errorMessageKey(caught)));
   }
 
+  const refreshAccess = () => {
+    if (canSeeAccess && organizationId) void listPatientAccess(organizationId, patientId).then(setAccess, () => undefined);
+  };
+
   const editButton = (section: Exclude<Editing, null>) =>
     editable && editing === null ? (
       <Button variant="secondary" size="sm" onClick={() => { setNotice(null); setEditing(section); }}>
@@ -119,9 +127,18 @@ export function PatientProfilePage() {
     const key = `edit.field.${field}`;
     return isTranslationKey(key) ? t(key) : field;
   };
+  const categoryLabel = (category: string | null) => {
+    const key = `attachments.category.${category}`;
+    return isTranslationKey(key) ? t(key) : "";
+  };
   const describe = (a: AccessEntry) => {
     if (a.action === "patient.open") return t("profile.action.open");
     if (a.action === "patient.register") return t("profile.action.register");
+    if (a.action === "patient.document_add") return t("profile.action.documentAdd", { category: categoryLabel(a.section) });
+    if (a.action === "patient.document_open") return t("profile.action.documentOpen", { category: categoryLabel(a.section) });
+    if (a.action === "patient.document_remove") return t("profile.action.documentRemove");
+    if (a.action === "patient.merged_into") return t("profile.action.mergedInto");
+    if (a.section === "merge") return t("profile.action.merge");
     if (a.section === "emergency_contacts") return t("profile.action.contacts");
     if (a.section === "insurance") return t("profile.action.insurance");
     if (a.fields.length) return t("profile.action.fields", { fields: a.fields.filter((f) => f !== "dob_is_estimated").map(fieldLabel).join(", ") });
@@ -307,9 +324,20 @@ export function PatientProfilePage() {
             )}
           </Section>
 
+          {organizationId && (
+            <Attachments organizationId={organizationId} patientId={record.id} canRead={canReadFiles} canUpload={canUploadFiles}
+              closed={record.status === "merged"} dateTime={dateTime} onChange={refreshAccess} />
+          )}
+
           <Section title={t("profile.visits")}>
             <p className="text-muted">{t("profile.visitsSoon")}</p>
           </Section>
+
+          {canMerge && record.status !== "merged" && (
+            <Link to={`/patients/merge?a=${record.id}`} className="self-start text-sm font-semibold text-brand-hover underline">
+              {t("merge.fromProfile")}
+            </Link>
+          )}
 
           {access && (
             <Section title={t("profile.access")}>

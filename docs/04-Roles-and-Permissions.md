@@ -96,7 +96,9 @@ Legend:
 
 Notes:
 - **Receptionist `invoice.read` lim:** can see whether a visit is paid, not the line amounts.
-- **Lab `patient.read` lim:** name, patient number, sex and age only.
+- **Lab `patient.read` lim:** name, patient number, sex and age only. Implemented as a separate key,
+  `patient.read_basic`, so lab technicians cannot read the full `patients` table; their limited view is
+  added with Epic 06 (migration `20261210000001_patient_registration.sql`).
 - **Lab `clinical.read` lim:** only the clinical information written on the lab request.
 - **Role-scoped reports (lim):** each role sees only reports about its own work. A doctor sees their own consultations, the lab sees lab turnaround, and so on.
 

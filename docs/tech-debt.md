@@ -22,6 +22,9 @@ and things the roadmap does not cover.
 | TD-005 | Confirmations use the browser's `confirm()` box | Looks foreign, not translated by us, weak on phones. Replace with a design-system dialog | Staff, Invitations, Settings pages | 🟢 |
 | TD-006 | Language choice is saved only in the browser | A person switching phone or computer gets French again | `I18nProvider`, `profiles` | 🟢 |
 | TD-008 | Department and specialty suggestions follow the screen language | A bilingual team may end up with a mix of French and English names (they can rename) | `DepartmentsPage` | 🟢 |
+| TD-009 | Date fields follow the device's language, not the app's | On a phone set to English, dates show as month/day even in the French app | `type="date"` inputs | 🟢 |
+| TD-034 | Lab technicians' limited patient view (name, number, sex, age) not built | They currently see no patient data at all; needed for the lab worklist | `patient.read_basic`, Epic 06 | 🟠 (with Epic 06) |
+| TD-035 | Opening a patient's record is not logged yet (D7) | Required so clinics can see who looked at which patient; must come with the patient profile | 02.05 | 🔴 (with 02.05) |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

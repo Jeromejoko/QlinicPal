@@ -62,7 +62,8 @@ test("an owner updates the site's code, time zone and contacts", async ({ page }
     expect(confirm.message()).toContain("de ESP en ESP2");
     void confirm.accept();
   });
-  await page.locator("form").nth(1).getByRole("button", { name: "Enregistrer" }).click();
+  await page.locator("div.rounded-xl").filter({ has: page.getByRole("heading", { name: "Site", exact: true }) })
+    .getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Modifications enregistrées." })).toBeVisible();
   expect(state.rpcCalls.at(-1)).toMatchObject({
     name: "update_facility",

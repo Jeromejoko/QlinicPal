@@ -1,0 +1,143 @@
+import { expect, test, type Page } from "@playwright/test";
+import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+
+// Synthetic patients only.
+async function signInAsReception(page: Page, state: MockState) {
+  state.hasClinic = true;
+  state.permissions = ["patient.read", "patient.create"];
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await page.getByRole("link", { name: "Patients" }).click();
+}
+
+test("a receptionist registers a patient and gets the patient number", async ({ page }) => {
+  const state = freshState();
+  await signInAsReception(page, state);
+  await expect(page.getByText("Aucun patient pour l'instant.")).toBeVisible();
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+
+  // Required fields are checked before anything is sent.
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+  await expect(page.getByRole("alert").first()).toHaveText("Veuillez corriger les champs signalés.");
+  await expect(page.getByText("Choisissez le sexe.").or(page.getByText("Ce champ est obligatoire.")).first()).toBeVisible();
+  expect(state.rpcCalls).toHaveLength(0);
+
+  await page.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
+  await page.getByLabel("Prénoms").fill("Hélène Synthia");
+  await page.getByRole("radio", { name: "Femme" }).check();
+  await page.getByRole("radio", { name: "Seul l'âge est connu" }).check();
+  await page.getByLabel("Âge en années").fill("34");
+  await page.getByLabel("Téléphone", { exact: true }).fill("699 00 00 01");
+  await page.getByLabel("Ville").fill("Douala");
+  await page.getByRole("button", { name: "Ajouter une pièce" }).click();
+  await page.getByLabel("Numéro", { exact: true }).fill("CM-0001");
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+
+  await expect(page.getByTestId("patient-number")).toHaveText("ESP-000001");
+  await expect(page.getByText("NGO TESTA Hélène Synthia est enregistré(e).")).toBeVisible();
+  const call = state.rpcCalls.find((c) => c.name === "register_patient")!;
+  expect(call.body).toMatchObject({
+    p_organization_id: ORG_ID, p_facility_id: "f-1", p_family_name: "Ngo Testa", p_sex: "female",
+    p_date_of_birth: null, p_estimated_age_years: 34, p_phone_primary: "+237699000001", p_city: "Douala",
+    p_identifiers: [{ type: "national_id", value: "CM-0001" }],
+  });
+  expect(String(call.body.p_idempotency_key)).toMatch(/^[0-9a-f-]{36}$/);
+  // The duplicate check ran first.
+  expect(state.rpcCalls.map((c) => c.name)).toEqual(["find_similar_patients", "register_patient"]);
+
+  await page.getByRole("link", { name: "Retour aux patients" }).click();
+  const row = page.getByRole("row", { name: /ESP-000001/ });
+  await expect(row).toContainText("NGO TESTA Hélène Synthia");
+  await expect(row).toContainText("Femme · ≈ 34 ans");
+  await expect(row).toContainText("+237 699 00 00 01");
+});
+
+test("a possible duplicate is shown before registering; the person decides", async ({ page }) => {
+  const state = freshState();
+  state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Mballa", given_names: "Jean", sex: "male",
+    date_of_birth: "1985-03-02", dob_is_estimated: false, phone_primary: "+237677000002", created_at: new Date().toISOString(),
+    status: "active", ids: [] }];
+  await signInAsReception(page, state);
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await page.getByLabel("Nom", { exact: true }).fill("Mballa");
+  await page.getByLabel("Prénoms").fill("Jean");
+  await page.getByRole("radio", { name: "Homme" }).check();
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+
+  const warning = page.getByRole("alertdialog", { name: "Ce patient est peut-être déjà enregistré" });
+  await expect(warning).toContainText("ESP-000001");
+  await expect(warning).toContainText("MBALLA Jean");
+  await expect(warning).toContainText("Même nom et même année de naissance");
+  expect(state.rpcCalls.some((c) => c.name === "register_patient")).toBe(false);
+
+  await warning.getByRole("button", { name: "C'est une autre personne : enregistrer" }).click();
+  await expect(page.getByTestId("patient-number")).toHaveText("ESP-000002");
+});
+
+test("a document already used by another patient is refused in the person's language", async ({ page }) => {
+  const state = freshState();
+  state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Autre", given_names: "Personne", sex: "female",
+    date_of_birth: null, dob_is_estimated: false, phone_primary: null, created_at: new Date().toISOString(), status: "active",
+    ids: [{ type: "passport", value: "PA777" }] }];
+  await signInAsReception(page, state);
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await page.getByLabel("Nom", { exact: true }).fill("Nouvelle");
+  await page.getByLabel("Prénoms").fill("Patiente");
+  await page.getByRole("radio", { name: "Femme" }).check();
+  await page.getByRole("button", { name: "Ajouter une pièce" }).click();
+  await page.getByLabel("Pièce", { exact: true }).selectOption("passport");
+  await page.getByLabel("Numéro", { exact: true }).fill("PA777");
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Cette pièce d'identité est déjà enregistrée pour un autre patient. Recherchez plutôt ce patient.");
+});
+
+test("an owner sets what registration requires, and the form follows", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["clinic.settings.manage", "patient.read", "patient.create"];
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.getByRole("link", { name: "Paramètres" }).click();
+
+  const section = page.locator("div.rounded-xl").filter({ has: page.getByRole("heading", { name: "Enregistrement des patients" }) });
+  await section.getByLabel("La date de naissance ou l'âge est obligatoire").check();
+  await section.getByLabel("Passeport").uncheck();
+  await section.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Modifications enregistrées." })).toBeVisible();
+  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "update_patient_settings",
+    body: { p_require_date_of_birth: true, p_identifier_types: ["national_id", "insurance_number", "other"] } });
+
+  await page.getByRole("link", { name: "Patients" }).click();
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await page.getByLabel("Nom", { exact: true }).fill("Testa");
+  await page.getByLabel("Prénoms").fill("Sans Date");
+  await page.getByRole("radio", { name: "Inconnu" }).check();
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+  await expect(page.getByText("La clinique exige une date de naissance ou un âge.")).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter une pièce" }).click();
+  await expect(page.getByLabel("Pièce", { exact: true }).locator("option")).toHaveText([
+    "Carte nationale d'identité (CNI)", "Numéro d'assuré", "Autre pièce",
+  ]);
+});
+
+test("people without patient access do not see Patients", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["staff.manage"];
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Patients" })).toHaveCount(0);
+  await page.goto("/patients/new");
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+});

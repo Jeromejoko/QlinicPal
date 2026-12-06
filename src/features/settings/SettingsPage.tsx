@@ -11,9 +11,11 @@ import type { TranslationKey } from "@/lib/i18n";
 import { FACILITY_CODE_PATTERN } from "@/lib/slug";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  loadSettings, LOGO_MAX_BYTES, LOGO_TYPES, removeLogo, replaceLogo, updateClinicProfile, updateFacility, useLogoUrl,
+  loadSettings, LOGO_MAX_BYTES, LOGO_TYPES, removeLogo, replaceLogo, updateClinicProfile, updateFacility,
+  updatePatientSettings, useLogoUrl,
   type ClinicProfile, type Facility,
 } from "./api";
+import { IDENTIFIER_TYPES } from "@/features/patients/api";
 import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
 import { SettingsTabs } from "./SettingsTabs";
 
@@ -63,6 +65,7 @@ export function SettingsPage() {
         <>
           <ClinicSection key={`clinic-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <LogoSection clinic={data.clinic} onChanged={afterSave} />
+          <PatientRegistrationSection key={`patients-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           {data.facilities.map((facility) => (
             <FacilitySection
               key={`${facility.id}-${facility.rowVersion}`}
@@ -153,6 +156,54 @@ function SaveRow({ busy }: { busy: boolean }) {
     <div className="flex justify-end sm:col-span-2">
       <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
     </div>
+  );
+}
+
+/** D4 and D5: whether a date of birth is required, and which identity documents can be recorded. */
+function PatientRegistrationSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const [requireDob, setRequireDob] = useState(clinic.requireDateOfBirth);
+  const [types, setTypes] = useState<Set<string>>(new Set(clinic.patientIdentifierTypes));
+  const { busy, error, run } = useSave(onSaved);
+
+  function toggle(type: string) {
+    setTypes((current) => {
+      const next = new Set(current);
+      if (next.has(type)) next.delete(type);
+      else next.add(type);
+      return next;
+    });
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void run((key) => updatePatientSettings(clinic, {
+      requireDateOfBirth: requireDob, identifierTypes: IDENTIFIER_TYPES.filter((type) => types.has(type)),
+    }, key));
+  }
+
+  return (
+    <Section title={t("settings.patientsTitle")} intro={t("settings.patientsIntro")}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {error && <Alert>{t(error)}</Alert>}
+        <label className="flex min-h-11 items-center gap-3 text-[15px]">
+          <input type="checkbox" className="size-5 accent-brand" checked={requireDob} onChange={(e) => setRequireDob(e.target.checked)} />
+          {t("settings.requireDob")}
+        </label>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 text-sm font-semibold">{t("settings.identifierTypes")}</legend>
+          {IDENTIFIER_TYPES.map((type) => (
+            <label key={type} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] hover:bg-canvas">
+              <input type="checkbox" className="size-5 accent-brand" checked={types.has(type)} onChange={() => toggle(type)} />
+              {t(`identifier.${type}`)}
+            </label>
+          ))}
+        </fieldset>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
+        </div>
+      </form>
+    </Section>
   );
 }
 

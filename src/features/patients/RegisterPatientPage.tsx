@@ -1,0 +1,316 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate } from "react-router";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { SelectField, TextField } from "@/components/ui/Field";
+import { useClinic } from "@/lib/clinic-context";
+import { errorMessageKey } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n/context";
+import type { TranslationKey } from "@/lib/i18n";
+import { formatPhone, normalizePhone } from "@/lib/phone";
+import { newIdempotencyKey } from "@/lib/supabase";
+import {
+  findSimilarPatients, loadRegistrationSetup, registerPatient, SEXES,
+  type IdentifierType, type NewPatient, type RegistrationSetup, type Sex, type SimilarPatient,
+} from "./api";
+import { patientAge, patientName } from "./format";
+
+type Field = "familyName" | "givenNames" | "sex" | "birth" | "phonePrimary" | "phoneSecondary" | "identifiers";
+
+/** 02.01 / 02.02: register a patient; the database gives the number. */
+export function RegisterPatientPage() {
+  const { t } = useI18n();
+  const { clinic } = useClinic();
+  const [setup, setSetup] = useState<RegistrationSetup | null>(null);
+  const [loadError, setLoadError] = useState<TranslationKey | null>(null);
+  const [done, setDone] = useState<{ number: string; name: string } | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const organizationId = clinic?.organizationId;
+
+  useEffect(() => {
+    if (!organizationId) return;
+    loadRegistrationSetup(organizationId).then(setSetup, (caught: unknown) => setLoadError(errorMessageKey(caught)));
+  }, [organizationId]);
+
+  if (clinic && !clinic.permissions.has("patient.create")) return <Navigate to="/patients" replace />;
+
+  if (done) {
+    return (
+      <div className="flex max-w-xl flex-col gap-6">
+        <Card className="p-6 text-center sm:p-8">
+          <p className="text-[15px] text-muted">{t("register.doneFor", { name: done.name })}</p>
+          <p className="mt-3 text-sm font-semibold text-muted">{t("register.numberLabel")}</p>
+          <p className="mt-1 font-mono text-4xl font-bold tracking-wide" data-testid="patient-number">{done.number}</p>
+          <p className="mt-4 text-sm text-muted">{t("register.numberHint")}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Button onClick={() => { setDone(null); setFormKey((k) => k + 1); }}>{t("register.another")}</Button>
+            <Link to="/patients" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4.5 text-[15px] font-semibold hover:bg-canvas">
+              {t("register.backToList")}
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      <div>
+        <Link to="/patients" className="text-sm font-semibold text-brand hover:text-brand-hover">← {t("patients.title")}</Link>
+        <h1 className="mt-2 text-[26px] font-bold">{t("register.title")}</h1>
+      </div>
+      {loadError && <Alert>{t(loadError)}</Alert>}
+      {!setup && !loadError && <p className="text-muted">{t("common.loading")}</p>}
+      {setup && organizationId && (
+        <RegistrationForm key={formKey} organizationId={organizationId} setup={setup}
+          canSearch={clinic?.permissions.has("patient.read") ?? false} onDone={setDone} />
+      )}
+    </div>
+  );
+}
+
+function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
+  organizationId: string; setup: RegistrationSetup; canSearch: boolean;
+  onDone: (r: { number: string; name: string }) => void;
+}) {
+  const { t, locale } = useI18n();
+  const [facilityId, setFacilityId] = useState(setup.sites[0]?.id ?? "");
+  const [familyName, setFamilyName] = useState("");
+  const [givenNames, setGivenNames] = useState("");
+  const [sex, setSex] = useState<Sex | "">("");
+  const [birthMode, setBirthMode] = useState<"date" | "age">("date");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [age, setAge] = useState("");
+  const [phonePrimary, setPhonePrimary] = useState("");
+  const [phoneSecondary, setPhoneSecondary] = useState("");
+  const [addressText, setAddressText] = useState("");
+  const [city, setCity] = useState("");
+  const [preferredLanguage, setPreferredLanguage] = useState<"" | "fr" | "en">("");
+  const [occupation, setOccupation] = useState("");
+  const [identifiers, setIdentifiers] = useState<{ type: IdentifierType; value: string }[]>([]);
+  const [errors, setErrors] = useState<Partial<Record<Field, TranslationKey>>>({});
+  const [formError, setFormError] = useState<TranslationKey | null>(null);
+  const [similar, setSimilar] = useState<SimilarPatient[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  // One key per filled-in form: a double tap or a retry after a network failure registers once.
+  const [requestKey] = useState(newIdempotencyKey);
+  const today = new Date().toISOString().slice(0, 10);
+  const warningRef = useRef<HTMLDivElement>(null);
+
+  // On a phone the warning is below the fold: bring it into view.
+  useEffect(() => {
+    if (similar) warningRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [similar]);
+
+  function collect(): NewPatient | null {
+    const found: Partial<Record<Field, TranslationKey>> = {};
+    if (!familyName.trim()) found.familyName = "error.REQUIRED";
+    if (!givenNames.trim()) found.givenNames = "error.REQUIRED";
+    if (!sex) found.sex = "error.REQUIRED";
+    const ageNumber = age.trim() === "" ? null : Number(age);
+    if (birthMode === "date" && dateOfBirth && (dateOfBirth > today || dateOfBirth < "1890-01-01")) found.birth = "error.INVALID_DATE_OF_BIRTH";
+    if (birthMode === "age" && ageNumber !== null && (!Number.isInteger(ageNumber) || ageNumber < 0 || ageNumber > 130)) found.birth = "error.INVALID_DATE_OF_BIRTH";
+    const hasBirth = birthMode === "date" ? Boolean(dateOfBirth) : ageNumber !== null;
+    if (setup.requireDateOfBirth && !hasBirth && !found.birth) found.birth = "error.DATE_OF_BIRTH_REQUIRED";
+    const phone1 = phonePrimary.trim() ? normalizePhone(phonePrimary) : null;
+    const phone2 = phoneSecondary.trim() ? normalizePhone(phoneSecondary) : null;
+    if (phonePrimary.trim() && !phone1) found.phonePrimary = "error.INVALID_PHONE";
+    if (phoneSecondary.trim() && !phone2) found.phoneSecondary = "error.INVALID_PHONE";
+    const ids = identifiers.map((i) => ({ ...i, value: i.value.trim() })).filter((i) => i.value);
+    if (ids.some((i) => i.value.length < 2)) found.identifiers = "error.INVALID_IDENTIFIER";
+    setErrors(found);
+    if (Object.keys(found).length > 0) return null;
+    if (phone1) setPhonePrimary(formatPhone(phone1));
+    if (phone2) setPhoneSecondary(formatPhone(phone2));
+    return {
+      facilityId, familyName, givenNames, sex: sex as Sex,
+      dateOfBirth: birthMode === "date" && dateOfBirth ? dateOfBirth : null,
+      estimatedAgeYears: birthMode === "age" ? ageNumber : null,
+      phonePrimary: phone1, phoneSecondary: phone2,
+      addressText: addressText.trim() || null, city: city.trim() || null,
+      preferredLanguage: preferredLanguage || null, occupation: occupation.trim() || null,
+      identifiers: ids,
+    };
+  }
+
+  async function submit(event: FormEvent, confirmedNew = false) {
+    event.preventDefault();
+    const patient = collect();
+    if (!patient) {
+      setFormError("register.fixErrors");
+      return;
+    }
+    setBusy(true);
+    setFormError(null);
+    try {
+      // Check for an existing record first, unless the person already looked and confirmed.
+      if (canSearch && !confirmedNew) {
+        const matches = await findSimilarPatients(organizationId, patient);
+        if (matches.length > 0) {
+          setSimilar(matches);
+          setBusy(false);
+          return;
+        }
+      }
+      const result = await registerPatient(organizationId, patient, requestKey);
+      onDone({ number: result.patient_number, name: `${patient.familyName.trim().toLocaleUpperCase("fr")} ${patient.givenNames.trim()}` });
+    } catch (caught) {
+      setFormError(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
+
+  const err = (field: Field) => (errors[field] ? t(errors[field]) : null);
+
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-5"
+      onChange={() => { if (similar) setSimilar(null); }}>
+      {formError && <Alert>{t(formError)}</Alert>}
+
+      <Section title={t("register.identity")}>
+        <TextField label={t("register.familyName")} value={familyName} maxLength={100} autoComplete="off"
+          required error={err("familyName")} onChange={(e) => setFamilyName(e.target.value)} />
+        <TextField label={t("register.givenNames")} value={givenNames} maxLength={150} autoComplete="off"
+          required error={err("givenNames")} onChange={(e) => setGivenNames(e.target.value)} />
+        <fieldset className="sm:col-span-2" aria-describedby={errors.sex ? "sex-error" : undefined}>
+          <legend className="text-sm font-semibold">{t("register.sex")}</legend>
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {SEXES.map((value) => (
+              <label key={value}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3.5 text-[15px] ${sex === value ? "border-brand bg-brand-soft font-semibold text-brand-hover" : "border-line-strong bg-surface"}`}>
+                <input type="radio" name="sex" value={value} checked={sex === value} onChange={() => setSex(value)} className="accent-brand" />
+                {t(`patients.sex.${value}`)}
+              </label>
+            ))}
+          </div>
+          {errors.sex && <p id="sex-error" className="mt-1.5 text-[13px] text-danger">{t(errors.sex)}</p>}
+        </fieldset>
+        <fieldset className="flex flex-col gap-2 sm:col-span-2">
+          <legend className="text-sm font-semibold">
+            {t("register.birth")} {!setup.requireDateOfBirth && <span className="font-normal text-muted">({t("register.optional")})</span>}
+          </legend>
+          <div className="flex flex-wrap gap-4 text-[15px]">
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="radio" name="birthMode" checked={birthMode === "date"} onChange={() => setBirthMode("date")} className="accent-brand" />
+              {t("register.knowDate")}
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="radio" name="birthMode" checked={birthMode === "age"} onChange={() => setBirthMode("age")} className="accent-brand" />
+              {t("register.knowAgeOnly")}
+            </label>
+          </div>
+          <div className="max-w-xs">
+            {birthMode === "date" ? (
+              <TextField label={t("register.dateOfBirth")} type="date" max={today} min="1890-01-01" value={dateOfBirth}
+                lang={locale} error={err("birth")} onChange={(e) => setDateOfBirth(e.target.value)} />
+            ) : (
+              <TextField label={t("register.estimatedAge")} type="number" inputMode="numeric" min={0} max={130} value={age}
+                hint={t("register.estimatedAgeHint")} error={err("birth")} onChange={(e) => setAge(e.target.value)} />
+            )}
+          </div>
+        </fieldset>
+      </Section>
+
+      <Section title={t("register.contact")}>
+        <TextField label={t("register.phonePrimary")} type="tel" inputMode="tel" autoComplete="off" value={phonePrimary}
+          hint={t("register.phoneHint")} error={err("phonePrimary")} onChange={(e) => setPhonePrimary(e.target.value)} />
+        <TextField label={t("register.phoneSecondary")} type="tel" inputMode="tel" autoComplete="off" value={phoneSecondary}
+          error={err("phoneSecondary")} onChange={(e) => setPhoneSecondary(e.target.value)} />
+        <div className="sm:col-span-2">
+          <TextField label={t("settings.address")} value={addressText} maxLength={300} autoComplete="off"
+            hint={t("register.addressHint")} onChange={(e) => setAddressText(e.target.value)} />
+        </div>
+        <TextField label={t("register.city")} value={city} maxLength={100} autoComplete="off" onChange={(e) => setCity(e.target.value)} />
+        <SelectField label={t("register.language")} value={preferredLanguage}
+          onChange={(e) => setPreferredLanguage(e.target.value as "" | "fr" | "en")}>
+          <option value="">—</option>
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </SelectField>
+        <TextField label={t("register.occupation")} value={occupation} maxLength={100} autoComplete="off"
+          onChange={(e) => setOccupation(e.target.value)} />
+      </Section>
+
+      {setup.identifierTypes.length > 0 && (
+        <Section title={t("register.documents")} intro={t("register.documentsIntro")}>
+          <div className="flex flex-col gap-3 sm:col-span-2">
+            {identifiers.map((identifier, index) => (
+              <div key={index} className="flex flex-wrap items-end gap-3">
+                <div className="w-full sm:w-56">
+                  <SelectField label={t("register.documentType")} value={identifier.type}
+                    onChange={(e) => setIdentifiers((list) => list.map((x, i) => (i === index ? { ...x, type: e.target.value as IdentifierType } : x)))}>
+                    {setup.identifierTypes.map((type) => <option key={type} value={type}>{t(`identifier.${type}`)}</option>)}
+                  </SelectField>
+                </div>
+                <div className="min-w-0 flex-[1_1_12rem]">
+                  <TextField label={t("register.documentNumber")} value={identifier.value} maxLength={60} autoComplete="off"
+                    onChange={(e) => setIdentifiers((list) => list.map((x, i) => (i === index ? { ...x, value: e.target.value } : x)))} />
+                </div>
+                <Button variant="secondary" onClick={() => setIdentifiers((list) => list.filter((_, i) => i !== index))}>
+                  {t("common.remove")}
+                </Button>
+              </div>
+            ))}
+            {errors.identifiers && <p className="text-[13px] text-danger">{t(errors.identifiers)}</p>}
+            {identifiers.length < 5 && (
+              <div>
+                <Button variant="secondary" onClick={() => setIdentifiers((list) => [...list, { type: setup.identifierTypes[0]!, value: "" }])}>
+                  + {t("register.addDocument")}
+                </Button>
+              </div>
+            )}
+          </div>
+        </Section>
+      )}
+
+      {setup.sites.length > 1 && (
+        <Section title={t("register.site")}>
+          <SelectField label={t("register.site")} hint={t("register.siteHint")} value={facilityId} onChange={(e) => setFacilityId(e.target.value)}>
+            {setup.sites.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
+          </SelectField>
+        </Section>
+      )}
+
+      {similar && (
+        <div ref={warningRef} role="alertdialog" aria-labelledby="similar-title" className="rounded-xl border border-danger/30 bg-danger-soft p-5">
+          <h2 id="similar-title" className="text-lg font-bold">{t("register.similarTitle")}</h2>
+          <p className="mt-1 text-sm">{t("register.similarIntro")}</p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {similar.map((p) => (
+              <li key={p.id} className="rounded-lg border border-line bg-surface px-4 py-3 text-[15px]">
+                <span className="font-mono text-[13px]">{p.patientNumber}</span> · <span className="font-semibold">{patientName(p)}</span>
+                {" · "}{t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}{p.phone ? ` · ${formatPhone(p.phone)}` : ""}
+                <span className="block text-[13px] text-muted">{t(`register.reason.${p.reason}`)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link to="/patients" className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+              {t("register.useExisting")}
+            </Link>
+            <Button variant="secondary" disabled={busy} onClick={(e) => void submit(e as unknown as FormEvent, true)}>
+              {t("register.registerAnyway")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!similar && (
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("register.submit")}</Button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function Section({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{title}</h2>
+      {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div>
+    </Card>
+  );
+}

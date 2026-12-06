@@ -12,6 +12,7 @@ billing, clinical records, laboratory, finance, inventory and reporting. Startin
 - [Database design](docs/03-Database-Design.md) (draft)
 - [Roles and permissions](docs/04-Roles-and-Permissions.md) (draft)
 - [Rules for AI coding agents](CLAUDE.md)
+- [Connecting Supabase, GitHub and Vercel](docs/runbooks/supabase-setup.md)
 
 ## Getting started
 Requires Node.js 22.

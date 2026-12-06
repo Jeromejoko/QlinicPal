@@ -17,7 +17,7 @@ export default async function setup(): Promise<void> {
   url.pathname = `/${TEST_DB}`;
   const db = new pg.Client({ connectionString: url.toString() });
   await db.connect();
-  await db.query(readFileSync("supabase/tests/support/supabase-stub.sql", "utf8"));
+  await db.query(readFileSync("tests/db/supabase-stub.sql", "utf8"));
   const dir = "supabase/migrations";
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     await db.query("begin");

@@ -32,6 +32,10 @@ and things the roadmap does not cover.
 | TD-042 | The waiting room refreshes every 15 seconds instead of updating instantly | A colleague's action can take up to 15 s to appear; realtime updates would remove the delay | `QueuePage` | 🟢 |
 | TD-043 | Payment before the doctor (D12) is not enforced yet | Patients can be called before paying until billing exists; must never apply to urgent patients | Epic 04 | 🔴 (with Epic 04) |
 | TD-044 | No visit history on the patient's record yet | Only the current visit shows; past visits come with 02.11 | 02.11 | 🟠 |
+| TD-045 | A file whose upload finished but was never recorded stays in storage | If the connection drops between sending the file and recording it, the file stays private and unused; nobody can delete patient files from the browser, so a server clean-up job is needed | `add_patient_document`, scheduled job | 🟢 |
+| TD-046 | A merge cannot be undone in the app | Everything needed to undo it is kept (`patient_merges`: the closed record as it was and what moved), but there is no command or screen; a mistaken merge needs a developer | 02.10 follow-up | 🟠 |
+| TD-047 | Possible duplicates are found by comparing every pair of records on request | Fine for one clinic (a few thousand records); for large clinics it should run as a nightly job or use an index | `list_possible_duplicates` | 🟢 |
+| TD-048 | Files moved by a merge keep the old patient's id in their storage path | Harmless (access is checked by document, not by path), but confusing for anyone browsing storage | `merge_patients` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability
@@ -48,6 +52,7 @@ and things the roadmap does not cover.
 | TD-017 | Only a development Supabase project | No separate production database, and no tested way to undo a bad migration | deploy workflow, runbook | 🔴 |
 | TD-018 | Error message matching is loose | Codes are matched by text, so `USER_NOT_FOUND` shows the "no longer exists" message | `src/lib/errors.ts` | 🟢 |
 | TD-027 | Backup and recovery (feature 01.12) not built | If data is lost or damaged, there is no tested way to get it back. Clinical and financial records must not be lost | Supabase plan, scheduled job, runbook | 🔴 |
+| TD-049 | Uploaded files are not scanned and their type is taken from what the browser declares | A renamed or harmful file could be stored; it is only ever served back as a download/view to signed-in staff, with the declared type | storage, `add_patient_document` | 🟠 |
 | TD-019 | Changing a password does not ask for the current one, nor sign out other devices | A stolen, unlocked phone could change the password; an old session elsewhere stays open | Supabase "Secure password change", `ResetPasswordPage` | 🟠 |
 
 ## Testing and code health

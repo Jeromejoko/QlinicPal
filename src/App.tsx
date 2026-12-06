@@ -12,6 +12,7 @@ import { WelcomePage } from "@/features/invitations/WelcomePage";
 import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
 import { AppShell } from "@/features/shell/AppShell";
 import { DepartmentsPage } from "@/features/settings/DepartmentsPage";
+import { DuplicatesPage, MergePage } from "@/features/patients/MergePages";
 import { PatientProfilePage } from "@/features/patients/PatientProfilePage";
 import { QueuePage } from "@/features/visits/QueuePage";
 import { PatientsPage } from "@/features/patients/PatientsPage";
@@ -46,6 +47,8 @@ export default function App() {
               <Route element={<AppShell />}>
                 <Route path="/patients" element={<PatientsPage />} />
                 <Route path="/patients/new" element={<RegisterPatientPage />} />
+                <Route path="/patients/duplicates" element={<DuplicatesPage />} />
+                <Route path="/patients/merge" element={<MergePage />} />
                 <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                 <Route path="/visits" element={<QueuePage />} />
                 <Route path="/staff" element={<StaffPage />} />

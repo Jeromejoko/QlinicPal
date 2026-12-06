@@ -24,7 +24,7 @@ export function RegisterPatientPage() {
   const { clinic } = useClinic();
   const [setup, setSetup] = useState<RegistrationSetup | null>(null);
   const [loadError, setLoadError] = useState<TranslationKey | null>(null);
-  const [done, setDone] = useState<{ number: string; name: string } | null>(null);
+  const [done, setDone] = useState<{ number: string; name: string; id: string } | null>(null);
   const [formKey, setFormKey] = useState(0);
   const organizationId = clinic?.organizationId;
 
@@ -44,7 +44,13 @@ export function RegisterPatientPage() {
           <p className="mt-1 font-mono text-4xl font-bold tracking-wide" data-testid="patient-number">{done.number}</p>
           <p className="mt-4 text-sm text-muted">{t("register.numberHint")}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button onClick={() => { setDone(null); setFormKey((k) => k + 1); }}>{t("register.another")}</Button>
+            {clinic?.permissions.has("patient.read") && (
+              <Link to={`/patients/${done.id}`}
+                className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+                {t("register.openRecord")}
+              </Link>
+            )}
+            <Button variant="secondary" onClick={() => { setDone(null); setFormKey((k) => k + 1); }}>{t("register.another")}</Button>
             <Link to="/patients" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4.5 text-[15px] font-semibold hover:bg-canvas">
               {t("register.backToList")}
             </Link>
@@ -72,7 +78,7 @@ export function RegisterPatientPage() {
 
 function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
   organizationId: string; setup: RegistrationSetup; canSearch: boolean;
-  onDone: (r: { number: string; name: string }) => void;
+  onDone: (r: { id: string; number: string; name: string }) => void;
 }) {
   const { t, locale } = useI18n();
   const [facilityId, setFacilityId] = useState(setup.sites[0]?.id ?? "");
@@ -154,7 +160,7 @@ function RegistrationForm({ organizationId, setup, canSearch, onDone }: {
         }
       }
       const result = await registerPatient(organizationId, patient, requestKey);
-      onDone({ number: result.patient_number, name: `${patient.familyName.trim().toLocaleUpperCase("fr")} ${patient.givenNames.trim()}` });
+      onDone({ id: result.patient_id, number: result.patient_number, name: `${patient.familyName.trim().toLocaleUpperCase("fr")} ${patient.givenNames.trim()}` });
     } catch (caught) {
       setFormError(errorMessageKey(caught));
       setBusy(false);

@@ -35,8 +35,8 @@ describe("registering patients (02.01, 02.02)", () => {
     const second = await register(c.reception, c.org, c.facility, { family: "Testo", given: "Paul", sex: "male", age: 40 });
     expect(first.patient_number).toBe(`${c.code}-000001`);
     expect(second.patient_number).toBe(`${c.code}-000002`);
-    const { rows } = await asUser<Record<string, unknown>>(c.reception,
-      "select family_name, given_names, search_name, date_of_birth::text as dob, dob_is_estimated, city from patients order by patient_number");
+    const { rows } = await asSuperuser<Record<string, unknown>>(
+      "select family_name, given_names, search_name, date_of_birth::text as dob, dob_is_estimated, city from patients where organization_id = $1 order by patient_number", [c.org]);
     expect(rows[0]).toMatchObject({ family_name: "Ngo Testa", given_names: "Hélène Synthia", search_name: "ngo testa helene synthia",
       dob: "1990-05-14", dob_is_estimated: false, city: "Douala" });
     expect(rows[1]).toMatchObject({ dob_is_estimated: true });
@@ -126,10 +126,9 @@ describe("who can see and register patients", () => {
     await register(c.reception, c.org, c.facility);
     const can = async (roles: string[]) => {
       const s = await addStaff(c.owner, c.org, roles, roles.join("+"));
-      const read = (await asUser(s.user, "select 1 from patients")).rowCount;
-      const ids = (await asUser(s.user, "select 1 from patient_identifiers")).rowCount;
+      const read = await asUser(s.user, "select * from public.search_patients($1)", [c.org]).then((r) => r.rowCount! > 0, () => false);
       const create = await register(s.user, c.org, c.facility, { family: roles[0] }).then(() => true, () => false);
-      return { read: read! > 0, ids: ids === 0 ? "none-or-empty" : "rows", create };
+      return { read, create };
     };
     expect(await can(["nurse"])).toMatchObject({ read: true, create: true });
     expect(await can(["doctor"])).toMatchObject({ read: true, create: true });
@@ -138,7 +137,7 @@ describe("who can see and register patients", () => {
     expect(await can(["inventory_officer"])).toMatchObject({ read: false, create: false });
     expect(await can(["clinic_admin"])).toMatchObject({ read: false, create: false });
     // The owner sees demographics but does not register patients.
-    expect((await asUser(c.owner, "select 1 from patients")).rowCount).toBeGreaterThan(0);
+    expect((await asUser(c.owner, "select * from public.search_patients($1)", [c.org])).rowCount).toBeGreaterThan(0);
     await expect(register(c.owner, c.org, c.facility)).rejects.toThrow("PERMISSION_DENIED");
   });
 
@@ -146,8 +145,7 @@ describe("who can see and register patients", () => {
     const a = await clinicWithReceptionist("Pat-Iso-A");
     const b = await clinicWithReceptionist("Pat-Iso-B");
     await register(a.reception, a.org, a.facility, { family: "Onlyina", ids: [{ type: "passport", value: "ISO123" }] });
-    expect((await asUser(b.reception, "select 1 from patients where organization_id = $1", [a.org])).rowCount).toBe(0);
-    expect((await asUser(b.reception, "select 1 from patient_identifiers where organization_id = $1", [a.org])).rowCount).toBe(0);
+    await expect(asUser(b.reception, "select * from public.search_patients($1)", [a.org])).rejects.toThrow("PERMISSION_DENIED");
     await expect(register(b.reception, a.org, a.facility)).rejects.toThrow("PERMISSION_DENIED");
     await expect(register(b.reception, b.org, a.facility)).rejects.toThrow("NOT_FOUND");
     await expect(asUser(b.reception, "select * from public.find_similar_patients($1, 'Onlyina', 'Synthia', null, null)", [a.org]))
@@ -163,7 +161,7 @@ describe("who can see and register patients", () => {
       values ($1, $2, 'X-1', 'A', 'B', 'male')`, [c.org, c.facility])).rejects.toThrow();
     const m = (await asSuperuser<{ id: string }>("select id from memberships where user_id = $1", [c.reception])).rows[0]!.id;
     await asUser(c.owner, "select public.set_member_status($1, $2, 'suspended', $3)", [c.org, m, key()]);
-    expect((await asUser(c.reception, "select 1 from patients")).rowCount).toBe(0);
+    await expect(asUser(c.reception, "select * from public.search_patients($1)", [c.org])).rejects.toThrow("PERMISSION_DENIED");
     await expect(register(c.reception, c.org, c.facility)).rejects.toThrow("PERMISSION_DENIED");
   });
 

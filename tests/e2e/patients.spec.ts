@@ -211,3 +211,67 @@ test("on a phone, patients are shown as cards", async ({ page }) => {
   await expect(page.getByRole("listitem").filter({ hasText: "ESP-000003" })).toContainText("ÉBODÉ Hélène");
   await expect(page.getByRole("table")).toBeHidden();
 });
+
+// 02.05: the patient's record. Synthetic patients only.
+test("opening a patient from the list shows the record and keeps the search for the way back", async ({ page }) => {
+  const state = freshState();
+  seedPatients(state, 3);
+  state.patients[2]!.ids = [{ type: "national_id", value: "CM-0003" }];
+  await signInAsReception(page, state);
+  await page.getByRole("searchbox", { name: "Rechercher un patient" }).fill("ebode");
+  await expect(page.getByRole("heading", { name: "1 patient" })).toBeVisible();
+  await page.getByRole("link", { name: "ÉBODÉ Hélène" }).click();
+
+  await expect(page.getByRole("heading", { name: "ÉBODÉ Hélène" })).toBeVisible();
+  await expect(page.getByTestId("profile-number")).toHaveText("ESP-000003");
+  await expect(page.getByText("Carte nationale d'identité (CNI)")).toBeVisible();
+  await expect(page.getByText("CM-0003")).toBeVisible();
+  await expect(page.getByText("Akwa, près de la pharmacie")).toBeVisible();
+  // Opened once, even though React may run effects twice in development.
+  expect(state.rpcCalls.filter((c) => c.name === "open_patient_record")).toHaveLength(1);
+  expect(state.rpcCalls.at(-1)?.body).toMatchObject({ p_organization_id: ORG_ID, p_patient_id: "p-3" });
+  // Reception does not read the activity log, so the access list is not shown.
+  await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "← Retour aux patients" }).click();
+  await expect(page.getByRole("searchbox", { name: "Rechercher un patient" })).toHaveValue("ebode");
+  await expect(page.getByRole("heading", { name: "1 patient" })).toBeVisible();
+});
+
+test("an owner sees who opened the record", async ({ page }) => {
+  const state = freshState();
+  seedPatients(state, 1);
+  state.hasClinic = true;
+  state.permissions = ["patient.read", "audit.read", "staff.manage"];
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await page.goto("/patients/p-1");
+  await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
+  await expect(page.getByText("Aline Mbarga · a ouvert le dossier")).toBeVisible();
+});
+
+test("a record that does not exist says so", async ({ page }) => {
+  const state = freshState();
+  await signInAsReception(page, state);
+  await page.goto("/patients/p-404");
+  await expect(page.getByText("Ce patient n'existe pas dans votre clinique.")).toBeVisible();
+});
+
+test("after registering, the new record can be opened directly", async ({ page }) => {
+  const state = freshState();
+  await signInAsReception(page, state);
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await page.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
+  await page.getByLabel("Prénoms").fill("Hélène");
+  await page.getByRole("radio", { name: "Femme" }).check();
+  await page.getByRole("radio", { name: "Seul l'âge est connu" }).check();
+  await page.getByLabel("Âge en années").fill("34");
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+  await page.getByRole("link", { name: "Ouvrir le dossier" }).click();
+  await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
+  await expect(page.getByText("Inconnue, âge indiqué : ≈ 34 ans")).toBeVisible();
+});

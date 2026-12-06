@@ -5,6 +5,8 @@ export interface CurrentClinic {
   organizationId: string;
   name: string;
   slug: string;
+  logoPath: string | null;
+  defaultLocale: "fr-CM" | "en-CM";
   roleKeys: string[];
   /** Used only to show or hide buttons. The database checks every action again. */
   permissions: Set<string>;

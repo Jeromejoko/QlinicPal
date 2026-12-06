@@ -16,6 +16,17 @@ const KNOWN_CODES = [
   "NO_PENDING_INVITATION",
   "EMAIL_NOT_SENT",
   "INVALID_REQUEST",
+  "CONFLICT",
+  "CODE_TAKEN",
+  "INVALID_FACILITY_CODE",
+  "INVALID_TIMEZONE",
+  "INVALID_PHONE",
+  "INVALID_EMAIL",
+  "INVALID_ADDRESS",
+  "INVALID_NAME",
+  "INVALID_LOGO",
+  "INVALID_CURRENCY",
+  "INVALID_LOCALE",
 ] as const;
 
 /** Turn any error (Supabase, network, our command codes) into a translation key the UI can show. */

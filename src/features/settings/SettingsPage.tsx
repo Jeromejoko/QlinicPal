@@ -1,0 +1,265 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Navigate } from "react-router";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { SelectField, TextField } from "@/components/ui/Field";
+import { useClinic } from "@/lib/clinic-context";
+import { errorMessageKey } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n/context";
+import type { TranslationKey } from "@/lib/i18n";
+import { FACILITY_CODE_PATTERN } from "@/lib/slug";
+import { newIdempotencyKey } from "@/lib/supabase";
+import {
+  loadSettings, LOGO_MAX_BYTES, LOGO_TYPES, removeLogo, replaceLogo, updateClinicProfile, updateFacility, useLogoUrl,
+  type ClinicProfile, type Facility,
+} from "./api";
+import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
+
+const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
+
+/** 01.03 / 01.10: clinic profile, logo, language, currency and site details. Owners and clinic admins only. */
+export function SettingsPage() {
+  const { t } = useI18n();
+  const { clinic, reload: reloadClinic } = useClinic();
+  const organizationId = clinic?.organizationId;
+  const [data, setData] = useState<Awaited<ReturnType<typeof loadSettings>> | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!organizationId) return;
+    try {
+      setData(await loadSettings(organizationId));
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+    }
+  }, [organizationId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
+    void refresh();
+  }, [refresh]);
+
+  if (clinic && !clinic.permissions.has("clinic.settings.manage")) return <Navigate to="/staff" replace />;
+
+  /** After a save: reload the forms; on a conflict, explain that someone else saved first. */
+  const afterSave = (outcome: TranslationKey | null) => {
+    setError(outcome && isConflict(outcome) ? outcome : null);
+    setSaved(outcome === null);
+    reloadClinic();
+    void refresh();
+  };
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
+      {error && <Alert>{t(error)}</Alert>}
+      {saved && <Alert tone="info">{t("settings.saved")}</Alert>}
+      {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
+      {data && (
+        <>
+          <ClinicSection key={`clinic-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          <LogoSection clinic={data.clinic} onChanged={afterSave} />
+          {data.facilities.map((facility) => (
+            <FacilitySection
+              key={`${facility.id}-${facility.rowVersion}`}
+              organizationId={data.clinic.id}
+              facility={facility}
+              single={data.facilities.length === 1}
+              onSaved={afterSave}
+            />
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Section({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{title}</h2>
+      {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
+      <div className="mt-5">{children}</div>
+    </Card>
+  );
+}
+
+/** Shared save logic for the forms: one request key per edit, local errors, conflicts go to the page. */
+function useSave(onSaved: (outcome: TranslationKey | null) => void) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [requestKey] = useState(newIdempotencyKey);
+  const run = async (action: (key: string) => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action(requestKey);
+      onSaved(null);
+    } catch (caught) {
+      const key = errorMessageKey(caught);
+      if (isConflict(key)) onSaved(key);
+      else setError(key);
+      setBusy(false);
+    }
+  };
+  return { busy, error, setError, run };
+}
+
+function ClinicSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const [name, setName] = useState(clinic.name);
+  const [locale, setLocale] = useState<string>(clinic.defaultLocale);
+  const [currency, setCurrency] = useState(clinic.defaultCurrency);
+  const { busy, error, setError, run } = useSave(onSaved);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (name.trim().length < 2) return setError("error.INVALID_NAME");
+    void run((key) => updateClinicProfile(clinic, { name, defaultLocale: locale, defaultCurrency: currency }, key));
+  }
+
+  return (
+    <Section title={t("settings.clinicTitle")}>
+      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {error && <div className="sm:col-span-2"><Alert>{t(error)}</Alert></div>}
+        <div className="sm:col-span-2">
+          <TextField label={t("onboarding.clinicName")} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <TextField label={t("onboarding.slug")} value={clinic.slug} readOnly hint={t("settings.slugFixed")} />
+        <SelectField label={t("settings.language")} hint={t("settings.languageHint")} value={locale}
+          onChange={(e) => setLocale(e.target.value)}>
+          <option value="fr-CM">Français</option>
+          <option value="en-CM">English</option>
+        </SelectField>
+        <SelectField label={t("settings.currency")} hint={t("settings.currencyHint")} value={currency}
+          onChange={(e) => setCurrency(e.target.value)}>
+          {CURRENCIES.map((code) => (
+            <option key={code} value={code}>{t(`currency.${code}`)}</option>
+          ))}
+        </SelectField>
+        <SaveRow busy={busy} />
+      </form>
+    </Section>
+  );
+}
+
+function SaveRow({ busy }: { busy: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex justify-end sm:col-span-2">
+      <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
+    </div>
+  );
+}
+
+function LogoSection({ clinic, onChanged }: { clinic: ClinicProfile; onChanged: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const url = useLogoUrl(clinic.logoPath);
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<TranslationKey | null>(null);
+
+  async function act(action: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      onChanged(null);
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  function choose(file: File | undefined) {
+    if (!file) return;
+    if (!LOGO_TYPES[file.type] || file.size > LOGO_MAX_BYTES) return setError("error.INVALID_LOGO");
+    void act(() => replaceLogo(clinic.id, file));
+  }
+
+  return (
+    <Section title={t("settings.logoTitle")} intro={t("settings.logoIntro")}>
+      <div className="flex flex-wrap items-center gap-5">
+        <div className="flex size-24 items-center justify-center overflow-hidden rounded-lg border border-line bg-canvas">
+          {url ? (
+            <img src={url} alt={t("settings.logoAlt", { name: clinic.name })} className="max-h-full max-w-full object-contain" />
+          ) : (
+            <span className="px-2 text-center text-[13px] text-muted">{t("settings.noLogo")}</span>
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-3">
+            <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line-strong bg-surface px-4 text-[15px] font-semibold hover:bg-canvas ${busy ? "pointer-events-none text-muted" : ""}`}>
+              {busy ? t("common.loading") : clinic.logoPath ? t("settings.replaceLogo") : t("settings.uploadLogo")}
+              <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
+                disabled={busy} onChange={(e) => choose(e.target.files?.[0])} />
+            </label>
+            {clinic.logoPath && (
+              <Button variant="danger" onClick={() => void act(() => removeLogo(clinic.id))} disabled={busy}>
+                {t("settings.removeLogo")}
+              </Button>
+            )}
+          </div>
+          <p className="text-[13px] text-muted">{t("settings.logoHint")}</p>
+        </div>
+      </div>
+      {error && <div className="mt-4"><Alert>{t(error)}</Alert></div>}
+    </Section>
+  );
+}
+
+function FacilitySection({ organizationId, facility, single, onSaved }: {
+  organizationId: string; facility: Facility; single: boolean; onSaved: (o: TranslationKey | null) => void;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState(facility.name);
+  const [code, setCode] = useState(facility.code);
+  const [timezone, setTimezone] = useState(facility.timezone);
+  const [address, setAddress] = useState(facility.address ?? "");
+  const [phone, setPhone] = useState(facility.phone ?? "");
+  const [email, setEmail] = useState(facility.email ?? "");
+  const { busy, error, setError, run } = useSave(onSaved);
+  const zones = TIMEZONES.includes(facility.timezone) ? TIMEZONES : [facility.timezone, ...TIMEZONES];
+  const codeChanged = code !== facility.code;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (name.trim().length < 2) return setError("error.INVALID_NAME");
+    if (!FACILITY_CODE_PATTERN.test(code)) return setError("error.INVALID_FACILITY_CODE");
+    if (codeChanged && !window.confirm(t("settings.confirmCode", { old: facility.code, code }))) return;
+    void run((key) => updateFacility(organizationId, facility,
+      { name, code, timezone, address: address || null, phone: phone || null, email: email || null }, key));
+  }
+
+  return (
+    <Section title={single ? t("settings.siteTitle") : t("settings.siteTitleNamed", { name: facility.name })}
+      intro={t("settings.siteIntro")}>
+      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {error && <div className="sm:col-span-2"><Alert>{t(error)}</Alert></div>}
+        <TextField label={t("onboarding.facilityName")} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+        <TextField label={t("onboarding.facilityCode")} value={code} maxLength={6}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+          hint={codeChanged ? t("settings.codeChangeHint", { example: `${code || "…"}-000124` })
+                            : t("settings.codeHint", { example: `${facility.code}-000123` })} />
+        <SelectField label={t("settings.timezone")} value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+          {zones.map((zone) => (
+            <option key={zone} value={zone}>{timezoneLabel(zone)}</option>
+          ))}
+        </SelectField>
+        <TextField label={t("settings.phone")} type="tel" autoComplete="off" value={phone} maxLength={40}
+          onChange={(e) => setPhone(e.target.value)} />
+        <div className="sm:col-span-2">
+          <TextField label={t("settings.address")} value={address} maxLength={300} hint={t("settings.contactHint")}
+            onChange={(e) => setAddress(e.target.value)} />
+        </div>
+        <TextField label={t("auth.email")} type="email" autoComplete="off" value={email} maxLength={254}
+          onChange={(e) => setEmail(e.target.value)} />
+        <SaveRow busy={busy} />
+      </form>
+    </Section>
+  );
+}

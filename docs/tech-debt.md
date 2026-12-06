@@ -19,7 +19,7 @@ and things the roadmap does not cover.
 | TD-002 | Invitations never expire | An old, forgotten invitation can still be accepted months later | 01.07 migration | 🟠 |
 | TD-003 | Choose which sites each staff member can access | All staff see all sites today (`membership_facilities` is not used by the screens) | 01.07, Staff page | 🟠 (needed with a 2nd site) |
 | TD-004 | Choose between several clinics | A person in two clinics always lands in the first one | `ClinicProvider` | 🟢 |
-| TD-005 | Confirmations use the browser's `confirm()` box | Looks foreign, not translated by us, weak on phones. Replace with a design-system dialog | Staff, Invitations pages | 🟢 |
+| TD-005 | Confirmations use the browser's `confirm()` box | Looks foreign, not translated by us, weak on phones. Replace with a design-system dialog | Staff, Invitations, Settings pages | 🟢 |
 | TD-006 | Language choice is saved only in the browser | A person switching phone or computer gets French again | `I18nProvider`, `profiles` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
@@ -46,6 +46,9 @@ and things the roadmap does not cover.
 | TD-021 | Server function not tested against real Supabase sign-in | Its logic is unit-tested; the Supabase calls themselves are not | `invite-staff` | 🟠 |
 | TD-022 | No generated database types | Mistyped column or command names are only caught by tests, not by the editor | `src/`, `supabase gen types` | 🟢 |
 | TD-023 | One JavaScript bundle for the whole app | Fine now (about 95 kB compressed); split per module as epics are added, for slow networks | `vite.config.ts` | 🟢 |
+| TD-024 | Currency can still be changed after billing starts | Changing it later would make old amounts wrong. The screen warns; the billing epic must block it in the database | `update_clinic_profile` | 🟠 (with Epic 05) |
+| TD-025 | A replaced logo file may stay in storage if its deletion fails | Harmless (private, unused) but wastes space | `src/features/settings/api.ts` | 🟢 |
+| TD-026 | The logo link expires after one hour | A page left open all day shows a broken logo until reloaded | `useLogoUrl` | 🟢 |
 
 ## Waiting on decisions or outside work (not code)
 

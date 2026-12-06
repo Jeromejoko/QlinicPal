@@ -30,6 +30,13 @@ export interface MockState {
   /** Billable services (04.01) with their price history, newest first (04.02). */
   services: { id: string; name: string; code: string | null; category: string; archived: boolean; row_version: number;
     prices: { amount_minor: number; valid_from: string; set_by: string }[] }[];
+  /** Invoices of visits (04.03-04.08). */
+  invoices: { id: string; visit_id: string; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
+    created_at: string; issued_at: string | null; row_version: number;
+    items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
+  /** Receipts (04.12), each paying one invoice. */
+  receipts: { id: string; receipt_number: string; invoice_id: string; total_minor: number; received_at: string;
+    parts: { method: string; provider: string | null; reference: string | null; amount_minor: number }[]; invoice_after: Record<string, unknown> }[];
   /** Pairs marked "not the same person" (02.10), as "a:b". */
   dismissed: string[];
   /** Nurses and doctors of the site. */
@@ -51,7 +58,7 @@ export interface MockState {
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
-    require_date_of_birth: boolean; patient_identifier_types: string[]; row_version: number };
+    require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null }[];
@@ -187,7 +194,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           return { ...visitJson(state, v), visit_id: v.id, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
             given_names: p.given_names, sex: p.sex, date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated,
             department_id: dept?.id ?? null, department_name: dept?.name ?? null, assigned_membership_id: who?.membership_id ?? null,
-            assigned_name: who?.full_name ?? null, with_membership_id: v.with_name ? "m-me" : null, with_name: v.with_name };
+            assigned_name: who?.full_name ?? null, with_membership_id: v.with_name ? "m-me" : null, with_name: v.with_name,
+            payment_state: billingInUse(state) ? (visitBillingState(state, v.id) === "paid" ? "paid" : "unpaid") : null,
+            payment_required: paymentRequired(state, v) };
         }));
       }
       if (name === "search_patients") {
@@ -427,6 +436,93 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, { kept_patient_id: keep.id, merged_patient_id: merge.id,
           moved: { visits, documents, identifiers, emergency_contacts: false, insurance: false, fields_filled: fields } });
       }
+      if (name === "list_billing_visits") {
+        return json(route, state.visits.map((v) => {
+          const p = state.patients.find((x) => x.id === v.patient_id)!;
+          const issued = state.invoices.filter((i) => i.visit_id === v.id && i.status !== "draft");
+          const total = issued.reduce((sum, i) => sum + i.total_minor, 0);
+          const paid = issued.reduce((sum, i) => sum + i.paid_minor, 0);
+          return { visit_id: v.id, ticket_number: v.ticket_number, ticket_date: "2026-12-06", visit_status: v.status, priority: v.priority,
+            checked_in_at: v.checked_in_at, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
+            given_names: p.given_names, billing_state: visitBillingState(state, v.id), total_minor: total, paid_minor: paid,
+            due_minor: total - paid, currency: state.org.default_currency };
+        }));
+      }
+      if (name === "get_visit_billing") {
+        const v = state.visits.find((x) => x.id === body.p_visit_id);
+        if (!v) return fail("NOT_FOUND");
+        const p = state.patients.find((x) => x.id === v.patient_id)!;
+        const invoices = state.invoices.filter((i) => i.visit_id === v.id);
+        return json(route, {
+          visit: { id: v.id, ticket_number: v.ticket_number, ticket_date: "2026-12-06", status: v.status, priority: v.priority,
+            facility_name: state.facility.name, timezone: state.facility.timezone },
+          patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names },
+          billing_state: visitBillingState(state, v.id), payment_required: paymentRequired(state, v), currency: state.org.default_currency,
+          invoices: invoices.map((i) => invoiceJson(state, i)),
+          receipts: state.receipts.filter((r) => invoices.some((i) => i.id === r.invoice_id))
+            .map((r) => ({ id: r.id, receipt_number: r.receipt_number, total_minor: r.total_minor, received_at: r.received_at })),
+        });
+      }
+      if (name === "start_invoice") {
+        const draft = state.invoices.find((i) => i.visit_id === body.p_visit_id && i.status === "draft");
+        if (draft) return json(route, invoiceJson(state, draft));
+        const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: String(body.p_visit_id), invoice_number: null, status: "draft",
+          total_minor: 0, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null, row_version: 1, items: [] };
+        state.invoices.push(inv);
+        return json(route, invoiceJson(state, inv));
+      }
+      if (["add_invoice_item", "remove_invoice_item", "issue_invoice", "record_payment"].includes(name)) {
+        const inv = state.invoices.find((i) => i.id === body.p_invoice_id)!;
+        if (inv.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (name === "add_invoice_item") {
+          const x = state.services.find((v) => v.id === body.p_service_id)!;
+          const price = x.prices[0]!.amount_minor;
+          const quantity = Number(body.p_quantity);
+          inv.items.push({ id: `it-${inv.id}-${inv.items.length + 1}`, service_id: x.id, description: x.name, unit_price_minor: price,
+            quantity, line_total_minor: price * quantity });
+        } else if (name === "remove_invoice_item") {
+          inv.items = inv.items.filter((it) => it.id !== body.p_item_id);
+        } else if (name === "issue_invoice") {
+          inv.invoice_number = `${state.facility.code}-INV-2026-${String(state.invoices.filter((i) => i.invoice_number).length + 1).padStart(6, "0")}`;
+          inv.issued_at = new Date().toISOString();
+          inv.status = inv.total_minor === 0 ? "paid" : "issued";
+        } else {
+          const parts = body.p_parts as { method: string; amount_minor: number; provider?: string; reference?: string }[];
+          const total = parts.reduce((sum, x) => sum + x.amount_minor, 0);
+          if (total > inv.total_minor - inv.paid_minor) return fail("AMOUNT_TOO_HIGH");
+          if (parts.some((x) => x.method === "mobile_money" && !x.reference)) return fail("REFERENCE_REQUIRED");
+          inv.paid_minor += total;
+          inv.status = inv.paid_minor === inv.total_minor ? "paid" : "partially_paid";
+          inv.row_version += 1;
+          const receipt = { id: `r-${state.receipts.length + 1}`,
+            receipt_number: `${state.facility.code}-REC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`,
+            invoice_id: inv.id, total_minor: total, received_at: new Date().toISOString(),
+            parts: parts.map((x) => ({ method: x.method, provider: x.provider ?? null, reference: x.reference ?? null, amount_minor: x.amount_minor })),
+            invoice_after: invoiceJson(state, inv) };
+          state.receipts.push(receipt);
+          return json(route, { receipt_id: receipt.id, receipt_number: receipt.receipt_number, invoice: invoiceJson(state, inv) });
+        }
+        inv.total_minor = inv.items.reduce((sum, it) => sum + it.line_total_minor, 0);
+        inv.row_version += 1;
+        return json(route, invoiceJson(state, inv));
+      }
+      if (name === "get_receipt") {
+        const r = state.receipts.find((x) => x.id === body.p_receipt_id)!;
+        const inv = state.invoices.find((i) => i.id === r.invoice_id)!;
+        const v = state.visits.find((x) => x.id === inv.visit_id)!;
+        const p = state.patients.find((x) => x.id === v.patient_id)!;
+        return json(route, { id: r.id, receipt_number: r.receipt_number, currency: state.org.default_currency, total_minor: r.total_minor,
+          received_at: r.received_at, received_by: "Aline Mbarga", clinic: { name: state.org.name, logo_path: null },
+          site: { name: state.facility.name, address: state.facility.address, phone: state.facility.phone, timezone: state.facility.timezone },
+          patient: { patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names },
+          parts: r.parts, invoices: [{ ...r.invoice_after, paid_now_minor: r.total_minor }] });
+      }
+      if (name === "update_billing_settings") {
+        if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
+        state.org.payment_timing = String(body.p_payment_timing);
+        state.org.row_version += 1;
+        return json(route, { payment_timing: state.org.payment_timing, row_version: state.org.row_version });
+      }
       if (name === "list_site_clinicians") return json(route, state.clinicians);
       if (name === "check_in_patient") {
         if (state.visits.some((v) => v.patient_id === body.p_patient_id && ["checked_in", "in_care"].includes(v.status))) {
@@ -446,6 +542,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           Object.assign(v, { priority: body.p_priority, department_id: body.p_department_id, assigned_membership_id: body.p_assigned_membership_id });
         } else {
           const action = body.p_action;
+          if (action === "call" && v.waiting_for === "doctor" && paymentRequired(state, v)) {
+            return json(route, { code: "P0001", message: "PAYMENT_REQUIRED", details: null, hint: null }, 400);
+          }
           if (action === "call") Object.assign(v, { status: "in_care", called_at: new Date().toISOString(), with_name: "Aline Mbarga" });
           if (action === "send_to_doctor") Object.assign(v, { status: "checked_in", waiting_for: "doctor", with_name: null });
           if (action === "return") Object.assign(v, { status: "checked_in", with_name: null });
@@ -504,6 +603,8 @@ export function freshState(): MockState {
     documents: [],
     dismissed: [],
     services: [],
+    invoices: [],
+    receipts: [],
     clinicians: [{ membership_id: "m-nurse", full_name: "Nadia Nurse", roles: ["nurse"] },
                  { membership_id: "m-doctor", full_name: "Dr Daniel", roles: ["doctor"] }],
     functionCalls: [],
@@ -513,7 +614,8 @@ export function freshState(): MockState {
     memberSpecialties: {},
     removed: [],
     org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null,
-      require_date_of_birth: false, patient_identifier_types: ["national_id", "passport", "insurance_number", "other"], row_version: 1 },
+      require_date_of_birth: false, patient_identifier_types: ["national_id", "passport", "insurance_number", "other"],
+      payment_timing: "before_doctor", row_version: 1 },
     patients: [],
     facility: { id: "f-1", name: "Clinique Espoir", code: "ESP", timezone: "Africa/Douala", address: null, phone: null, email: null, row_version: 1 },
     invitations: [],
@@ -543,4 +645,25 @@ function visitJson(state: MockState, v: MockState["visits"][number]) {
     visit_type: v.visit_type, priority: v.priority, status: v.status, waiting_for: v.waiting_for, department_id: v.department_id,
     assigned_membership_id: v.assigned_membership_id, with_membership_id: v.with_name ? "m-me" : null,
     checked_in_at: v.checked_in_at, called_at: v.called_at, row_version: v.row_version };
+}
+
+const billingInUse = (state: MockState) => state.services.some((x) => !x.archived);
+
+function visitBillingState(state: MockState, visitId: string): string {
+  const all = state.invoices.filter((i) => i.visit_id === visitId);
+  const issued = all.filter((i) => i.status !== "draft");
+  if (issued.length === 0) return all.length ? "draft" : "not_billed";
+  const due = issued.reduce((sum, i) => sum + i.total_minor - i.paid_minor, 0);
+  if (due === 0) return "paid";
+  return issued.some((i) => i.paid_minor > 0) ? "partly_paid" : "to_pay";
+}
+
+function paymentRequired(state: MockState, v: MockState["visits"][number]): boolean {
+  return v.priority !== "urgent" && state.org.payment_timing === "before_doctor" && billingInUse(state)
+    && visitBillingState(state, v.id) !== "paid";
+}
+
+function invoiceJson(state: MockState, i: MockState["invoices"][number]) {
+  return { ...i, items: [...i.items], currency: state.org.default_currency, due_minor: i.status === "draft" ? 0 : i.total_minor - i.paid_minor,
+    issued_by: i.issued_at ? "Aline Mbarga" : null };
 }

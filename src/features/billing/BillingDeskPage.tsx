@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, Navigate } from "react-router";
+import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { SelectField } from "@/components/ui/Field";
+import { patientName } from "@/features/patients/format";
+import { loadSites, type Site } from "@/features/visits/api";
+import { rememberedSite, rememberSite } from "@/features/visits/site";
+import { useClinic } from "@/lib/clinic-context";
+import { errorMessageKey } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n/context";
+import type { TranslationKey } from "@/lib/i18n";
+import { canViewBilling, listBillingVisits, type DeskVisit } from "./billing-api";
+import { BillingTabs } from "./BillingTabs";
+import { STATE_TONE, useMoney } from "./format";
+
+const REFRESH_MS = 20_000;
+
+/** 04.03: the billing desk: today's visits at the site, what they owe, and a way in to bill and take payment. */
+export function BillingDeskPage() {
+  const { t, locale } = useI18n();
+  const { clinic } = useClinic();
+  const organizationId = clinic?.organizationId;
+  const allowed = canViewBilling(clinic?.permissions);
+  const money = useMoney();
+  const [sites, setSites] = useState<Site[] | null>(null);
+  const [siteId, setSiteId] = useState("");
+  const [visits, setVisits] = useState<DeskVisit[] | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [onlyDue, setOnlyDue] = useState(false);
+  const latest = useRef(0);
+
+  useEffect(() => {
+    if (!organizationId || !allowed) return;
+    loadSites(organizationId).then((list) => {
+      setSites(list);
+      setSiteId(rememberedSite(organizationId, list));
+    }, (caught: unknown) => setError(errorMessageKey(caught)));
+  }, [organizationId, allowed]);
+
+  const refresh = useCallback(async () => {
+    if (!organizationId || !siteId) return;
+    const request = ++latest.current;
+    try {
+      const list = await listBillingVisits(organizationId, siteId);
+      if (request === latest.current) {
+        setVisits(list);
+        setError(null);
+      }
+    } catch (caught) {
+      if (request === latest.current) setError(errorMessageKey(caught));
+    }
+  }, [organizationId, siteId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
+    void refresh();
+    const timer = setInterval(() => void refresh(), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  // Billing staff without the desk (e.g. prices only) go to the prices.
+  if (clinic && !allowed) return <Navigate to="/billing/services" replace />;
+  const timeZone = sites?.find((s) => s.id === siteId)?.timezone ?? "Africa/Douala";
+  const time = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { timeStyle: "short", timeZone });
+  const shown = (visits ?? []).filter((v) => !onlyDue || v.billingState !== "paid");
+  const due = (visits ?? []).reduce((sum, v) => sum + v.dueMinor, 0);
+
+  return (
+    <div className="flex max-w-5xl flex-col gap-6">
+      <h1 className="text-[26px] font-bold">{t("nav.billing")}</h1>
+      <BillingTabs />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold">{t("desk.title")}</h2>
+          <p className="text-muted">{t("desk.intro")}</p>
+        </div>
+        {sites && sites.length > 1 && (
+          <div className="w-56">
+            <SelectField label={t("checkin.site")} value={siteId}
+              onChange={(e) => { setSiteId(e.target.value); setVisits(null); if (organizationId) rememberSite(organizationId, e.target.value); }}>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </SelectField>
+          </div>
+        )}
+      </div>
+      {error && <Alert>{t(error)}</Alert>}
+      {!visits && !error && <p className="text-muted">{t("common.loading")}</p>}
+      {visits && (
+        <Card className="flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[15px]" data-testid="desk-summary">
+              {t("desk.summary", { count: visits.length, due: money(due, visits[0]?.currency) })}
+            </p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={onlyDue} onChange={(e) => setOnlyDue(e.target.checked)} className="size-4 accent-brand" />
+              {t("desk.onlyDue")}
+            </label>
+          </div>
+          {shown.length === 0 ? (
+            <p className="text-muted">{t(visits.length === 0 ? "desk.empty" : "desk.allPaid")}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left">
+                <thead>
+                  <tr className="text-[13px] text-muted">
+                    <th className="py-2 pr-3 font-semibold">{t("desk.colTicket")}</th>
+                    <th className="py-2 pr-3 font-semibold">{t("patients.colName")}</th>
+                    <th className="py-2 pr-3 font-semibold">{t("desk.colArrived")}</th>
+                    <th className="py-2 pr-3 font-semibold">{t("desk.colState")}</th>
+                    <th className="py-2 pr-3 text-right font-semibold">{t("desk.colDue")}</th>
+                    <th className="py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((v) => (
+                    <tr key={v.visitId} className="border-t border-line-soft" data-testid="desk-visit">
+                      <td className="py-2.5 pr-3 font-mono text-lg font-bold">{v.ticketNumber}</td>
+                      <td className="py-2.5 pr-3">
+                        <span className="font-semibold">{patientName(v.patient)}</span>
+                        <span className="block font-mono text-[13px] text-muted">{v.patient.patientNumber}</span>
+                      </td>
+                      <td className="py-2.5 pr-3 text-sm text-muted">
+                        {time.format(new Date(v.checkedInAt))}
+                        {v.visitStatus === "cancelled" && <span className="block">{t("desk.cancelled")}</span>}
+                        {v.priority === "urgent" && <span className="block"><Badge tone="danger">{t("queue.urgent")}</Badge></span>}
+                      </td>
+                      <td className="py-2.5 pr-3"><Badge tone={STATE_TONE[v.billingState]}>{t(`billingState.${v.billingState}`)}</Badge></td>
+                      <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{v.dueMinor > 0 ? money(v.dueMinor, v.currency) : "—"}</td>
+                      <td className="py-2.5 text-right">
+                        <Link to={`/billing/visits/${v.visitId}`}
+                          className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold hover:bg-canvas"
+                          aria-label={`${t("desk.open")} ${patientName(v.patient)}`}>
+                          {t("desk.open")}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}

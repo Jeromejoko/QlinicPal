@@ -9,6 +9,8 @@ billing, clinical records, laboratory, finance, inventory and reporting. Startin
 ## Documents
 - [Product features, epics & roadmap](docs/01-Product-Features-and-Epics.md)
 - [Software architecture](docs/02-Software-Architecture.md)
+- [Database design](docs/03-Database-Design.md) (draft)
+- [Roles and permissions](docs/04-Roles-and-Permissions.md) (draft)
 - [Rules for AI coding agents](CLAUDE.md)
 
 ## Getting started

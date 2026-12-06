@@ -6,6 +6,8 @@ starting in Cameroon (pilot: Kintsugi Clinics). It is bilingual (French/English)
 The source of truth is in `docs/`:
 - `docs/01-Product-Features-and-Epics.md`: feature IDs (e.g. 02.01), epics, priorities, cross-module rules
 - `docs/02-Software-Architecture.md`: architecture, data model, security and testing rules
+- `docs/03-Database-Design.md`: table conventions, isolation pattern, detailed tables (once approved)
+- `docs/04-Roles-and-Permissions.md`: roles, permission keys and matrix, separation-of-duty rules
 
 Read the relevant sections before changing anything. If a request conflicts with these documents,
 stop and say so instead of guessing. Record deviations as an ADR in `docs/adr/`.

@@ -110,12 +110,14 @@ and things the roadmap does not cover.
 | TD-126 | Exported amounts are whole minor units; right for XAF (no decimals), wrong for a currency with cents | Convert to the major unit before a clinic uses another currency | `export_finance`, `toCsv` | 🟢 |
 | TD-127 | Supplier bills are not linked to stock received or purchase orders | Comes with Epic 08 (stock) | `supplier_bills` | 🟢 |
 | TD-128 | Export codes (type, account, method, status) are turned into words in the browser; the database returns codes | A future server-side export (scheduled e-mail) needs its own labels | `ReportsPage` | 🟢 |
-| TD-129 | No transfers between locations yet: moving stock means a stock out then a stock in with the same batch | Two steps instead of one; comes with 08.06 (group 19) | `issue_stock`, `receive_stock` | 🟡 |
-| TD-130 | Expired stock stays on hand (flagged, never issued) until wastage can be recorded | On-hand totals include expired boxes; comes with 08.12 (group 19) | `stock_movements` | 🟡 |
-| TD-131 | A wrong stock in or out cannot be corrected yet | Needs an approved adjustment (08.12, group 19) | `stock_movements` | 🟡 |
 | TD-132 | Unit costs are kept on stock in, but stock is not valued yet | Valuation comes with 08.17 (group 20) | `stock_movements.unit_cost_minor` | 🟢 |
 | TD-133 | The minimum level is per item for the whole clinic, not per site or location | A clinic with two sites may want different levels; alerts come in group 20 | `inventory_items.min_level` | 🟢 |
 | TD-134 | The stock movements list shows the latest 1 000 movements of a period | Busy periods need a shorter range or a filter | `list_stock_movements` | 🟢 |
+| TD-135 | Transfers only between locations of the same site | Moving stock to another site means a stock out and a stock in | `transfer_stock` | 🟢 |
+| TD-136 | A batch found during a count that was never received cannot be added by the count | It is received as stock in first | `start_stock_count` | 🟢 |
+| TD-137 | Lab reagents are used once per test, on its first result: repeated samples, controls and calibration are not counted | Lab stock drifts; corrected by adjustments or counts | `private.consume_lab_reagents` | 🟡 |
+| TD-138 | The count is blind on screen only: the server still sends the quantity on record while a count is open | Someone reading the network could see it | `private.stock_count_json` | 🟢 |
+| TD-139 | Some shared error messages are worded for other screens (`REASON_REQUIRED` speaks of merging records, `INVALID_QUANTITY` of 1 to 100) | Stock screens check first, so the wording rarely shows | `src/lib/errors.ts` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

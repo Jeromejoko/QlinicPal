@@ -1,4 +1,5 @@
 import { useI18n } from "@/lib/i18n/context";
+import type { CountStatus, DecisionStatus } from "./moves-api";
 
 /** Quantities in the reader's language: up to 3 decimals, grouped thousands. */
 export function useQuantity() {
@@ -16,3 +17,8 @@ export function useDay() {
 
 export const canSeeStock = (p: Set<string> | undefined) =>
   !!p && (p.has("stock.read") || p.has("stock.movement.post") || p.has("procurement.manage") || p.has("clinic.settings.manage"));
+
+/** Badge colour of an adjustment or a count. */
+export const STATUS_TONE: Record<DecisionStatus | CountStatus, "brand" | "success" | "neutral" | "danger"> = {
+  pending: "brand", open: "neutral", submitted: "brand", approved: "success", rejected: "danger", cancelled: "neutral",
+};

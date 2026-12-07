@@ -2,7 +2,7 @@ import { NavLink } from "react-router";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 
-/** The parts of Stock: what is on hand, stock in and out, the movements, the catalogue. */
+/** The parts of Stock: on hand, in and out, movements, adjustments, counts, consumption, lab reagents, the catalogue. */
 export function StockTabs() {
   const { t } = useI18n();
   const { clinic } = useClinic();
@@ -11,6 +11,12 @@ export function StockTabs() {
     { to: "/stock", label: t("stock.tabOnHand"), end: true },
     ...(p?.has("stock.movement.post") ? [{ to: "/stock/move", label: t("stock.tabMove"), end: false }] : []),
     { to: "/stock/movements", label: t("stock.tabMovements"), end: false },
+    ...(p?.has("stock.adjust.request") || p?.has("stock.adjust.approve") ? [
+      { to: "/stock/adjustments", label: t("stock.tabAdjustments"), end: false },
+      { to: "/stock/counts", label: t("stock.tabCounts"), end: false }] : []),
+    ...(p?.has("stock.read") ? [{ to: "/stock/consumption", label: t("stock.tabConsumption"), end: false }] : []),
+    ...(p?.has("stock.read") || p?.has("lab.catalog.manage") || p?.has("procurement.manage")
+      ? [{ to: "/stock/reagents", label: t("stock.tabReagents"), end: false }] : []),
     ...(p?.has("procurement.manage") || p?.has("clinic.settings.manage") ? [{ to: "/stock/setup", label: t("stock.tabSetup"), end: false }] : []),
   ];
   return (

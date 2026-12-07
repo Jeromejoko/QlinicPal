@@ -77,12 +77,12 @@ test("modules that are not built yet are greyed out on desktop and hidden on a p
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Personnel" })).toBeVisible();
-  await expect(page.getByText("Finances").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /Finances/ })).toHaveCount(0);
+  await expect(page.getByText("Stock").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /Stock/ })).toHaveCount(0);
 
   // On a phone the menu is one compact row, so the page itself starts on the first screen.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByText("Finances").first()).toBeHidden();
+  await expect(page.getByText("Stock").first()).toBeHidden();
   const heading = await page.getByRole("heading", { name: "Personnel" }).boundingBox();
   expect(heading && heading.y + heading.height).toBeLessThan(844);
 });

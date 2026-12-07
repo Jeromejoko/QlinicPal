@@ -2,6 +2,17 @@ import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 
 /** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
 const KNOWN_CODES = [
+  // Stock (08.01-08.07). First, so no shorter code inside them matches before.
+  "ITEM_TAKEN",
+  "LOCATION_TAKEN",
+  "ITEM_UNAVAILABLE",
+  "LOCATION_UNAVAILABLE",
+  "BATCH_REQUIRED",
+  "EXPIRED_BATCH",
+  "BATCH_EXPIRED",
+  "INSUFFICIENT_STOCK",
+  "DEPARTMENT_REQUIRED",
+  "ITEM_IN_USE",
   "PERMISSION_DENIED",
   "OWNER_ONLY",
   "LAST_OWNER",

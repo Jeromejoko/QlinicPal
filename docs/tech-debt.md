@@ -164,6 +164,8 @@ and things the roadmap does not cover.
 | TD-023 | One JavaScript bundle for the whole app | Fine now (about 95 kB compressed); split per module as epics are added, for slow networks | `vite.config.ts` | 🟢 |
 | TD-025 | A replaced logo file may stay in storage if its deletion fails | Harmless (private, unused) but wastes space | `src/features/settings/api.ts` | 🟢 |
 | TD-026 | The logo link expires after one hour | A page left open all day shows a broken logo until reloaded | `useLogoUrl` | 🟢 |
+| TD-158 | The automated clinic day runs on the test database, not on live Supabase with real sign-in | It proves the commands, rules and figures; the pilot test script (`docs/testing/uat-scripts.md`) covers the live system and screens | `tests/db/clinic-day.test.ts` | 🟠 |
+| TD-159 | Test records made on the pilot clinic cannot be removed (posted payments are permanent by design) | Test figures would mix with real ones; run the script in a separate test clinic, or on the pilot before go-live | `docs/testing/uat-scripts.md` | 🟠 |
 
 ## Waiting on decisions or outside work (not code)
 

@@ -84,13 +84,16 @@ export function PatientBillingPage() {
                         <td className="py-2.5 pr-3 text-sm">{day.format(new Date(`${i.ticketDate}T00:00:00Z`))}</td>
                         <td className="py-2.5 pr-3">
                           <span className="font-mono text-sm">{i.invoiceNumber ?? t("visitBilling.draftTitle")}</span>
-                          <span className="block text-[13px] text-muted">{t("history.lines", { count: i.itemCount })}</span>
+                          <span className="block text-[13px] text-muted">
+                            {t("history.lines", { count: i.itemCount })}
+                            {i.refundedMinor > 0 && ` · ${t("history.refunded", { amount: money(i.refundedMinor, data.currency) })}`}
+                          </span>
                         </td>
                         {severalSites && <td className="py-2.5 pr-3 text-sm">{i.facilityName}</td>}
                         <td className="py-2.5 pr-3"><Badge tone={INVOICE_TONE[i.status]}>{t(`invoiceStatus.${i.status}`)}</Badge></td>
                         <td className="py-2.5 pr-3 text-right tabular-nums">{money(i.totalMinor, data.currency)}</td>
                         <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">
-                          {i.status === "draft" ? "—" : money(i.dueMinor, data.currency)}
+                          {i.status === "draft" || i.status === "void" ? "—" : money(i.dueMinor, data.currency)}
                         </td>
                         <td className="py-2.5 text-right">
                           <Link to={`/billing/visits/${i.visitId}`} className="text-sm font-semibold text-brand hover:underline"
@@ -117,6 +120,7 @@ export function PatientBillingPage() {
                     data-testid="history-receipt">
                     <span>
                       <span className="font-mono font-semibold">{r.receiptNumber}</span>
+                      {r.reversed && <span className="ml-2"><Badge tone="danger">{t("receipt.reversed")}</Badge></span>}
                       <span className="ml-2 text-sm text-muted">
                         {at(r.receivedAt, r.timezone)}
                         {severalSites && ` · ${r.facilityName}`}

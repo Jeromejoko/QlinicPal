@@ -5,7 +5,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { ROLE_KEYS, setMemberRoles, setMemberSpecialties, sortRoles, type Specialty, type StaffMember } from "./api";
-import { roleLabel } from "./roleLabel";
+import { hasHint, roleLabel } from "./roleLabel";
 
 interface Props {
   organizationId: string;
@@ -17,8 +17,8 @@ interface Props {
   onSaved: () => void;
 }
 
-/** Only owners may give or take away the owner and clinic admin roles (the database enforces this too). */
-const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin"]);
+/** Only owners may give or take away the owner, clinic admin and approver roles (the database enforces this too). */
+const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", "refund_approver"]);
 
 export function EditRolesDialog({ organizationId, member, actorIsOwner, specialties, onClose, onSaved }: Props) {
   const { t } = useI18n();
@@ -91,19 +91,22 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
           {ROLE_KEYS.map((key) => {
             const locked = !actorIsOwner && OWNER_ONLY_ROLES.has(key);
             return (
-              <label
-                key={key}
-                className={`flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] ${locked ? "text-muted" : "hover:bg-canvas"}`}
-              >
-                <input
-                  type="checkbox"
-                  className="size-5 accent-brand"
-                  checked={selected.has(key)}
-                  disabled={locked || busy}
-                  onChange={() => toggle(key)}
-                />
-                {roleLabel(t, key)}
-              </label>
+              <div key={key}>
+                <label
+                  className={`flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] ${locked ? "text-muted" : "hover:bg-canvas"}`}
+                >
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-brand"
+                    aria-describedby={hasHint(key) ? `hint-${key}` : undefined}
+                    checked={selected.has(key)}
+                    disabled={locked || busy}
+                    onChange={() => toggle(key)}
+                  />
+                  {roleLabel(t, key)}
+                </label>
+                {hasHint(key) && <p id={`hint-${key}`} className="-mt-1 pb-1 pl-10 text-[13px] text-muted">{t(`role.${key}.hint`)}</p>}
+              </div>
             );
           })}
         </fieldset>

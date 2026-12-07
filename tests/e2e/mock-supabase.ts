@@ -32,10 +32,15 @@ export interface MockState {
     prices: { amount_minor: number; valid_from: string; set_by: string }[] }[];
   /** Invoices of visits (04.03-04.08). */
   invoices: { id: string; visit_id: string; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
-    created_at: string; issued_at: string | null; row_version: number;
+    created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
+    refunded_minor?: number; voided_at?: string | null; void_reason?: string | null;
     items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
+  /** Requests for a second person (04.10/04.11). requested_by is a user id; USER.id is the signed-in person. */
+  adjustments: { id: string; invoice_id: string; kind: string; status: string; amount_minor: number | null; reason: string;
+    method: string | null; provider: string | null; reference: string | null; receipt_id: string | null; requested_by: string;
+    requested_by_name: string; requested_at: string; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }[];
   /** Receipts (04.12), each paying one invoice. */
-  receipts: { id: string; receipt_number: string; invoice_id: string; total_minor: number; received_at: string;
+  receipts: { id: string; receipt_number: string; invoice_id: string; total_minor: number; received_at: string; reversed_at?: string | null;
     parts: { method: string; provider: string | null; reference: string | null; amount_minor: number }[]; invoice_after: Record<string, unknown> }[];
   /** Pairs marked "not the same person" (02.10), as "a:b". */
   dismissed: string[];
@@ -58,7 +63,8 @@ export interface MockState {
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
-    require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string; row_version: number };
+    require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
+    discount_threshold_percent: number; discount_threshold_minor: number | null; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null }[];
@@ -464,8 +470,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             && state.visits.find((x) => x.id === i.visit_id)?.patient_id === v.patient_id)
             .reduce((sum, i) => sum + i.total_minor - i.paid_minor, 0),
           invoices: invoices.map((i) => invoiceJson(state, i)),
+          discount_threshold: { percent: state.org.discount_threshold_percent, fixed_minor: state.org.discount_threshold_minor },
           receipts: state.receipts.filter((r) => invoices.some((i) => i.id === r.invoice_id))
-            .map((r) => ({ id: r.id, receipt_number: r.receipt_number, total_minor: r.total_minor, received_at: r.received_at })),
+            .map((r) => ({ id: r.id, receipt_number: r.receipt_number, total_minor: r.total_minor, received_at: r.received_at,
+              reversed: !!r.reversed_at, invoice_ids: [r.invoice_id] })),
         });
       }
       if (name === "list_unpaid_invoices") {
@@ -550,10 +558,79 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const v = state.visits.find((x) => x.id === inv.visit_id)!;
         const p = state.patients.find((x) => x.id === v.patient_id)!;
         return json(route, { id: r.id, receipt_number: r.receipt_number, currency: state.org.default_currency, total_minor: r.total_minor,
-          received_at: r.received_at, received_by: "Aline Mbarga", clinic: { name: state.org.name, logo_path: null },
+          received_at: r.received_at, received_by: "Aline Mbarga", reversed_at: r.reversed_at ?? null, clinic: { name: state.org.name, logo_path: null },
           site: { name: state.facility.name, address: state.facility.address, phone: state.facility.phone, timezone: state.facility.timezone },
           patient: { patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names },
           parts: r.parts, invoices: [{ ...r.invoice_after, paid_now_minor: r.total_minor }] });
+      }
+      if (name === "apply_discount") {
+        const inv = state.invoices.find((i) => i.id === body.p_invoice_id)!;
+        if (inv.row_version !== body.p_row_version) return fail("CONFLICT");
+        const subtotal = inv.total_minor + (inv.discount_minor ?? 0);
+        const amount = Number(body.p_amount_minor);
+        if (amount * 100 > subtotal * state.org.discount_threshold_percent) return fail("DISCOUNT_NEEDS_APPROVAL");
+        Object.assign(inv, { discount_minor: amount, total_minor: subtotal - amount, discount_reason: amount ? String(body.p_reason) : null });
+        inv.row_version += 1;
+        return json(route, invoiceJson(state, inv));
+      }
+      if (name === "request_adjustment") {
+        const inv = state.invoices.find((i) => i.id === body.p_invoice_id)!;
+        if (inv.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (state.adjustments.some((a) => a.invoice_id === inv.id && a.status === "pending")) return fail("ADJUSTMENT_PENDING");
+        const a = { id: `adj-${state.adjustments.length + 1}`, invoice_id: inv.id, kind: String(body.p_kind), status: "pending",
+          amount_minor: (body.p_amount_minor as number | null) ?? null, reason: String(body.p_reason), method: (body.p_method as string | null) ?? null,
+          provider: (body.p_provider as string | null) ?? null, reference: (body.p_reference as string | null) ?? null,
+          receipt_id: (body.p_receipt_id as string | null) ?? null, requested_by: USER.id, requested_by_name: USER.fullName,
+          requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
+        state.adjustments.push(a);
+        return json(route, adjustmentJson(state, a));
+      }
+      if (name === "cancel_adjustment") {
+        const a = state.adjustments.find((x) => x.id === body.p_adjustment_id)!;
+        Object.assign(a, { status: "cancelled", decided_at: new Date().toISOString() });
+        return json(route, adjustmentJson(state, a));
+      }
+      if (name === "decide_adjustment") {
+        const a = state.adjustments.find((x) => x.id === body.p_adjustment_id)!;
+        if (a.requested_by === USER.id) return fail("SELF_APPROVAL");
+        const inv = state.invoices.find((i) => i.id === a.invoice_id)!;
+        if (body.p_approve) {
+          if (a.kind === "discount") {
+            const subtotal = inv.total_minor + (inv.discount_minor ?? 0);
+            Object.assign(inv, { discount_minor: a.amount_minor, total_minor: subtotal - a.amount_minor!, discount_reason: a.reason });
+          } else if (a.kind === "void") {
+            Object.assign(inv, { status: "void", voided_at: new Date().toISOString(), void_reason: a.reason });
+          } else if (a.kind === "refund") {
+            inv.refunded_minor = (inv.refunded_minor ?? 0) + a.amount_minor!;
+          } else {
+            const r = state.receipts.find((x) => x.id === a.receipt_id)!;
+            r.reversed_at = new Date().toISOString();
+            inv.paid_minor -= r.total_minor;
+            inv.status = inv.paid_minor === 0 ? "issued" : "partially_paid";
+          }
+          inv.row_version += 1;
+        }
+        Object.assign(a, { status: body.p_approve ? "approved" : "rejected", decided_by_name: "Owner Synthia",
+          decided_at: new Date().toISOString(), decision_note: (body.p_note as string | null) ?? null });
+        return json(route, { ...adjustmentJson(state, a), invoice: invoiceJson(state, inv) });
+      }
+      if (name === "list_adjustments") {
+        return json(route, state.adjustments.filter((a) => a.status === "pending").map((a) => {
+          const inv = state.invoices.find((i) => i.id === a.invoice_id)!;
+          const v = state.visits.find((x) => x.id === inv.visit_id)!;
+          const p = state.patients.find((x) => x.id === v.patient_id)!;
+          return { adjustment: adjustmentJson(state, a), invoice_number: inv.invoice_number, invoice_status: inv.status, visit_id: v.id,
+            facility_name: state.facility.name, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
+            given_names: p.given_names, currency: state.org.default_currency,
+            can_decide: a.requested_by !== USER.id && (state.permissions ?? []).includes(
+              a.kind === "discount" ? "discount.approve" : a.kind === "void" ? "invoice.void" : "refund.issue") };
+        }));
+      }
+      if (name === "update_discount_settings") {
+        if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
+        Object.assign(state.org, { discount_threshold_percent: body.p_percent, discount_threshold_minor: body.p_fixed_minor });
+        state.org.row_version += 1;
+        return json(route, { row_version: state.org.row_version });
       }
       if (name === "update_billing_settings") {
         if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
@@ -643,6 +720,7 @@ export function freshState(): MockState {
     services: [],
     invoices: [],
     receipts: [],
+    adjustments: [],
     clinicians: [{ membership_id: "m-nurse", full_name: "Nadia Nurse", roles: ["nurse"] },
                  { membership_id: "m-doctor", full_name: "Dr Daniel", roles: ["doctor"] }],
     functionCalls: [],
@@ -653,7 +731,7 @@ export function freshState(): MockState {
     removed: [],
     org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null,
       require_date_of_birth: false, patient_identifier_types: ["national_id", "passport", "insurance_number", "other"],
-      payment_timing: "before_doctor", row_version: 1 },
+      payment_timing: "before_doctor", discount_threshold_percent: 10, discount_threshold_minor: null, row_version: 1 },
     patients: [],
     facility: { id: "f-1", name: "Clinique Espoir", code: "ESP", timezone: "Africa/Douala", address: null, phone: null, email: null, row_version: 1 },
     invitations: [],
@@ -702,6 +780,14 @@ function paymentRequired(state: MockState, v: MockState["visits"][number]): bool
 }
 
 function invoiceJson(state: MockState, i: MockState["invoices"][number]) {
-  return { ...i, items: [...i.items], currency: state.org.default_currency, due_minor: i.status === "draft" ? 0 : i.total_minor - i.paid_minor,
+  return { ...i, items: [...i.items], currency: state.org.default_currency,
+    due_minor: i.status === "draft" || i.status === "void" ? 0 : i.total_minor - i.paid_minor,
+    subtotal_minor: i.total_minor + (i.discount_minor ?? 0), discount_minor: i.discount_minor ?? 0, discount_reason: i.discount_reason ?? null,
+    refunded_minor: i.refunded_minor ?? 0, voided_at: i.voided_at ?? null, void_reason: i.void_reason ?? null,
+    adjustments: state.adjustments.filter((a) => a.invoice_id === i.id).map((a) => adjustmentJson(state, a)),
     issued_by: i.issued_at ? "Aline Mbarga" : null };
+}
+
+function adjustmentJson(state: MockState, a: MockState["adjustments"][number]) {
+  return { ...a, receipt_number: state.receipts.find((r) => r.id === a.receipt_id)?.receipt_number ?? null };
 }

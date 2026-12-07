@@ -132,7 +132,9 @@ export function ConsultationPage() {
             ageYears={patient.dateOfBirth ? ageInYears(patient.dateOfBirth) : null}
             activeVisit={active ? { id: visit.id, ticketNumber: visit.ticketNumber } : null}
             canWrite={clinic?.permissions.has("clinical.write") ?? false}
-            canRecordVitals={clinic?.permissions.has("triage.record") ?? false} startOnVitals={false} />
+            canRecordVitals={clinic?.permissions.has("triage.record") ?? false}
+            canManageChronic={(clinic?.permissions.has("clinical.write") ?? false) && (clinic?.permissions.has("visit.close_clinical") ?? false)}
+            startOnVitals={false} />
         </aside>
       </div>
     </div>

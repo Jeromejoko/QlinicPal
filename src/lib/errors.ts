@@ -127,6 +127,9 @@ const KNOWN_CODES = [
   "INVALID_REFERRAL",
   "INVALID_CERTIFICATE",
   "NO_DOCUMENT",
+  "ALREADY_FOLLOWED",
+  "INVALID_TARGET",
+  "INVALID_INTERVAL",
   // Before INVALID_DATE, which it contains.
   "INVALID_DATES",
   // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).

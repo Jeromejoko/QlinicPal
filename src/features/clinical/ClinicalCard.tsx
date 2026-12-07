@@ -12,12 +12,16 @@ import {
   addBackgroundItem, ALLERGY_TYPES, confirmNoKnownAllergies, getPatientClinical, removeBackgroundItem, SEVERITIES, STATUSES,
   updateBackgroundItem, type AllergyType, type BackgroundItem, type BackgroundKind, type Clinical, type ItemFields, type Severity,
 } from "./api";
+import { ChronicSection, PastDiagnoses } from "./ChronicSection";
+import { TrendCharts } from "./TrendCharts";
 import { VitalsSection } from "./VitalsSection";
 
-/** 05.01-05.03: allergies first, then medicines, history and vital signs. Nurses and doctors only; opening is audited. */
-export function ClinicalCard({ organizationId, patientId, ageYears, activeVisit, canWrite, canRecordVitals, startOnVitals }: {
+/** 05.01-05.03, 05.15: allergies first, then medicines, history, chronic follow-up, past diagnoses, vital signs and their
+ * trends. Nurses and doctors only; opening is audited. */
+export function ClinicalCard({ organizationId, patientId, ageYears, activeVisit, canWrite, canRecordVitals, canManageChronic,
+  startOnVitals }: {
   organizationId: string; patientId: string; ageYears: number | null; activeVisit: { id: string; ticketNumber: number } | null;
-  canWrite: boolean; canRecordVitals: boolean; startOnVitals: boolean;
+  canWrite: boolean; canRecordVitals: boolean; canManageChronic: boolean; startOnVitals: boolean;
 }) {
   const { t } = useI18n();
   const [clinical, setClinical] = useState<Clinical | null>(null);
@@ -46,12 +50,27 @@ export function ClinicalCard({ organizationId, patientId, ageYears, activeVisit,
             empty="clinical.noMedications" clinical={clinical} canWrite={canWrite} onChange={setClinical} />
           <ItemList organizationId={organizationId} patientId={patientId} kinds={["condition", "surgery", "family"]} title="clinical.history"
             empty="clinical.noHistory" clinical={clinical} canWrite={canWrite} onChange={setClinical} />
+          <ChronicSection organizationId={organizationId} patientId={patientId} clinical={clinical} canManage={canManageChronic}
+            onChange={setClinical} />
+          <PastDiagnoses clinical={clinical} />
           <VitalsSection organizationId={organizationId} clinical={clinical} ageYears={ageYears} activeVisit={activeVisit}
             canRecord={canRecordVitals} startOpen={startOnVitals} onChange={setClinical} />
+          <TrendCharts vitals={clinical.vitals} targets={chartTargets(clinical)} />
         </>
       )}
     </Card>
   );
+}
+
+/** The targets drawn on the charts: those of the open follow-ups (the lowest when several set one). */
+function chartTargets(c: Clinical) {
+  const open = c.chronic.filter((f) => !f.endedAt);
+  const min = (values: (number | null)[]) => {
+    const set = values.filter((v): v is number => v !== null);
+    return set.length ? Math.min(...set) : null;
+  };
+  return { systolicMax: min(open.map((f) => f.systolicMax)), diastolicMax: min(open.map((f) => f.diastolicMax)),
+    glucoseMax: min(open.map((f) => f.glucoseMax)) };
 }
 
 function Allergies({ organizationId, patientId, clinical, canWrite, onChange }: {

@@ -174,6 +174,13 @@ document of a signed consultation (summary, lab or imaging request, referral let
 `clinical.read` and `clinical.write` (nurse, doctor) at the site and is audited (`patient.document_print`), never
 with the text. A certificate never shows the diagnosis.
 
+### 5g. Chronic disease monitoring (05.15)
+Nurses and doctors (`clinical.read` + `clinical.write`) see a patient's follow-up programmes, trend charts and past
+diagnoses on the clinical card, and the site's "Chronic follow-up" list with phone numbers (audited as
+`clinical.chronic_list`, with the count only). Enrolling, changing targets and ending a follow-up also need
+`visit.close_clinical` (doctor) and are audited (`patient.chronic_enrol`, `patient.chronic_update`,
+`patient.chronic_end`) with the programme, never the targets. Reception and cashiers do not see this list.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

@@ -27,7 +27,11 @@ export interface MockState {
     outcome?: string | null; closed_at?: string | null; closed_by_me?: boolean }[];
   /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
   clinical: Record<string, { vitals: Record<string, unknown>[]; items: Record<string, unknown>[];
-    no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null }>;
+    no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null;
+    /** Chronic follow-ups (05.15) as stored; next due and overdue are worked out when the card is returned. */
+    chronic?: { id: string; programme: string; other_name: string | null; systolic_max: number | null; diastolic_max: number | null;
+      glucose_max: number | null; review_every_days: number; enrolled_at: string; ended_at: string | null; end_reason: string | null;
+      row_version: number }[] }>;
   /** Clinical notes of visits (05.04-05.14), as note_json returns them; mine = written by the signed-in person. */
   notes: { id: string; visit_id: string; kind: string; author_name: string; mine: boolean; status: string; late_entry: boolean;
     started_at: string; current_version: number; row_version: number; draft: Record<string, unknown> | null;
@@ -834,7 +838,54 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (c.items.some((i) => i.kind === "allergy")) return fail("HAS_ALLERGIES");
           c.no_known_allergies = { confirmed_at: now, confirmed_by_name: "Aline Mbarga" };
         }
-        return json(route, { patient_id: patientId, ...c });
+        return json(route, clinicalJson(state, patientId));
+      }
+      if (["enrol_chronic", "update_chronic", "end_chronic"].includes(name)) {
+        const perms = state.permissions ?? [];
+        if (!perms.includes("visit.close_clinical")) return fail("PERMISSION_DENIED");
+        const patientId = String(body.p_patient_id ?? Object.keys(state.clinical).find((k) =>
+          (state.clinical[k]!.chronic ?? []).some((e) => e.id === body.p_enrolment_id)));
+        const c = (state.clinical[patientId] ??= { vitals: [], items: [], no_known_allergies: null });
+        const list = (c.chronic ??= []);
+        const targets = (body.p_targets ?? {}) as Record<string, number>;
+        const every = Number(body.p_review_every_days);
+        if (name !== "end_chronic") {
+          if ((targets.systolic_max === undefined) !== (targets.diastolic_max === undefined)) return fail("INVALID_TARGET");
+          if (every < 7 || every > 365) return fail("INVALID_INTERVAL");
+        }
+        const now = new Date().toISOString();
+        const fields = { systolic_max: targets.systolic_max ?? null, diastolic_max: targets.diastolic_max ?? null,
+          glucose_max: targets.glucose_max ?? null, review_every_days: every };
+        state.access.unshift({ occurred_at: now, actor_name: "Aline Mbarga", action: `patient.chronic_${name.split("_")[0]}`,
+          section: "chronic", fields: [] });
+        if (name === "enrol_chronic") {
+          if (list.some((e) => !e.ended_at && e.programme === body.p_programme && e.other_name === (body.p_other_name ?? null))) {
+            return fail("ALREADY_FOLLOWED");
+          }
+          list.push({ id: `ce-${Date.now()}`, programme: String(body.p_programme), other_name: (body.p_other_name as string) ?? null,
+            ...fields, enrolled_at: now, ended_at: null, end_reason: null, row_version: 1 });
+        } else {
+          const e = list.find((x) => x.id === body.p_enrolment_id)!;
+          if (e.row_version !== body.p_row_version) return fail("CONFLICT");
+          if (name === "update_chronic") Object.assign(e, fields);
+          else {
+            if (!String(body.p_reason ?? "").trim()) return fail("REASON_REQUIRED");
+            Object.assign(e, { ended_at: now, end_reason: body.p_reason });
+          }
+          e.row_version += 1;
+        }
+        return json(route, clinicalJson(state, patientId));
+      }
+      if (name === "list_chronic_due") {
+        const within = Number(body.p_within_days);
+        const limit = localDate(new Date(Date.now() + within * 86_400_000).toISOString());
+        const rows = state.patients.filter((p) => p.status === "active").flatMap((p) => (state.clinical[p.id]?.chronic ?? [])
+          .filter((e) => !e.ended_at).map((e) => ({ ...chronicJson(state, p.id, e), patient_id: p.id, patient_number: p.patient_number,
+            family_name: p.family_name, given_names: p.given_names, sex: p.sex, date_of_birth: p.date_of_birth,
+            dob_is_estimated: p.dob_is_estimated, phone_primary: p.phone_primary })))
+          .filter((r) => r.next_due_on! <= limit)
+          .sort((a, b) => a.next_due_on!.localeCompare(b.next_due_on!));
+        return json(route, rows);
       }
       if (name === "get_note_document") {
         const n = state.notes.find((x) => x.id === body.p_note_id && x.kind === "consultation" && x.current_version > 0);
@@ -1061,6 +1112,35 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     }
     return json(route, { message: `Unexpected request in test: ${request.method()} ${path}` }, 500);
   });
+}
+
+type Followup = NonNullable<MockState["clinical"][string]["chronic"]>[number];
+
+/** As private.chronic_json: last visit since enrolment, next due, overdue (dates in the site's time zone). */
+function chronicJson(state: MockState, patientId: string, e: Followup) {
+  const visits = state.visits.filter((v) => v.patient_id === patientId && v.status !== "cancelled" && v.checked_in_at >= e.enrolled_at)
+    .map((v) => v.ticket_date ?? localDate(v.checked_in_at)).sort();
+  const last = visits.at(-1) ?? null;
+  const base = new Date(`${last ?? localDate(e.enrolled_at)}T00:00:00Z`);
+  base.setUTCDate(base.getUTCDate() + e.review_every_days);
+  const due = base.toISOString().slice(0, 10);
+  return { ...e, facility_name: state.facility.name, enrolled_by_name: "Dr Paul Essomba", last_visit_on: last,
+    next_due_on: e.ended_at ? null : due, overdue: !e.ended_at && due < localDate(new Date().toISOString()) };
+}
+
+/** The clinical card as get_patient_clinical returns it, with chronic follow-ups and past diagnoses (05.15). */
+function clinicalJson(state: MockState, patientId: string) {
+  const c = state.clinical[patientId]!;
+  const visitIds = new Set(state.visits.filter((v) => v.patient_id === patientId).map((v) => v.id));
+  const diagnoses = state.notes.filter((n) => visitIds.has(n.visit_id) && n.kind === "consultation" && n.current_version > 0)
+    .map((n) => ({ n, v: n.versions.find((x) => x.version === n.current_version)! }))
+    .sort((a, b) => b.v.signed_at.localeCompare(a.v.signed_at))
+    .flatMap(({ n, v }) => ((v.content.diagnoses ?? []) as Record<string, unknown>[]).map((d, i) => {
+      const visit = state.visits.find((x) => x.id === n.visit_id)!;
+      return { ...d, main: i === 0, signed_at: v.signed_at, visit_id: visit.id, ticket_date: visit.ticket_date ?? localDate(visit.checked_in_at) };
+    }));
+  return { patient_id: patientId, no_known_allergies: c.no_known_allergies, items: c.items, vitals: c.vitals,
+    chronic: (c.chronic ?? []).map((e) => chronicJson(state, patientId, e)), diagnoses };
 }
 
 export function freshState(): MockState {

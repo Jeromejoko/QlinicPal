@@ -142,10 +142,10 @@ begin
       left join public.profiles pr on pr.id = m.user_id),
     'outcomes', (select coalesce(jsonb_agg(jsonb_build_object('key', k, 'visits', n) order by n desc, k), '[]'::jsonb)
       from (select coalesce(outcome, 'other') as k, count(*) as n from visits group by coalesce(outcome, 'other')) t),
-    'diagnoses', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'label', label, 'count', n) order by n desc, label), '[]'::jsonb)
+    'diagnoses', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'label', label, 'count', n) order by n desc, label collate "C"), '[]'::jsonb)
       from (select code, min(label) as label, count(*) as n from diagnoses
             group by code, case when code is null then lower(label) end
-            order by count(*) desc, min(label) limit 20) t))
+            order by count(*) desc, min(label) collate "C" limit 20) t))
   into v_result;
   return v_result;
 end $$;

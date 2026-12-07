@@ -70,7 +70,7 @@ Legend:
 | `prescription.create` | | | | | | ✓ | | |
 | `lab.request`, `referral.create`, `certificate.issue` | | | | | | ✓ | | |
 | **Laboratory** | | | | | | | | |
-| `lab.worklist`, `lab.specimen.manage`, `lab.result.enter` | | | | | | | ✓ | |
+| `lab.worklist.read`, `lab.specimen.manage`, `lab.result.enter` | | | | | | | ✓ | |
 | `lab.result.validate` | | | | | | | ✓ | |
 | `lab.result.read` | | | | | ✓ | ✓ | ✓ | |
 | `lab.catalog.manage` | ✓ | ✓ | | | | | ✓ | |
@@ -180,6 +180,13 @@ diagnoses on the clinical card, and the site's "Chronic follow-up" list with pho
 `clinical.chronic_list`, with the count only). Enrolling, changing targets and ending a follow-up also need
 `visit.close_clinical` (doctor) and are audited (`patient.chronic_enrol`, `patient.chronic_update`,
 `patient.chronic_end`) with the programme, never the targets. Reception and cashiers do not see this list.
+
+### 5h. Laboratory test catalogue (06.01, 06.02, 06.09)
+Every member of the clinic reads the catalogue with prices (`list_lab_tests`). Adding, changing, archiving a test and
+linking it to a billing service need `lab.catalog.manage` (owner, clinic admin, lab technician). The price itself
+stays with `price.manage` on the billing service. Changes are audited (`lab.test_create`, `lab.test_update`); the
+catalogue holds no patient data. The Laboratory menu shows for `lab.catalog.manage`, `lab.worklist.read` or
+`lab.request`.
 
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |

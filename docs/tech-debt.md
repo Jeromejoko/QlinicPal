@@ -81,6 +81,10 @@ and things the roadmap does not cover.
 | TD-096 | The charts show vital signs only; HbA1c, CD4, viral load and other lab results come with Epic 06 | Diabetes and HIV follow-up rely on lab results that are not charted yet | `TrendCharts.tsx` | 🟢 |
 | TD-097 | The chronic follow-up list counts any visit as the follow-up visit, even one for another reason | A patient seen for a wound counts as reviewed for their diabetes | `private.chronic_json` | 🟢 |
 | TD-098 | A follow-up belongs to the site where it was started; the due list of another site does not show it | A patient who moves between sites is only called back by the first site | `list_chronic_due` | 🟢 |
+| TD-099 | The starter list's normal values are usual adult textbook values, not checked by a laboratory for its own methods and reagents | A wrong normal value would mark results wrongly once results are entered (06.10) | `lab-starter.ts` | 🟡 |
+| TD-100 | Normal-value ranges of one result may overlap (e.g. two ranges for the same sex and age); nothing warns | Flagging (06.10) will use the first matching range, which may not be the one meant | `private.lab_range` | 🟢 |
+| TD-101 | Ages of normal-value ranges are typed in years (one decimal); newborn ranges in days or weeks cannot be set exactly | Neonatal values are approximate | `LabTestPage.tsx` | 🟢 |
+| TD-102 | No panels made of other tests (e.g. a liver panel = ALT + AST + …) and no reagents per test | Each panel is defined as one test with several results; reagent use comes with 08.09 | `lab_tests` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

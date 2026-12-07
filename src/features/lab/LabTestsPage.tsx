@@ -12,6 +12,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { canSeeLab, createLabTest, listLabTests, SECTIONS, type LabTest } from "./api";
+import { LabTabs } from "./LabTabs";
 import { LAB_STARTER, starterDefinition, type StarterTest } from "./lab-starter";
 
 const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -51,6 +52,7 @@ export function LabTestsPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
+      <LabTabs />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{t("lab.tests.title")}</h1>

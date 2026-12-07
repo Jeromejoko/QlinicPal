@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
+import type { LabTest } from "@/features/lab/api";
 import { useI18n } from "@/lib/i18n/context";
+import { format, money } from "@/lib/money";
 import { searchExams } from "./exam-starter";
 import { certificateLine } from "./note-format";
 import { allergyMatches, searchIcd10 } from "./icd10-starter";
@@ -238,6 +240,7 @@ export function ExamLine({ t, item }: { t: T; item: ExamRequest }) {
     <span>
       <span className="text-sm text-muted print:text-ink">{t(`notes.exam.${item.category}`)} · </span>
       <span className="font-semibold">{item.test}</span>
+      {item.test_id && <span className="text-sm text-brand-hover print:text-ink"> · {t("notes.exam.ourLab")}</span>}
       {item.urgent && <span className="font-semibold text-danger print:text-ink"> · {t("notes.urgent")}</span>}
       {item.note && <span className="text-muted print:text-ink"> · {item.note}</span>}
     </span>
@@ -255,12 +258,21 @@ function ReferralLine({ t, item }: { t: T; item: Referral }) {
 }
 
 /** 05.10: exams asked for, from the starter list or typed. */
-export function RequestsEditor({ value, onChange }: { value: ExamRequest[]; onChange: (v: ExamRequest[]) => void }) {
+export function RequestsEditor({ value, onChange, labTests = [] }: {
+  value: ExamRequest[]; onChange: (v: ExamRequest[]) => void;
+  /** The clinic's own lab tests (06.01), offered first: they are sent to the lab when the note is signed. */
+  labTests?: LabTest[];
+}) {
   const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const hits = searchExams(query);
-  const add = (category: ExamRequest["category"], test: string) => {
-    onChange([...value, { category, test, urgent: false, note: null }]);
+  const folded = query.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const ours = folded.length < 2 ? [] : labTests.filter((x) => !value.some((r) => r.test_id === x.id)
+    && `${x.name} ${x.code ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(folded)).slice(0, 6);
+  const price = (x: LabTest) => x.amountMinor === null ? t("lab.tests.noPrice")
+    : format(money(x.amountMinor, x.currency ?? "XAF"), locale === "fr" ? "fr-CM" : "en-CM");
+  const add = (category: ExamRequest["category"], test: string, testId?: string) => {
+    onChange([...value, { category, test, urgent: false, note: null, ...(testId ? { test_id: testId } : {}) }]);
     setQuery("");
   };
   const patch = (i: number, p: Partial<ExamRequest>) => onChange(value.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -273,7 +285,7 @@ export function RequestsEditor({ value, onChange }: { value: ExamRequest[]; onCh
           {value.map((r, i) => (
             <li key={i} className="flex flex-col gap-2 rounded-lg border border-line p-2" data-testid="exam-item">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="neutral">{t(`notes.exam.${r.category}`)}</Badge>
+                <Badge tone={r.test_id ? "brand" : "neutral"}>{t(r.test_id ? "notes.exam.ourLab" : `notes.exam.${r.category}`)}</Badge>
                 <span className="min-w-40 flex-1 font-semibold">{r.test}</span>
                 <label className="flex items-center gap-2 text-sm font-semibold">
                   <input type="checkbox" className="size-5 accent-brand" checked={r.urgent} onChange={(e) => patch(i, { urgent: e.target.checked })} />
@@ -294,6 +306,14 @@ export function RequestsEditor({ value, onChange }: { value: ExamRequest[]; onCh
             onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
           {typed.length >= 2 && (
             <ul className="flex flex-col rounded-lg border border-line" aria-label={t("notes.exam.results")}>
+              {ours.map((x) => (
+                <li key={x.id} className="border-t border-line-soft first:border-t-0">
+                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-canvas" onClick={() => add("lab", x.name, x.id)}>
+                    <span className="text-sm font-semibold text-brand-hover">{t("notes.exam.ourLab")}</span> · {x.name}
+                    <span className="text-sm text-muted"> · {price(x)}</span>
+                  </button>
+                </li>
+              ))}
               {hits.map((h) => {
                 const label = locale === "fr" ? h.fr : h.en;
                 return (

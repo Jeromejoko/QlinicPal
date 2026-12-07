@@ -20,7 +20,11 @@ export interface PrescriptionItem {
   instructions: string | null;
 }
 /** 05.10: one exam asked for. */
-export interface ExamRequest { category: "lab" | "imaging"; test: string; urgent: boolean; note: string | null }
+export interface ExamRequest {
+  category: "lab" | "imaging"; test: string; urgent: boolean; note: string | null;
+  /** A test of the clinic's own lab (06.03): it is sent to the lab when the note is signed. */
+  test_id?: string;
+}
 /** 05.11: at most one referral per consultation. */
 export interface Referral { to: string; specialty: string | null; reason: string; urgent: boolean }
 export type CertificateKind = "sick_leave" | "fitness" | "attendance";

@@ -12,6 +12,8 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
+import { listLabTests, type LabTest } from "@/features/lab/api";
+import { VisitLabOrders } from "@/features/lab/VisitLabOrders";
 import { canReadClinical } from "./api";
 import { ClinicalCard } from "./ClinicalCard";
 import { allergyMatches } from "./icd10-starter";
@@ -48,14 +50,25 @@ export function ConsultationPage() {
   const [page, setPage] = useState<VisitNotes | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const started = useRef(false);
+  const [ordersKey, setOrdersKey] = useState(0);
+  const [labTests, setLabTests] = useState<LabTest[]>([]);
+  const canRequestLab = clinic?.permissions.has("lab.request") ?? false;
 
   useEffect(() => {
     if (!organizationId || !allowed) return;
     openVisitNotes(organizationId, visitId).then(setPage, (caught: unknown) => setError(errorKey(caught)));
   }, [organizationId, visitId, allowed]);
 
-  const replace = (note: ClinicalNote) =>
+  useEffect(() => {
+    if (!organizationId || !canRequestLab) return;
+    listLabTests(organizationId).then(setLabTests, () => setLabTests([]));
+  }, [organizationId, canRequestLab]);
+
+  const replace = (note: ClinicalNote) => {
     setPage((p) => p && { ...p, notes: p.notes.some((n) => n.id === note.id) ? p.notes.map((n) => (n.id === note.id ? note : n)) : [...p.notes, note] });
+    // Signing may send tests to the lab (06.03): reload the visit's orders.
+    if (note.status === "signed") setOrdersKey((k) => k + 1);
+  };
 
   async function begin(kind: NoteKind) {
     if (!organizationId) return;
@@ -123,9 +136,11 @@ export function ConsultationPage() {
             n.isMine && n.status !== "signed"
               ? <NoteEditor key={`${n.id}-${n.status}`} organizationId={organizationId} note={n} onChange={replace}
                   allergies={page.allergies.map((a) => a.label)} canPrescribe={page.canPrescribe} timezone={visit.timezone}
-                  rights={{ requests: has("lab.request"), referral: has("referral.create"), certificates: has("certificate.issue") }} />
+                  rights={{ requests: has("lab.request"), referral: has("referral.create"), certificates: has("certificate.issue") }}
+                  labTests={labTests} />
               : <NoteView key={n.id} organizationId={organizationId} note={n} visitId={visit.id} timezone={visit.timezone} onChange={replace} />
           ))}
+          <VisitLabOrders organizationId={organizationId} visitId={visit.id} timezone={visit.timezone} refreshKey={ordersKey} />
         </div>
         <aside className="order-first xl:order-none">
           <ClinicalCard organizationId={organizationId} patientId={patient.id}
@@ -146,10 +161,10 @@ const PART_LABEL: Record<(typeof NOTE_PARTS)[number], TranslationKey> = {
   assessment: "notes.part.assessment", plan: "notes.part.plan",
 };
 
-function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe, rights, timezone }: {
+function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe, rights, timezone, labTests }: {
   organizationId: string; note: ClinicalNote; onChange: (n: ClinicalNote) => void; allergies: string[]; canPrescribe: boolean;
   /** What else this person may add to a consultation (05.10-05.12); the server checks it too. */
-  rights: { requests: boolean; referral: boolean; certificates: boolean }; timezone: string;
+  rights: { requests: boolean; referral: boolean; certificates: boolean }; timezone: string; labTests: LabTest[];
 }) {
   const { t } = useI18n();
   const consultation = note.kind === "consultation";
@@ -223,7 +238,7 @@ function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe, r
                 onChange={(e) => edit({ review_in_days: e.target.value ? Number(e.target.value) : null })} />
             </div>
             {(rights.requests || (content.requests?.length ?? 0) > 0) && (
-              <RequestsEditor value={content.requests ?? []} onChange={(requests) => edit({ requests })} />
+              <RequestsEditor value={content.requests ?? []} onChange={(requests) => edit({ requests })} labTests={labTests} />
             )}
             {(rights.referral || content.referral) && (
               <ReferralEditor value={content.referral ?? null} onChange={(referral) => edit({ referral })} />

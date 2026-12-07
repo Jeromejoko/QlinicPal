@@ -85,6 +85,11 @@ and things the roadmap does not cover.
 | TD-100 | Normal-value ranges of one result may overlap (e.g. two ranges for the same sex and age); nothing warns | Flagging (06.10) will use the first matching range, which may not be the one meant | `private.lab_range` | 🟢 |
 | TD-101 | Ages of normal-value ranges are typed in years (one decimal); newborn ranges in days or weeks cannot be set exactly | Neonatal values are approximate | `LabTestPage.tsx` | 🟢 |
 | TD-102 | No panels made of other tests (e.g. a liver panel = ALT + AST + …) and no reagents per test | Each panel is defined as one test with several results; reagent use comes with 08.09 | `lab_tests` | 🟢 |
+| TD-103 | A test cancelled after its invoice was issued stays on the bill; nothing creates the refund or credit, the cashier must notice the "still on the bill" badge | The patient may pay for a test not done | `cancel_lab_item`, 04.10/04.11 | 🟡 |
+| TD-104 | The lab is not told to wait for payment; the worklist only shows "not paid" (by design for urgent care, but there is no "hold until paid" option for routine tests) | Tests may be done before payment | `list_lab_worklist` | 🟢 |
+| TD-105 | When an amended note changes only the note or urgency of a test already sent, the order does not change | The lab may miss a changed instruction | `private.lab_orders_from_note` | 🟢 |
+| TD-106 | The printed exam request still lists every test, including those sent to the clinic's own lab | Paper and screen can both be used for the same test | exam request print page | 🟢 |
+| TD-107 | A late note signed after the visit was closed still creates a lab order on that closed visit | An order may appear for a patient who has left | `private.lab_orders_from_note` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

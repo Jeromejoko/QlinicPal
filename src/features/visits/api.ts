@@ -37,6 +37,10 @@ export interface QueueEntry extends Visit {
   department: { id: string; name: string } | null;
   assigned: { membershipId: string; name: string } | null;
   withName: string | null;
+  /** Shown once the clinic bills through QlinicPal (04.03); null otherwise. */
+  paymentState: "paid" | "unpaid" | null;
+  /** D12: the doctor cannot call this patient until the visit is paid. */
+  paymentRequired: boolean;
 }
 
 export interface Site { id: string; name: string; timezone: string }
@@ -52,6 +56,7 @@ interface QueueRow extends Omit<VisitJson, "id" | "facility_id"> {
   visit_id: string; patient_id: string; patient_number: string; family_name: string; given_names: string; sex: Sex;
   date_of_birth: string | null; dob_is_estimated: boolean; department_id: string | null; department_name: string | null;
   assigned_membership_id: string | null; assigned_name: string | null; with_membership_id: string | null; with_name: string | null;
+  payment_state?: "paid" | "unpaid" | null; payment_required?: boolean;
 }
 
 /** 03.08: who is waiting or in care at a site, urgent first, then by arrival. */
@@ -67,6 +72,8 @@ export async function listQueue(organizationId: string, facilityId: string): Pro
     department: r.department_id ? { id: r.department_id, name: r.department_name ?? "" } : null,
     assigned: r.assigned_membership_id ? { membershipId: r.assigned_membership_id, name: r.assigned_name ?? "" } : null,
     withName: r.with_name,
+    paymentState: r.payment_state ?? null,
+    paymentRequired: r.payment_required ?? false,
   }));
 }
 

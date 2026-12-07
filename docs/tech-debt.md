@@ -38,6 +38,11 @@ and things the roadmap does not cover.
 | TD-048 | Files moved by a merge keep the old patient's id in their storage path | Harmless (access is checked by document, not by path), but confusing for anyone browsing storage | `merge_patients` | 🟢 |
 | TD-050 | A new price applies at once; it cannot be scheduled for a later date | Clinics announcing new prices from 1 January must change them that day | `set_service_price` (the table already has `valid_from`) | 🟢 |
 | TD-051 | One price per service for the whole clinic | A clinic whose sites charge differently, or with insured/uninsured price lists, cannot express it yet | `service_prices` | 🟠 (ask Kintsugi) |
+| TD-052 | One receipt pays one invoice | A patient with two unpaid invoices pays twice at the counter and gets two receipts | `record_payment` (the `payment_allocations` table already allows several) | 🟢 |
+| TD-053 | Payments are not tied to a cash session or drawer yet | Cash cannot be counted against what the drawer should hold at the end of the day (comes with Epic 07) | `payments` | 🟠 |
+| TD-054 | Mobile money is recorded by hand; nothing checks the reference with MTN or Orange | A mistyped or invented reference is only caught by reconciling later | `record_payment` | 🟠 |
+| TD-055 | The billing desk lists today's visits only | Yesterday's unpaid visits are not on the desk until the balances view (04.09, billing group C) | `list_billing_visits` | 🔴 (group C) |
+| TD-056 | The receipt shows the clinic name but not its logo | A printed receipt looks less official than the clinic's paper ones | `ReceiptPage` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

@@ -152,7 +152,9 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
   }
 
   const actions: { action: VisitAction; label: TranslationKey; primary?: boolean; allowed: boolean }[] = waiting
-    ? [{ action: "call", label: "queue.call", primary: true, allowed: has(doctorStep ? "visit.close_clinical" : "triage.record") }]
+    ? [{ action: "call", label: "queue.call", primary: true,
+        // D12: the server refuses anyway; the button waits until the visit is paid.
+        allowed: has(doctorStep ? "visit.close_clinical" : "triage.record") && !(doctorStep && entry.paymentRequired) }]
     : [
       { action: "send_to_doctor", label: "queue.sendToDoctor", primary: true, allowed: !doctorStep && has("triage.record") },
       { action: "close", label: "queue.close", primary: true, allowed: doctorStep && has("visit.close_clinical") },
@@ -176,7 +178,15 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
         {entry.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
         {entry.department && <Badge tone="neutral">{entry.department.name}</Badge>}
         {entry.assigned && <Badge tone="brand">{entry.assigned.name}</Badge>}
+        {entry.paymentState && (
+          <Badge tone={entry.paymentState === "paid" ? "success" : "neutral"}>
+            {t(entry.paymentState === "paid" ? "queue.paid" : "queue.unpaid")}
+          </Badge>
+        )}
       </div>
+      {waiting && doctorStep && entry.paymentRequired && (
+        <p className="text-[13px] font-semibold text-danger" data-testid="payment-first">{t("queue.payFirst")}</p>
+      )}
       <p className="text-sm text-muted">
         {waiting
           ? t("queue.waitingSince", { time: time.format(new Date(entry.checkedInAt)), minutes })

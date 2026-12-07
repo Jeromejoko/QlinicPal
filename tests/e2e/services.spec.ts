@@ -107,11 +107,13 @@ test("an owner edits, archives and restores a service; a colleague's change is s
   await expect(page.getByTestId("service")).toHaveCount(1);
 });
 
-test("a cashier sees services and prices but cannot change them; reception has no billing menu", async ({ page }) => {
+test("a cashier sees services and prices but cannot change them", async ({ page }) => {
   const state = freshState();
   seedService(state, "Consultation générale", 5000);
   await signIn(page, state, ["invoice.read", "invoice.create", "payment.record"]);
   await page.getByRole("link", { name: "Facturation" }).click();
+  await expect(page.getByRole("heading", { name: "Visites du jour" })).toBeVisible();
+  await page.getByRole("link", { name: "Services et tarifs" }).click();
   await expect(page.getByText("Seuls le propriétaire ou un administrateur peuvent les modifier.")).toBeVisible();
   await expect(page.getByTestId("service-price")).toHaveText(/5\s000\sFCFA/);
   await expect(page.getByRole("heading", { name: "Ajouter un service" })).toHaveCount(0);

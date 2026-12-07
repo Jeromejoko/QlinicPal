@@ -1,0 +1,204 @@
+import { expect, test, type Page } from "@playwright/test";
+import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+
+// Group B of billing: invoices (04.03/04.04), payments (04.05-04.08), receipts (04.12) and D12. Synthetic patients only.
+const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
+const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical"];
+
+function seed(state: MockState, permissions: string[]) {
+  state.hasClinic = true;
+  state.permissions = permissions;
+  state.patients = ["Ngo Testa", "Mballa"].map((family, i) => ({
+    id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family, given_names: i === 1 ? "Paul" : "Hélène",
+    sex: i === 1 ? "male" : "female", date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null,
+    created_at: new Date(2026, 0, i + 1).toISOString(), status: "active", ids: [],
+  }));
+  state.services = [["Consultation générale", 5000], ["Pansement simple", 1500]].map(([name, amount], i) => ({
+    id: `svc-${i + 1}`, name: String(name), code: null, category: i ? "nursing" : "consultation", archived: false, row_version: 1,
+    prices: [{ amount_minor: Number(amount), valid_from: "2026-11-02T08:00:00Z", set_by: "Owner Synthia" }],
+  }));
+  state.facility.address = "Rue des Palmiers, Akwa";
+  state.facility.phone = "+237 600 00 00 00";
+}
+
+const visit = (id: string, patient: string, ticket: number, extra: Partial<MockState["visits"][number]> = {}) => ({
+  id, patient_id: patient, ticket_number: ticket, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
+  checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null, department_id: null,
+  assigned_membership_id: null, ...extra,
+});
+
+/** An issued invoice of one consultation, nothing paid yet. */
+const issued = (state: MockState, visitId: string) => state.invoices.push({
+  id: `inv-${state.invoices.length + 1}`, visit_id: visitId, invoice_number: `ESP-INV-2026-00000${state.invoices.length + 1}`,
+  status: "issued", total_minor: 5000, paid_minor: 0, created_at: new Date().toISOString(), issued_at: new Date().toISOString(),
+  row_version: 2, items: [{ id: "it-1", service_id: "svc-1", description: "Consultation générale", unit_price_minor: 5000, quantity: 1,
+    line_total_minor: 5000 }],
+});
+
+async function signIn(page: Page, state: MockState) {
+  await mockSupabase(page, state);
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+}
+
+test("a cashier bills a visit, takes cash and MTN MoMo together, and prints the receipt", async ({ page }) => {
+  const state = freshState();
+  seed(state, CASHIER);
+  state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2)];
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Facturation" }).click();
+  await expect(page.getByRole("heading", { name: "Visites du jour" })).toBeVisible();
+  await expect(page.getByTestId("desk-visit")).toHaveCount(2);
+  await expect(page.getByTestId("desk-visit").first()).toContainText("Non facturé");
+
+  await page.getByRole("link", { name: "Ouvrir NGO TESTA Hélène" }).click();
+  await expect(page.getByRole("heading", { name: "NGO TESTA Hélène" })).toBeVisible();
+  await expect(page.getByText("Pas encore de facture pour cette visite.")).toBeVisible();
+  await page.getByRole("button", { name: "Commencer la facture" }).click();
+  await expect(page.getByRole("heading", { name: "Facture en préparation" })).toBeVisible();
+
+  // Nothing can be issued while empty; a bad quantity is caught before sending.
+  await expect(page.getByRole("button", { name: "Émettre la facture" })).toBeDisabled();
+  await page.getByLabel("Service").selectOption({ label: "Pansement simple · 1 500 FCFA" });
+  await page.getByLabel("Quantité").fill("0");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Saisissez une quantité de 1 à 100.");
+  await page.getByLabel("Quantité").fill("2");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByTestId("invoice-line")).toHaveCount(1);
+  await expect(page.getByTestId("invoice-total")).toHaveText(/3\s000\sFCFA/);
+  await page.getByLabel("Service").selectOption({ label: "Consultation générale · 5 000 FCFA" });
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByTestId("invoice-line")).toHaveCount(2);
+  await page.getByRole("button", { name: "Retirer Pansement simple" }).click();
+  await expect(page.getByTestId("invoice-line")).toHaveCount(1);
+  await expect(page.getByTestId("invoice-total")).toHaveText(/5\s000\sFCFA/);
+  expect(state.rpcCalls.filter((c) => c.name === "add_invoice_item").map((c) => [c.body.p_service_id, c.body.p_quantity, c.body.p_row_version]))
+    .toEqual([["svc-2", 2, 1], ["svc-1", 1, 2]]);
+
+  await page.getByRole("button", { name: "Émettre la facture" }).click();
+  await expect(page.getByRole("heading", { name: "ESP-INV-2026-000001" })).toBeVisible();
+  await expect(page.getByTestId("invoice-due")).toHaveText(/5\s000\sFCFA/);
+  await expect(page.getByText("Retirer Consultation générale")).toHaveCount(0);
+
+  // Split: 3 000 cash + 2 000 MTN. The reference is required for mobile money.
+  const payment = page.getByRole("form", { name: "Encaisser" });
+  await payment.getByLabel("Montant (XAF)").fill("3000");
+  await payment.getByRole("button", { name: "Partager : ajouter un autre moyen" }).click();
+  const second = payment.getByTestId("payment-part").nth(1);
+  await expect(second.getByLabel("Montant (XAF)")).toHaveValue("2000");
+  await second.getByLabel("Opérateur").selectOption("mtn");
+  await payment.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(payment.getByRole("alert")).toContainText("Saisissez la référence de la transaction");
+  expect(state.rpcCalls.some((c) => c.name === "record_payment")).toBe(false);
+  await second.getByLabel("Référence de la transaction").fill("MP261206.1234.A56789");
+  await payment.getByLabel("Espèces remises (XAF)").fill("5000");
+  await expect(payment.getByTestId("change-due")).toHaveText(/Monnaie à rendre : 2\s000\sFCFA/);
+  await payment.getByRole("button", { name: "Enregistrer le paiement" }).click();
+
+  await expect(page.getByTestId("receipt-number")).toHaveText("ESP-REC-2026-000001");
+  expect(state.rpcCalls.find((c) => c.name === "record_payment")!.body).toMatchObject({
+    p_organization_id: ORG_ID, p_invoice_id: "inv-1", p_row_version: 5,
+    p_parts: [{ method: "cash", amount_minor: 3000 }, { method: "mobile_money", amount_minor: 2000, provider: "mtn", reference: "MP261206.1234.A56789" }],
+  });
+  const receipt = page.getByTestId("receipt");
+  await expect(receipt).toContainText("Clinique Espoir");
+  await expect(receipt).toContainText("Rue des Palmiers, Akwa");
+  await expect(receipt).toContainText("NGO TESTA Hélène");
+  await expect(page.getByTestId("receipt-part")).toHaveCount(2);
+  await expect(page.getByTestId("receipt-part").nth(1)).toContainText("Mobile money · MTN Mobile Money");
+  await expect(page.getByTestId("receipt-total")).toHaveText(/5\s000\sFCFA/);
+  await expect(page.getByTestId("receipt-balance")).toHaveText(/0\sFCFA/);
+  await expect(receipt).toContainText("Caissier : Aline Mbarga");
+
+  await page.getByRole("link", { name: "Retour à la visite" }).click();
+  await expect(page.getByRole("link", { name: "Voir / imprimer" })).toBeVisible();
+  await expect(page.getByRole("form", { name: "Encaisser" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Caisse" }).first().click();
+  await expect(page.getByTestId("desk-visit").first()).toContainText("Payé");
+  await page.getByLabel("Seulement les visites non payées").check();
+  await expect(page.getByTestId("desk-visit")).toHaveCount(1);
+});
+
+test("a partial payment leaves a balance; too much or a stale invoice is refused", async ({ page }) => {
+  const state = freshState();
+  seed(state, CASHIER);
+  state.visits = [visit("v-1", "p-1", 1)];
+  issued(state, "v-1");
+  await signIn(page, state);
+  await page.goto("/billing/visits/v-1");
+  const payment = page.getByRole("form", { name: "Encaisser" });
+  await payment.getByLabel("Montant (XAF)").fill("6000");
+  await payment.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(payment.getByRole("alert")).toHaveText("C'est plus que ce qui reste à payer.");
+
+  // A colleague took a payment on another screen: ours is refused and the page reloads.
+  state.invoices[0]!.row_version = 9;
+  await payment.getByLabel("Montant (XAF)").fill("2000");
+  await payment.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByText("Quelqu'un d'autre a modifié cette facture")).toBeVisible();
+
+  await page.getByRole("form", { name: "Encaisser" }).getByLabel("Montant (XAF)").fill("2000");
+  await page.getByRole("form", { name: "Encaisser" }).getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByTestId("receipt-balance")).toHaveText(/3\s000\sFCFA/);
+  await page.getByRole("link", { name: "Retour à la visite" }).click();
+  await expect(page.getByTestId("invoice-due")).toHaveText(/3\s000\sFCFA/);
+  await expect(page.getByText("Payée en partie")).toBeVisible();
+});
+
+test("D12: the doctor cannot call an unpaid patient, except an urgent one", async ({ page }) => {
+  const state = freshState();
+  seed(state, DOCTOR);
+  state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2, { priority: "urgent" })];
+  await signIn(page, state);
+  await page.goto("/visits");
+  const doctor = page.getByRole("region", { name: /Attente médecin/ });
+  const normal = doctor.locator("div").filter({ hasText: "NGO TESTA Hélène" }).first();
+  const urgent = doctor.locator("div").filter({ hasText: "MBALLA Paul" }).first();
+  await expect(normal.getByTestId("payment-first")).toHaveText("Paiement requis avant le médecin");
+  await expect(normal.getByText("Non payé")).toBeVisible();
+  await expect(normal.getByRole("button", { name: "Appeler" })).toHaveCount(0);
+  await expect(urgent.getByTestId("payment-first")).toHaveCount(0);
+  await expect(urgent.getByRole("button", { name: "Appeler" })).toBeVisible();
+
+  // Once paid, the doctor can call.
+  issued(state, "v-1");
+  Object.assign(state.invoices[0]!, { status: "paid", paid_minor: 5000 });
+  await page.reload();
+  await expect(normal.getByText("Payé", { exact: true })).toBeVisible();
+  await normal.getByRole("button", { name: "Appeler" }).click();
+  await expect(page.getByRole("region", { name: /En cours/ })).toContainText("NGO TESTA Hélène");
+});
+
+test("an owner chooses when patients pay; with 'after the visit' nothing is held", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["clinic.settings.manage", "staff.read"]);
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Paramètres" }).click();
+  await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
+  await expect(page.getByLabel("Avant de voir le médecin")).toBeChecked();
+  const section = page.locator("form").filter({ has: page.getByLabel("Après la visite") });
+  await page.getByLabel("Après la visite").check();
+  await section.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Modifications enregistrées.")).toBeVisible();
+  expect(state.rpcCalls.find((c) => c.name === "update_billing_settings")!.body)
+    .toMatchObject({ p_organization_id: ORG_ID, p_row_version: 1, p_payment_timing: "after_visit" });
+  expect(state.org.payment_timing).toBe("after_visit");
+});
+
+test("reception only sees whether a visit is paid, never the invoices", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["patient.read", "visit.checkin", "queue.manage", "visit.assign", "invoice.read"]);
+  state.visits = [visit("v-1", "p-1", 1)];
+  await signIn(page, state);
+  await page.goto("/visits");
+  await expect(page.getByRole("region", { name: /Attente médecin/ })).toContainText("Non payé");
+  await page.goto("/billing/visits/v-1");
+  await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Caisse" })).toHaveCount(0);
+  expect(state.rpcCalls.some((c) => c.name.includes("invoice"))).toBe(false);
+});

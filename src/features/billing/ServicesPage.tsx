@@ -12,6 +12,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { format, money, type CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { parseAmount } from "./amount";
+import { BillingTabs } from "./BillingTabs";
 import {
   SERVICE_CATEGORIES, createService, listServicePrices, listServices, setServicePrice, updateService,
   type PriceChange, type Service, type ServiceCategory,
@@ -57,8 +58,10 @@ export function ServicesPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
+      <h1 className="text-[26px] font-bold">{t("nav.billing")}</h1>
+      <BillingTabs />
       <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] font-bold">{t("services.title")}</h1>
+        <h2 className="text-xl font-bold">{t("services.title")}</h2>
         <p className="text-muted">{t(canManage ? "services.intro" : "services.introReadOnly")}</p>
       </div>
       {error && <Alert>{t(error)}</Alert>}

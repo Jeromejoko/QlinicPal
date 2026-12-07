@@ -14,6 +14,7 @@ export interface ClinicProfile {
   logoPath: string | null;
   requireDateOfBirth: boolean;
   patientIdentifierTypes: string[];
+  paymentTiming: "before_doctor" | "after_visit";
   rowVersion: number;
 }
 
@@ -33,7 +34,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   const [org, facilities] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, row_version")
+      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, row_version")
       .eq("id", organizationId)
       .single(),
     supabase
@@ -50,6 +51,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
     clinic: {
       id: o.id, name: o.name, slug: o.slug, defaultLocale: o.default_locale, defaultCurrency: o.default_currency,
       logoPath: o.logo_path, requireDateOfBirth: o.require_date_of_birth, patientIdentifierTypes: o.patient_identifier_types,
+      paymentTiming: o.payment_timing,
       rowVersion: o.row_version,
     },
     facilities: (facilities.data ?? []).map((f) => ({

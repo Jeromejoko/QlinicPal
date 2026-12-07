@@ -14,7 +14,7 @@ const MENU: { key: TranslationKey; path?: string; permissions?: string[] }[] = [
   { key: "nav.dashboard" },
   { key: "nav.patients", path: "/patients", permissions: ["patient.read", "patient.create"] },
   { key: "nav.visits", path: "/visits", permissions: ["queue.manage", "visit.assign"] },
-  { key: "nav.billing", path: "/billing/services", permissions: ["invoice.read", "service.catalog.manage", "price.manage"] },
+  { key: "nav.billing", path: "/billing", permissions: ["invoice.read", "service.catalog.manage", "price.manage"] },
   { key: "nav.lab" },
   { key: "nav.finance" },
   { key: "nav.stock" },
@@ -33,7 +33,7 @@ export function AppShell() {
     <div className="flex min-h-screen flex-wrap">
       <nav
         aria-label={t("app.name")}
-        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 pt-4 md:w-60 md:border-r md:border-b-0 md:py-6"
+        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 pt-4 md:w-60 md:border-r md:border-b-0 md:py-6 print:hidden"
       >
         <div className="px-2 pb-2 md:pb-5">
           <Logo />
@@ -67,7 +67,7 @@ export function AppShell() {
         </div>
       </nav>
       <div className="min-w-0 flex-[999_1_560px]">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-8">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-8 print:hidden">
           <div className="flex items-center gap-2.5 text-sm text-muted">
             {logoUrl && <img src={logoUrl} alt="" className="size-8 rounded object-contain" />}
             {clinic?.name}
@@ -86,7 +86,7 @@ export function AppShell() {
             <Link to="/invitations" className="font-semibold underline">{t("invitations.view")}</Link>
           </div>
         )}
-        <main className="px-4 py-6 md:px-8 md:py-7">
+        <main className="px-4 py-6 md:px-8 md:py-7 print:p-0">
           <Outlet />
         </main>
       </div>

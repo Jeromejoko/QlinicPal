@@ -124,6 +124,11 @@ export interface MockState {
   stockLots?: { lot_id: string; location_id: string; item_id: string; batch_number: string | null; expiry_date: string | null;
     quantity: number }[];
   stockMovements?: Record<string, unknown>[];
+  /** Group 19: adjustments, counts, reagents per lab test (test id → reagents) and lab shortfalls. */
+  stockAdjustments?: Record<string, unknown>[];
+  stockCounts?: Record<string, unknown>[];
+  labReagents?: Record<string, { item_id: string; item_name: string; unit: string; quantity: number }[]>;
+  stockShortfalls?: Record<string, unknown>[];
   expenses?: Record<string, unknown>[];
   /** What transaction_register returns. */
   register?: Record<string, unknown>;
@@ -638,7 +643,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
       }
       if (["list_stock_setup", "save_stock_category", "save_inventory_item", "save_stock_location", "receive_stock", "issue_stock",
-        "stock_on_hand", "list_stock_movements"].includes(name)) return stockRpc(route, state, name, body);
+        "stock_on_hand", "list_stock_movements", "transfer_stock", "list_lab_test_reagents", "set_lab_test_reagents",
+        "request_stock_adjustment", "decide_stock_adjustment", "cancel_stock_adjustment", "list_stock_adjustments",
+        "start_stock_count", "save_stock_count", "decide_stock_count", "cancel_stock_count", "list_stock_counts", "stock_consumption",
+      ].includes(name)) return stockRpc(route, state, name, body);
       if (name.includes("supplier") || ["accounts_receivable", "accounts_payable", "finance_statement", "cash_flow", "export_finance"]
         .includes(name)) return payablesRpc(route, state, name, body);
       if (name.includes("expense") || name === "transaction_register") return expenseRpc(route, state, name, body);
@@ -1898,6 +1906,140 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
         location_id: l.location_id, location_name: location(l.location_id).name, site_name: state.facility.name })) };
     });
     return json(route, { items });
+  }
+  if (name === "transfer_stock") {
+    if (!perms.includes("stock.movement.post")) return fail("PERMISSION_DENIED");
+    const from = location(body.p_from_location_id);
+    const to = setup.locations.find((l) => l.id === body.p_to_location_id);
+    if (!to || to.id === from.id || to.facility_id !== from.facility_id) return fail("INVALID_REQUEST");
+    const usable = here(body.p_from_location_id, body.p_item_id).filter((l) => !(l.expiry_date && l.expiry_date < today)
+      && (!body.p_lot_id || l.lot_id === body.p_lot_id));
+    let left = Number(body.p_quantity);
+    if (usable.reduce((a, l) => a + l.quantity, 0) < left) return fail("INSUFFICIENT_STOCK");
+    const moved: Record<string, unknown>[] = [];
+    for (const l of usable) {
+      const take = Math.min(left, l.quantity);
+      l.quantity -= take;
+      left -= take;
+      let there = lots.find((x) => x.location_id === to.id && x.item_id === l.item_id && x.batch_number === l.batch_number
+        && x.expiry_date === l.expiry_date);
+      if (!there) lots.push(there = { ...l, lot_id: `lot-${lots.length + 1}`, location_id: String(to.id), quantity: 0 });
+      there.quantity += take;
+      moved.push({ lot_id: l.lot_id, batch_number: l.batch_number, expiry_date: l.expiry_date, quantity: -take });
+      record("transfer", -take, l, { reason: "transfer", note: body.p_note });
+      record("transfer", take, there, { reason: "transfer", note: body.p_note });
+      if (left === 0) break;
+    }
+    const atSource = here(from.id, body.p_item_id);
+    return json(route, { group_id: "g-tr", item: item(body.p_item_id), location: from, moved, lots: atSource.map(lotView),
+      on_hand: atSource.reduce((a, l) => a + l.quantity, 0), to_location: to,
+      to_on_hand: here(to.id, body.p_item_id).reduce((a, l) => a + l.quantity, 0) });
+  }
+  if (name === "list_lab_test_reagents") {
+    const reagents = (state.labReagents ??= {});
+    return json(route, { can_edit: perms.includes("lab.catalog.manage") || perms.includes("procurement.manage"),
+      tests: state.labTests.filter((x) => !x.archived).map((x) => ({ test_id: x.id, test_name: x.name, code: x.code,
+        reagents: reagents[x.id] ?? [] })), shortfalls: state.stockShortfalls ?? [] });
+  }
+  if (name === "set_lab_test_reagents") {
+    if (!perms.includes("lab.catalog.manage") && !perms.includes("procurement.manage")) return fail("PERMISSION_DENIED");
+    const list = (body.p_reagents as { item_id: string; quantity: number }[]).map((r) => ({ item_id: r.item_id,
+      item_name: String(item(r.item_id).name), unit: String(item(r.item_id).unit), quantity: Number(r.quantity) }));
+    (state.labReagents ??= {})[String(body.p_test_id)] = list;
+    return json(route, list);
+  }
+  const adjustments = (state.stockAdjustments ??= []);
+  const lotHeld = (loc: unknown, lot: unknown) => lots.find((l) => l.location_id === loc && l.lot_id === lot)?.quantity ?? 0;
+  const adjustmentView = (a: Record<string, unknown>) => ({ ...a, held: lotHeld(a.location_id, a.lot_id),
+    can_decide: a.status === "pending" && !a.mine && perms.includes("stock.adjust.approve"),
+    can_cancel: a.status === "pending" && !!a.mine });
+  const decided = (x: Record<string, unknown>, status: string) => Object.assign(x, { status, decided_by_name: "Aline Mbarga",
+    decided_at: new Date().toISOString(), decision_note: body.p_note ?? null, row_version: Number(x.row_version) + 1 });
+  if (name === "list_stock_adjustments") return json(route, { adjustments: adjustments.map(adjustmentView) });
+  if (name === "request_stock_adjustment") {
+    if (!perms.includes("stock.adjust.request")) return fail("PERMISSION_DENIED");
+    const lot = lots.find((l) => l.lot_id === body.p_lot_id)!;
+    if (Number(body.p_quantity) < 0 && lot.quantity < -Number(body.p_quantity)) return fail("INSUFFICIENT_STOCK");
+    const a = { id: `adj-${adjustments.length + 1}`, facility_id: state.facility.id, site_name: state.facility.name,
+      timezone: state.facility.timezone, location_id: lot.location_id, location_name: location(lot.location_id).name, lot_id: lot.lot_id,
+      batch_number: lot.batch_number, expiry_date: lot.expiry_date, item_id: lot.item_id, item_name: item(lot.item_id).name,
+      unit: item(lot.item_id).unit, quantity: Number(body.p_quantity), reason: body.p_reason, note: body.p_note, status: "pending",
+      mine: true, requested_by_name: "Aline Mbarga", requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null,
+      decision_note: null, row_version: 1 };
+    adjustments.unshift(a);
+    return json(route, adjustmentView(a));
+  }
+  if (name === "decide_stock_adjustment" || name === "cancel_stock_adjustment") {
+    const a = adjustments.find((x) => x.id === body.p_adjustment_id)!;
+    if (name === "cancel_stock_adjustment") return json(route, adjustmentView(decided(a, "cancelled")));
+    if (a.mine) return fail("SELF_APPROVAL");
+    if (!body.p_approve) return json(route, adjustmentView(decided(a, "rejected")));
+    const lot = lots.find((l) => l.lot_id === a.lot_id)!;
+    if (lot.quantity + Number(a.quantity) < 0) return fail("INSUFFICIENT_STOCK");
+    lot.quantity += Number(a.quantity);
+    record("adjustment", Number(a.quantity), lot, { reason: a.reason, note: a.note });
+    return json(route, adjustmentView(decided(a, "approved")));
+  }
+  const counts = (state.stockCounts ??= []);
+  const countView = (c: Record<string, unknown>) => ({ ...c,
+    lines: (c.lines as Record<string, unknown>[]).map((l) => ({ ...l,
+      difference: l.counted === null || l.expected === null ? null : Number(l.counted) - Number(l.expected) })),
+    can_enter: c.status === "open" && perms.includes("stock.adjust.request"),
+    can_decide: c.status === "submitted" && !c.mine && perms.includes("stock.adjust.approve"),
+    can_cancel: c.status === "open" && !!c.mine });
+  if (name === "list_stock_counts") return json(route, { counts: counts.map(countView) });
+  if (name === "start_stock_count") {
+    if (!perms.includes("stock.adjust.request")) return fail("PERMISSION_DENIED");
+    if (counts.some((c) => c.location_id === body.p_location_id && ["open", "submitted"].includes(String(c.status)))) {
+      return fail("COUNT_IN_PROGRESS");
+    }
+    const c = { id: `count-${counts.length + 1}`, facility_id: state.facility.id, site_name: state.facility.name,
+      timezone: state.facility.timezone, location_id: body.p_location_id, location_name: location(body.p_location_id).name,
+      status: "open", note: null, mine: true, started_by_name: "Aline Mbarga", started_at: new Date().toISOString(),
+      submitted_by_name: null, submitted_at: null, decided_by_name: null, decided_at: null, decision_note: null, row_version: 1,
+      lines: lots.filter((l) => l.location_id === body.p_location_id && l.quantity !== 0).map((l, i) => ({ id: `line-${i + 1}`,
+        lot_id: l.lot_id, item_id: l.item_id, item_name: item(l.item_id).name, unit: item(l.item_id).unit,
+        batch_number: l.batch_number, expiry_date: l.expiry_date, expected: l.quantity, counted: null })) };
+    counts.unshift(c);
+    return json(route, countView(c));
+  }
+  if (["save_stock_count", "decide_stock_count", "cancel_stock_count"].includes(name)) {
+    const c = counts.find((x) => x.id === body.p_count_id)!;
+    const lines = c.lines as Record<string, unknown>[];
+    if (name === "cancel_stock_count") return json(route, countView(decided(c, "cancelled")));
+    if (name === "save_stock_count") {
+      for (const l of body.p_lines as { line_id: string; counted: number | null }[]) {
+        lines.find((x) => x.id === l.line_id)!.counted = l.counted;
+      }
+      if (body.p_submit && lines.some((l) => l.counted === null)) return fail("COUNT_INCOMPLETE");
+      Object.assign(c, { row_version: Number(c.row_version) + 1 }, body.p_submit
+        ? { status: "submitted", submitted_by_name: "Aline Mbarga", submitted_at: new Date().toISOString() } : {});
+      return json(route, countView(c));
+    }
+    if (c.mine) return fail("SELF_APPROVAL");
+    if (!body.p_approve) return json(route, countView(decided(c, "rejected")));
+    for (const l of lines) {
+      const diff = Number(l.counted) - Number(l.expected);
+      const lot = lots.find((x) => x.lot_id === l.lot_id)!;
+      if (diff !== 0) { lot.quantity += diff; record("count", diff, lot, { reason: "count" }); }
+    }
+    return json(route, countView(decided(c, "approved")));
+  }
+  if (name === "stock_consumption") {
+    const out = moves.filter((m) => m.kind === "out" || (m.kind === "adjustment" && ["expired", "damaged", "lost"].includes(String(m.reason))));
+    const byItem = new Map<string, Record<string, number>>();
+    for (const m of out) {
+      const r = byItem.get(String(m.item_id)) ?? {};
+      r[String(m.reason)] = (r[String(m.reason)] ?? 0) - Number(m.quantity);
+      byItem.set(String(m.item_id), r);
+    }
+    const sum = (r: Record<string, number>, keys: string[]) => keys.reduce((a, k) => a + (r[k] ?? 0), 0);
+    return json(route, {
+      items: [...byItem].map(([id, r]) => ({ item_id: id, item_name: item(id).name, unit: item(id).unit,
+        category_name: item(id).category_name, reasons: r, used: sum(r, ["department", "care", "lab_test"]),
+        written_off: sum(r, ["expired", "damaged", "lost"]) })),
+      departments: out.filter((m) => m.department_name).map((m) => ({ department_name: m.department_name, item_name: m.item_name,
+        unit: m.unit, quantity: -Number(m.quantity) })) });
   }
   return json(route, { movements: moves.filter((m) => !body.p_item_id || m.item_id === body.p_item_id) });
 }

@@ -249,6 +249,16 @@ lab, inventory officer) or by anyone who may move or set up stock, for the sites
 changed or deleted. Audit: `stock.category`, `stock.item`, `stock.location`, `stock.in`, `stock.out` (item, quantity,
 location, batch or reason). No patient data.
 
+### 5p. Transfers, consumption, lab reagents, adjustments and counts (08.06, 08.08, 08.09, 08.12, 08.13)
+Transfers between two locations of the same site need `stock.movement.post` at that site. Reagents used per lab test
+are set with `lab.catalog.manage` or `procurement.manage`; they leave the site's laboratory location when a test's first
+result is saved, and what is missing is listed as a shortfall, never blocking the lab. Adjustments (expired, damaged,
+lost, correction) and physical counts are asked and entered with `stock.adjust.request` (inventory officer) and decided
+with `stock.adjust.approve` (owner) by someone other than the person who asked or submitted (`SELF_APPROVAL`). The
+consumption report needs `stock.read`. Audit: `stock.transfer`, `stock.reagents`, `stock_adjustment.request`,
+`.approve`, `.reject`, `.cancel`, `stock_count.start`, `.submit`, `.approve`, `.reject`, `.cancel`. Lab consumption
+points to the lab test, never to the patient.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

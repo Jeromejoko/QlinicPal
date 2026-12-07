@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
 
 /** 08.01-08.05, 08.07: catalogue, categories, locations, stock in and out, batches. */
-async function call<T>(name: string, args: Record<string, unknown>): Promise<T> {
+export async function call<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await getSupabase().rpc(name, args);
   if (error) throw error;
   return data as T;
@@ -30,13 +30,13 @@ export interface Setup {
 type CategoryJson = { id: string; name: string; archived: boolean; row_version: number };
 type ItemJson = { id: string; name: string; code: string | null; unit: string; category_id: string; category_name: string;
   tracks_batches: boolean; min_level: number | string; archived: boolean; row_version: number };
-type LocationJson = { id: string; facility_id: string; site_name: string; name: string; kind: LocationKind; department_id: string | null;
+export type LocationJson = { id: string; facility_id: string; site_name: string; name: string; kind: LocationKind; department_id: string | null;
   department_name: string | null; archived: boolean; row_version: number };
 const toCategory = (c: CategoryJson): StockCategory => ({ id: c.id, name: c.name, archived: c.archived, rowVersion: c.row_version });
 const toItem = (i: ItemJson): Item => ({ id: i.id, name: i.name, code: i.code, unit: i.unit, categoryId: i.category_id,
   categoryName: i.category_name, tracksBatches: i.tracks_batches, minLevel: Number(i.min_level), archived: i.archived,
   rowVersion: i.row_version });
-const toLocation = (l: LocationJson): Location => ({ id: l.id, facilityId: l.facility_id, siteName: l.site_name, name: l.name,
+export const toLocation = (l: LocationJson): Location => ({ id: l.id, facilityId: l.facility_id, siteName: l.site_name, name: l.name,
   kind: l.kind, departmentId: l.department_id, departmentName: l.department_name, archived: l.archived, rowVersion: l.row_version });
 
 export const loadSetup = (organizationId: string) =>
@@ -71,9 +71,9 @@ export interface Moved {
 type LotJson = { lot_id: string; batch_number: string | null; expiry_date: string | null; expired: boolean; quantity: number | string };
 const toLot = (l: LotJson): Lot => ({ lotId: l.lot_id, batchNumber: l.batch_number, expiryDate: l.expiry_date, expired: l.expired,
   quantity: Number(l.quantity) });
-type MovedJson = { group_id: string; item: ItemJson; location: LocationJson; on_hand: number | string; lots: LotJson[];
+export type MovedJson = { group_id: string; item: ItemJson; location: LocationJson; on_hand: number | string; lots: LotJson[];
   moved: { lot_id: string; batch_number: string | null; expiry_date: string | null; quantity: number | string }[] };
-const toMoved = (m: MovedJson): Moved => ({ groupId: m.group_id, item: toItem(m.item), location: toLocation(m.location),
+export const toMoved = (m: MovedJson): Moved => ({ groupId: m.group_id, item: toItem(m.item), location: toLocation(m.location),
   onHand: Number(m.on_hand), lots: m.lots.map(toLot),
   moved: m.moved.map((x) => ({ lotId: x.lot_id, batchNumber: x.batch_number, expiryDate: x.expiry_date, quantity: Number(x.quantity) })) });
 
@@ -99,15 +99,16 @@ export const stockOnHand = (organizationId: string, facilityId: string | null, l
     .then((r): OnHand[] => r.items.map((x) => ({ item: toItem(x.item), quantity: Number(x.quantity),
       lots: x.lots.map((l) => ({ ...toLot(l), locationId: l.location_id, locationName: l.location_name, siteName: l.site_name })) })));
 
+export type MovementReason = OutReason | "receipt" | "transfer" | "lab_test" | "expired" | "damaged" | "lost" | "correction" | "count";
 export interface Movement {
-  id: string; groupId: string; occurredAt: string; timezone: string; siteName: string; kind: "in" | "out";
-  reason: OutReason | "receipt"; quantity: number; itemId: string; itemName: string; unit: string; locationName: string;
+  id: string; groupId: string; occurredAt: string; timezone: string; siteName: string;
+  kind: "in" | "out" | "transfer" | "adjustment" | "count"; reason: MovementReason; quantity: number; itemId: string; itemName: string; unit: string; locationName: string;
   batchNumber: string | null; expiryDate: string | null; departmentName: string | null; supplierName: string | null;
   unitCostMinor: number | null; currency: CurrencyCode | null; reference: string | null; note: string | null; byName: string | null;
 }
 export const listMovements = (organizationId: string, f: { facilityId: string | null; locationId: string | null; itemId: string | null;
   from: string; to: string }) =>
-  call<{ movements: { id: string; group_id: string; occurred_at: string; timezone: string; site_name: string; kind: "in" | "out";
+  call<{ movements: { id: string; group_id: string; occurred_at: string; timezone: string; site_name: string; kind: Movement["kind"];
     reason: Movement["reason"]; quantity: number | string; item_id: string; item_name: string; unit: string; location_name: string;
     batch_number: string | null; expiry_date: string | null; department_name: string | null; supplier_name: string | null;
     unit_cost_minor: number | null; currency: CurrencyCode | null; reference: string | null; note: string | null;

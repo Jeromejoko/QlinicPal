@@ -16,18 +16,22 @@ import {
   issueStock, loadSetup, OUT_REASONS, parseQuantity, receiveStock, stockOnHand, type Lot, type Moved, type OutReason, type Setup,
 } from "./api";
 import { useDay, useQuantity } from "./helpers";
+import { transferStock } from "./moves-api";
 import { StockTabs } from "./StockTabs";
 
-/** 08.04 / 08.05: stock in (with batch and expiry) and stock out (first to expire goes first). */
+type Mode = "in" | "out" | "transfer";
+
+/** 08.04 / 08.05 / 08.06: stock in (with batch and expiry), stock out and transfers (first to expire goes first). */
 export function MovePage() {
   const { t } = useI18n();
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
   const allowed = clinic?.permissions.has("stock.movement.post") ?? false;
   const [params, setParams] = useSearchParams();
-  const mode = params.get("mode") === "out" ? "out" : "in";
+  const asked = params.get("mode");
+  const mode: Mode = asked === "out" || asked === "transfer" ? asked : "in";
   const [setup, setSetup] = useState<Setup | null>(null);
-  const [done, setDone] = useState<{ mode: "in" | "out"; moved: Moved } | null>(null);
+  const [done, setDone] = useState<{ mode: Mode; moved: Moved; to?: { name: string; onHand: number } } | null>(null);
 
   useEffect(() => {
     if (!organizationId || !allowed) return;
@@ -35,7 +39,7 @@ export function MovePage() {
   }, [organizationId, allowed]);
 
   if (clinic && !allowed) return <Navigate to="/stock" replace />;
-  const choose = (m: "in" | "out") => { setDone(null); setParams(m === "out" ? { mode: "out" } : {}); };
+  const choose = (m: Mode) => { setDone(null); setParams(m === "in" ? {} : { mode: m }); };
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
@@ -46,14 +50,19 @@ export function MovePage() {
           {t("stock.in")}</Button>
         <Button size="sm" variant={mode === "out" ? "primary" : "secondary"} aria-pressed={mode === "out"} onClick={() => choose("out")}>
           {t("stock.out")}</Button>
+        <Button size="sm" variant={mode === "transfer" ? "primary" : "secondary"} aria-pressed={mode === "transfer"}
+          onClick={() => choose("transfer")}>{t("stock.transfer")}</Button>
       </div>
       {setup && setup.items.filter((i) => !i.archived).length === 0 && <Alert>{t("stock.noItems")}</Alert>}
       {setup && setup.locations.filter((l) => !l.archived).length === 0 && <Alert>{t("stock.noLocations")}</Alert>}
       {setup && organizationId && (mode === "in"
         ? <ReceiveForm key="in" organizationId={organizationId} setup={setup} currency={(clinic?.defaultCurrency ?? "XAF") as CurrencyCode}
             onDone={(m) => setDone({ mode: "in", moved: m })} />
-        : <IssueForm key="out" organizationId={organizationId} setup={setup} onDone={(m) => setDone({ mode: "out", moved: m })} />)}
-      {done && <DoneCard mode={done.mode} moved={done.moved} />}
+        : mode === "out"
+          ? <IssueForm key="out" organizationId={organizationId} setup={setup} onDone={(m) => setDone({ mode: "out", moved: m })} />
+          : <TransferForm key="transfer" organizationId={organizationId} setup={setup}
+              onDone={(m, to) => setDone({ mode: "transfer", moved: m, to })} />)}
+      {done && <DoneCard mode={done.mode} moved={done.moved} to={done.to} />}
     </div>
   );
 }
@@ -254,13 +263,111 @@ function IssueForm({ organizationId, setup, onDone }: { organizationId: string; 
   );
 }
 
-function DoneCard({ mode, moved }: { mode: "in" | "out"; moved: Moved }) {
+function TransferForm({ organizationId, setup, onDone }: {
+  organizationId: string; setup: Setup; onDone: (m: Moved, to: { name: string; onHand: number }) => void;
+}) {
+  const { t } = useI18n();
+  const qty = useQuantity();
+  const day = useDay();
+  const f = useLocationItem(setup);
+  const [toId, setToId] = useState("");
+  const [lots, setLots] = useState<Lot[] | null>(null);
+  const [quantity, setQuantity] = useState("");
+  const [lotId, setLotId] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [idem, setIdem] = useState(newIdempotencyKey);
+  const { locationId, itemId } = f;
+
+  useEffect(() => {
+    if (!locationId || !itemId) return;
+    let live = true;
+    stockOnHand(organizationId, null, locationId).then((r) => {
+      if (live) setLots(r.find((x) => x.item.id === itemId)?.lots ?? []);
+    }, () => live && setLots(null));
+    return () => { live = false; };
+  }, [organizationId, locationId, itemId]);
+
+  const shownLots = locationId && itemId ? lots : null;
+  const usable = (shownLots ?? []).filter((l) => !l.expired);
+  const available = usable.reduce((a, l) => a + l.quantity, 0);
+  // Only a location of the same site can receive.
+  const targets = f.locations.filter((l) => l.id !== locationId && l.facilityId === f.location?.facilityId);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const q = parseQuantity(quantity);
+    if (!f.locationId) return setError("stock.locationRequired");
+    if (!toId) return setError("stock.toRequired");
+    if (!f.item) return setError("stock.itemRequired");
+    if (q === null) return setError("stock.quantityRequired");
+    setBusy(true);
+    setError(null);
+    try {
+      const moved = await transferStock(organizationId, { fromLocationId: f.locationId, toLocationId: toId, itemId: f.item.id,
+        quantity: q, lotId: lotId || null, note }, idem);
+      onDone(moved, { name: moved.toLocation.name, onHand: moved.toOnHand });
+      setLots(moved.lots);
+      setQuantity("");
+      setLotId("");
+      setNote("");
+      setIdem(newIdempotencyKey());
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="p-5">
+      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" aria-label={t("stock.transfer")}>
+        <h2 className="text-lg font-bold">{t("stock.transfer")}</h2>
+        <p className="text-sm text-muted">{t("stock.transferIntro")}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField label={t("stock.from")} value={f.locationId} onChange={(e) => { f.setLocationId(e.target.value); setToId(""); }}>
+            <option value="">{t("expense.choose")}</option>
+            {f.locations.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.siteName}</option>)}
+          </SelectField>
+          <SelectField label={t("stock.to")} value={toId} onChange={(e) => setToId(e.target.value)} disabled={!f.locationId}>
+            <option value="">{t("expense.choose")}</option>
+            {targets.map((l) => <option key={l.id} value={l.id}>{l.name}{l.departmentName ? ` · ${l.departmentName}` : ""}</option>)}
+          </SelectField>
+          <SelectField label={t("stock.item")} value={f.itemId} onChange={(e) => f.setItemId(e.target.value)}>
+            <option value="">{t("expense.choose")}</option>
+            {f.items.map((i) => <option key={i.id} value={i.id}>{i.name}{i.code ? ` (${i.code})` : ""}</option>)}
+          </SelectField>
+        </div>
+        {f.item && shownLots && <p className="text-sm" role="status">{t("stock.available", { qty: qty(available, f.item.unit) })}</p>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label={f.item ? t("stock.quantityIn", { unit: f.item.unit }) : t("stock.quantity")} inputMode="decimal"
+            value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+          {f.item?.tracksBatches && (
+            <SelectField label={t("stock.batch")} value={lotId} onChange={(e) => setLotId(e.target.value)}>
+              <option value="">{t("stock.firstToExpire")}</option>
+              {usable.map((l) => <option key={l.lotId} value={l.lotId}>
+                {l.batchNumber} · {l.expiryDate ? day(l.expiryDate) : "—"} · {qty(l.quantity)}</option>)}
+            </SelectField>
+          )}
+        </div>
+        <TextAreaField label={t("stock.note")} value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} />
+        {error && <Alert>{t(error)}</Alert>}
+        <div><Button type="submit" disabled={busy}>{t("stock.saveTransfer")}</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+function DoneCard({ mode, moved, to }: { mode: Mode; moved: Moved; to?: { name: string; onHand: number } }) {
   const { t } = useI18n();
   const qty = useQuantity();
   const day = useDay();
   return (
     <Card className="flex flex-col gap-2 p-5" role="region" aria-label={t("stock.doneTitle")}>
-      <h2 className="font-bold">{t(mode === "in" ? "stock.doneIn" : "stock.doneOut", { item: moved.item.name, location: moved.location.name })}</h2>
+      <h2 className="font-bold">{mode === "transfer" && to
+        ? t("stock.doneTransfer", { item: moved.item.name, from: moved.location.name, to: to.name })
+        : t(mode === "in" ? "stock.doneIn" : "stock.doneOut", { item: moved.item.name, location: moved.location.name })}</h2>
       <ul className="flex flex-col gap-0.5 text-sm">
         {moved.moved.map((m) => (
           <li key={m.lotId}>
@@ -270,7 +377,8 @@ function DoneCard({ mode, moved }: { mode: "in" | "out"; moved: Moved }) {
           </li>
         ))}
       </ul>
-      <p className="font-semibold">{t("stock.nowOnHand", { qty: qty(moved.onHand, moved.item.unit) })}</p>
+      <p className="font-semibold">{t("stock.nowOnHand", { qty: qty(moved.onHand, moved.item.unit) })}
+        {mode === "transfer" && to && <> · {t("stock.nowAt", { location: to.name, qty: qty(to.onHand, moved.item.unit) })}</>}</p>
     </Card>
   );
 }

@@ -51,6 +51,10 @@ and things the roadmap does not cover.
 | TD-064 | Days off are whole days; working hours cannot be planned ahead (a new week applies at once) | A half-day off, or new hours from next month, must be entered on the day | `clinician_time_off`, `clinician_schedules` | 🟢 |
 | TD-065 | A new patient must be registered before booking (no quick registration from the booking form) | A first-time caller is registered with only a name and phone, then booked | `BookForm` | 🟢 |
 | TD-066 | The calendar does not refresh by itself (the waiting room does, every 15 seconds) | Two receptionists see each other's bookings only after changing day or booking (a taken time is refused with a clear message) | `AppointmentsPage` | 🟢 |
+| TD-067 | Follow-ups have no reminder: an overdue follow-up is only shown in red in the list | Reception must check the "Follow-ups to book" tab every day (SMS reminders come with Epic 10) | `FollowUpsView` | 🟢 |
+| TD-068 | A visit left open shows "Since {date}" only in the waiting room; there is no daily report or automatic closing | Visits forgotten for several days stay until someone closes them | `QueuePage` | 🟢 |
+| TD-069 | A reopened visit forgets its first outcome (kept only in queue events and the audit log) | The visit history shows the final outcome only | `reopen_visit` | 🟢 |
+| TD-070 | A follow-up asked for "with" a person who later leaves the site keeps that name | Reception books someone else; the list still shows the old name | `follow_ups.membership_id` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

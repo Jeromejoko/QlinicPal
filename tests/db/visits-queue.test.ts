@@ -21,6 +21,10 @@ const checkIn = (user: string, org: string, facility: string, patient: string, c
 const move = (user: string, org: string, visit: Visit, action: string, reason: string | null = null) =>
   asUser<{ r: Visit }>(user, "select public.move_visit($1, $2, $3, $4, $5, $6) as r",
     [org, visit.id, visit.row_version, action, reason, key()]).then((r) => r.rows[0]!.r);
+// 03.12: ending a visit needs an outcome.
+const close = (user: string, org: string, visit: Visit, outcome = "home") =>
+  asUser<{ r: Visit }>(user, "select public.close_visit($1, $2, $3, $4, null, null, null, $5) as r",
+    [org, visit.id, visit.row_version, outcome, key()]).then((r) => r.rows[0]!.r);
 const queue = (user: string, org: string, facility: string) =>
   asUser<{ family_name: string; ticket_number: number; status: string; waiting_for: string; priority: string;
     with_name: string | null; assigned_name: string | null; department_name: string | null }>(user,
@@ -92,11 +96,12 @@ describe("check-in and the queue (03.05-03.09)", () => {
     let v = await checkIn(c.reception.user, c.org, c.facility, c.patients.a);
     // Reception cannot take a patient into care, and a doctor's step cannot happen before triage.
     await expect(move(c.reception.user, c.org, v, "call")).rejects.toThrow("PERMISSION_DENIED");
-    await expect(move(c.doctor.user, c.org, v, "close")).rejects.toThrow("INVALID_TRANSITION");
+    await expect(close(c.doctor.user, c.org, v)).rejects.toThrow("INVALID_TRANSITION");
     v = await move(c.nurse.user, c.org, v, "call");
     expect(v).toMatchObject({ status: "in_care", with_membership_id: c.nurse.membership });
     expect((await queue(c.reception.user, c.org, c.facility))[0]).toMatchObject({ status: "in_care", with_name: "Nadia Nurse" });
-    await expect(move(c.nurse.user, c.org, v, "close")).rejects.toThrow("INVALID_TRANSITION");
+    await expect(close(c.nurse.user, c.org, v)).rejects.toThrow("INVALID_TRANSITION");
+    await expect(move(c.nurse.user, c.org, v, "close")).rejects.toThrow("OUTCOME_REQUIRED");
     v = await move(c.nurse.user, c.org, v, "send_to_doctor");
     expect(v).toMatchObject({ status: "checked_in", waiting_for: "doctor", with_membership_id: null });
     await expect(move(c.nurse.user, c.org, v, "call")).rejects.toThrow("PERMISSION_DENIED");
@@ -112,7 +117,7 @@ describe("check-in and the queue (03.05-03.09)", () => {
     expect(v).toMatchObject({ status: "checked_in", waiting_for: "doctor" });
     v = await move(c.doctor.user, c.org, v, "call");
     await expect(move(c.doctor.user, c.org, v, "cancel", "other")).rejects.toThrow("INVALID_TRANSITION");
-    v = await move(c.doctor.user, c.org, v, "close");
+    v = await close(c.doctor.user, c.org, v);
     expect(v.status).toBe("clinically_closed");
     expect(await queue(c.reception.user, c.org, c.facility)).toEqual([]);
     await expect(move(c.doctor.user, c.org, v, "call")).rejects.toThrow("INVALID_TRANSITION");
@@ -191,7 +196,7 @@ describe("who can see and run the queue", () => {
     v = await move(c.nurse.user, c.org, v, "call");
     v = await move(c.nurse.user, c.org, v, "send_to_doctor");
     v = await move(c.doctor.user, c.org, v, "call");
-    await move(c.doctor.user, c.org, v, "close");
+    await close(c.doctor.user, c.org, v);
     const { rows } = await asSuperuser<{ ok: boolean }>("select private.verify_audit_chain($1) as ok", [c.org]);
     expect(rows[0]!.ok).toBe(true);
   });

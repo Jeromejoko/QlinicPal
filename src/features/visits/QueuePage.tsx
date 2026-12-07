@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SelectField } from "@/components/ui/Field";
+import { siteToday } from "@/features/appointments/api";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -15,6 +16,8 @@ import {
   CANCEL_REASONS, listQueue, listSiteClinicians, listSiteDepartments, loadSites, moveVisit, updateAssignment,
   type CancelReason, type Clinician, type QueueEntry, type Site, type VisitAction,
 } from "./api";
+import { closeVisit, NURSE_ONLY_TYPES } from "./closure";
+import { EndVisitForm } from "./EndVisitForm";
 import { rememberedSite, rememberSite } from "./site";
 
 const REFRESH_MS = 15_000;
@@ -131,11 +134,19 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState<CancelReason>("left_without_being_seen");
   const [assigning, setAssigning] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [closingLeftOpen, setClosingLeftOpen] = useState(false);
   const since = entry.status === "in_care" && entry.calledAt ? entry.calledAt : entry.checkedInAt;
   const minutes = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
   const time = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { timeStyle: "short", timeZone });
   const waiting = entry.status === "checked_in";
   const doctorStep = entry.waitingFor === "doctor";
+  // 03.12: a visit still open from an earlier day (site time).
+  const arrivedOn = siteToday(timeZone, new Date(entry.checkedInAt));
+  const leftOpen = arrivedOn < siteToday(timeZone, new Date(now));
+  const canEnd = entry.status === "in_care"
+    && (doctorStep ? has("visit.close_clinical") : NURSE_ONLY_TYPES.includes(entry.visitType) && has("triage.record"));
+  const canCloseLeftOpen = leftOpen && (has("queue.manage") || has("visit.assign"));
 
   async function act(action: VisitAction, cancelReason: CancelReason | null = null) {
     setBusy(true);
@@ -151,13 +162,26 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
     }
   }
 
+  async function closeLeftOpen() {
+    setBusy(true);
+    setError(null);
+    try {
+      await closeVisit(organizationId, entry, "left_open", null, newIdempotencyKey());
+      onChanged(false);
+    } catch (caught) {
+      const code = errorMessageKey(caught);
+      if (code === "error.CONFLICT" || code === "error.INVALID_TRANSITION") onChanged(true);
+      else setError(code);
+      setBusy(false);
+    }
+  }
+
   const actions: { action: VisitAction; label: TranslationKey; primary?: boolean; allowed: boolean }[] = waiting
     ? [{ action: "call", label: "queue.call", primary: true,
         // D12: the server refuses anyway; the button waits until the visit is paid.
         allowed: has(doctorStep ? "visit.close_clinical" : "triage.record") && !(doctorStep && entry.paymentRequired) }]
     : [
       { action: "send_to_doctor", label: "queue.sendToDoctor", primary: true, allowed: !doctorStep && has("triage.record") },
-      { action: "close", label: "queue.close", primary: true, allowed: doctorStep && has("visit.close_clinical") },
       { action: "return", label: "queue.return", allowed: has("queue.manage") },
     ];
 
@@ -175,6 +199,12 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
         <span className="font-mono text-2xl font-bold" aria-label={t("queue.ticket", { n: entry.ticketNumber })}>{entry.ticketNumber}</span>
       </div>
       <div className="flex flex-wrap gap-2">
+        {leftOpen && (
+          <Badge tone="danger">
+            {t("queue.since", { date: new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeZone: "UTC" })
+              .format(new Date(`${arrivedOn}T00:00:00Z`)) })}
+          </Badge>
+        )}
         {entry.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
         {entry.department && <Badge tone="neutral">{entry.department.name}</Badge>}
         {entry.assigned && <Badge tone="brand">{entry.assigned.name}</Badge>}
@@ -187,11 +217,11 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
       {waiting && doctorStep && entry.paymentRequired && (
         <p className="text-[13px] font-semibold text-danger" data-testid="payment-first">{t("queue.payFirst")}</p>
       )}
-      <p className="text-sm text-muted">
+      {!leftOpen && <p className="text-sm text-muted">
         {waiting
           ? t("queue.waitingSince", { time: time.format(new Date(entry.checkedInAt)), minutes })
           : t("queue.withSince", { name: entry.withName ?? "?", minutes })}
-      </p>
+      </p>}
       {error && <p className="text-[13px] text-danger">{t(error)}</p>}
 
       {cancelling ? (
@@ -204,6 +234,17 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
             <Button variant="danger" size="sm" disabled={busy} onClick={() => void act("cancel", reason)}>{t("queue.confirmCancel")}</Button>
           </div>
         </div>
+      ) : ending ? (
+        <EndVisitForm entry={entry} organizationId={organizationId} siteId={siteId} timezone={timeZone}
+          onDone={(conflict) => { setEnding(false); onChanged(conflict); }} onCancel={() => setEnding(false)} />
+      ) : closingLeftOpen ? (
+        <div className="flex flex-col gap-2 rounded-lg bg-canvas p-3">
+          <p className="text-[15px]">{t("queue.leftOpenExplain")}</p>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setClosingLeftOpen(false)}>{t("common.cancel")}</Button>
+            <Button variant="danger" size="sm" disabled={busy} onClick={() => void closeLeftOpen()}>{t("queue.confirmLeftOpen")}</Button>
+          </div>
+        </div>
       ) : assigning ? (
         <AssignForm entry={entry} organizationId={organizationId} siteId={siteId}
           onDone={(conflict) => { setAssigning(false); onChanged(conflict); }} onCancel={() => setAssigning(false)} />
@@ -214,6 +255,10 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
               {t(a.label)}
             </Button>
           ))}
+          {canEnd && <Button size="sm" disabled={busy} onClick={() => setEnding(true)}>{t("queue.close")}</Button>}
+          {canCloseLeftOpen && (
+            <Button variant="secondary" size="sm" onClick={() => setClosingLeftOpen(true)}>{t("queue.closeLeftOpen")}</Button>
+          )}
           {has("visit.assign") && (
             <Button variant="secondary" size="sm" onClick={() => setAssigning(true)}>{t("queue.assign")}</Button>
           )}

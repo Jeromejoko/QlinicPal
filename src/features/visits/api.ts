@@ -7,7 +7,7 @@ export type WaitingFor = "triage" | "doctor";
 export type VisitStatus = "checked_in" | "in_care" | "clinically_closed" | "cancelled";
 export const CANCEL_REASONS = ["left_without_being_seen", "checked_in_by_mistake", "other"] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
-export type VisitAction = "call" | "send_to_doctor" | "return" | "close" | "cancel";
+export type VisitAction = "call" | "send_to_doctor" | "return" | "cancel";
 
 export interface Visit {
   id: string;

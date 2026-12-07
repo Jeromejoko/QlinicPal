@@ -17,6 +17,8 @@ export interface ClinicProfile {
   paymentTiming: "before_doctor" | "after_visit";
   discountThresholdPercent: number;
   discountThresholdMinor: number | null;
+  /** D9: a second technician validates lab results. */
+  labSecondValidation: boolean;
   rowVersion: number;
 }
 
@@ -36,7 +38,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   const [org, facilities] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, row_version")
+      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, row_version")
       .eq("id", organizationId)
       .single(),
     supabase
@@ -56,6 +58,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
       paymentTiming: o.payment_timing,
       discountThresholdPercent: o.discount_threshold_percent ?? 10,
       discountThresholdMinor: o.discount_threshold_minor == null ? null : Number(o.discount_threshold_minor),
+      labSecondValidation: o.lab_second_validation ?? false,
       rowVersion: o.row_version,
     },
     facilities: (facilities.data ?? []).map((f) => ({
@@ -164,4 +167,12 @@ export function useLogoUrl(path: string | null | undefined): string | null {
     };
   }, [path]);
   return path && result?.path === path ? result.url : null;
+}
+
+/** D9: whether a second technician must validate lab results (06.11). */
+export async function updateLabSettings(organizationId: string, rowVersion: number, secondValidation: boolean, idempotencyKey: string) {
+  const { error } = await getSupabase().rpc("update_lab_settings", {
+    p_organization_id: organizationId, p_row_version: rowVersion, p_second_validation: secondValidation, p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
 }

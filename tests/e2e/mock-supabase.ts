@@ -54,12 +54,13 @@ export interface MockState {
     prescriber: string | null; requested_by_me: boolean; created_at: string; row_version: number;
     items: { id: string; test_id: string; test_name: string; note: string | null; status: string; price_minor: number | null;
       billing: string; cancel_reason: string | null; row_version: number; specimen_id?: string | null; specimen_number?: string | null;
-      result_flag?: string | null; result_version?: number }[] }[];
+      result_flag?: string | null; result_version?: number; validated_version?: number; validated_at?: string | null;
+      validated_by_name?: string | null }[] }[];
   /** Samples (06.06) and saved result versions by test (06.08), newest last. */
   labSpecimens: { id: string; order_id: string; specimen_number: string; sample_type: string; item_ids: string[]; collected_at: string;
     collected_by_name: string; rejected_at: string | null; reject_reason: string | null; row_version: number }[];
   labResults: Record<string, { version: number; values: Record<string, unknown>[]; flag: string | null; comment: string | null;
-    entered_at: string; entered_by_name: string }[]>;
+    entered_at: string; entered_by_name: string; correction_reason?: string | null }[]>;
   /** Invoices of visits (04.03-04.08). */
   invoices: { id: string; visit_id: string; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
@@ -100,7 +101,7 @@ export interface MockState {
   permissions?: string[];
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
-    discount_threshold_percent: number; discount_threshold_minor: number | null; row_version: number };
+    discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null }[];
@@ -414,6 +415,14 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.labTests.push(created);
         return json(route, labJson(created));
       }
+      const validatedOf = (o: MockState["labOrders"][number]) => o.items
+        .filter((i) => (i.validated_version ?? 0) > 0 && i.status !== "cancelled").map((i) => {
+          const r = state.labResults[i.id]!.find((x) => x.version === i.validated_version)!;
+          const sp = state.labSpecimens.find((x) => x.id === i.specimen_id);
+          return { item_id: i.id, test_name: i.test_name, specimen_number: sp?.specimen_number ?? null, collected_at: sp?.collected_at ?? null,
+            version: r.version, values: r.values, flag: r.flag, comment: r.comment, validated_at: i.validated_at,
+            validated_by_name: i.validated_by_name, correcting: i.status === "resulted" };
+        });
       const labPatient = (patientId: string) => {
         const p = state.patients.find((x) => x.id === patientId)!;
         return { patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
@@ -428,7 +437,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             const price = state.services.find((v) => v.id === t.service_id)?.prices[0]?.amount_minor ?? null;
             return { id: `li-${state.labOrders.length + 1}-${i + 1}`, test_id: t.id, test_name: t.name, note: x.note, status: "requested",
               price_minor: price, billing: price === null ? "no_price" : "draft", cancel_reason: null, row_version: 1,
-              specimen_id: null, specimen_number: null, result_flag: null, result_version: 0 };
+              specimen_id: null, specimen_number: null, result_flag: null, result_version: 0, validated_version: 0 };
           }) };
         state.labOrders.push(o);
         return o;
@@ -447,7 +456,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, { orders, waiting });
       }
       if (name === "list_visit_lab_orders") {
-        return json(route, state.labOrders.filter((o) => o.visit_id === body.p_visit_id));
+        return json(route, state.labOrders.filter((o) => o.visit_id === body.p_visit_id).map((o) => ({ ...o, results: validatedOf(o) })));
       }
       if (name === "create_lab_order") {
         const perms = state.permissions ?? [];
@@ -477,12 +486,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const labDetail = (o: MockState["labOrders"][number]) => {
         const v = state.visits.find((x) => x.id === o.visit_id)!;
         return { ...o, requested_by_me: null, ...labPatient(v.patient_id), timezone: state.facility.timezone, facility_name: state.facility.name,
+          second_validation: state.org.lab_second_validation ?? false,
           specimens: state.labSpecimens.filter((x) => x.order_id === o.id),
           results: o.items.filter((i) => i.status !== "cancelled").map((i) => {
             const t = state.labTests.find((x) => x.id === i.test_id)!;
             const r = (state.labResults[i.id] ?? []).at(-1);
             return { item_id: i.id, sample_type: t.sample_type, parameters: t.parameters, version: r?.version ?? null, values: r?.values ?? null,
-              flag: r?.flag ?? null, comment: r?.comment ?? null, entered_at: r?.entered_at ?? null, entered_by_name: r?.entered_by_name ?? null };
+              flag: r?.flag ?? null, comment: r?.comment ?? null, entered_at: r?.entered_at ?? null, entered_by_name: r?.entered_by_name ?? null,
+              entered_by_me: r ? r.entered_by_name === "Aline Mbarga" : null, correction_reason: r?.correction_reason ?? null,
+              validated_version: i.validated_version ?? 0, validated_at: i.validated_at ?? null, validated_by_name: i.validated_by_name ?? null };
           }) };
       };
       const labOrderOf = (itemId: string) => state.labOrders.find((x) => x.items.some((i) => i.id === itemId));
@@ -531,7 +543,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const o = labOrderOf(String(body.p_item_id))!;
         const item = o.items.find((i) => i.id === body.p_item_id)!;
         if (item.row_version !== body.p_row_version) return fail("CONFLICT");
-        if (!["collected", "resulted"].includes(item.status)) return fail("INVALID_TRANSITION");
+        if (!["collected", "resulted", "validated"].includes(item.status)) return fail("INVALID_TRANSITION");
+        const reason = String(body.p_reason ?? "").trim();
+        if ((item.validated_version ?? 0) > 0 && reason.length < 3) return fail("REASON_REQUIRED");
         const test = state.labTests.find((t) => t.id === item.test_id)!;
         const given = body.p_values as Record<string, unknown>;
         const sex = state.patients.find((p) => p.id === state.visits.find((v) => v.id === o.visit_id)!.patient_id)!.sex;
@@ -561,9 +575,60 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const flag = [null, "normal", "abnormal", "critical"][worst + 1] ?? null;
         const list = (state.labResults[item.id] ??= []);
         list.push({ version: list.length + 1, values, flag, comment: (body.p_comment as string | null) ?? null,
-          entered_at: new Date().toISOString(), entered_by_name: "Aline Mbarga" });
+          entered_at: new Date().toISOString(), entered_by_name: "Aline Mbarga", correction_reason: reason || null });
         Object.assign(item, { status: "resulted", result_flag: flag, result_version: list.length, row_version: item.row_version + 1 });
         return json(route, labDetail(o));
+      }
+      if (name === "validate_lab_result") {
+        if (!(state.permissions ?? []).includes("lab.result.validate")) return fail("PERMISSION_DENIED");
+        const o = labOrderOf(String(body.p_item_id))!;
+        const item = o.items.find((i) => i.id === body.p_item_id)!;
+        if (item.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (item.status !== "resulted") return fail("INVALID_TRANSITION");
+        const last = state.labResults[item.id]!.at(-1)!;
+        if (state.org.lab_second_validation && last.entered_by_name === "Aline Mbarga") return fail("SAME_VALIDATOR");
+        Object.assign(item, { status: "validated", validated_version: last.version, validated_at: new Date().toISOString(),
+          validated_by_name: "Aline Mbarga", row_version: item.row_version + 1 });
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_validate", section: "lab", fields: [] });
+        return json(route, labDetail(o));
+      }
+      if (name === "get_lab_report") {
+        const o = state.labOrders.find((x) => x.id === body.p_order_id);
+        if (!o) return fail("NOT_FOUND");
+        const v = state.visits.find((x) => x.id === o.visit_id)!;
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_report", section: "lab", fields: [] });
+        return json(route, { ...o, ...labPatient(v.patient_id), results: validatedOf(o), clinic: { name: state.org.name },
+          site: { name: state.facility.name, address: null, phone: null, timezone: state.facility.timezone },
+          pending: o.items.filter((i) => !(i.validated_version ?? 0) && i.status !== "cancelled").map((i) => i.test_name) });
+      }
+      if (name === "list_patient_lab_results") {
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_results_open", section: "lab", fields: [] });
+        return json(route, state.labOrders
+          .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
+          .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
+      }
+      if (name === "lab_revenue") {
+        if (!(state.permissions ?? []).includes("finance.reports.read")) return fail("PERMISSION_DENIED");
+        const rows = new Map<string, Record<string, unknown>>();
+        for (const o of state.labOrders) for (const i of o.items) {
+          if (i.status === "cancelled") continue;
+          const r = (rows.get(i.test_id) ?? rows.set(i.test_id, { test_id: i.test_id, test_name: i.test_name, done: 0, billed_minor: 0,
+            paid_minor: 0, to_pay_minor: 0, no_price: 0, not_billed: 0, validated: 0, avg_turnaround_hours: null }).get(i.test_id))! as Record<string, number>;
+          r.done! += 1;
+          if (i.price_minor === null) r.no_price! += 1;
+          else if (i.billing === "paid") { r.billed_minor! += i.price_minor; r.paid_minor! += i.price_minor; }
+          else if (i.billing === "removed") r.not_billed! += 1;
+          else { r.billed_minor! += i.price_minor; r.to_pay_minor! += i.price_minor; }
+          if (i.validated_at) { r.validated! += 1; r.avg_turnaround_hours = 1.5; }
+        }
+        return json(route, { currency: state.org.default_currency, from: body.p_from, to: body.p_to,
+          tests: [...rows.values()].sort((a, b) => String(a.test_name).localeCompare(String(b.test_name))) });
+      }
+      if (name === "update_lab_settings") {
+        if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
+        state.org.lab_second_validation = Boolean(body.p_second_validation);
+        state.org.row_version += 1;
+        return json(route, { lab_second_validation: state.org.lab_second_validation, row_version: state.org.row_version });
       }
       if (name === "list_service_prices") {
         const x = state.services.find((v) => v.id === body.p_service_id)!;

@@ -10,11 +10,12 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { FlagBadge, ValueFlagText } from "./FlagBadge";
+import { FlagBadge } from "./FlagBadge";
+import { ValuesTable } from "./ResultValues";
 import { PatientLine } from "./LabWorklistPage";
 import {
-  collectLabSamples, enterLabResult, getLabOrder, rejectLabSample,
-  type ItemResult, type LabOrderDetail, type LabOrderItem, type ResultValue, type Specimen,
+  collectLabSamples, enterLabResult, getLabOrder, rejectLabSample, validateLabResult,
+  type ItemResult, type LabOrderDetail, type LabOrderItem, type Specimen,
 } from "./orders-api";
 
 const sampleKey = (type: string) => `lab.sample.${type}` as TranslationKey;
@@ -27,6 +28,7 @@ export function LabOrderPage() {
   const organizationId = clinic?.organizationId;
   const canCollect = clinic?.permissions.has("lab.specimen.manage") ?? false;
   const canEnter = clinic?.permissions.has("lab.result.enter") ?? false;
+  const canValidate = clinic?.permissions.has("lab.result.validate") ?? false;
   const [order, setOrder] = useState<LabOrderDetail | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
@@ -41,7 +43,7 @@ export function LabOrderPage() {
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
   const when = (iso: string) => new Intl.DateTimeFormat(fmt, { dateStyle: "medium", timeStyle: "short", timeZone: order.timezone })
     .format(new Date(iso));
-  const resultOf = (item: LabOrderItem) => order.results.find((r) => r.itemId === item.id);
+  const resultOf = (item: LabOrderItem) => order.entries.find((r) => r.itemId === item.id);
   const requested = order.items.filter((i) => i.status === "requested");
   const sampled = order.items.filter((i) => ["collected", "resulted", "validated"].includes(i.status));
   const live = order.specimens.filter((s) => !s.rejectedAt);
@@ -91,10 +93,18 @@ export function LabOrderPage() {
 
         {sampled.length > 0 && (
           <section aria-labelledby="results-title" className="flex flex-col gap-3">
-            <h2 id="results-title" className="text-lg font-bold">{t("labResult.title")}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="results-title" className="text-lg font-bold">{t("labResult.title")}</h2>
+              {order.items.some((i) => i.validatedVersion > 0 && i.status !== "cancelled") && (
+                <Link to={`/lab/orders/${order.id}/report`} className="text-sm font-semibold text-brand-hover underline">
+                  {t("labReport.open")}
+                </Link>
+              )}
+            </div>
             {sampled.map((i) => (
               <ResultBlock key={`${i.id}-${i.rowVersion}`} organizationId={organizationId} item={i} result={resultOf(i)}
-                canEnter={canEnter && (i.status === "collected" || i.status === "resulted")} when={when} onSaved={setOrder} />
+                canEnter={canEnter && i.status !== "cancelled"} canValidate={canValidate} secondValidation={order.secondValidation}
+                when={when} onSaved={setOrder} />
             ))}
           </section>
         )}
@@ -111,7 +121,7 @@ function CollectForm({ organizationId, order, items, onSaved }: {
   const [picked, setPicked] = useState(() => items.map((i) => i.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const type = (i: LabOrderItem) => order.results.find((r) => r.itemId === i.id)?.sampleType ?? "other";
+  const type = (i: LabOrderItem) => order.entries.find((r) => r.itemId === i.id)?.sampleType ?? "other";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -207,14 +217,31 @@ function SpecimenRow({ organizationId, order, specimen, when, canReject, onChang
   );
 }
 
-function ResultBlock({ organizationId, item, result, canEnter, when, onSaved }: {
-  organizationId: string; item: LabOrderItem; result: ItemResult | undefined; canEnter: boolean; when: (iso: string) => string;
-  onSaved: (o: LabOrderDetail) => void;
+function ResultBlock({ organizationId, item, result, canEnter, canValidate, secondValidation, when, onSaved }: {
+  organizationId: string; item: LabOrderItem; result: ItemResult | undefined; canEnter: boolean; canValidate: boolean;
+  secondValidation: boolean; when: (iso: string) => string; onSaved: (o: LabOrderDetail) => void;
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<TranslationKey | null>(null);
   const saved = result?.values ? result : null;
   const open = canEnter && (editing || !saved);
+  const validated = item.status === "validated";
+  const waitingValidation = item.status === "resulted";
+  const blockedBySelf = secondValidation && (result?.enteredByMe ?? false);
+
+  async function validate() {
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await validateLabResult(organizationId, item, newIdempotencyKey()));
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
+
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" aria-label={item.testName} data-testid="lab-result">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -223,79 +250,51 @@ function ResultBlock({ organizationId, item, result, canEnter, when, onSaved }: 
           {item.specimenNumber && <span className="font-mono text-sm font-normal text-muted"> · {item.specimenNumber}</span>}
         </h3>
         <span className="flex items-center gap-2">
-          <Badge tone="brand">{t(`labOrder.status.${item.status}`)}</Badge>
+          <Badge tone={validated ? "success" : "brand"}>{t(`labOrder.status.${item.status}`)}</Badge>
           <FlagBadge flag={item.resultFlag} />
         </span>
       </div>
+      {error && <p className="text-[13px] text-danger" role="alert">{t(error)}</p>}
       {saved && !open && (
         <>
           <ValuesTable values={saved.values!} />
           {saved.comment && <p className="text-sm"><span className="text-muted">{t("labResult.comment")} : </span>{saved.comment}</p>}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted">
+          {saved.correctionReason && (
+            <p className="text-sm"><span className="text-muted">{t("labResult.correctionReason")} : </span>{saved.correctionReason}</p>
+          )}
+          <div className="flex flex-col gap-1 text-sm text-muted">
+            <p>
               {t("labResult.enteredBy", { name: saved.enteredByName ?? "", date: when(saved.enteredAt!) })}
               {saved.version! > 1 && ` · ${t("labResult.version", { n: saved.version! })}`}
             </p>
+            {validated && saved.validatedAt && (
+              <p className="font-semibold text-success">{t("labResult.validatedBy", { name: saved.validatedByName ?? "", date: when(saved.validatedAt) })}</p>
+            )}
+            {waitingValidation && saved.validatedVersion > 0 && (
+              <p>{t("labResult.correcting", { n: saved.validatedVersion })}</p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {waitingValidation && canValidate && !blockedBySelf && (
+              <Button size="sm" disabled={busy} onClick={() => void validate()}>{t("labResult.validate")}</Button>
+            )}
+            {waitingValidation && canValidate && blockedBySelf && <p className="text-sm text-muted">{t("labResult.otherValidates")}</p>}
             {canEnter && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>{t("labResult.correct")}</Button>}
           </div>
         </>
       )}
       {!saved && !canEnter && <p className="text-sm text-muted">{t("labResult.waiting")}</p>}
       {open && result && (
-        <ResultForm organizationId={organizationId} item={item} result={result}
+        <ResultForm organizationId={organizationId} item={item} result={result} needsReason={item.validatedVersion > 0}
           onCancel={saved ? () => setEditing(false) : undefined} onSaved={onSaved} />
       )}
     </article>
   );
 }
 
-function ValuesTable({ values }: { values: ResultValue[] }) {
-  const { t } = useI18n();
-  const show = useNumber();
-  const range = (v: ResultValue) => {
-    if (!v.range) return "";
-    const { low, high } = v.range;
-    if (low !== null && high !== null) return `${show(low)} – ${show(high)}`;
-    return low !== null ? `≥ ${show(low)}` : `≤ ${show(high!)}`;
-  };
-  return (
-    <table className="w-full text-left text-[15px]">
-      <thead>
-        <tr className="border-b border-line text-sm text-muted">
-          <th className="py-1.5 pr-3 font-semibold">{t("labResult.colName")}</th>
-          <th className="py-1.5 pr-3 font-semibold">{t("labResult.colValue")}</th>
-          <th className="py-1.5 pr-3 font-semibold">{t("labResult.colRange")}</th>
-          <th className="py-1.5 font-semibold"><span className="sr-only">{t("labResult.colFlag")}</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {values.map((v) => {
-          const off = v.flag !== null && v.flag !== "normal";
-          return (
-            <tr key={v.key} className="border-b border-line-soft last:border-b-0">
-              <td className="py-1.5 pr-3">{v.name}</td>
-              <td className={`py-1.5 pr-3 tabular-nums ${off ? "font-bold text-danger" : "font-semibold"}`}>
-                {v.value === null ? "—" : typeof v.value === "number" ? show(v.value) : v.value}
-                {v.unit && v.value !== null && <span className="font-normal text-muted"> {v.unit}</span>}
-              </td>
-              <td className="py-1.5 pr-3 text-sm text-muted tabular-nums">{range(v)}{v.range && v.unit ? ` ${v.unit}` : ""}</td>
-              <td className="py-1.5"><ValueFlagText flag={v.flag} /></td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-function useNumber() {
-  const { locale } = useI18n();
-  const f = new Intl.NumberFormat(locale === "fr" ? "fr-CM" : "en-GB", { maximumFractionDigits: 3 });
-  return (n: number) => f.format(n);
-}
-
-function ResultForm({ organizationId, item, result, onCancel, onSaved }: {
-  organizationId: string; item: LabOrderItem; result: ItemResult; onCancel?: () => void; onSaved: (o: LabOrderDetail) => void;
+function ResultForm({ organizationId, item, result, needsReason, onCancel, onSaved }: {
+  organizationId: string; item: LabOrderItem; result: ItemResult; needsReason: boolean; onCancel?: () => void;
+  onSaved: (o: LabOrderDetail) => void;
 }) {
   const { t, locale } = useI18n();
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(result.parameters.map((p) => {
@@ -303,6 +302,7 @@ function ResultForm({ organizationId, item, result, onCancel, onSaved }: {
     return [p.key, old === null || old === undefined ? "" : String(old).replace(".", locale === "fr" ? "," : ".")];
   })));
   const [comment, setComment] = useState(result.comment ?? "");
+  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
 
@@ -320,10 +320,11 @@ function ResultForm({ organizationId, item, result, onCancel, onSaved }: {
         out[p.key] = raw;
       } else out[p.key] = raw || null;
     }
+    if (needsReason && reason.trim().length < 3) { setError("labResult.reasonRequired"); return; }
     setBusy(true);
     setError(null);
     try {
-      onSaved(await enterLabResult(organizationId, item, out, comment, newIdempotencyKey()));
+      onSaved(await enterLabResult(organizationId, item, out, comment, needsReason ? reason : null, newIdempotencyKey()));
     } catch (caught) {
       setError(errorMessageKey(caught));
       setBusy(false);
@@ -351,6 +352,10 @@ function ResultForm({ organizationId, item, result, onCancel, onSaved }: {
           );
         })}
       </div>
+      {needsReason && (
+        <TextField label={t("labResult.correctionReason")} hint={t("labResult.correctionHint")} value={reason} maxLength={300}
+          onChange={(e) => setReason(e.target.value)} />
+      )}
       <TextAreaField label={t("labResult.commentOptional")} value={comment} maxLength={500} rows={2} onChange={(e) => setComment(e.target.value)} />
       <div className="flex gap-2">
         {onCancel && <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>}

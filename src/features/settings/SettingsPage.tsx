@@ -12,7 +12,7 @@ import { FACILITY_CODE_PATTERN } from "@/lib/slug";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
   loadSettings, LOGO_MAX_BYTES, LOGO_TYPES, removeLogo, replaceLogo, updateClinicProfile, updateFacility,
-  updatePatientSettings, useLogoUrl,
+  updateLabSettings, updatePatientSettings, useLogoUrl,
   type ClinicProfile, type Facility,
 } from "./api";
 import { IDENTIFIER_TYPES } from "@/features/patients/api";
@@ -70,6 +70,7 @@ export function SettingsPage() {
           <LogoSection clinic={data.clinic} onChanged={afterSave} />
           <PatientRegistrationSection key={`patients-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          <LabSettingsSection key={`lab-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           {clinic?.permissions.has("discount.approve") && clinic.permissions.has("clinic.settings.manage") && (
             <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           )}
@@ -242,6 +243,36 @@ function PaymentTimingSection({ clinic, onSaved }: { clinic: ClinicProfile; onSa
             </label>
           ))}
         </fieldset>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+/** D9: whether a second technician validates lab results. */
+function LabSettingsSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const [second, setSecond] = useState(clinic.labSecondValidation);
+  const { busy, error, run } = useSave(onSaved);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void run((key) => updateLabSettings(clinic.id, clinic.rowVersion, second, key));
+  }
+
+  return (
+    <Section title={t("settings.labTitle")} intro={t("settings.labIntro")}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {error && <Alert>{t(error)}</Alert>}
+        <label className="flex items-start gap-3 text-[15px]">
+          <input type="checkbox" className="mt-1 size-5 accent-brand" checked={second} onChange={(e) => setSecond(e.target.checked)} />
+          <span>
+            <span className="block font-semibold">{t("settings.labSecond")}</span>
+            <span className="block text-sm text-muted">{t("settings.labSecondHint")}</span>
+          </span>
+        </label>
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
         </div>

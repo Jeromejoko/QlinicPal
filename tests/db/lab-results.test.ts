@@ -35,7 +35,7 @@ const reject = (user: string, org: string, s: Specimen, reason: string | null) =
   asUser<{ r: Detail }>(user, "select public.reject_lab_sample($1, $2, $3, $4, $5) as r", [org, s.id, s.row_version, reason, key()])
     .then((r) => r.rows[0]!.r);
 const enter = (user: string, org: string, item: Item, values: unknown, comment: string | null = null) =>
-  asUser<{ r: Detail }>(user, "select public.enter_lab_result($1, $2, $3, $4, $5, $6) as r",
+  asUser<{ r: Detail }>(user, "select public.enter_lab_result($1, $2, $3, $4, $5, null, $6) as r",
     [org, item.id, item.row_version, JSON.stringify(values), comment, key()]).then((r) => r.rows[0]!.r);
 const byName = (d: Detail, name: string) => d.items.find((i) => i.test_name === name)!;
 const resultOf = (d: Detail, item: Item) => d.results.find((r) => r.item_id === item.id)!;

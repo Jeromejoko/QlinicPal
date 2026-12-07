@@ -94,6 +94,9 @@ and things the roadmap does not cover.
 | TD-109 | A critical result is not sent to the doctor: the lab sees "tell the doctor now" and the doctor sees "Critical" only when they open the consultation | A dangerous value depends on a phone call | 06.10, notifications | 🟡 |
 | TD-110 | Normal values are chosen with the recorded birth date even when it is estimated, and "other"/"unknown" sex only matches ranges for any sex | A borderline child or adult range may be the wrong one | `private.lab_pick_range` | 🟢 |
 | TD-111 | Results are checked against the test definition at the time of entry; changing a test's results in the catalogue while samples wait changes the form | A result form may differ from what was ordered | `enter_lab_result` | 🟢 |
+| TD-112 | The lab report has no clinic logo, no stamp or signature box, and no QR code to check it is genuine | A printed report is easy to copy or alter | `LabReportPage.tsx` | 🟢 |
+| TD-113 | Lab revenue uses the price on the bill before discounts and ignores refunds; it is not reconciled with the cash register | The owner may see more than was actually kept | `lab_revenue`, Epic 07 | 🟡 |
+| TD-114 | Results are not given to the patient other than on paper (no SMS, e-mail or patient portal) | The patient must come back for the report | 06.12 | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

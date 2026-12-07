@@ -153,6 +153,13 @@ Reading a patient's allergies, medicines, history and vital signs needs `clinica
 vital signs needs `triage.record`; only the person who recorded them can mark them "entered in error".
 Allergies, medicines and history are changed with `clinical.write`. Audit entries never contain the values.
 
+### 5d. Consultation and nursing notes (05.04-05.06, 05.14)
+Opening a visit's notes needs `clinical.read` and `clinical.write` (nurse, doctor) and is audited. A consultation
+note needs `visit.close_clinical` (doctor); a nursing note needs `triage.record` (nurse, doctor); signing needs
+`clinical.sign`. Drafts are seen only by their author. Only the author can amend their signed note, with
+`clinical.amend` and a reason; every signed version is kept and can never be changed. The audit log records who
+opened, started, signed or amended, never the text.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

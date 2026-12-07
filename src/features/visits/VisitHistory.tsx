@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { errorMessageKey } from "@/lib/errors";
+import { canReadClinical } from "@/features/clinical/api";
+import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
@@ -16,6 +18,8 @@ const FOLLOW_UP_TONE: Record<FollowUpStatus, "brand" | "neutral" | "success" | "
 /** 02.11: the patient's visits, newest first. No clinical content. */
 export function VisitHistory({ organizationId, patientId }: { organizationId: string; patientId: string }) {
   const { t, locale } = useI18n();
+  const { clinic } = useClinic();
+  const canNotes = canReadClinical(clinic?.permissions);
   const [rows, setRows] = useState<PastVisit[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [reopened, setReopened] = useState(false);
@@ -88,6 +92,9 @@ export function VisitHistory({ organizationId, patientId }: { organizationId: st
                   </span>
                   <span className="flex items-center gap-2">
                     <Badge tone={s.tone}>{s.label}</Badge>
+                    {canNotes && v.status !== "cancelled" && (
+                      <Link to={`/visits/${v.id}/notes`} className="text-sm font-semibold text-brand-hover underline">{t("pastVisits.notes")}</Link>
+                    )}
                     {v.canReopen && (
                       <Button variant="secondary" size="sm" disabled={busy} onClick={() => void reopen(v)}>{t("pastVisits.reopen")}</Button>
                     )}

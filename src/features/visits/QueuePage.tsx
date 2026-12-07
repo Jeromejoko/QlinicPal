@@ -256,6 +256,12 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
             </Button>
           ))}
           {canEnd && <Button size="sm" disabled={busy} onClick={() => setEnding(true)}>{t("queue.close")}</Button>}
+          {entry.status === "in_care" && doctorStep && has("visit.close_clinical") && has("clinical.write") && (
+            <Link to={`/visits/${entry.id}/notes?start=consultation`}
+              className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3 text-[13px] font-semibold text-white hover:bg-brand-hover">
+              {t("queue.consultation")}
+            </Link>
+          )}
           {has("triage.record") && has("patient.read") && (
             <Link to={`/patients/${entry.patient.id}#vitals`}
               className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas">

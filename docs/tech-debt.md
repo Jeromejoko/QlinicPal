@@ -100,9 +100,12 @@ and things the roadmap does not cover.
 | TD-115 | Cash can still be taken when the cashier has no register open; it is only listed under "cash taken without an open register" | A clinic that wants to forbid it cannot yet | `record_payment`, 07.08 | 🟡 |
 | TD-116 | Only its cashier can close a register; one left open (cashier absent) stays open and is listed after 24 hours | The owner cannot close it for them | `close_cash_session` | 🟡 |
 | TD-117 | When a receipt paid partly in cash and partly otherwise is reversed, the reversed amount is taken from the cash first | The expected cash may be a little low in that rare case | `private.cash_figures` | 🟢 |
-| TD-118 | Expenses paid from the drawer and cash handed to the bank or safe are not in the expected cash yet | They show as a shortfall until 07.03 adds them | Epic 07 next group | 🟠 |
-| TD-119 | Registers are checked against receipts and refunds directly; the journal (docs/03 `journal_entries`) is not written yet | The transaction register (07.01) will add it | Epic 07 | 🟡 |
+| TD-118 | Cash handed to the bank or to a safe is not recorded | It shows as a shortfall on the register; the owner explains it in the check note | `cash_sessions`, later feature | 🟡 |
 | TD-120 | A clinic whose only owner is also its cashier cannot get that owner's registers checked | Needs a second owner, or a decision to allow it | `reconcile_cash_session` | 🟢 |
+| TD-121 | No photo or scan of the paper receipt can be attached to an expense | The approver relies on the description alone | `expenses` | 🟡 |
+| TD-122 | The journal is on a cash basis: revenue is counted when paid, not when billed; there are no accounts receivable or payable entries yet | Statements will need 07.09-07.12 | `journal_lines` | 🟡 |
+| TD-123 | An expense cannot be corrected once saved, nor cancelled once approved | A mistake needs a new expense and a rejection of the wrong one (before approval) | `expenses` | 🟢 |
+| TD-124 | The transaction register shows the latest 1 000 movements of a period (totals cover all) | Very busy periods need a shorter range; export comes with 07.14 | `transaction_register` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

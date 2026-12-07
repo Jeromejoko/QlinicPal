@@ -32,7 +32,8 @@ async function signIn(page: Page, state: MockState) {
 const signed = (complaint: string) => ({
   id: "note-x", visit_id: "v-1", kind: "consultation", author_name: "Dr Daniel", mine: false, status: "signed", late_entry: false,
   started_at: new Date().toISOString(), current_version: 1, row_version: 2, draft: null, amend_reason: null,
-  versions: [{ version: 1, content: { complaint, history: null, examination: "Gorge rouge", assessment: null, plan: "Repos" },
+  versions: [{ version: 1, content: { complaint, history: null, examination: "Gorge rouge", assessment: null, plan: "Repos",
+    diagnoses: [{ code: "J02.9", label: "Pharyngite aiguë", certainty: "provisional" }], prescriptions: [], advice: null, review_in_days: null },
     signed_at: new Date().toISOString(), signed_by_name: "Dr Daniel", amendment_reason: null }],
 });
 
@@ -56,6 +57,11 @@ test("the doctor opens the consultation from the waiting room, writes, saves and
   await expect(form.getByRole("alert")).toHaveText("Saisissez le motif de la visite avant de signer.");
 
   await form.getByLabel("Motif de la visite").fill("Mal de gorge depuis 3 jours");
+  await form.getByRole("button", { name: "Signer", exact: true }).click();
+  await form.getByRole("button", { name: "Signer la note" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Ajoutez au moins un diagnostic avant de signer.");
+  await form.getByLabel("Chercher un diagnostic").fill("angine");
+  await form.getByRole("button", { name: /J03\.9/ }).click();
   await form.getByRole("button", { name: "Signer", exact: true }).click();
   await form.getByRole("button", { name: "Signer la note" }).click();
   const note = page.getByTestId("signed-note");

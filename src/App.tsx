@@ -22,6 +22,7 @@ import { DuplicatesPage, MergePage } from "@/features/patients/MergePages";
 import { PatientProfilePage } from "@/features/patients/PatientProfilePage";
 import { QueuePage } from "@/features/visits/QueuePage";
 import { ConsultationPage } from "@/features/clinical/ConsultationPage";
+import { PrescriptionPage } from "@/features/clinical/PrescriptionPage";
 import { PatientsPage } from "@/features/patients/PatientsPage";
 import { RegisterPatientPage } from "@/features/patients/RegisterPatientPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -59,6 +60,7 @@ export default function App() {
                 <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                 <Route path="/visits" element={<QueuePage />} />
                 <Route path="/visits/:visitId/notes" element={<ConsultationPage />} />
+                <Route path="/visits/:visitId/notes/:noteId/prescription" element={<PrescriptionPage />} />
                 <Route path="/appointments" element={<AppointmentsPage />} />
                 <Route path="/appointments/book" element={<BookPage />} />
                 <Route path="/billing" element={<BillingDeskPage />} />

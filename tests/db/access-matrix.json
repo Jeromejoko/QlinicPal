@@ -1,0 +1,783 @@
+{
+ "accounts_payable": [
+  "owner"
+ ],
+ "accounts_receivable": [
+  "owner"
+ ],
+ "add_background_item": [
+  "nurse",
+  "doctor"
+ ],
+ "add_invoice_item": [
+  "cashier"
+ ],
+ "add_patient_document": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "add_staff_member": [
+  "owner",
+  "clinic_admin"
+ ],
+ "add_time_off": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "apply_discount": [
+  "cashier"
+ ],
+ "book_appointment": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "book_follow_up": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "can_invite_staff": [
+  "owner",
+  "clinic_admin"
+ ],
+ "cancel_adjustment": [
+  "cashier"
+ ],
+ "cancel_amendment": [
+  "doctor"
+ ],
+ "cancel_appointment": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "cancel_expense": [
+  "cashier"
+ ],
+ "cancel_lab_item": [
+  "doctor",
+  "lab_technician"
+ ],
+ "cancel_stock_adjustment": [],
+ "cancel_stock_count": [],
+ "cancel_supplier_bill": [],
+ "cash_discrepancies": [
+  "owner"
+ ],
+ "cash_flow": [
+  "owner"
+ ],
+ "check_in_appointment": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "check_in_patient": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "close_cash_session": [
+  "cashier"
+ ],
+ "close_follow_up": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "close_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "collect_lab_samples": [
+  "lab_technician"
+ ],
+ "confirm_no_known_allergies": [
+  "nurse",
+  "doctor"
+ ],
+ "create_department": [
+  "owner",
+  "clinic_admin"
+ ],
+ "create_expense": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "create_lab_order": [
+  "doctor",
+  "lab_technician"
+ ],
+ "create_lab_test": [
+  "owner",
+  "clinic_admin",
+  "lab_technician"
+ ],
+ "create_service": [
+  "owner",
+  "clinic_admin"
+ ],
+ "create_specialty": [
+  "owner",
+  "clinic_admin"
+ ],
+ "create_supplier_bill": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "dashboard_summary": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "decide_adjustment": [
+  "owner",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "decide_expense": [
+  "owner"
+ ],
+ "decide_stock_adjustment": [
+  "owner"
+ ],
+ "decide_stock_count": [
+  "owner"
+ ],
+ "decide_supplier_bill": [
+  "owner"
+ ],
+ "dismiss_possible_duplicate": [],
+ "end_chronic": [
+  "doctor"
+ ],
+ "end_purchase_order": [
+  "inventory_officer"
+ ],
+ "enrol_chronic": [
+  "doctor"
+ ],
+ "enter_lab_result": [
+  "lab_technician"
+ ],
+ "export_finance": [
+  "owner"
+ ],
+ "finance_statement": [
+  "owner"
+ ],
+ "find_similar_patients": [
+  "owner",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "get_cash_session": [
+  "owner",
+  "cashier"
+ ],
+ "get_day_calendar": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "get_lab_order": [
+  "lab_technician"
+ ],
+ "get_lab_report": [
+  "nurse",
+  "doctor",
+  "lab_technician"
+ ],
+ "get_my_cash_session": [
+  "cashier"
+ ],
+ "get_note_document": [
+  "nurse",
+  "doctor"
+ ],
+ "get_patient_billing": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "get_patient_clinical": [
+  "nurse",
+  "doctor"
+ ],
+ "get_prescription": [
+  "nurse",
+  "doctor"
+ ],
+ "get_receipt": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "get_visit_billing": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "invite_staff_member": [
+  "owner",
+  "clinic_admin"
+ ],
+ "issue_invoice": [
+  "cashier"
+ ],
+ "issue_stock": [
+  "nurse",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "lab_revenue": [
+  "owner"
+ ],
+ "list_adjustments": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_billing_visits": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_cash_sessions": [
+  "owner",
+  "cashier"
+ ],
+ "list_chronic_due": [
+  "nurse",
+  "doctor"
+ ],
+ "list_expense_categories": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "list_expenses": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "list_follow_ups": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "list_free_slots": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "list_lab_test_reagents": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "list_lab_tests": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_lab_worklist": [
+  "lab_technician"
+ ],
+ "list_patient_access": [
+  "owner",
+  "clinic_admin"
+ ],
+ "list_patient_appointments": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "list_patient_documents": [
+  "nurse",
+  "doctor"
+ ],
+ "list_patient_lab_results": [
+  "nurse",
+  "doctor"
+ ],
+ "list_patient_visits": [
+  "owner",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "list_possible_duplicates": [
+  "owner",
+  "doctor"
+ ],
+ "list_purchase_orders": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
+ "list_queue": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "list_schedules": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "list_service_prices": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_services": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_site_clinicians": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "list_stock_adjustments": [
+  "owner",
+  "inventory_officer"
+ ],
+ "list_stock_counts": [
+  "owner",
+  "inventory_officer"
+ ],
+ "list_stock_movements": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "list_stock_setup": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "list_supplier_bills": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "list_suppliers": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "list_unpaid_invoices": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_visit_lab_orders": [
+  "nurse",
+  "doctor",
+  "lab_technician"
+ ],
+ "mark_no_show": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "merge_patients": [
+  "owner",
+  "doctor"
+ ],
+ "move_visit": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "open_cash_session": [
+  "cashier"
+ ],
+ "open_patient_document": [],
+ "open_patient_record": [
+  "owner",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "open_visit_notes": [
+  "nurse",
+  "doctor"
+ ],
+ "pay_expense": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "pay_supplier_bill": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "place_purchase_order": [
+  "inventory_officer"
+ ],
+ "receive_purchase_order": [
+  "inventory_officer"
+ ],
+ "receive_stock": [
+  "nurse",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "reconcile_cash_session": [
+  "owner"
+ ],
+ "record_payment": [
+  "cashier"
+ ],
+ "record_report_export": [
+  "owner"
+ ],
+ "record_vital_signs": [
+  "nurse",
+  "doctor"
+ ],
+ "register_patient": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "reject_lab_sample": [
+  "lab_technician"
+ ],
+ "remove_background_item": [
+  "nurse",
+  "doctor"
+ ],
+ "remove_invoice_item": [
+  "cashier"
+ ],
+ "remove_patient_document": [
+  "nurse",
+  "doctor"
+ ],
+ "remove_time_off": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "reopen_visit": [
+  "doctor"
+ ],
+ "report_consultations": [
+  "owner",
+  "clinic_admin",
+  "doctor"
+ ],
+ "report_expenses": [
+  "owner"
+ ],
+ "report_inventory": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
+ "report_laboratory": [
+  "owner",
+  "clinic_admin",
+  "lab_technician"
+ ],
+ "report_patient_volume": [
+  "owner",
+  "clinic_admin",
+  "receptionist"
+ ],
+ "report_revenue": [
+  "owner"
+ ],
+ "request_adjustment": [
+  "owner",
+  "cashier",
+  "discount_approver"
+ ],
+ "request_stock_adjustment": [
+  "inventory_officer"
+ ],
+ "reschedule_appointment": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "save_expense_category": [
+  "owner",
+  "clinic_admin"
+ ],
+ "save_inventory_item": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
+ "save_note_draft": [
+  "doctor"
+ ],
+ "save_purchase_order": [
+  "inventory_officer"
+ ],
+ "save_stock_category": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
+ "save_stock_count": [
+  "inventory_officer"
+ ],
+ "save_stock_location": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
+ "save_supplier": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
+ ],
+ "search_patients": [
+  "owner",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "set_clinic_logo": [
+  "owner",
+  "clinic_admin"
+ ],
+ "set_clinician_schedule": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "set_lab_test_reagents": [
+  "owner",
+  "clinic_admin",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "set_member_roles": [
+  "owner",
+  "clinic_admin"
+ ],
+ "set_member_specialties": [
+  "owner",
+  "clinic_admin"
+ ],
+ "set_member_status": [
+  "owner",
+  "clinic_admin"
+ ],
+ "set_patient_emergency_contacts": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "set_patient_insurance": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "set_service_price": [
+  "owner",
+  "clinic_admin"
+ ],
+ "sign_note": [
+  "doctor"
+ ],
+ "start_amendment": [
+  "doctor"
+ ],
+ "start_invoice": [
+  "cashier"
+ ],
+ "start_note": [
+  "nurse",
+  "doctor"
+ ],
+ "start_stock_count": [
+  "inventory_officer"
+ ],
+ "stock_alerts": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "stock_consumption": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "stock_on_hand": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "stock_valuation": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
+ "strike_vital_signs": [
+  "nurse"
+ ],
+ "transaction_register": [
+  "owner"
+ ],
+ "transfer_stock": [
+  "nurse",
+  "lab_technician",
+  "inventory_officer"
+ ],
+ "update_background_item": [
+  "nurse",
+  "doctor"
+ ],
+ "update_billing_settings": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_chronic": [
+  "doctor"
+ ],
+ "update_clinic_profile": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_department": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_discount_settings": [
+  "owner"
+ ],
+ "update_facility": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_lab_settings": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_lab_test": [
+  "owner",
+  "clinic_admin",
+  "lab_technician"
+ ],
+ "update_patient": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "update_patient_settings": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_service": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_specialty": [
+  "owner",
+  "clinic_admin"
+ ],
+ "update_visit_assignment": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "validate_lab_result": [
+  "lab_technician"
+ ]
+}

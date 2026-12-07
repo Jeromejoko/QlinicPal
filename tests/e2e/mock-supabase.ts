@@ -23,7 +23,11 @@ export interface MockState {
   /** Visits of the clinic's single site (03.05-03.10). */
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
-    department_id: string | null; assigned_membership_id: string | null; ticket_date?: string }[];
+    department_id: string | null; assigned_membership_id: string | null; ticket_date?: string;
+    outcome?: string | null; closed_at?: string | null; closed_by_me?: boolean }[];
+  /** Follow-ups asked for when a visit ended (03.11). Their status comes from the appointment, as on the server. */
+  followUps: { id: string; visit_id: string; patient_id: string; membership_id: string | null; due_on: string; note: string | null;
+    appointment_id: string | null; close_reason: string | null; row_version: number }[];
   /** Files attached to patient records (02.09). */
   documents: { id: string; patient_id: string; category: string; title: string; mime_type: string; size_bytes: number;
     uploaded_at: string; uploaded_by: string; removed?: string }[];
@@ -770,11 +774,78 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (action === "call") Object.assign(v, { status: "in_care", called_at: new Date().toISOString(), with_name: "Aline Mbarga" });
           if (action === "send_to_doctor") Object.assign(v, { status: "checked_in", waiting_for: "doctor", with_name: null });
           if (action === "return") Object.assign(v, { status: "checked_in", with_name: null });
-          if (action === "close") Object.assign(v, { status: "clinically_closed", with_name: null });
+          if (action === "close") return fail("OUTCOME_REQUIRED");
           if (action === "cancel") Object.assign(v, { status: "cancelled" });
         }
         v.row_version += 1;
         return json(route, visitJson(state, v));
+      }
+      if (name === "close_visit") {
+        const v = state.visits.find((x) => x.id === body.p_visit_id)!;
+        if (body.p_row_version !== v.row_version) return fail("CONFLICT");
+        if (body.p_outcome === "left_open") {
+          if (localDate(v.checked_in_at) >= localDate(new Date().toISOString())) return fail("NOT_LEFT_OPEN");
+        } else if (v.status !== "in_care") return fail("INVALID_TRANSITION");
+        Object.assign(v, { status: "clinically_closed", with_name: null, outcome: body.p_outcome, closed_at: new Date().toISOString(),
+          closed_by_me: true, row_version: v.row_version + 1 });
+        let followUp = null;
+        if (body.p_follow_up_on) {
+          const f = { id: `fu-${state.followUps.length + 1}`, visit_id: v.id, patient_id: v.patient_id,
+            membership_id: (body.p_follow_up_membership_id as string | null) ?? null, due_on: String(body.p_follow_up_on),
+            note: (body.p_follow_up_note as string | null) ?? null, appointment_id: null, close_reason: null, row_version: 1 };
+          state.followUps.push(f);
+          followUp = followUpJson(state, f);
+        }
+        return json(route, { ...visitJson(state, v), outcome: v.outcome, follow_up: followUp });
+      }
+      if (name === "reopen_visit") {
+        const v = state.visits.find((x) => x.id === body.p_visit_id)!;
+        if (body.p_row_version !== v.row_version) return fail("CONFLICT");
+        Object.assign(v, { status: "in_care", with_name: "Aline Mbarga", outcome: null, closed_at: null, closed_by_me: false,
+          row_version: v.row_version + 1 });
+        for (const f of state.followUps) {
+          if (f.visit_id === v.id && followUpStatus(state, f) === "to_book") Object.assign(f, { close_reason: "visit_reopened", row_version: f.row_version + 1 });
+        }
+        return json(route, visitJson(state, v));
+      }
+      if (name === "list_follow_ups") {
+        return json(route, state.followUps.filter((f) => followUpStatus(state, f) === "to_book")
+          .sort((a, b) => a.due_on.localeCompare(b.due_on))
+          .map((f) => {
+            const p = state.patients.find((x) => x.id === f.patient_id)!;
+            const v = state.visits.find((x) => x.id === f.visit_id)!;
+            return { ...followUpJson(state, f), patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names,
+              phone: p.phone_primary, visit_date: localDate(v.checked_in_at), asked_by: "Dr Daniel" };
+          }));
+      }
+      if (name === "book_follow_up" || name === "close_follow_up") {
+        const f = state.followUps.find((x) => x.id === body.p_follow_up_id)!;
+        if (f.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (followUpStatus(state, f) !== "to_book") return fail("FOLLOW_UP_CLOSED");
+        if (name === "close_follow_up") {
+          Object.assign(f, { close_reason: body.p_reason, row_version: f.row_version + 1 });
+          return json(route, followUpJson(state, f));
+        }
+        const member = String(body.p_membership_id);
+        const startsAt = new Date(String(body.p_starts_at)).toISOString();
+        if (!freeSlots(state, member, localDate(startsAt)).includes(startsAt)) return fail("SLOT_TAKEN");
+        const slot = state.schedules.find((x) => x.membership_id === member)!.slot_minutes;
+        const a = { id: `a-${state.appointments.length + 1}`, patient_id: f.patient_id, membership_id: member, starts_at: startsAt,
+          ends_at: new Date(new Date(startsAt).getTime() + slot * 60_000).toISOString(), appointment_type: "follow_up", note: f.note,
+          status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 };
+        state.appointments.push(a);
+        Object.assign(f, { appointment_id: a.id, row_version: f.row_version + 1 });
+        return json(route, { ...followUpJson(state, f), appointment: appointmentJson(state, a) });
+      }
+      if (name === "list_patient_visits") {
+        return json(route, state.visits.filter((v) => v.patient_id === body.p_patient_id)
+          .sort((a, b) => b.checked_in_at.localeCompare(a.checked_in_at))
+          .map((v) => ({ ...visitJson(state, v), ticket_date: localDate(v.checked_in_at), outcome: v.outcome ?? null,
+            closed_at: v.closed_at ?? null, facility_name: state.facility.name, timezone: state.facility.timezone, cancel_reason: null,
+            assigned_name: state.clinicians.find((c) => c.membership_id === v.assigned_membership_id)?.full_name ?? null,
+            closed_by_name: v.closed_by_me ? "Aline Mbarga" : null, from_appointment: state.appointments.some((a) => a.visit_id === v.id),
+            can_reopen: !!v.closed_by_me && v.outcome !== "left_open" && v.status === "clinically_closed",
+            follow_ups: state.followUps.filter((f) => f.visit_id === v.id).map((f) => followUpJson(state, f)) })));
       }
       if (name === "update_patient_settings") {
         Object.assign(state.org, { require_date_of_birth: body.p_require_date_of_birth, patient_identifier_types: body.p_identifier_types });
@@ -822,6 +893,7 @@ export function freshState(): MockState {
     access: [],
     details: {},
     visits: [],
+    followUps: [],
     documents: [],
     dismissed: [],
     services: [],
@@ -896,6 +968,20 @@ function visitJson(state: MockState, v: MockState["visits"][number]) {
     visit_type: v.visit_type, priority: v.priority, status: v.status, waiting_for: v.waiting_for, department_id: v.department_id,
     assigned_membership_id: v.assigned_membership_id, with_membership_id: v.with_name ? "m-me" : null,
     checked_in_at: v.checked_in_at, called_at: v.called_at, row_version: v.row_version };
+}
+
+function followUpStatus(state: MockState, f: MockState["followUps"][number]): string {
+  if (f.close_reason) return "closed";
+  const a = state.appointments.find((x) => x.id === f.appointment_id);
+  return a?.status === "booked" ? "booked" : a?.status === "checked_in" ? "done" : "to_book";
+}
+
+function followUpJson(state: MockState, f: MockState["followUps"][number]) {
+  const a = state.appointments.find((x) => x.id === f.appointment_id);
+  return { id: f.id, facility_id: state.facility.id, patient_id: f.patient_id, visit_id: f.visit_id, membership_id: f.membership_id,
+    clinician_name: state.clinicians.find((c) => c.membership_id === f.membership_id)?.full_name ?? null, due_on: f.due_on, note: f.note,
+    appointment_id: f.appointment_id, appointment_starts_at: a?.starts_at ?? null, status: followUpStatus(state, f),
+    close_reason: f.close_reason, row_version: f.row_version };
 }
 
 const billingInUse = (state: MockState) => state.services.some((x) => !x.archived);

@@ -20,6 +20,7 @@ import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
 import { canSeeAppointments } from "@/features/appointments/api";
 import { PatientAppointments } from "@/features/appointments/PatientAppointments";
+import { VisitHistory } from "@/features/visits/VisitHistory";
 import { canViewBilling } from "@/features/billing/billing-api";
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -216,6 +217,8 @@ export function PatientProfilePage() {
             <PatientAppointments organizationId={organizationId} canBook={clinic?.permissions.has("appointment.manage") ?? false}
               patient={{ id: record.id, name: patientName(record), patientNumber: record.patientNumber }} />
           )}
+
+          {organizationId && editing === null && <VisitHistory organizationId={organizationId} patientId={record.id} />}
 
           {editing === "details" ? (
             <Card className="flex flex-col gap-4 p-5">

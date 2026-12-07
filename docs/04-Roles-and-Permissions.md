@@ -138,7 +138,11 @@ The no-self-approval and last-owner rules get their own tests.
 ### 5b. Who moves a visit along (03.10)
 Every visit step is checked on the server. Calling a patient from the nurse's queue needs `triage.record`
 (nurse, doctor); from the doctor's queue, `visit.close_clinical` (doctor). Sending to the doctor after vital
-signs needs `triage.record`; ending the visit, `visit.close_clinical`. Putting a patient back in the queue
+signs needs `triage.record`; ending the visit, `visit.close_clinical` (03.12: with an outcome, and optionally a
+follow-up). A nurse ends a visit that only needs a nurse (procedure, lab only) with `triage.record`. A visit
+still open from an earlier day can be closed as "left open" with `queue.manage` or `visit.assign`. The person
+who ended a visit can reopen it the same day. Booking a follow-up needs `appointment.manage`; closing one,
+`appointment.manage` or `visit.close_clinical`. Putting a patient back in the queue
 and removing a patient who left need `queue.manage` (receptionist, nurse, doctor). Changing priority,
 department or assigned nurse/doctor needs `visit.assign` (owner too). Staff limited to some sites can only
 work on the queues of those sites.

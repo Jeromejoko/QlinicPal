@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { loadSites, type Site } from "@/features/visits/api";
+import { listFollowUps } from "@/features/visits/closure";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -17,6 +18,7 @@ import {
 } from "./api";
 import { AppointmentPanel, BookForm } from "./AppointmentPanel";
 import { STATUS_TONE } from "./format";
+import { FollowUpsView } from "./FollowUpsView";
 import { HoursView } from "./HoursView";
 import type { ChosenPatient, ChosenSlot } from "./Pickers";
 
@@ -29,7 +31,8 @@ export function AppointmentsPage() {
   const canSee = canSeeAppointments(permissions);
   const canManage = permissions?.has("appointment.manage") ?? false;
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "hours" ? "hours" : "day";
+  const view = params.get("view") === "hours" ? "hours" : params.get("view") === "followups" ? "followups" : "day";
+  const [followUpCount, setFollowUpCount] = useState<number | null>(null);
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");
   const site = sites?.find((s) => s.id === siteId);
@@ -49,6 +52,14 @@ export function AppointmentsPage() {
       setSiteId(rememberedSite(organizationId, list));
     }, (caught: unknown) => setError(errorMessageKey(caught)));
   }, [organizationId, canSee]);
+
+  // The count on the follow-ups tab (03.11).
+  useEffect(() => {
+    if (!organizationId || !siteId) return;
+    let live = true;
+    listFollowUps(organizationId, siteId).then((list) => { if (live) setFollowUpCount(list.length); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, siteId]);
 
   const refresh = useCallback(async () => {
     if (!organizationId || !siteId || !date) return;
@@ -101,10 +112,13 @@ export function AppointmentsPage() {
         )}
       </div>
       <div className="flex flex-wrap gap-1 border-b border-line">
-        {(["day", "hours"] as const).map((v) => (
+        {(["day", "followups", "hours"] as const).map((v) => (
           <button key={v} type="button" aria-current={view === v ? "page" : undefined} onClick={() => go({ view: v })}
             className={`-mb-px min-h-11 border-b-2 px-3 text-[15px] font-semibold ${view === v ? "border-brand text-brand-hover" : "border-transparent text-muted hover:text-ink"}`}>
-            {t(v === "day" ? "calendar.tabDay" : "calendar.tabHours")}
+            {t(v === "day" ? "calendar.tabDay" : v === "hours" ? "calendar.tabHours" : "calendar.tabFollowUps")}
+            {v === "followups" && followUpCount !== null && followUpCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-line-soft px-2 py-0.5 text-[13px]">{followUpCount}</span>
+            )}
           </button>
         ))}
       </div>
@@ -113,6 +127,11 @@ export function AppointmentsPage() {
 
       {site && organizationId && view === "hours" && (
         <HoursView organizationId={organizationId} facilityId={site.id} timezone={site.timezone} canManage={canManage} />
+      )}
+
+      {site && organizationId && view === "followups" && (
+        <FollowUpsView organizationId={organizationId} facilityId={site.id} timezone={site.timezone} canBook={canManage}
+          canClose={canManage || (permissions?.has("visit.close_clinical") ?? false)} onCount={setFollowUpCount} />
       )}
 
       {site && organizationId && view === "day" && (

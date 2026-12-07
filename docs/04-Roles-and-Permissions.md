@@ -241,6 +241,14 @@ revenue and expense statement and the cash flow need `finance.reports.read`. The
 `data.export` (owner); each export is audited (`finance.export`, with the kind, period and number of lines). Audit:
 `supplier.save`, `supplier_bill.create`, `.approve`, `.reject`, `.cancel`, `.pay` (number and amount).
 
+### 5o. Stock catalogue, locations, stock in and out (08.01-08.05, 08.07)
+The item catalogue, stock categories and locations are kept by people with `procurement.manage` (inventory officer) or
+`clinic.settings.manage` (owner, admin). Stock in and stock out need `stock.movement.post` (inventory officer, nurse,
+lab) at the site of the location. Stock on hand and the movements are read with `stock.read` (owner, nurse, doctor,
+lab, inventory officer) or by anyone who may move or set up stock, for the sites they can access. Movements are never
+changed or deleted. Audit: `stock.category`, `stock.item`, `stock.location`, `stock.in`, `stock.out` (item, quantity,
+location, batch or reason). No patient data.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

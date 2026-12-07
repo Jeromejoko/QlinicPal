@@ -118,6 +118,12 @@ export interface MockState {
   supplierBills?: Record<string, unknown>[];
   reports?: Record<string, unknown>;
   exportResult?: { columns: string[]; rows: unknown[][] };
+  /** Group 18: stock setup as list_stock_setup returns it, the batches on hand, and the movements recorded. */
+  stockSetup?: { categories: Record<string, unknown>[]; items: Record<string, unknown>[]; locations: Record<string, unknown>[];
+    departments: { id: string; facility_id: string; name: string }[]; suppliers: { id: string; name: string }[] };
+  stockLots?: { lot_id: string; location_id: string; item_id: string; batch_number: string | null; expiry_date: string | null;
+    quantity: number }[];
+  stockMovements?: Record<string, unknown>[];
   expenses?: Record<string, unknown>[];
   /** What transaction_register returns. */
   register?: Record<string, unknown>;
@@ -631,6 +637,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
       }
+      if (["list_stock_setup", "save_stock_category", "save_inventory_item", "save_stock_location", "receive_stock", "issue_stock",
+        "stock_on_hand", "list_stock_movements"].includes(name)) return stockRpc(route, state, name, body);
       if (name.includes("supplier") || ["accounts_receivable", "accounts_payable", "finance_statement", "cash_flow", "export_finance"]
         .includes(name)) return payablesRpc(route, state, name, body);
       if (name.includes("expense") || name === "transaction_register") return expenseRpc(route, state, name, body);
@@ -1795,4 +1803,101 @@ function payablesRpc(route: Route, state: MockState, name: string, body: Record<
   if (!perms.includes("finance.reports.read")) return fail("PERMISSION_DENIED");
   const answer = state.reports?.[name];
   return answer ? json(route, answer) : fail("NOT_FOUND");
+}
+
+function stockRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
+  const json = (r: Route, data: unknown, status = 200) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+  const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+  const perms = state.permissions ?? [];
+  const setup = (state.stockSetup ??= { categories: [], items: [], locations: [], departments: [], suppliers: [] });
+  const lots = (state.stockLots ??= []);
+  const moves = (state.stockMovements ??= []);
+  const today = new Date().toISOString().slice(0, 10);
+  const item = (id: unknown) => setup.items.find((i) => i.id === id)!;
+  const location = (id: unknown) => setup.locations.find((l) => l.id === id)!;
+  const lotView = (l: (typeof lots)[number]) => ({ lot_id: l.lot_id, batch_number: l.batch_number, expiry_date: l.expiry_date,
+    expired: !!l.expiry_date && l.expiry_date < today, quantity: l.quantity });
+  const here = (loc: unknown, it: unknown) => lots.filter((l) => l.location_id === loc && l.item_id === it && l.quantity > 0)
+    .sort((a, b) => (a.expiry_date ?? "9999").localeCompare(b.expiry_date ?? "9999"));
+  const response = (group: string, moved: Record<string, unknown>[]) => ({ group_id: group, item: item(body.p_item_id),
+    location: location(body.p_location_id), moved, lots: here(body.p_location_id, body.p_item_id).map(lotView),
+    on_hand: here(body.p_location_id, body.p_item_id).reduce((a, l) => a + l.quantity, 0) });
+  const record = (kind: string, quantity: number, lot: (typeof lots)[number], extra: Record<string, unknown>) => moves.unshift({
+    id: `mv-${moves.length + 1}`, group_id: "g", occurred_at: new Date().toISOString(), timezone: state.facility.timezone,
+    site_name: state.facility.name, kind, quantity, item_id: lot.item_id, item_name: item(lot.item_id).name, unit: item(lot.item_id).unit,
+    location_name: location(lot.location_id).name, batch_number: lot.batch_number, expiry_date: lot.expiry_date, department_name: null,
+    supplier_name: null, unit_cost_minor: null, currency: null, reference: null, note: null, by_name: "Aline Mbarga", ...extra });
+  const upsert = (list: Record<string, unknown>[], idKey: string, prefix: string, fields: Record<string, unknown>) => {
+    const found = list.find((x) => x.id === body[idKey]);
+    if (found) { Object.assign(found, fields, { row_version: Number(found.row_version) + 1 }); return found; }
+    const x = { id: `${prefix}-${list.length + 1}`, archived: false, row_version: 1, ...fields };
+    list.push(x);
+    return x;
+  };
+  const taken = (list: Record<string, unknown>[], idKey: string) => list.some((x) =>
+    String(x.name).toLowerCase() === String(body.p_name).trim().toLowerCase() && x.id !== body[idKey]);
+
+  if (name === "list_stock_setup") return json(route, { ...setup,
+    can_manage: perms.includes("procurement.manage") || perms.includes("clinic.settings.manage"),
+    can_move: perms.includes("stock.movement.post") });
+  if (name === "save_stock_category") {
+    if (taken(setup.categories, "p_category_id")) return fail("CATEGORY_TAKEN");
+    return json(route, upsert(setup.categories, "p_category_id", "scat", { name: String(body.p_name).trim(), archived: !!body.p_archived }));
+  }
+  if (name === "save_inventory_item") {
+    if (taken(setup.items, "p_item_id")) return fail("ITEM_TAKEN");
+    return json(route, upsert(setup.items, "p_item_id", "item", { name: String(body.p_name).trim(), code: body.p_code, unit: body.p_unit,
+      category_id: body.p_category_id, category_name: setup.categories.find((c) => c.id === body.p_category_id)?.name,
+      tracks_batches: body.p_tracks_batches, min_level: body.p_min_level, archived: !!body.p_archived }));
+  }
+  if (name === "save_stock_location") {
+    if (taken(setup.locations, "p_location_id")) return fail("LOCATION_TAKEN");
+    return json(route, upsert(setup.locations, "p_location_id", "loc", { name: String(body.p_name).trim(), kind: body.p_kind,
+      facility_id: body.p_facility_id, site_name: state.facility.name, department_id: body.p_department_id,
+      department_name: setup.departments.find((d) => d.id === body.p_department_id)?.name ?? null, archived: !!body.p_archived }));
+  }
+  if (name === "receive_stock") {
+    if (!perms.includes("stock.movement.post")) return fail("PERMISSION_DENIED");
+    const it = item(body.p_item_id);
+    if (it.tracks_batches && (!body.p_batch_number || !body.p_expiry_date)) return fail("BATCH_REQUIRED");
+    const batch = it.tracks_batches ? String(body.p_batch_number).trim().toUpperCase() : null;
+    const expiry = it.tracks_batches ? String(body.p_expiry_date) : null;
+    let lot = lots.find((l) => l.location_id === body.p_location_id && l.item_id === body.p_item_id && l.batch_number === batch
+      && l.expiry_date === expiry);
+    if (!lot) lots.push(lot = { lot_id: `lot-${lots.length + 1}`, location_id: String(body.p_location_id), item_id: String(body.p_item_id),
+      batch_number: batch, expiry_date: expiry, quantity: 0 });
+    lot.quantity += Number(body.p_quantity);
+    record("in", Number(body.p_quantity), lot, { reason: "receipt", reference: body.p_reference,
+      supplier_name: setup.suppliers.find((x) => x.id === body.p_supplier_id)?.name ?? null, unit_cost_minor: body.p_unit_cost_minor,
+      currency: body.p_unit_cost_minor === null ? null : state.org.default_currency });
+    return json(route, response("g-in", [{ lot_id: lot.lot_id, batch_number: batch, expiry_date: expiry, quantity: body.p_quantity }]));
+  }
+  if (name === "issue_stock") {
+    if (!perms.includes("stock.movement.post")) return fail("PERMISSION_DENIED");
+    const usable = here(body.p_location_id, body.p_item_id).filter((l) => !(l.expiry_date && l.expiry_date < today)
+      && (!body.p_lot_id || l.lot_id === body.p_lot_id));
+    let left = Number(body.p_quantity);
+    if (usable.reduce((a, l) => a + l.quantity, 0) < left) return fail("INSUFFICIENT_STOCK");
+    const moved: Record<string, unknown>[] = [];
+    for (const l of usable) {
+      const take = Math.min(left, l.quantity);
+      l.quantity -= take;
+      left -= take;
+      moved.push({ lot_id: l.lot_id, batch_number: l.batch_number, expiry_date: l.expiry_date, quantity: -take });
+      record("out", -take, l, { reason: body.p_reason, note: body.p_note,
+        department_name: setup.departments.find((d) => d.id === body.p_department_id)?.name ?? null });
+      if (left === 0) break;
+    }
+    return json(route, response("g-out", moved));
+  }
+  if (name === "stock_on_hand") {
+    const items = setup.items.filter((i) => !i.archived).map((i) => {
+      const mine = lots.filter((l) => l.item_id === i.id && l.quantity > 0 && (!body.p_location_id || l.location_id === body.p_location_id));
+      return { item: i, quantity: mine.reduce((a, l) => a + l.quantity, 0), lots: mine.map((l) => ({ ...lotView(l),
+        location_id: l.location_id, location_name: location(l.location_id).name, site_name: state.facility.name })) };
+    });
+    return json(route, { items });
+  }
+  return json(route, { movements: moves.filter((m) => !body.p_item_id || m.item_id === body.p_item_id) });
 }

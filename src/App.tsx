@@ -4,6 +4,10 @@ import { ExpensesPage } from "@/features/finance/ExpensesPage";
 import { TransactionsPage } from "@/features/finance/TransactionsPage";
 import { SuppliersPage } from "@/features/finance/SuppliersPage";
 import { ReportsPage } from "@/features/finance/ReportsPage";
+import { MovePage } from "@/features/stock/MovePage";
+import { MovementsPage } from "@/features/stock/MovementsPage";
+import { SetupPage } from "@/features/stock/SetupPage";
+import { StockPage } from "@/features/stock/StockPage";
 import { CashRegisterPage } from "@/features/finance/CashRegisterPage";
 import { CashSessionPage } from "@/features/finance/CashSessionPage";
 import { CashSessionsPage } from "@/features/finance/CashSessionsPage";
@@ -105,6 +109,10 @@ export default function App() {
                 <Route path="/finance/transactions" element={<TransactionsPage />} />
                 <Route path="/finance/suppliers" element={<SuppliersPage />} />
                 <Route path="/finance/reports" element={<ReportsPage />} />
+                <Route path="/stock" element={<StockPage />} />
+                <Route path="/stock/move" element={<MovePage />} />
+                <Route path="/stock/movements" element={<MovementsPage />} />
+                <Route path="/stock/setup" element={<SetupPage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/departments" element={<DepartmentsPage />} />

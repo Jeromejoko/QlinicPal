@@ -31,6 +31,7 @@ test("the lab adds the thick blood smear from the starter list, changes a range 
   seed(state, LAB);
   await signIn(page, state);
   await page.getByRole("link", { name: "Laboratoire" }).click();
+  await page.getByRole("link", { name: "Examens et prix" }).click();
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();
   await expect(page.getByText("Aucun examen pour l'instant.")).toBeVisible();
 

@@ -49,6 +49,11 @@ export interface MockState {
   /** Laboratory tests (06.01), as the server stores them (definition in server form). */
   labTests: { id: string; name: string; code: string | null; section: string; sample_type: string; turnaround_hours: number | null;
     service_id: string | null; parameters: Record<string, unknown>[]; archived: boolean; row_version: number }[];
+  /** Lab orders (06.03-06.05), in the shape list_visit_lab_orders returns. */
+  labOrders: { id: string; order_number: string; visit_id: string; source: string; urgent: boolean; clinical_info: string | null;
+    prescriber: string | null; requested_by_me: boolean; created_at: string; row_version: number;
+    items: { id: string; test_id: string; test_name: string; note: string | null; status: string; price_minor: number | null;
+      billing: string; cancel_reason: string | null; row_version: number }[] }[];
   /** Invoices of visits (04.03-04.08). */
   invoices: { id: string; visit_id: string; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
@@ -402,6 +407,65 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const created = { id: `lt-${state.labTests.length + 1}`, ...fields, row_version: 1 };
         state.labTests.push(created);
         return json(route, labJson(created));
+      }
+      const labPatient = (patientId: string) => {
+        const p = state.patients.find((x) => x.id === patientId)!;
+        return { patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
+          date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated };
+      };
+      const addLabOrder = (visitId: string, source: string, tests: { id: string; note: string | null }[], extra: {
+        urgent: boolean; clinical_info: string | null; prescriber: string | null }) => {
+        const o = { id: `lo-${state.labOrders.length + 1}`, order_number: `KIN-LAB-2026-${String(state.labOrders.length + 1).padStart(6, "0")}`,
+          visit_id: visitId, source, ...extra, requested_by_me: source === "consultation", created_at: new Date().toISOString(), row_version: 1,
+          items: tests.map((x, i) => {
+            const t = state.labTests.find((v) => v.id === x.id)!;
+            const price = state.services.find((v) => v.id === t.service_id)?.prices[0]?.amount_minor ?? null;
+            return { id: `li-${state.labOrders.length + 1}-${i + 1}`, test_id: t.id, test_name: t.name, note: x.note, status: "requested",
+              price_minor: price, billing: price === null ? "no_price" : "draft", cancel_reason: null, row_version: 1 };
+          }) };
+        state.labOrders.push(o);
+        return o;
+      };
+      if (name === "list_lab_worklist") {
+        const perms = state.permissions ?? [];
+        if (!perms.includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
+        const visitOf = (id: string) => state.visits.find((v) => v.id === id)!;
+        const orders = state.labOrders.filter((o) => o.items.some((i) => ["requested", "collected"].includes(i.status)))
+          .sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.created_at.localeCompare(b.created_at))
+          .map((o) => ({ ...o, requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id) }));
+        const waiting = state.visits.filter((v) => v.visit_type === "lab_only" && ["checked_in", "in_care"].includes(v.status)
+          && !state.labOrders.some((o) => o.visit_id === v.id))
+          .map((v) => ({ visit_id: v.id, ticket_number: v.ticket_number, checked_in_at: v.checked_in_at, priority: v.priority,
+            ...labPatient(v.patient_id) }));
+        return json(route, { orders, waiting });
+      }
+      if (name === "list_visit_lab_orders") {
+        return json(route, state.labOrders.filter((o) => o.visit_id === body.p_visit_id));
+      }
+      if (name === "create_lab_order") {
+        const perms = state.permissions ?? [];
+        if (!perms.includes("lab.specimen.manage") && !perms.includes("lab.request")) return fail("PERMISSION_DENIED");
+        const ids = (body.p_test_ids ?? []) as string[];
+        if (!ids.length || ids.some((id) => !state.labTests.some((t) => t.id === id && !t.archived))) return fail("INVALID_TESTS");
+        const prescriber = String(body.p_prescriber ?? "").trim() || null;
+        if (body.p_source === "external" && !prescriber) return fail("PRESCRIBER_REQUIRED");
+        return json(route, addLabOrder(String(body.p_visit_id), String(body.p_source), ids.map((id) => ({ id, note: null })),
+          { urgent: Boolean(body.p_urgent), clinical_info: (body.p_clinical_info as string | null) ?? null, prescriber }));
+      }
+      if (name === "cancel_lab_item") {
+        const o = state.labOrders.find((x) => x.items.some((i) => i.id === body.p_item_id));
+        const item = o?.items.find((i) => i.id === body.p_item_id);
+        if (!o || !item) return fail("NOT_FOUND");
+        if (item.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (item.status !== "requested") return fail("INVALID_TRANSITION");
+        const reason = String(body.p_reason ?? "").trim();
+        if (!reason) return fail("REASON_REQUIRED");
+        Object.assign(item, { status: "cancelled", cancel_reason: reason, billing: item.billing === "draft" ? "removed" : item.billing,
+          row_version: item.row_version + 1 });
+        o.row_version += 1;
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_cancel",
+          section: "lab", fields: [] });
+        return json(route, o);
       }
       if (name === "list_service_prices") {
         const x = state.services.find((v) => v.id === body.p_service_id)!;
@@ -1035,6 +1099,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
               amendment_reason: n.amend_reason });
             Object.assign(n, { status: "signed", draft: null, amend_reason: null });
             audit("patient.note_sign", n.kind);
+            const lab = ((content.requests ?? []) as { test_id?: string; note?: string | null; urgent?: boolean }[]).filter((r) => r.test_id);
+            if (n.kind === "consultation" && lab.length > 0 && !state.labOrders.some((o) => o.visit_id === n.visit_id)) {
+              addLabOrder(n.visit_id, "consultation", lab.map((r) => ({ id: r.test_id!, note: r.note ?? null })),
+                { urgent: lab.some((r) => r.urgent), clinical_info: null, prescriber: "Aline Mbarga" });
+              audit("patient.lab_order", "lab");
+            }
           }
         }
         if (name === "start_amendment") {
@@ -1197,6 +1267,7 @@ export function freshState(): MockState {
     dismissed: [],
     services: [],
     labTests: [],
+    labOrders: [],
     invoices: [],
     receipts: [],
     adjustments: [],

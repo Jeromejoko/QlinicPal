@@ -188,6 +188,15 @@ stays with `price.manage` on the billing service. Changes are audited (`lab.test
 catalogue holds no patient data. The Laboratory menu shows for `lab.catalog.manage`, `lab.worklist.read` or
 `lab.request`.
 
+### 5i. Lab requests and worklist (06.03-06.05)
+A doctor's catalogue tests in a signed consultation become a lab order (needs `lab.request` to put them in the
+note). The lab (`lab.specimen.manage`) enters walk-in and outside-prescription requests for a "lab only" visit; a
+doctor (`lab.request`) may too. The worklist (`list_lab_worklist`) needs `lab.worklist.read` and access to the site,
+and shows only the patient's name, number, sex and age, never the notes. A visit's orders show to nurses and doctors
+(`clinical.read` + `clinical.write`) and to the lab. A test still "requested" may be cancelled, with a reason, by the
+lab or the doctor who asked. Audit: `patient.lab_order`, `patient.lab_cancel` (counts and source, no test names),
+`lab.worklist_open` (counts only), and invoice lines as `invoice.item_add`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

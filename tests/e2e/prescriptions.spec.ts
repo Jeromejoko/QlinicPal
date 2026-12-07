@@ -97,9 +97,9 @@ test("the doctor records diagnoses, prescribes with an allergy warning, signs an
 
   await note.getByRole("link", { name: "Imprimer l'ordonnance" }).click();
   const rx = page.getByTestId("prescription");
-  await expect(rx.getByTestId("rx-doctor")).toContainText("Aline Mbarga");
-  await expect(rx.getByTestId("rx-doctor")).toContainText("N° d'inscription ONMC-0042");
-  await expect(rx.getByTestId("rx-patient")).toContainText("NGO TESTA Hélène");
+  await expect(rx.getByTestId("doc-doctor")).toContainText("Aline Mbarga");
+  await expect(rx.getByTestId("doc-doctor")).toContainText("N° d'inscription ONMC-0042");
+  await expect(rx.getByTestId("doc-patient")).toContainText("NGO TESTA Hélène");
   await expect(rx.getByTestId("rx-line")).toHaveCount(2);
   await expect(rx).toContainText("Dormir sous moustiquaire.");
   await expect(rx).toContainText("Revenir dans 3 jours");

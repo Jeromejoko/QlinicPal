@@ -15,7 +15,10 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { canReadClinical } from "./api";
 import { ClinicalCard } from "./ClinicalCard";
 import { allergyMatches } from "./icd10-starter";
-import { DiagnosesEditor, PlanView, PrescriptionEditor } from "./PlanEditors";
+import { certificateLine } from "./note-format";
+import {
+  CertificatesEditor, DiagnosesEditor, PlanView, PrescriptionEditor, ReferralEditor, RequestsEditor,
+} from "./PlanEditors";
 import {
   cancelAmendment, NOTE_PARTS, openVisitNotes, saveNoteDraft, signNote, startAmendment, startNote,
   type ClinicalNote, type NoteContent, type NoteKind, type VisitNotes,
@@ -79,6 +82,7 @@ export function ConsultationPage() {
   if (!page || !organizationId) return <p className="text-muted">{t("common.loading")}</p>;
 
   const { visit, patient } = page;
+  const has = (p: string) => clinic?.permissions.has(p) ?? false;
   const active = visit.status === "checked_in" || visit.status === "in_care";
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
   const day = new Intl.DateTimeFormat(fmt, { dateStyle: "medium", timeZone: visit.timezone }).format(new Date(visit.checkedInAt));
@@ -118,7 +122,8 @@ export function ConsultationPage() {
           {ordered.map((n) => (
             n.isMine && n.status !== "signed"
               ? <NoteEditor key={`${n.id}-${n.status}`} organizationId={organizationId} note={n} onChange={replace}
-                  allergies={page.allergies.map((a) => a.label)} canPrescribe={page.canPrescribe} />
+                  allergies={page.allergies.map((a) => a.label)} canPrescribe={page.canPrescribe} timezone={visit.timezone}
+                  rights={{ requests: has("lab.request"), referral: has("referral.create"), certificates: has("certificate.issue") }} />
               : <NoteView key={n.id} organizationId={organizationId} note={n} visitId={visit.id} timezone={visit.timezone} onChange={replace} />
           ))}
         </div>
@@ -139,8 +144,10 @@ const PART_LABEL: Record<(typeof NOTE_PARTS)[number], TranslationKey> = {
   assessment: "notes.part.assessment", plan: "notes.part.plan",
 };
 
-function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe }: {
+function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe, rights, timezone }: {
   organizationId: string; note: ClinicalNote; onChange: (n: ClinicalNote) => void; allergies: string[]; canPrescribe: boolean;
+  /** What else this person may add to a consultation (05.10-05.12); the server checks it too. */
+  rights: { requests: boolean; referral: boolean; certificates: boolean }; timezone: string;
 }) {
   const { t } = useI18n();
   const consultation = note.kind === "consultation";
@@ -148,7 +155,8 @@ function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe }:
   const [content, setContent] = useState<NoteContent>(() => {
     const c: NoteContent = { ...EMPTY, ...note.draft };
     return consultation ? { ...c, diagnoses: c.diagnoses ?? [], prescriptions: c.prescriptions ?? [], advice: c.advice ?? null,
-      review_in_days: c.review_in_days ?? null } : c;
+      review_in_days: c.review_in_days ?? null, requests: c.requests ?? [], referral: c.referral ?? null,
+      certificates: c.certificates ?? [] } : c;
   });
   const [checkedAllergies, setCheckedAllergies] = useState(false);
   const flagged = (content.prescriptions ?? []).some((i) => allergyMatches(i.medicine, allergies).length > 0);
@@ -212,6 +220,16 @@ function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe }:
               <TextField label={t("notes.review")} type="number" min={1} max={365} value={content.review_in_days ?? ""}
                 onChange={(e) => edit({ review_in_days: e.target.value ? Number(e.target.value) : null })} />
             </div>
+            {(rights.requests || (content.requests?.length ?? 0) > 0) && (
+              <RequestsEditor value={content.requests ?? []} onChange={(requests) => edit({ requests })} />
+            )}
+            {(rights.referral || content.referral) && (
+              <ReferralEditor value={content.referral ?? null} onChange={(referral) => edit({ referral })} />
+            )}
+            {(rights.certificates || (content.certificates?.length ?? 0) > 0) && (
+              <CertificatesEditor value={content.certificates ?? []} onChange={(certificates) => edit({ certificates })}
+                today={new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())} />
+            )}
           </>
         )}
         {saved && <p role="status" className="text-sm text-muted">{t("notes.saved")}</p>}
@@ -288,11 +306,15 @@ function NoteView({ organizationId, note, visitId, timezone, onChange }: {
         {latest.amendmentReason && <> · {t("notes.amendedBecause", { reason: latest.amendmentReason })}</>}
       </p>
       <NoteText content={latest.content} />
-      {(latest.content.prescriptions?.length ?? 0) > 0 && (
-        <Link to={`/visits/${visitId}/notes/${note.id}/prescription`}
-          className="inline-flex min-h-9 items-center self-start rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas">
-          {t("notes.printRx")}
-        </Link>
+      {note.kind === "consultation" && (
+        <nav className="flex flex-wrap gap-2" aria-label={t("notes.print")}>
+          {printLinks(t, latest.content).map(([label, path]) => (
+            <Link key={path} to={`/visits/${visitId}/notes/${note.id}/${path}`}
+              className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas">
+              {label}
+            </Link>
+          ))}
+        </nav>
       )}
       {error && <p className="text-[13px] text-danger">{t(error)}</p>}
       {note.isMine && note.status === "signed" && !amending && (
@@ -343,4 +365,15 @@ function NoteText({ content }: { content: NoteContent }) {
       <PlanView content={content} />
     </div>
   );
+}
+
+/** The documents a signed consultation can print (05.09-05.13). */
+function printLinks(t: ReturnType<typeof useI18n>["t"], c: NoteContent): [string, string][] {
+  const links: [string, string][] = [[t("notes.printSummary"), "print/summary"]];
+  if ((c.prescriptions?.length ?? 0) > 0) links.push([t("notes.printRx"), "prescription"]);
+  if (c.requests?.some((r) => r.category === "lab")) links.push([t("notes.printLab"), "print/lab"]);
+  if (c.requests?.some((r) => r.category === "imaging")) links.push([t("notes.printImaging"), "print/imaging"]);
+  if (c.referral) links.push([t("notes.printReferral"), "print/referral"]);
+  (c.certificates ?? []).forEach((cert, i) => links.push([t("notes.printCertificate", { what: certificateLine(t, cert) }), `print/certificate?n=${i}`]));
+  return links;
 }

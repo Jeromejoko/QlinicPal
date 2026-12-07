@@ -64,7 +64,7 @@ describe("diagnoses and prescriptions (05.07-05.09)", () => {
       complaint: TEXT.complaint, history: null, examination: TEXT.examination, assessment: null, plan: null,
       diagnoses: [{ code: "J03.9", label: "Angine", certainty: "provisional" }, DX[1]],
       prescriptions: [AMOX, { ...PARA, strength: null, form: null, route: null, duration_days: null, quantity: null, instructions: null }],
-      advice: "Boire beaucoup d'eau.", review_in_days: 7,
+      advice: "Boire beaucoup d'eau.", review_in_days: 7, requests: [], referral: null, certificates: [],
     });
 
     // Amending keeps the earlier medicines in version 1.

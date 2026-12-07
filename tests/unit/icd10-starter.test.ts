@@ -25,3 +25,13 @@ describe("ICD-10 starter list (05.07)", () => {
     expect(allergyMatches("Fer", ["Ferrite"])).toEqual([]);
   });
 });
+
+describe("exam starter list (05.10)", () => {
+  it("finds exams by the start of words in either language", async () => {
+    const { searchExams } = await import("@/features/clinical/exam-starter");
+    expect(searchExams("goutte").map((e) => e.fr)).toEqual(["Goutte épaisse (paludisme)"]);
+    expect(searchExams("chest").map((e) => e.category)).toEqual(["imaging"]);
+    expect(searchExams("echo").length).toBe(4);
+    expect(searchExams("x")).toEqual([]);
+  });
+});

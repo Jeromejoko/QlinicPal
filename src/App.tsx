@@ -2,6 +2,8 @@ import { LabWorklistPage } from "@/features/lab/LabWorklistPage";
 import { CategoriesPage } from "@/features/finance/CategoriesPage";
 import { ExpensesPage } from "@/features/finance/ExpensesPage";
 import { TransactionsPage } from "@/features/finance/TransactionsPage";
+import { SuppliersPage } from "@/features/finance/SuppliersPage";
+import { ReportsPage } from "@/features/finance/ReportsPage";
 import { CashRegisterPage } from "@/features/finance/CashRegisterPage";
 import { CashSessionPage } from "@/features/finance/CashSessionPage";
 import { CashSessionsPage } from "@/features/finance/CashSessionsPage";
@@ -101,6 +103,8 @@ export default function App() {
                 <Route path="/finance/expenses" element={<ExpensesPage />} />
                 <Route path="/finance/expenses/categories" element={<CategoriesPage />} />
                 <Route path="/finance/transactions" element={<TransactionsPage />} />
+                <Route path="/finance/suppliers" element={<SuppliersPage />} />
+                <Route path="/finance/reports" element={<ReportsPage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/departments" element={<DepartmentsPage />} />

@@ -7,6 +7,7 @@ export const ROLE_KEYS = [
   "receptionist",
   "cashier",
   "discount_approver",
+  "refund_approver",
   "nurse",
   "doctor",
   "lab_technician",

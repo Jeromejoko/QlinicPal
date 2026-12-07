@@ -40,6 +40,7 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
   // The owner can also let any staff member approve discounts, on top of their job.
   await expect(dialog.getByText("approuve les remises au-delà de la limite")).toBeVisible();
   await dialog.getByLabel("Approbation des remises").check();
+  await expect(dialog.getByText("approuve les factures annulées, les remboursements")).toBeVisible();
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect(dialog).toBeHidden();
   await expect(grace).toContainText("Caissier");

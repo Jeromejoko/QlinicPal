@@ -759,6 +759,8 @@ export const fr: Record<TranslationKey, string> = {
   "role.cashier": "Caissier",
   "role.discount_approver": "Approbation des remises",
   "role.discount_approver.hint": "En plus de son poste : approuve les remises au-delà de la limite. Seul le propriétaire l'attribue.",
+  "role.refund_approver": "Approbation des remboursements",
+  "role.refund_approver.hint": "En plus de son poste : approuve les factures annulées, les remboursements et les reçus annulés. Seul le propriétaire l'attribue.",
   "role.nurse": "Infirmier",
   "role.doctor": "Médecin",
   "role.lab_technician": "Technicien de laboratoire",

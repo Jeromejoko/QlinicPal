@@ -721,17 +721,23 @@ revoke execute on function private.protect_adjustment, private.clear_draft_disco
   private.adjustment_permission, private.receipt_amount_on, private.adjustment_json from public;
 
 -- ---------------------------------------------------------------------------
--- Discount approver: an extra role the owner can add to any staff member (on top of their job), so
--- discounts above the limit can be approved by someone other than the owner. It also gives invoice.read,
--- to see the invoice being approved. Cancel, refund and reversal approval stay with the owner.
+-- Two extra roles the owner can add to any staff member (on top of their job), so approvals do not all
+-- fall on the owner. Both give invoice.read, to see the invoice being approved.
+--   Discount approver: discounts above the limit.
+--   Refund approver:   cancelling invoices, refunds and receipt reversals.
+-- Only owners give or take them away. Neither changes the discount limit.
 -- ---------------------------------------------------------------------------
 insert into public.roles (organization_id, key, name_en, name_fr, is_system) values
-  (null, 'discount_approver', 'Discount approver', 'Approbation des remises', true);
+  (null, 'discount_approver', 'Discount approver', 'Approbation des remises', true),
+  (null, 'refund_approver', 'Refund approver', 'Approbation des remboursements', true);
 insert into public.role_permissions (role_id, permission_key)
   select r.id, k from public.roles r, unnest(array['discount.approve', 'invoice.read']) k
   where r.key = 'discount_approver' and r.organization_id is null;
+insert into public.role_permissions (role_id, permission_key)
+  select r.id, k from public.roles r, unnest(array['invoice.void', 'refund.issue', 'invoice.read']) k
+  where r.key = 'refund_approver' and r.organization_id is null;
 
--- Same rules as before (docs/04 §4.6), and only owners give or take away the discount approver role.
+-- Same rules as before (docs/04 §4.6), and only owners give or take away the two approver roles.
 create or replace function private.check_role_change(
   p_org uuid, p_membership uuid, p_changed_role_keys text[]
 ) returns void
@@ -750,7 +756,7 @@ begin
   if not v_actor_is_owner then
     if v_target_user = auth.uid() then raise exception 'CANNOT_CHANGE_OWN_ROLES'; end if;
     if v_target_is_owner then raise exception 'OWNER_ONLY'; end if;
-    if p_changed_role_keys && array['owner', 'clinic_admin', 'discount_approver'] then raise exception 'OWNER_ONLY'; end if;
+    if p_changed_role_keys && array['owner', 'clinic_admin', 'discount_approver', 'refund_approver'] then raise exception 'OWNER_ONLY'; end if;
   end if;
 end $$;
 revoke execute on function private.check_role_change from public;
@@ -776,7 +782,7 @@ declare
 begin
   if v_existing is not null then return v_existing; end if;
   perform private.require_permission(p_organization_id, 'staff.manage');
-  if not app.has_role(p_organization_id, 'owner') and p_role_keys && array['owner', 'clinic_admin', 'discount_approver'] then
+  if not app.has_role(p_organization_id, 'owner') and p_role_keys && array['owner', 'clinic_admin', 'discount_approver', 'refund_approver'] then
     raise exception 'OWNER_ONLY';
   end if;
   if p_user_id = v_user then raise exception 'CANNOT_CHANGE_OWN_ROLES'; end if;
@@ -805,7 +811,7 @@ create or replace function private.check_invite(p_org uuid, p_role_keys text[]) 
 language plpgsql stable set search_path = '' as $$
 begin
   perform private.require_permission(p_org, 'staff.manage');
-  if not app.has_role(p_org, 'owner') and p_role_keys && array['owner', 'clinic_admin', 'discount_approver'] then
+  if not app.has_role(p_org, 'owner') and p_role_keys && array['owner', 'clinic_admin', 'discount_approver', 'refund_approver'] then
     raise exception 'OWNER_ONLY';
   end if;
   return private.resolve_roles(p_org, p_role_keys);

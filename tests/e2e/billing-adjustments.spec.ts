@@ -227,3 +227,23 @@ test("a nurse given the discount approver role approves discounts, not cancellat
   await expect(page.getByRole("button", { name: "Ajouter une remise" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Émettre la facture" })).toHaveCount(0);
 });
+
+test("a staff member given the refund approver role approves the owner's cancellation", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["invoice.read", "invoice.void", "refund.issue", "patient.read"]);
+  state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2)];
+  draft(state, "v-1");
+  issued(state, "v-2");
+  request(state, "discount", { amount_minor: 1500 });
+  request(state, "void", { invoice_id: "inv-2", requested_by_name: "Owner Synthia" });
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Facturation" }).click();
+  await page.getByRole("button", { name: "À approuver" }).click();
+  const rows = page.getByTestId("approval");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).getByRole("button", { name: "Approuver" })).toHaveCount(0);
+  await expect(rows.nth(1)).toContainText("Demandé par Owner Synthia");
+  await rows.nth(1).getByRole("button", { name: "Approuver" }).click();
+  await expect(page.getByText("Approuvé. Le changement est fait.")).toBeVisible();
+  expect(state.invoices[1]!.status).toBe("void");
+});

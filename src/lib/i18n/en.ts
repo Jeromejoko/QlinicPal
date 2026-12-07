@@ -757,6 +757,8 @@ export const en = {
   "role.cashier": "Cashier",
   "role.discount_approver": "Discount approver",
   "role.discount_approver.hint": "Added to their job: approves discounts above the clinic limit. Only owners give it.",
+  "role.refund_approver": "Refund approver",
+  "role.refund_approver.hint": "Added to their job: approves cancelled invoices, refunds and cancelled receipts. Only owners give it.",
   "role.nurse": "Nurse",
   "role.doctor": "Doctor",
   "role.lab_technician": "Lab technician",

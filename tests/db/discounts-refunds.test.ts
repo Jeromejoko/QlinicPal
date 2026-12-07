@@ -183,6 +183,39 @@ describe("discounts (04.10, D8)", () => {
 });
 
 describe("cancelling, refunds and reversals (04.11)", () => {
+  it("the owner can make any staff member a refund approver, who can then approve the owner's own requests", async () => {
+    const c = await clinic("Refund-Approver");
+    const admin = await addStaff(c.owner, c.org, ["clinic_admin"], "Ada Admin");
+    const setRoles = (user: string, membership: string, roles: string[]) =>
+      asUser(user, "select public.set_member_roles($1, $2, $3, $4)", [c.org, membership, roles, key()]);
+    await expect(setRoles(admin.user, c.nurse.membership, ["nurse", "refund_approver"])).rejects.toThrow("OWNER_ONLY");
+    await expect(addStaff(admin.user, c.org, ["cashier", "refund_approver"])).rejects.toThrow("OWNER_ONLY");
+    await setRoles(c.owner, c.nurse.membership, ["nurse", "refund_approver"]);
+
+    // A one-owner clinic: the owner asks to cancel, the nurse approves.
+    const i = await issuedInvoice(c);
+    const cancel = await ask(c.owner, c.org, i.id, "void", { reason: "Facture faite en double" });
+    await expect(decide(c.owner, c.org, cancel.id, true)).rejects.toThrow("SELF_APPROVAL");
+    expect((await decide(c.nurse.user, c.org, cancel.id, true)).invoice.status).toBe("void");
+
+    // Refunds and reversals too, but not discounts.
+    const visit2 = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Beta"));
+    let d = await addItem(c.cashier.user, c.org, await start(c.cashier.user, c.org, visit2.id), c.consult);
+    const big = await ask(c.cashier.user, c.org, d.id, "discount", { amount: 2000 });
+    expect((await pending(c.nurse.user, c.org))[0]!.can_decide).toBe(false);
+    await expect(decide(c.nurse.user, c.org, big.id, true)).rejects.toThrow("PERMISSION_DENIED");
+    await withdraw(c.cashier.user, c.org, big.id);
+    d = await issue(c.cashier.user, c.org, { ...d, row_version: await version(d.id) });
+    const paid = await pay(c.cashier.user, c.org, d, [{ method: "cash", amount_minor: 5000 }]);
+    const refund = await ask(c.cashier.user, c.org, d.id, "refund", { amount: 1000, method: "cash" });
+    expect((await decide(c.nurse.user, c.org, refund.id, true)).invoice.refunded_minor).toBe(1000);
+    expect(paid.receipt_id).toBeTruthy();
+    // The approver cannot change the discount limit.
+    const org = (await asSuperuser<{ row_version: number }>("select row_version from organizations where id = $1", [c.org])).rows[0]!.row_version;
+    await expect(asUser(c.nurse.user, "select public.update_discount_settings($1, $2, $3, $4, $5)", [c.org, org, 50, null, key()]))
+      .rejects.toThrow("PERMISSION_DENIED");
+  });
+
   it("an approved cancellation leaves nothing owed; it is refused once something is paid", async () => {
     const c = await clinic("Void");
     const i = await issuedInvoice(c);

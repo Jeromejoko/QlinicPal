@@ -5,7 +5,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { ROLE_KEYS, setMemberRoles, setMemberSpecialties, sortRoles, type Specialty, type StaffMember } from "./api";
-import { roleLabel } from "./roleLabel";
+import { hasHint, roleLabel } from "./roleLabel";
 
 interface Props {
   organizationId: string;
@@ -17,8 +17,8 @@ interface Props {
   onSaved: () => void;
 }
 
-/** Only owners may give or take away the owner, clinic admin and discount approver roles (the database enforces this too). */
-const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver"]);
+/** Only owners may give or take away the owner, clinic admin and approver roles (the database enforces this too). */
+const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", "refund_approver"]);
 
 export function EditRolesDialog({ organizationId, member, actorIsOwner, specialties, onClose, onSaved }: Props) {
   const { t } = useI18n();
@@ -98,16 +98,14 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
                   <input
                     type="checkbox"
                     className="size-5 accent-brand"
-                    aria-describedby={key === "discount_approver" ? `hint-${key}` : undefined}
+                    aria-describedby={hasHint(key) ? `hint-${key}` : undefined}
                     checked={selected.has(key)}
                     disabled={locked || busy}
                     onChange={() => toggle(key)}
                   />
                   {roleLabel(t, key)}
                 </label>
-                {key === "discount_approver" && (
-                  <p id={`hint-${key}`} className="-mt-1 pb-1 pl-10 text-[13px] text-muted">{t("role.discount_approver.hint")}</p>
-                )}
+                {hasHint(key) && <p id={`hint-${key}`} className="-mt-1 pb-1 pl-10 text-[13px] text-muted">{t(`role.${key}.hint`)}</p>}
               </div>
             );
           })}

@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { inviteStaff, ROLE_KEYS, sortRoles, type InviteDelivery } from "./api";
-import { roleLabel } from "./roleLabel";
+import { hasHint, roleLabel } from "./roleLabel";
 
 interface Props {
   organizationId: string;
@@ -16,7 +16,7 @@ interface Props {
   onInvited: (result: { name: string; email: string; delivery: InviteDelivery }) => void;
 }
 
-const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver"]);
+const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", "refund_approver"]);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function InviteDialog({ organizationId, actorIsOwner, onClose, onInvited }: Props) {
@@ -92,13 +92,11 @@ export function InviteDialog({ organizationId, actorIsOwner, onClose, onInvited 
                 <label
                   className={`flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] ${locked ? "text-muted" : "hover:bg-canvas"}`}>
                   <input type="checkbox" className="size-5 accent-brand"
-                    aria-describedby={key === "discount_approver" ? `hint-${key}` : undefined} checked={roles.has(key)}
+                    aria-describedby={hasHint(key) ? `hint-${key}` : undefined} checked={roles.has(key)}
                     disabled={locked || busy} onChange={() => toggle(key)} />
                   {roleLabel(t, key)}
                 </label>
-                {key === "discount_approver" && (
-                  <p id={`hint-${key}`} className="-mt-1 pb-1 pl-10 text-[13px] text-muted">{t("role.discount_approver.hint")}</p>
-                )}
+                {hasHint(key) && <p id={`hint-${key}`} className="-mt-1 pb-1 pl-10 text-[13px] text-muted">{t(`role.${key}.hint`)}</p>}
               </div>
             );
           })}

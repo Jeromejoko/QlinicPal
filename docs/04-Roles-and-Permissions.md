@@ -26,6 +26,7 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 | **Doctor** | Physicians, clinical officers | Full clinical record, consultations, diagnoses, prescriptions, lab requests, referrals, certificates, signing. |
 | **Lab technician** | Laboratory staff | Lab worklist, samples, result entry and validation. Sees only the demographics needed to identify the patient. |
 | **Inventory officer** | Store / pharmacy keeper | Items, stock movements, counts, suppliers, purchase orders. |
+| **Discount approver** | Added on top of someone's job, e.g. a senior nurse or the cashier | Approves discounts above the clinic limit (`discount.approve`) and sees billing to judge them (`invoice.read`). Not cancellations or refunds, not the limit itself. Only owners give it. |
 
 **Platform roles** belong to the QlinicPal company, not to clinics:
 - **Platform operator:** creates clinics and manages subscriptions. Has **no** access to clinic data.
@@ -76,7 +77,7 @@ Legend:
 | `invoice.read` | ✓ | | lim | ✓ | | | | |
 | `invoice.create`, `payment.record`, `receipt.print` | | | | ✓ | | | | |
 | `discount.apply` (up to threshold) | ✓ | | | ✓ | | | | |
-| `discount.approve` (above threshold) | ✓ | | | req | | | | |
+| `discount.approve` (above threshold; also the *Discount approver* role) | ✓ | | | req | | | | |
 | `invoice.void`, `refund.issue` | ✓ | | | req | | | | |
 | `service.catalog.manage`, `price.manage` | ✓ | ✓ | | | | | | |
 | **Finance** | | | | | | | | |
@@ -111,7 +112,7 @@ The exact permission keys are listed in `supabase/migrations/20261206000001_tena
 4. **The last owner cannot be removed or demoted.**
 5. **Giving someone a clinical role** (Doctor, Nurse, Lab) requires their professional registration number, if one applies. The owner is notified of every role change. *(Not yet enforced: the registration number is stored, but the requirement and the notification come with staff invitations, 01.07.)*
 6. **Who can change roles:**
-   - Clinic admins can give and take away any role **except** *Owner* and *Clinic admin*. Only owners can grant or remove those two.
+   - Clinic admins can give and take away any role **except** *Owner*, *Clinic admin* and *Discount approver*. Only owners can grant or remove those three.
    - Only owners can change an owner's roles or status.
    - Nobody can change their own status. Nobody except an owner can change their own roles, so an admin cannot give themselves *Doctor*. An owner can give themselves *Doctor*.
 

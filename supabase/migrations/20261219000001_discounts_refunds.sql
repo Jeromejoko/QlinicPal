@@ -693,7 +693,9 @@ begin
   perform private.require_user();
   v_existing := private.idempotency_lookup('update_discount_settings', p_idempotency_key, v_request);
   if v_existing is not null then return v_existing; end if;
+  -- Both keys: only an owner by default. A discount approver cannot move their own limit; an admin cannot either.
   perform private.require_permission(p_organization_id, 'discount.approve');
+  perform private.require_permission(p_organization_id, 'clinic.settings.manage');
   if p_percent is null or p_percent not between 0 and 100 then raise exception 'INVALID_PERCENT'; end if;
   if p_fixed_minor is not null and p_fixed_minor < 0 then raise exception 'INVALID_AMOUNT'; end if;
   select * into v_org from public.organizations o where o.id = p_organization_id for update;
@@ -717,3 +719,104 @@ grant execute on function public.list_adjustments, public.apply_discount, public
   public.cancel_adjustment, public.decide_adjustment, public.update_discount_settings to authenticated;
 revoke execute on function private.protect_adjustment, private.clear_draft_discount, private.discount_needs_approval,
   private.adjustment_permission, private.receipt_amount_on, private.adjustment_json from public;
+
+-- ---------------------------------------------------------------------------
+-- Discount approver: an extra role the owner can add to any staff member (on top of their job), so
+-- discounts above the limit can be approved by someone other than the owner. It also gives invoice.read,
+-- to see the invoice being approved. Cancel, refund and reversal approval stay with the owner.
+-- ---------------------------------------------------------------------------
+insert into public.roles (organization_id, key, name_en, name_fr, is_system) values
+  (null, 'discount_approver', 'Discount approver', 'Approbation des remises', true);
+insert into public.role_permissions (role_id, permission_key)
+  select r.id, k from public.roles r, unnest(array['discount.approve', 'invoice.read']) k
+  where r.key = 'discount_approver' and r.organization_id is null;
+
+-- Same rules as before (docs/04 §4.6), and only owners give or take away the discount approver role.
+create or replace function private.check_role_change(
+  p_org uuid, p_membership uuid, p_changed_role_keys text[]
+) returns void
+language plpgsql stable set search_path = '' as $$
+declare
+  v_actor_is_owner boolean := app.has_role(p_org, 'owner');
+  v_target_user uuid;
+  v_target_is_owner boolean;
+begin
+  perform private.require_permission(p_org, 'staff.manage');
+  select m.user_id into v_target_user from public.memberships m
+    where m.id = p_membership and m.organization_id = p_org;
+  select exists (select 1 from public.membership_roles mr join public.roles r on r.id = mr.role_id
+                 where mr.membership_id = p_membership and r.key = 'owner' and r.organization_id is null)
+    into v_target_is_owner;
+  if not v_actor_is_owner then
+    if v_target_user = auth.uid() then raise exception 'CANNOT_CHANGE_OWN_ROLES'; end if;
+    if v_target_is_owner then raise exception 'OWNER_ONLY'; end if;
+    if p_changed_role_keys && array['owner', 'clinic_admin', 'discount_approver'] then raise exception 'OWNER_ONLY'; end if;
+  end if;
+end $$;
+revoke execute on function private.check_role_change from public;
+
+-- Adding someone (or inviting them) with the role follows the same owner-only rule.
+create or replace function public.add_staff_member(
+  p_organization_id uuid,
+  p_user_id uuid,
+  p_role_keys text[],
+  p_idempotency_key text,
+  p_job_title text default null,
+  p_professional_reg_no text default null
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_user uuid := private.require_user();
+  v_request jsonb := jsonb_build_object('org', p_organization_id, 'user', p_user_id, 'roles', p_role_keys,
+                       'job_title', p_job_title, 'reg_no', p_professional_reg_no);
+  v_existing jsonb := private.idempotency_lookup('add_staff_member', p_idempotency_key, v_request);
+  v_role_ids uuid[];
+  v_membership uuid;
+  v_response jsonb;
+begin
+  if v_existing is not null then return v_existing; end if;
+  perform private.require_permission(p_organization_id, 'staff.manage');
+  if not app.has_role(p_organization_id, 'owner') and p_role_keys && array['owner', 'clinic_admin', 'discount_approver'] then
+    raise exception 'OWNER_ONLY';
+  end if;
+  if p_user_id = v_user then raise exception 'CANNOT_CHANGE_OWN_ROLES'; end if;
+  if not exists (select 1 from public.profiles where id = p_user_id) then raise exception 'USER_NOT_FOUND'; end if;
+  if exists (select 1 from public.memberships where organization_id = p_organization_id and user_id = p_user_id) then
+    raise exception 'ALREADY_A_MEMBER';
+  end if;
+  v_role_ids := private.resolve_roles(p_organization_id, p_role_keys);
+
+  insert into public.memberships (organization_id, user_id, status, job_title, professional_reg_no,
+                                  invited_by, activated_at)
+    values (p_organization_id, p_user_id, 'active', p_job_title, p_professional_reg_no, v_user, now())
+    returning id into v_membership;
+  insert into public.membership_roles (organization_id, membership_id, role_id, granted_by)
+    select p_organization_id, v_membership, unnest(v_role_ids), v_user;
+
+  perform private.write_audit(p_organization_id, null, 'membership.create', 'membership', v_membership,
+    jsonb_build_object('user_id', p_user_id, 'roles', to_jsonb(p_role_keys)));
+
+  v_response := jsonb_build_object('membership_id', v_membership);
+  perform private.idempotency_store('add_staff_member', p_idempotency_key, v_request, v_response);
+  return v_response;
+end $$;
+
+create or replace function private.check_invite(p_org uuid, p_role_keys text[]) returns uuid[]
+language plpgsql stable set search_path = '' as $$
+begin
+  perform private.require_permission(p_org, 'staff.manage');
+  if not app.has_role(p_org, 'owner') and p_role_keys && array['owner', 'clinic_admin', 'discount_approver'] then
+    raise exception 'OWNER_ONLY';
+  end if;
+  return private.resolve_roles(p_org, p_role_keys);
+end $$;
+revoke execute on function private.check_invite from public;
+
+-- A discount approver sees billing (to judge what they approve), like the cashier and the owner.
+create or replace function private.can_view_billing(p_organization_id uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select app.has_permission(p_organization_id, 'invoice.read')
+     and (app.has_permission(p_organization_id, 'invoice.create') or app.has_permission(p_organization_id, 'payment.record')
+          or app.has_permission(p_organization_id, 'invoice.void') or app.has_permission(p_organization_id, 'discount.approve'));
+$$;
+revoke execute on function private.can_view_billing from public;

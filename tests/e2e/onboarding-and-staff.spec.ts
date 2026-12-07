@@ -37,12 +37,16 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
   await grace.getByRole("button", { name: "Modifier les rôles" }).click();
   const dialog = page.getByRole("dialog", { name: "Rôles de Grâce Fotso" });
   await dialog.getByLabel("Caissier").check();
+  // The owner can also let any staff member approve discounts, on top of their job.
+  await expect(dialog.getByText("approuve les remises au-delà de la limite")).toBeVisible();
+  await dialog.getByLabel("Approbation des remises").check();
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect(dialog).toBeHidden();
   await expect(grace).toContainText("Caissier");
+  await expect(grace).toContainText("Approbation des remises");
   expect(state.rpcCalls.at(-1)).toMatchObject({
     name: "set_member_roles",
-    body: { p_organization_id: ORG_ID, p_membership_id: "m-grace", p_role_keys: ["receptionist", "cashier"] },
+    body: { p_organization_id: ORG_ID, p_membership_id: "m-grace", p_role_keys: ["receptionist", "cashier", "discount_approver"] },
   });
 
   // A refusal from the database is shown in the person's language.

@@ -755,6 +755,8 @@ export const en = {
   "role.clinic_admin": "Clinic admin",
   "role.receptionist": "Receptionist",
   "role.cashier": "Cashier",
+  "role.discount_approver": "Discount approver",
+  "role.discount_approver.hint": "Added to their job: approves discounts above the clinic limit. Only owners give it.",
   "role.nurse": "Nurse",
   "role.doctor": "Doctor",
   "role.lab_technician": "Lab technician",

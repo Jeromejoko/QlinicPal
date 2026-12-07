@@ -12,7 +12,8 @@ export type InvoiceStatus = "draft" | "issued" | "partially_paid" | "paid" | "vo
 /** The full billing view (cashier, owner). Reception's invoice.read only shows "paid / not paid" in the queue. */
 export const canViewBilling = (permissions: Set<string> | undefined) =>
   !!permissions?.has("invoice.read") &&
-  (permissions.has("invoice.create") || permissions.has("payment.record") || permissions.has("invoice.void"));
+  (permissions.has("invoice.create") || permissions.has("payment.record") || permissions.has("invoice.void")
+    || permissions.has("discount.approve"));
 
 export interface InvoiceItem { id: string; serviceId: string; description: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number }
 export type AdjustmentKind = "discount" | "void" | "refund" | "reversal";

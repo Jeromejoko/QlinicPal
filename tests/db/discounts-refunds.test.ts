@@ -145,6 +145,41 @@ describe("discounts (04.10, D8)", () => {
     await set(c.owner, 0, null);
     await expect(discount(c.cashier.user, c.org, { ...d, row_version: await version(d.id) }, 1)).rejects.toThrow("DISCOUNT_NEEDS_APPROVAL");
   });
+
+  it("the owner can make any staff member a discount approver; only owners give that role; it approves discounts only", async () => {
+    const c = await clinic("Disc-Approver");
+    const admin = await addStaff(c.owner, c.org, ["clinic_admin"], "Ada Admin");
+    const setRoles = (user: string, membership: string, roles: string[]) =>
+      asUser(user, "select public.set_member_roles($1, $2, $3, $4)", [c.org, membership, roles, key()]);
+    // An admin may manage staff but may not hand out approval rights.
+    await expect(setRoles(admin.user, c.nurse.membership, ["nurse", "discount_approver"])).rejects.toThrow("OWNER_ONLY");
+    await expect(addStaff(admin.user, c.org, ["cashier", "discount_approver"])).rejects.toThrow("OWNER_ONLY");
+    await expect(asUser(admin.user, "select public.can_invite_staff($1, $2)", [c.org, ["discount_approver"]])).rejects.toThrow("OWNER_ONLY");
+    await setRoles(c.owner, c.nurse.membership, ["nurse", "discount_approver"]);
+
+    const d = await draft(c);
+    const big = await ask(c.cashier.user, c.org, d.id, "discount", { amount: 1500 });
+    const rows = await pending(c.nurse.user, c.org);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.can_decide).toBe(true);
+    expect((await decide(c.nurse.user, c.org, big.id, true)).invoice).toMatchObject({ discount_minor: 1500, total_minor: 3500 });
+    // Not the limit itself, and not cancellations or refunds: those stay with the owner.
+    const org = (await asSuperuser<{ row_version: number }>("select row_version from organizations where id = $1", [c.org])).rows[0]!.row_version;
+    await expect(asUser(c.nurse.user, "select public.update_discount_settings($1, $2, $3, $4, $5)", [c.org, org, 50, null, key()]))
+      .rejects.toThrow("PERMISSION_DENIED");
+    const i = await issue(c.cashier.user, c.org, { ...d, row_version: await version(d.id) });
+    const cancel = await ask(c.cashier.user, c.org, i.id, "void");
+    expect((await pending(c.nurse.user, c.org))[0]!.can_decide).toBe(false);
+    await expect(decide(c.nurse.user, c.org, cancel.id, true)).rejects.toThrow("PERMISSION_DENIED");
+    // A cashier who is also an approver still cannot approve their own request.
+    await setRoles(c.owner, c.cashier.membership, ["cashier", "discount_approver"]);
+    await withdraw(c.cashier.user, c.org, cancel.id);
+    const visit2 = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Beta"));
+    const d2 = await addItem(c.cashier.user, c.org, await start(c.cashier.user, c.org, visit2.id), c.consult);
+    const own = await ask(c.cashier.user, c.org, d2.id, "discount", { amount: 2000 });
+    await expect(decide(c.cashier.user, c.org, own.id, true)).rejects.toThrow("SELF_APPROVAL");
+    expect((await decide(c.nurse.user, c.org, own.id, true)).status).toBe("approved");
+  });
 });
 
 describe("cancelling, refunds and reversals (04.11)", () => {

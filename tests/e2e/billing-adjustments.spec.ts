@@ -202,3 +202,28 @@ test("a clinic admin does not see the discount limit", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Remises : limite d'approbation" })).toHaveCount(0);
 });
+
+test("a nurse given the discount approver role approves discounts, not cancellations", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["invoice.read", "discount.approve", "patient.read", "triage.record"]);
+  state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2)];
+  draft(state, "v-1");
+  issued(state, "v-2");
+  request(state, "discount", { amount_minor: 1500, reason: "Indigent, accord du médecin chef" });
+  request(state, "void", { invoice_id: "inv-2" });
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Facturation" }).click();
+  await page.getByRole("button", { name: "À approuver" }).click();
+  const rows = page.getByTestId("approval");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText(/Remise de 1\s500\sFCFA/);
+  await expect(rows.nth(1).getByRole("button", { name: "Approuver" })).toHaveCount(0);
+  await rows.nth(0).getByRole("button", { name: "Approuver" }).click();
+  await expect(page.getByText("Approuvé. Le changement est fait.")).toBeVisible();
+  expect(state.invoices[0]!.discount_minor).toBe(1500);
+  // No discount limit setting for them, and no buttons to take payments.
+  await expect(page.getByRole("link", { name: "Paramètres" })).toHaveCount(0);
+  await page.goto("/billing/visits/v-1");
+  await expect(page.getByRole("button", { name: "Ajouter une remise" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Émettre la facture" })).toHaveCount(0);
+});

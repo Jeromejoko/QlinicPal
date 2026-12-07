@@ -70,7 +70,7 @@ export function SettingsPage() {
           <LogoSection clinic={data.clinic} onChanged={afterSave} />
           <PatientRegistrationSection key={`patients-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
-          {clinic?.permissions.has("discount.approve") && (
+          {clinic?.permissions.has("discount.approve") && clinic.permissions.has("clinic.settings.manage") && (
             <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           )}
           {data.facilities.map((facility) => (

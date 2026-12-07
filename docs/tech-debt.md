@@ -166,6 +166,8 @@ and things the roadmap does not cover.
 | TD-026 | The logo link expires after one hour | A page left open all day shows a broken logo until reloaded | `useLogoUrl` | 🟢 |
 | TD-158 | The automated clinic day runs on the test database, not on live Supabase with real sign-in | It proves the commands, rules and figures; the pilot test script (`docs/testing/uat-scripts.md`) covers the live system and screens | `tests/db/clinic-day.test.ts` | 🟠 |
 | TD-159 | Test records made on the pilot clinic cannot be removed (posted payments are permanent by design) | Test figures would mix with real ones; run the script in a separate test clinic, or on the pilot before go-live | `docs/testing/uat-scripts.md` | 🟠 |
+| TD-160 | Six clinical commands (notes, amendments, lab line cancel, closing a visit) answer a stranger "not allowed" for a real record id and "not found" for a made-up one | Tells a stranger that a record exists, but only if they already hold the clinic id and a random record id; nothing is shown or changed. Check the permission before looking up the record | `sign_note`, `save_note_draft`, `start_amendment`, `cancel_amendment`, `cancel_lab_item`, `close_visit` | 🟢 |
+| TD-161 | 12 of 66 clinic tables hold no records in the sweep's clinic day (merges, uploads, receipt reversals, goods receipts, supplier payments…) | Those tables are swept only by their own feature tests, not by the all-command sweep | `tests/db/access-sweep.test.ts` | 🟢 |
 
 ## Waiting on decisions or outside work (not code)
 

@@ -133,7 +133,8 @@ For every permission:
 - a test proves that a role **without** it is refused by the database, not just hidden in the UI
 - a test proves that a user from **another clinic** is refused, even with the same role
 
-The no-self-approval and last-owner rules get their own tests.
+The no-self-approval and last-owner rules get their own tests. Since Epic 10 a sweep also covers every command and
+every table at once (§5t).
 
 ### 5b. Who moves a visit along (03.10)
 Every visit step is checked on the server. Calling a patient from the nurse's queue needs `triage.record`
@@ -289,6 +290,16 @@ linked to a patient. Reading is not audited.
 **Exports (09.14):** the Excel file and the print/PDF of a report need `data.export` (owner) and the right to read that
 report; each is audited before the file is made (`report.export`, with the report, format, period, site and number of
 lines, never the figures). ADR 0001: files are made in the browser.
+
+### 5t. Sweeps and withdrawing your own request (Epic 10: 10.02, 10.03)
+**Withdrawing a request** (an expense, a supplier bill, a stock write-off) is for the person who asked, and only while
+they still hold the right to ask (`expense.create`; `stock.adjust.request`). A suspended or removed colleague, or one
+whose role was taken away, can no longer withdraw what they left; a manager decides it instead. A stock count can be
+cancelled only by the person who started it, while they are an active member of that site.
+**Sweeps:** `tests/db/access-sweep.test.ts` calls every server command with a real clinic's real records, as each role,
+as a suspended colleague, as a person with no clinic and as another clinic's owner holding every role. The result for
+each role is the reviewed access matrix, `docs/testing/access-matrix.md`; any change to it fails the tests until it is
+reviewed against this document.
 
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |

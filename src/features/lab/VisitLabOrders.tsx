@@ -42,7 +42,7 @@ export function VisitLabOrders({ organizationId, visitId, timezone, refreshKey }
                   {r.comment && <p className="text-sm"><span className="text-muted">{t("labResult.comment")} : </span>{r.comment}</p>}
                 </div>
               ))}
-              <Link to={`/lab/orders/${o.id}/report`} className="text-sm font-semibold text-brand-hover underline">{t("labReport.open")}</Link>
+              <Link to={`/lab/orders/${o.id}/report`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("labReport.open")}</Link>
             </div>
           )}
         </Fragment>

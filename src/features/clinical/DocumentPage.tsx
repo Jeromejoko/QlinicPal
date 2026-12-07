@@ -37,7 +37,7 @@ export function DocumentPage() {
   if (error || !kind) {
     return (
       <div className="flex flex-col gap-4">
-        <Link to={back} className="text-sm font-semibold text-brand-hover underline">← {t("rx.back")}</Link>
+        <Link to={back} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("rx.back")}</Link>
         <Alert>{t(!kind || error === "error.NOT_FOUND" ? "doc.notFound" : error!)}</Alert>
       </div>
     );

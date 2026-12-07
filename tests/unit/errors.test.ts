@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { errorMessageKey } from "@/lib/errors";
-import { translate } from "@/lib/i18n";
+import { loadLocale, translate } from "@/lib/i18n";
+
+beforeAll(() => Promise.all([loadLocale("fr"), loadLocale("en")]));
 
 describe("errorMessageKey", () => {
   it("maps database command codes to translated messages", () => {

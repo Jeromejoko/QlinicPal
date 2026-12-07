@@ -193,7 +193,7 @@ function LabelList({ title, intro, addLabel, emptyText, suggestions, items, onCr
 
       {archived.length > 0 && (
         <div className="mt-5">
-          <button type="button" className="text-sm font-semibold text-brand hover:text-brand-hover"
+          <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover"
             aria-expanded={showArchived} onClick={() => setShowArchived((v) => !v)}>
             {t("dept.archivedToggle", { count: archived.length })}
           </button>

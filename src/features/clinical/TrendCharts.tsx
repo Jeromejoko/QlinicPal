@@ -33,7 +33,7 @@ export function TrendCharts({ vitals, targets }: { vitals: VitalSigns[]; targets
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="trends-title" className="font-bold">{t("trends.title")}</h3>
         {shown.length > 0 && (
-          <button type="button" className="text-sm font-semibold text-brand-hover underline" onClick={() => setAsTable(!asTable)}>
+          <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline" onClick={() => setAsTable(!asTable)}>
             {t(asTable ? "trends.showCharts" : "trends.showTable")}
           </button>
         )}
@@ -186,6 +186,7 @@ function TrendTable({ chart, rows }: { chart: Chart; rows: VitalSigns[] }) {
   const { t } = useI18n();
   const f = useFormat();
   return (
+    <div className="min-w-0 overflow-x-auto">
     <table className="text-sm" data-testid={`trend-table-${chart.key}`}>
       <caption className="text-left font-semibold">{t(chart.title)} ({t(chart.unit)})</caption>
       <thead>
@@ -203,5 +204,6 @@ function TrendTable({ chart, rows }: { chart: Chart; rows: VitalSigns[] }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }

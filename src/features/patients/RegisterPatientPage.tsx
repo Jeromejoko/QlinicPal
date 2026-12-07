@@ -70,7 +70,7 @@ export function RegisterPatientPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
-        <Link to="/patients" className="text-sm font-semibold text-brand hover:text-brand-hover">← {t("patients.title")}</Link>
+        <Link to="/patients" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover">← {t("patients.title")}</Link>
         <h1 className="mt-2 text-[26px] font-bold">{t("register.title")}</h1>
       </div>
       {loadError && <Alert>{t(loadError)}</Alert>}

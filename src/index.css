@@ -34,3 +34,11 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+/*
+ * 10.08: hidden labels for screen readers (sr-only) are positioned absolutely. Inside a table that scrolls sideways
+ * they would otherwise attach to the page and make the whole page wider than a phone screen.
+ */
+table {
+  position: relative;
+}

@@ -26,7 +26,7 @@ export function PatientAppointments({ organizationId, patient, canBook }: {
     <Card className="flex flex-col gap-3 p-5" data-testid="patient-appointments">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{t("appt.patientTitle")}</h2>
-        {canBook && <Link to={book} className="text-sm font-semibold text-brand-hover underline">{t("appt.bookFor")}</Link>}
+        {canBook && <Link to={book} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("appt.bookFor")}</Link>}
       </div>
       {error && <p className="text-danger">{t(error)}</p>}
       {!rows && !error && <p className="text-muted">{t("common.loading")}</p>}

@@ -38,7 +38,7 @@ export function CashSessionPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
-      <button type="button" className="self-start text-sm font-semibold text-brand-hover underline" onClick={() => void navigate(-1)}>
+      <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline" onClick={() => void navigate(-1)}>
         ← {t("labReport.back")}
       </button>
       <div className="flex flex-wrap items-center gap-3">
@@ -67,6 +67,7 @@ export function CashSessionPage() {
         <section className="flex flex-col gap-2" aria-label={t("cash.receipts")}>
           <h2 className="font-bold">{t("cash.receipts")}</h2>
           {session.receiptList.length === 0 ? <p className="text-muted">{t("cash.noReceipts")}</p> : (
+            <div className="overflow-x-auto">
             <table className="w-full text-left text-[15px]" data-testid="cash-receipts">
               <thead>
                 <tr className="border-b border-line text-sm text-muted">
@@ -90,6 +91,7 @@ export function CashSessionPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
       )}

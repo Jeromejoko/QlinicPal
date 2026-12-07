@@ -83,7 +83,7 @@ export function VisitBillingPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <Link to="/billing" className="text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
+      <Link to="/billing" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
       {error && <Alert>{t(error)}</Alert>}
       {notice && <Alert tone="info">{t(notice)}</Alert>}
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
@@ -105,7 +105,7 @@ export function VisitBillingPage() {
                 {data.visit.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
                 <Badge tone={STATE_TONE[data.billingState]}>{t(`billingState.${data.billingState}`)}</Badge>
               </div>
-              <Link to={`/billing/patients/${data.patient.id}`} className="text-sm font-semibold text-brand hover:underline">
+              <Link to={`/billing/patients/${data.patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                 {t("history.link")}
               </Link>
             </div>
@@ -156,7 +156,7 @@ export function VisitBillingPage() {
                     </span>
                     <span className="flex items-center gap-3">
                       <span className="font-semibold tabular-nums">{money(r.totalMinor, data.currency)}</span>
-                      <Link to={`/billing/receipts/${r.id}`} className="text-sm font-semibold text-brand hover:underline">
+                      <Link to={`/billing/receipts/${r.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                         {t("visitBilling.viewReceipt")}
                       </Link>
                     </span>

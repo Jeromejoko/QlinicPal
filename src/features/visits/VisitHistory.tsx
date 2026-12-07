@@ -93,7 +93,7 @@ export function VisitHistory({ organizationId, patientId }: { organizationId: st
                   <span className="flex items-center gap-2">
                     <Badge tone={s.tone}>{s.label}</Badge>
                     {canNotes && v.status !== "cancelled" && (
-                      <Link to={`/visits/${v.id}/notes`} className="text-sm font-semibold text-brand-hover underline">{t("pastVisits.notes")}</Link>
+                      <Link to={`/visits/${v.id}/notes`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("pastVisits.notes")}</Link>
                     )}
                     {v.canReopen && (
                       <Button variant="secondary" size="sm" disabled={busy} onClick={() => void reopen(v)}>{t("pastVisits.reopen")}</Button>

@@ -182,7 +182,7 @@ export function PatientProfilePage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <Link to={back} className="self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
+      <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
       {error && <Alert>{t(error === "error.NOT_FOUND" ? "profile.notFound" : error)}</Alert>}
       {!record && !error && <p className="text-muted">{t("common.loading")}</p>}
       {record && (
@@ -198,7 +198,7 @@ export function PatientProfilePage() {
               <span>{patientAge(t, record)}</span>
               {record.phone && <span>{formatPhone(record.phone)}</span>}
               {canViewBilling(clinic?.permissions) && (
-                <Link to={`/billing/patients/${record.id}`} className="text-sm font-semibold text-brand-hover underline">
+                <Link to={`/billing/patients/${record.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
                   {t("history.link")}
                 </Link>
               )}
@@ -219,7 +219,7 @@ export function PatientProfilePage() {
                 {" · "}{t("visit.since", { time: dateTime.format(new Date(record.activeVisit.checkedInAt)) })}
                 {record.activeVisit.priority === "urgent" && <> {" "}<Badge tone="danger">{t("queue.urgent")}</Badge></>}
               </span>
-              <Link to="/visits" className="text-sm font-semibold text-brand-hover underline">{t("visit.openQueue")}</Link>
+              <Link to="/visits" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("visit.openQueue")}</Link>
             </div>
           ) : editing === "checkin" && organizationId ? (
             <Card className="flex flex-col gap-4 p-5">
@@ -398,7 +398,7 @@ export function PatientProfilePage() {
           </Section>
 
           {canMerge && record.status !== "merged" && (
-            <Link to={`/patients/merge?a=${record.id}`} className="self-start text-sm font-semibold text-brand-hover underline">
+            <Link to={`/patients/merge?a=${record.id}`} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">
               {t("merge.fromProfile")}
             </Link>
           )}

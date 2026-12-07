@@ -98,7 +98,7 @@ export function ServicesPage() {
           )}
           {canManage && archived.length > 0 && (
             <div>
-              <button type="button" className="text-sm font-semibold text-brand hover:text-brand-hover"
+              <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover"
                 aria-expanded={showArchived} onClick={() => setShowArchived((v) => !v)}>
                 {t("services.archivedToggle", { count: archived.length })}
               </button>

@@ -170,7 +170,7 @@ export function AppointmentsPage() {
           {calendar && !calendar.hasSchedules && (
             <Alert tone="info">
               {t("calendar.noHours")}{canManage && <> {" "}
-                <button type="button" className="font-semibold underline" onClick={() => go({ view: "hours" })}>{t("calendar.setHours")}</button></>}
+                <button type="button" className="inline-flex min-h-11 items-center font-semibold underline" onClick={() => go({ view: "hours" })}>{t("calendar.setHours")}</button></>}
             </Alert>
           )}
           {calendar && calendar.hasSchedules && calendar.columns.length === 0 && <p className="text-muted">{t("calendar.nobodyToday")}</p>}
@@ -273,7 +273,7 @@ export function BookPage() {
   const back = patient ? `/patients/${patient.id}` : "/appointments";
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <Link to={back} className="self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
+      <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
       <h1 className="text-[26px] font-bold">{t("book.title")}</h1>
       {error && <Alert>{t(error)}</Alert>}
       {sites && sites.length > 1 && (

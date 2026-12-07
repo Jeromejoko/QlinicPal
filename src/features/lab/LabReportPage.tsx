@@ -35,7 +35,7 @@ export function LabReportPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <button type="button" className="text-sm font-semibold text-brand-hover underline" onClick={() => void navigate(-1)}>
+        <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline" onClick={() => void navigate(-1)}>
           ← {t("labReport.back")}
         </button>
         <Button onClick={() => window.print()}>{t("labReport.print")}</Button>

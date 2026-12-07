@@ -18,7 +18,7 @@ export function PrintShell({ doc, title, back, children, testId }: {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link to={back} className="text-sm font-semibold text-brand-hover underline">← {t("rx.back")}</Link>
+        <Link to={back} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("rx.back")}</Link>
         <Button onClick={() => window.print()}>{t("rx.print")}</Button>
       </div>
       <article className="flex min-h-[260mm] flex-col gap-6 rounded-lg border border-line bg-surface p-10 text-[15px] print:min-h-0 print:border-0 print:p-0"

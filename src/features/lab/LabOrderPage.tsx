@@ -52,7 +52,7 @@ export function LabOrderPage() {
   return (
     <>
       <div className="flex flex-col gap-5 print:hidden">
-        <Link to="/lab" className="text-sm font-semibold text-brand-hover underline">← {t("lab.tabWorklist")}</Link>
+        <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("lab.tabWorklist")}</Link>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono text-2xl font-bold">{order.orderNumber}</h1>
@@ -96,7 +96,7 @@ export function LabOrderPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="results-title" className="text-lg font-bold">{t("labResult.title")}</h2>
               {order.items.some((i) => i.validatedVersion > 0 && i.status !== "cancelled") && (
-                <Link to={`/lab/orders/${order.id}/report`} className="text-sm font-semibold text-brand-hover underline">
+                <Link to={`/lab/orders/${order.id}/report`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
                   {t("labReport.open")}
                 </Link>
               )}

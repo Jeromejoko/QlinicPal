@@ -49,7 +49,7 @@ export function PatientLabResults({ organizationId, patientId, onOpened }: {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-semibold">{day(o)} · <span className="font-mono">{o.orderNumber}</span>
               <span className="font-normal text-muted"> · {o.facilityName}</span></p>
-            <Link to={`/lab/orders/${o.id}/report`} className="text-sm font-semibold text-brand-hover underline">{t("labReport.open")}</Link>
+            <Link to={`/lab/orders/${o.id}/report`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("labReport.open")}</Link>
           </div>
           {o.results.map((r) => (
             <div key={r.itemId} className="flex flex-col gap-1">

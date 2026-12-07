@@ -76,7 +76,7 @@ export function ExpensesPage() {
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <p className="text-muted">{t("expense.intro")}</p>
         {clinic?.permissions.has("clinic.settings.manage") && (
-          <Link to="/finance/expenses/categories" className="text-sm font-semibold text-brand-hover underline">{t("expense.manageCategories")}</Link>
+          <Link to="/finance/expenses/categories" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("expense.manageCategories")}</Link>
         )}
       </div>
       {canCreate && organizationId && (

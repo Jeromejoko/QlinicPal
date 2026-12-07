@@ -12,7 +12,9 @@ export function ValuesTable({ values }: { values: ResultValue[] }) {
     if (low !== null && high !== null) return `${show(low)} – ${show(high)}`;
     return low !== null ? `≥ ${show(low)}` : `≤ ${show(high!)}`;
   };
+  // 10.08: on a phone a long name or flag scrolls sideways inside the box instead of widening the page.
   return (
+    <div className="overflow-x-auto print:overflow-visible">
     <table className="w-full text-left text-[15px]">
       <thead>
         <tr className="border-b border-line text-sm text-muted">
@@ -39,6 +41,7 @@ export function ValuesTable({ values }: { values: ResultValue[] }) {
         })}
       </tbody>
     </table>
+    </div>
   );
 }
 

@@ -42,7 +42,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 test("a cashier bills a visit, takes cash and MTN MoMo together, and prints the receipt", async ({ page }) => {
@@ -50,7 +50,7 @@ test("a cashier bills a visit, takes cash and MTN MoMo together, and prints the 
   seed(state, CASHIER);
   state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2)];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation" }).click();
+  await page.getByRole("link", { name: "Facturation", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visites du jour" })).toBeVisible();
   await expect(page.getByTestId("desk-visit")).toHaveCount(2);
   await expect(page.getByTestId("desk-visit").first()).toContainText("Non facturé");
@@ -178,7 +178,7 @@ test("an owner chooses when patients pay; with 'after the visit' nothing is held
   const state = freshState();
   seed(state, ["clinic.settings.manage", "staff.read"]);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Paramètres" }).click();
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
   await expect(page.getByLabel("Avant de voir le médecin")).toBeChecked();
   const section = page.locator("form").filter({ has: page.getByLabel("Après la visite") });

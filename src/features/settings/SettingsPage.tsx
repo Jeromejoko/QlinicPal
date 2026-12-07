@@ -47,7 +47,7 @@ export function SettingsPage() {
     void refresh();
   }, [refresh]);
 
-  if (clinic && !clinic.permissions.has("clinic.settings.manage")) return <Navigate to="/staff" replace />;
+  if (clinic && !clinic.permissions.has("clinic.settings.manage")) return <Navigate to="/dashboard" replace />;
 
   /** After a save: reload the forms; on a conflict, explain that someone else saved first. */
   const afterSave = (outcome: TranslationKey | null) => {

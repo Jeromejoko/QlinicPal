@@ -138,6 +138,8 @@ export interface MockState {
   register?: Record<string, unknown>;
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
+  /** dashboard_summary figures (09.01-09.05); sections still follow the permissions. */
+  dashboard?: Record<string, Record<string, unknown>>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; row_version: number };
@@ -265,6 +267,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     if (path.startsWith("/rest/v1/rpc/")) {
       const name = path.replace("/rest/v1/rpc/", "");
       const body = request.postDataJSON() as Record<string, unknown>;
+      if (name === "dashboard_summary") return json(route, dashboardSummary(state));
       if (name === "list_queue") {
         const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
         const active = state.visits.filter((v) => ["checked_in", "in_care"].includes(v.status))
@@ -1815,7 +1818,13 @@ function payablesRpc(route: Route, state: MockState, name: string, body: Record<
     return json(route, { kind: body.p_kind, currency: state.org.default_currency, ...(state.exportResult ?? { columns: [], rows: [] }) });
   }
   if (!perms.includes("finance.reports.read")) return fail("PERMISSION_DENIED");
-  const answer = state.reports?.[name];
+  const empty: Record<string, unknown> = {
+    accounts_receivable: { currency: "XAF", total_minor: 0, count: 0, buckets: {}, invoices: [] },
+    accounts_payable: { currency: "XAF", total_minor: 0, count: 0, buckets: {}, suppliers: [], bills: [] },
+    finance_statement: { currency: "XAF", received_minor: 0, reversed_minor: 0, refunded_minor: 0, net_revenue_minor: 0,
+      expenses: [], expenses_minor: 0, result_minor: 0, billed: [], discounts_minor: 0 },
+  };
+  const answer = state.reports?.[name] ?? empty[name];
   return answer ? json(route, answer) : fail("NOT_FOUND");
 }
 
@@ -2113,4 +2122,35 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
     return json(route, orderView(bump(o, { status: done ? "received" : "partially_received" })));
   }
   return json(route, { movements: moves.filter((m) => !body.p_item_id || m.item_id === body.p_item_id) });
+}
+
+/** The mock dashboard: the same sections the server gives for these permissions, zeros unless the test sets figures. */
+function dashboardSummary(state: MockState) {
+  const perms = state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"];
+  const has = (...keys: string[]) => keys.some((k) => perms.includes(k));
+  const d = state.dashboard ?? {};
+  const out: Record<string, unknown> = { sites: 1 };
+  if (has("visit.checkin", "queue.manage", "appointment.manage")) {
+    out.reception = { waiting_triage: 0, waiting_doctor: 0, in_care: 0, done: 0, cancelled: 0, urgent_waiting: 0, new_patients: 0,
+      appointments: { to_come: 0, late: 0, arrived: 0, no_show: 0, cancelled: 0 }, ...d.reception };
+  }
+  if (has("clinical.write")) {
+    out.clinical = { my_in_care: 0, waiting_doctor: 0, my_unsigned_notes: 0, my_lab_open: 0, my_lab_ready: 0, ...d.clinical };
+  }
+  if (has("lab.worklist.read")) {
+    out.lab = { waiting_sample: 0, waiting_result: 0, waiting_validation: 0, urgent_open: 0, validated_today: 0,
+      turnaround_minutes: null, ...d.lab };
+  }
+  if (has("reports.operational.read") && has("clinic.settings.manage")) {
+    out.management = { visits_today: 0, visits_month: 0, patients_today: 0, patients_month: 0, lab_tests_today: 0,
+      lab_tests_month: 0, no_shows_month: 0, appointments_month: 0, stock: has("stock.read") ? { low: 0, expiring: 0 } : null,
+      ...d.management };
+  }
+  const approvals: Record<string, unknown> = {};
+  const rule: [string, string[]][] = [["billing", ["discount.approve", "invoice.void", "refund.issue"]],
+    ["expenses", ["expense.approve"]], ["supplier_bills", ["expense.approve"]], ["stock_adjustments", ["stock.adjust.approve"]],
+    ["stock_counts", ["stock.adjust.approve"]], ["cash_sessions", ["cash_session.reconcile"]]];
+  for (const [k, keys] of rule) if (has(...keys)) approvals[k] = d.approvals?.[k] ?? 0;
+  out.approvals = approvals;
+  return out;
 }

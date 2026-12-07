@@ -101,7 +101,7 @@ export function PatientsPage() {
     }
   }
 
-  if (clinic && !canRead && !canCreate) return <Navigate to="/staff" replace />;
+  if (clinic && !canRead && !canCreate) return <Navigate to="/dashboard" replace />;
   const dateFormat = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium" });
   const searching = filters.query !== "" || filters.sex || filters.facilityId || filters.ageGroup;
   const stale = result !== null && result.key !== filterKey;

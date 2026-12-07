@@ -13,7 +13,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -23,7 +23,7 @@ test("the cashier opens the register, counts by notes and closes with a shortfal
   state.hasClinic = true;
   state.permissions = CASHIER;
   await signIn(page, state);
-  await page.getByRole("link", { name: "Finances" }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await expect(page).toHaveURL(/\/finance\/cash$/);
   const openForm = page.getByRole("form", { name: "Ouvrir ma caisse" });
   await openForm.getByLabel("Fonds de caisse").fill("10000");
@@ -75,7 +75,7 @@ test("the owner checks a closed register with a note on its difference", async (
       row_version: 1, receipts: 1, cash_in_minor: 5000, cash_out_minor: 0, live_expected_minor: 5000 },
   ];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Finances" }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await expect(page).toHaveURL(/\/finance\/sessions$/);
   const table = page.getByTestId("cash-sessions");
   await expect(table.getByRole("row", { name: /Carl Cashier/ })).toContainText("À vérifier");
@@ -129,5 +129,5 @@ test("other staff do not see Finance", async ({ page }) => {
   state.hasClinic = true;
   state.permissions = ["patient.read", "queue.manage", "clinical.read"];
   await signIn(page, state);
-  await expect(page.getByRole("link", { name: "Finances" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Finances", exact: true })).toHaveCount(0);
 });

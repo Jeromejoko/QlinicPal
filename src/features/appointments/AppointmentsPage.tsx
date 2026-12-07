@@ -81,7 +81,7 @@ export function AppointmentsPage() {
     void refresh();
   }, [refresh, view]);
 
-  if (clinic && !canSee) return <Navigate to="/staff" replace />;
+  if (clinic && !canSee) return <Navigate to="/dashboard" replace />;
   const go = (next: Record<string, string>) => {
     setSelected(null);
     setBooking(null);

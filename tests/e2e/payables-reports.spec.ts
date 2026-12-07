@@ -16,7 +16,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 const bill = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
@@ -35,7 +35,7 @@ test("a supplier is added, a bill recorded, and an approved bill paid in two par
   state.suppliers = [{ id: "sup-1", name: "Pharma Distribution SARL", phone: null, note: null, archived: false, row_version: 1 }];
   state.supplierBills = [bill("bil-9", "approved")];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Finances" }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("link", { name: "Fournisseurs" }).click();
   await expect(page.getByRole("link", { name: "Rapports" })).toHaveCount(0);
 

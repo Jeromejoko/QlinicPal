@@ -67,7 +67,7 @@ export function QueuePage() {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  if (clinic && !canSee) return <Navigate to="/staff" replace />;
+  if (clinic && !canSee) return <Navigate to="/dashboard" replace />;
 
   const columns: { key: string; title: TranslationKey; empty: TranslationKey; items: QueueEntry[] }[] = [
     { key: "triage", title: "queue.waitingNurse", empty: "queue.emptyWaiting",

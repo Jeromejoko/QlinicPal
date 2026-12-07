@@ -56,6 +56,7 @@ import { PatientsPage } from "@/features/patients/PatientsPage";
 import { RegisterPatientPage } from "@/features/patients/RegisterPatientPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { StaffPage } from "@/features/staff/StaffPage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { useAuth } from "@/lib/auth-context";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { useClinic } from "@/lib/clinic-context";
@@ -82,6 +83,7 @@ export default function App() {
             <Route path="/create-clinic" element={<CreateClinicPage />} />
             <Route element={<WithClinic />}>
               <Route element={<AppShell />}>
+                <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/patients" element={<PatientsPage />} />
                 <Route path="/patients/new" element={<RegisterPatientPage />} />
                 <Route path="/patients/duplicates" element={<DuplicatesPage />} />
@@ -133,7 +135,7 @@ export default function App() {
               </Route>
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/staff" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </ClinicProvider>
     </AuthProvider>
@@ -143,7 +145,7 @@ export default function App() {
 function SignedOutOnly() {
   const { session, loading } = useAuth();
   if (loading) return <FullPageLoading />;
-  return session ? <Navigate to="/staff" replace /> : <Outlet />;
+  return session ? <Navigate to="/dashboard" replace /> : <Outlet />;
 }
 
 function SignedInOnly() {

@@ -38,7 +38,7 @@ export function StockPage() {
       (caught: unknown) => setError(errorMessageKey(caught)));
   }, [organizationId, allowed, locationId]);
 
-  if (clinic && !allowed) return <Navigate to="/staff" replace />;
+  if (clinic && !allowed) return <Navigate to="/dashboard" replace />;
   const term = search.trim().toLowerCase();
   const shown = (rows ?? []).filter((r) => !term || r.item.name.toLowerCase().includes(term)
     || (r.item.code ?? "").toLowerCase().includes(term) || r.item.categoryName.toLowerCase().includes(term));

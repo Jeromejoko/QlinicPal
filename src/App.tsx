@@ -1,3 +1,5 @@
+import { LabTestPage } from "@/features/lab/LabTestPage";
+import { LabTestsPage } from "@/features/lab/LabTestsPage";
 import { ChronicDuePage } from "@/features/clinical/ChronicDuePage";
 import { Navigate, Outlet, Route, Routes } from "react-router";
 import { Card } from "@/components/ui/Card";
@@ -62,6 +64,9 @@ export default function App() {
                 <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                 <Route path="/visits" element={<QueuePage />} />
                 <Route path="/chronic" element={<ChronicDuePage />} />
+                <Route path="/lab/tests" element={<LabTestsPage />} />
+                <Route path="/lab/tests/new" element={<LabTestPage />} />
+                <Route path="/lab/tests/:testId" element={<LabTestPage />} />
                 <Route path="/visits/:visitId/notes" element={<ConsultationPage />} />
                 <Route path="/visits/:visitId/notes/:noteId/prescription" element={<PrescriptionPage />} />
                 <Route path="/visits/:visitId/notes/:noteId/print/:document" element={<DocumentPage />} />

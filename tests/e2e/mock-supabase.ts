@@ -46,6 +46,9 @@ export interface MockState {
   /** Billable services (04.01) with their price history, newest first (04.02). */
   services: { id: string; name: string; code: string | null; category: string; archived: boolean; row_version: number;
     prices: { amount_minor: number; valid_from: string; set_by: string }[] }[];
+  /** Laboratory tests (06.01), as the server stores them (definition in server form). */
+  labTests: { id: string; name: string; code: string | null; section: string; sample_type: string; turnaround_hours: number | null;
+    service_id: string | null; parameters: Record<string, unknown>[]; archived: boolean; row_version: number }[];
   /** Invoices of visits (04.03-04.08). */
   invoices: { id: string; visit_id: string; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
@@ -363,6 +366,42 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         price_since: x.prices[0]?.valid_from ?? null, price_set_by: x.prices[0]?.set_by ?? null });
       if (name === "list_services") {
         return json(route, state.services.filter((x) => body.p_include_archived || !x.archived).map(serviceJson));
+      }
+      const labJson = (x: MockState["labTests"][number]) => {
+        const svc = state.services.find((v) => v.id === x.service_id);
+        return { ...x, service_name: svc?.name ?? null, amount_minor: svc?.prices[0]?.amount_minor ?? null,
+          currency: svc ? state.org.default_currency : null, updated_at: new Date().toISOString(), updated_by_name: "Aline Mbarga" };
+      };
+      if (name === "list_lab_tests") {
+        return json(route, state.labTests.filter((x) => body.p_include_archived || !x.archived).map(labJson));
+      }
+      if (name === "create_lab_test" || name === "update_lab_test") {
+        if (!(state.permissions ?? []).includes("lab.catalog.manage")) return fail("PERMISSION_DENIED");
+        const d = body.p_definition as Record<string, unknown>;
+        const params = d.parameters as Record<string, unknown>[];
+        if (!params.length || params.some((x) => !String(x.name ?? "").trim())) return fail("INVALID_PARAMETERS");
+        for (const x of params) {
+          for (const r of (x.ranges ?? []) as Record<string, number | null>[]) {
+            if (r.low === null && r.high === null) return fail("INVALID_RANGE");
+            if (r.low !== null && r.high !== null && r.low! > r.high!) return fail("INVALID_RANGE");
+          }
+        }
+        const existing = state.labTests.find((x) => x.id === body.p_test_id);
+        const archived = name === "update_lab_test" ? Boolean(body.p_archived) : false;
+        if (!archived && state.labTests.some((x) => x !== existing && !x.archived && x.name.toLowerCase() === String(d.name).trim().toLowerCase())) {
+          return fail("NAME_TAKEN");
+        }
+        const fields = { name: String(d.name).trim(), code: d.code ? String(d.code).toUpperCase() : null, section: String(d.section),
+          sample_type: String(d.sample_type), turnaround_hours: (d.turnaround_hours as number | null) ?? null,
+          service_id: (d.service_id as string | null) ?? null, parameters: params, archived };
+        if (existing) {
+          if (existing.row_version !== body.p_row_version) return fail("CONFLICT");
+          Object.assign(existing, fields, { row_version: existing.row_version + 1 });
+          return json(route, labJson(existing));
+        }
+        const created = { id: `lt-${state.labTests.length + 1}`, ...fields, row_version: 1 };
+        state.labTests.push(created);
+        return json(route, labJson(created));
       }
       if (name === "list_service_prices") {
         const x = state.services.find((v) => v.id === body.p_service_id)!;
@@ -1157,6 +1196,7 @@ export function freshState(): MockState {
     documents: [],
     dismissed: [],
     services: [],
+    labTests: [],
     invoices: [],
     receipts: [],
     adjustments: [],

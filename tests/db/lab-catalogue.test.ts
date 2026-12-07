@@ -1,4 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
+import { definitionJson } from "../../src/features/lab/lab-format";
+import { LAB_STARTER, starterDefinition } from "../../src/features/lab/lab-starter";
 import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
@@ -149,5 +151,13 @@ describe("laboratory test catalogue (06.01, 06.02, 06.09)", () => {
     await expect(create(other.owner, c.org, smear())).rejects.toThrow("PERMISSION_DENIED");
     const t = (await list(c.owner, c.org))[0]!;
     await expect(update(other.owner, other.org, t, smear())).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("accepts every test of the starter list, in French and in English", async () => {
+    for (const locale of ["fr", "en"] as const) {
+      const c = await createClinic(`Lab-Starter-${locale}`);
+      for (const s of LAB_STARTER) await create(c.owner, c.org, definitionJson(starterDefinition(s, locale)));
+      expect(await list(c.owner, c.org)).toHaveLength(LAB_STARTER.length);
+    }
   });
 });

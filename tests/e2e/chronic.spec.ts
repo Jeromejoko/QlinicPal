@@ -46,7 +46,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 test("the doctor follows a patient for high blood pressure; the card shows targets, due date, trends and past diagnoses", async ({ page }) => {
@@ -121,7 +121,7 @@ test("a nurse sees the follow-up but cannot change it, and calls back overdue pa
   await expect(chronic.getByRole("button", { name: "Modifier" })).toHaveCount(0);
   await expect(page.getByTestId("trends")).toContainText("Aucune tension, glycémie ou poids enregistré");
 
-  await page.getByRole("link", { name: "Suivi chronique" }).click();
+  await page.getByRole("link", { name: "Suivi chronique", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Suivi des maladies chroniques" })).toBeVisible();
   const list = page.getByTestId("chronic-due");
   await expect(list.getByRole("row")).toHaveCount(2);
@@ -142,7 +142,7 @@ test("roles without clinical access do not see the chronic follow-up list", asyn
   const state = freshState();
   seed(state, ["patient.read", "patient.create", "queue.manage"]);
   await signIn(page, state);
-  await expect(page.getByRole("link", { name: "Suivi chronique" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Suivi chronique", exact: true })).toHaveCount(0);
   await page.goto("/chronic");
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 });

@@ -34,7 +34,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 test("the doctor picks a test of the clinic's lab, signs, sees it sent and cancels it", async ({ page }) => {
@@ -79,7 +79,7 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   const state = freshState();
   seed(state, LAB);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Laboratoire" }).click();
+  await page.getByRole("link", { name: "Laboratoire", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Laboratoire", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Liste de travail" })).toBeVisible();
   await expect(page.getByText("Aucune demande en cours sur ce site.")).toBeVisible();

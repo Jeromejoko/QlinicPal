@@ -10,8 +10,8 @@ async function signInAsReception(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
-  await page.getByRole("link", { name: "Patients" }).click();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
 }
 
 test("a receptionist registers a patient and gets the patient number", async ({ page }) => {
@@ -104,7 +104,7 @@ test("an owner sets what registration requires, and the form follows", async ({ 
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await page.getByRole("link", { name: "Paramètres" }).click();
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
 
   const section = page.locator("div.rounded-xl").filter({ has: page.getByRole("heading", { name: "Enregistrement des patients" }) });
   await section.getByLabel("La date de naissance ou l'âge est obligatoire").check();
@@ -114,7 +114,7 @@ test("an owner sets what registration requires, and the form follows", async ({ 
   expect(state.rpcCalls.at(-1)).toMatchObject({ name: "update_patient_settings",
     body: { p_require_date_of_birth: true, p_identifier_types: ["national_id", "insurance_number", "other"] } });
 
-  await page.getByRole("link", { name: "Patients" }).click();
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
   await page.getByRole("link", { name: "Enregistrer un patient" }).click();
   await page.getByLabel("Nom", { exact: true }).fill("Testa");
   await page.getByLabel("Prénoms").fill("Sans Date");
@@ -136,10 +136,10 @@ test("people without patient access do not see Patients", async ({ page }) => {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Patients" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Patients", exact: true })).toHaveCount(0);
   await page.goto("/patients/new");
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 });
 
 // 02.03 / 02.04: directory and search. Synthetic patients only.
@@ -248,7 +248,7 @@ test("an owner sees who opened the record", async ({ page }) => {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
   await page.goto("/patients/p-1");
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
   await expect(page.getByText("Aline Mbarga · a ouvert le dossier")).toBeVisible();
@@ -366,7 +366,7 @@ test("people who may not change records see no edit buttons; owners see what was
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
   await page.goto("/patients/p-1");
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Modifier" })).toHaveCount(0);

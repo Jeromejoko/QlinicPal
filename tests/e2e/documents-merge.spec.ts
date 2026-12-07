@@ -24,7 +24,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 const pdf = { name: "lettre-reference.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic test file") };
@@ -109,7 +109,7 @@ test("a doctor reviews possible duplicates, marks one pair as different people a
   state.documents = [{ id: "doc-9", patient_id: "p-2", category: "referral", title: "Lettre", mime_type: "application/pdf",
     size_bytes: 1000, uploaded_at: "2026-12-01T09:30:00Z", uploaded_by: "Aline Reception" }];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Patients" }).click();
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
   await page.getByRole("link", { name: "Doublons possibles" }).click();
   await expect(page.getByTestId("duplicate-pair")).toHaveCount(2);
 
@@ -175,7 +175,7 @@ test("reception sees no duplicates link and cannot open the merge page", async (
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Patients" }).click();
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Patients", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Doublons possibles" })).toHaveCount(0);
   await page.goto("/patients/merge?a=p-1&b=p-2");

@@ -122,6 +122,10 @@ and things the roadmap does not cover.
 | TD-142 | Valuation uses each batch's average receipt cost: no transport or other landed costs, and batches received without a cost are not valued | The value can be below what was really paid | `stock_valuation` | 🟢 |
 | TD-143 | Alerts show only inside the app (no SMS, e-mail or badge in the menu) | Someone must open Stock → Alertes to see them | `stock_alerts` | 🟢 |
 | TD-144 | Returns to the supplier are not linked to a goods receipt or an order | A return is a stock out with the reason "returned to the supplier" | `issue_stock` | 🟢 |
+| TD-145 | Dashboards show today's and this month's counts only: no trends, charts or comparison with last month | Reports 09.06-09.12 (group 22) add periods and trends | `dashboard_summary` | 🟡 |
+| TD-146 | The dashboard cannot be arranged per person, and roles with no section (e.g. a cashier) see an almost empty page | Cashiers go to Finance → Caisse from the menu | `DashboardPage` | 🟢 |
+| TD-147 | Dashboard figures do not refresh by themselves | Reload the page to update | `DashboardPage` | 🟢 |
+| TD-148 | With "All sites", the money tiles use the first site's date for "today" | Choose a site to read its own day | `DashboardPage` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

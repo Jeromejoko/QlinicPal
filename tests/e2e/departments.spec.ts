@@ -8,13 +8,13 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 test("an owner sets up departments: suggestion, own name, rename, archive and restore", async ({ page }) => {
   const state = freshState();
   await signIn(page, state);
-  await page.getByRole("link", { name: "Paramètres" }).click();
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("link", { name: "Départements et spécialités" }).click();
 
   const departments = page.locator("div.rounded-xl").filter({ has: page.getByRole("heading", { name: "Départements" }) });
@@ -56,7 +56,7 @@ test("an owner adds a specialty and gives it to a doctor from the Staff page", a
   await specialties.getByRole("button", { name: "+ Pédiatrie" }).click();
   await expect(specialties.getByRole("listitem").filter({ hasText: "Pédiatrie" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Personnel" }).click();
+  await page.getByRole("link", { name: "Personnel", exact: true }).click();
   const grace = page.getByRole("row", { name: /Grâce Fotso/ });
   await grace.getByRole("button", { name: "Modifier les rôles" }).click();
   const dialog = page.getByRole("dialog", { name: "Rôles de Grâce Fotso" });

@@ -11,7 +11,7 @@ import type { TranslationKey } from "@/lib/i18n";
 /** Menu in roadmap order. Items without a path are shown greyed out until their epic is built. */
 /** An item with permissions is shown to people who have at least one of them. */
 const MENU: { key: TranslationKey; path?: string; permissions?: string[] }[] = [
-  { key: "nav.dashboard" },
+  { key: "nav.dashboard", path: "/dashboard" },
   { key: "nav.patients", path: "/patients", permissions: ["patient.read", "patient.create"] },
   { key: "nav.visits", path: "/visits", permissions: ["queue.manage", "visit.assign"] },
   { key: "nav.chronic", path: "/chronic", permissions: ["clinical.write"] },

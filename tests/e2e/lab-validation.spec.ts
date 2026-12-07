@@ -54,7 +54,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 test("the lab validates a result, prints the report and corrects a validated result with a reason", async ({ page }) => {
@@ -134,7 +134,7 @@ test("the owner sees lab revenue and turns on the second-technician setting", as
   const state = freshState();
   seed(state, OWNER);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Laboratoire" }).click();
+  await page.getByRole("link", { name: "Laboratoire", exact: true }).click();
   await page.getByRole("link", { name: "Revenus" }).click();
   const table = page.getByTestId("lab-revenue");
   await expect(table.getByRole("row", { name: /NFS/ })).toContainText("3 000 FCFA");

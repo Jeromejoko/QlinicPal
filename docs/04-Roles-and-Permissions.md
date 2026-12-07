@@ -268,6 +268,16 @@ Low-stock and expiry alerts are read by anyone who may see stock (`stock.read`, 
 `finance.reports.read`. Audit: `supplier.save`, `purchase_order.save`, `.place`, `.cancel`, `.close`,
 `goods_receipt.create` (numbers, amounts, line counts). No patient data.
 
+### 5r. Dashboards (09.01-09.05)
+Everyone lands on **Tableau de bord** after signing in. The server (`dashboard_summary`) returns only the sections the
+person may see, as counts with no names or medical content, for today at each site they can access (each site's own
+day): reception with `visit.checkin`, `queue.manage` or `appointment.manage` (so doctors and nurses see it too); "my
+patients" with `clinical.write` (visits with me, my unsigned notes, my open lab requests); the laboratory with
+`lab.worklist.read`; clinic activity with `reports.operational.read` and `clinic.settings.manage` (stock alerts also need
+`stock.read`); money with `finance.reports.read`, from the same commands as Finance → Rapports. "Waiting for your
+decision" counts each kind only with the permission that decides it, and never the person's own requests. Read only;
+nothing is audited.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

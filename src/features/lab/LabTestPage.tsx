@@ -93,7 +93,7 @@ export function LabTestPage() {
     }
   }, [organizationId, testId]);
 
-  if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/staff" replace />;
+  if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/dashboard" replace />;
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       <Link to="/lab/tests" className="self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>

@@ -1,0 +1,54 @@
+import { call } from "@/features/stock/api";
+
+/** What dashboard_summary returns: only the sections the person may see (09.01-09.05). Counts only, no names. */
+export interface DashboardSummary {
+  sites: number;
+  reception?: {
+    waitingTriage: number; waitingDoctor: number; inCare: number; done: number; cancelled: number; urgentWaiting: number;
+    newPatients: number; appointments: { toCome: number; late: number; arrived: number; noShow: number; cancelled: number };
+  };
+  clinical?: { myInCare: number; waitingDoctor: number; myUnsignedNotes: number; myLabOpen: number; myLabReady: number };
+  lab?: { waitingSample: number; waitingResult: number; waitingValidation: number; urgentOpen: number; validatedToday: number;
+    turnaroundMinutes: number | null };
+  management?: { visitsToday: number; visitsMonth: number; patientsToday: number; patientsMonth: number; labTestsToday: number;
+    labTestsMonth: number; noShowsMonth: number; appointmentsMonth: number; stock: { low: number; expiring: number } | null };
+  approvals: Partial<Record<ApprovalKind, number>>;
+}
+export const APPROVAL_KINDS = ["billing", "expenses", "supplier_bills", "stock_adjustments", "stock_counts", "cash_sessions"] as const;
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
+
+type Raw = Record<string, unknown>;
+const n = (v: unknown) => Number(v ?? 0);
+const obj = (v: unknown) => (v ?? {}) as Raw;
+
+export function toSummary(r: Raw): DashboardSummary {
+  const rec = r.reception ? obj(r.reception) : null;
+  const cli = r.clinical ? obj(r.clinical) : null;
+  const lab = r.lab ? obj(r.lab) : null;
+  const man = r.management ? obj(r.management) : null;
+  const appts = obj(rec?.appointments);
+  const stock = man?.stock ? obj(man.stock) : null;
+  const approvals = obj(r.approvals);
+  return {
+    sites: n(r.sites),
+    reception: rec ? { waitingTriage: n(rec.waiting_triage), waitingDoctor: n(rec.waiting_doctor), inCare: n(rec.in_care),
+      done: n(rec.done), cancelled: n(rec.cancelled), urgentWaiting: n(rec.urgent_waiting), newPatients: n(rec.new_patients),
+      appointments: { toCome: n(appts.to_come), late: n(appts.late), arrived: n(appts.arrived), noShow: n(appts.no_show),
+        cancelled: n(appts.cancelled) } } : undefined,
+    clinical: cli ? { myInCare: n(cli.my_in_care), waitingDoctor: n(cli.waiting_doctor), myUnsignedNotes: n(cli.my_unsigned_notes),
+      myLabOpen: n(cli.my_lab_open), myLabReady: n(cli.my_lab_ready) } : undefined,
+    lab: lab ? { waitingSample: n(lab.waiting_sample), waitingResult: n(lab.waiting_result), waitingValidation: n(lab.waiting_validation),
+      urgentOpen: n(lab.urgent_open), validatedToday: n(lab.validated_today),
+      turnaroundMinutes: lab.turnaround_minutes === null || lab.turnaround_minutes === undefined ? null : n(lab.turnaround_minutes) }
+      : undefined,
+    management: man ? { visitsToday: n(man.visits_today), visitsMonth: n(man.visits_month), patientsToday: n(man.patients_today),
+      patientsMonth: n(man.patients_month), labTestsToday: n(man.lab_tests_today), labTestsMonth: n(man.lab_tests_month),
+      noShowsMonth: n(man.no_shows_month), appointmentsMonth: n(man.appointments_month),
+      stock: stock ? { low: n(stock.low), expiring: n(stock.expiring) } : null } : undefined,
+    approvals: Object.fromEntries(APPROVAL_KINDS.filter((k) => approvals[k] !== undefined && approvals[k] !== null)
+      .map((k) => [k, n(approvals[k])])),
+  };
+}
+
+export const loadDashboard = (organizationId: string, facilityId: string | null) =>
+  call<Raw>("dashboard_summary", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toSummary);

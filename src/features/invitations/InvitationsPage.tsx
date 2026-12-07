@@ -22,7 +22,7 @@ export function InvitationsPage() {
   const [error, setError] = useState<TranslationKey | null>(null);
 
   if (loading) return null;
-  if (invitations.length === 0) return <Navigate to="/staff" replace />;
+  if (invitations.length === 0) return <Navigate to="/dashboard" replace />;
 
   async function answer(membershipId: string, clinicName: string, accept: boolean) {
     if (!accept && !window.confirm(t("invitations.confirmDecline", { clinic: clinicName }))) return;
@@ -31,7 +31,7 @@ export function InvitationsPage() {
     try {
       await respondToInvitation(membershipId, accept);
       reload();
-      if (accept) navigate("/staff", { replace: true });
+      if (accept) navigate("/dashboard", { replace: true });
     } catch (caught) {
       setError(errorMessageKey(caught));
     } finally {
@@ -67,7 +67,7 @@ export function InvitationsPage() {
         ))}
         <div className="flex flex-wrap justify-between gap-3 text-sm">
           {clinic ? (
-            <Button variant="secondary" size="sm" onClick={() => navigate("/staff")}>{t("invitations.later")}</Button>
+            <Button variant="secondary" size="sm" onClick={() => navigate("/dashboard")}>{t("invitations.later")}</Button>
           ) : (
             <span />
           )}

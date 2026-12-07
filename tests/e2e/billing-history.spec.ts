@@ -42,7 +42,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 }
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
@@ -56,7 +56,7 @@ test("the Unpaid tab lists every invoice still owed, oldest first", async ({ pag
   issued(state, "v-1", daysAgo(16));
   issued(state, "v-3", daysAgo(0), 5000);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation" }).click();
+  await page.getByRole("link", { name: "Facturation", exact: true }).click();
   await page.getByRole("button", { name: "Impayés" }).click();
   await expect(page.getByRole("heading", { name: "Factures encore dues" })).toBeVisible();
   const rows = page.getByTestId("unpaid-invoice");
@@ -122,6 +122,6 @@ test("the patient record links to the billing history only for billing staff", a
   await expect(page.getByTestId("profile-number")).toBeVisible();
   await expect(page.getByRole("link", { name: "Historique de facturation" })).toHaveCount(0);
   await page.goto("/billing/patients/p-1");
-  await expect(page).toHaveURL(/\/staff$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   expect(state.rpcCalls.some((c) => c.name === "get_patient_billing")).toBe(false);
 });

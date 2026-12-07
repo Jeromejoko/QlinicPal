@@ -197,6 +197,14 @@ and shows only the patient's name, number, sex and age, never the notes. A visit
 lab or the doctor who asked. Audit: `patient.lab_order`, `patient.lab_cancel` (counts and source, no test names),
 `lab.worklist_open` (counts only), and invoice lines as `invoice.item_add`.
 
+### 5j. Samples, results and flags (06.06-06.08, 06.10)
+Opening an order's page (`get_lab_order`) needs `lab.worklist.read` and the site. Taking and rejecting samples need
+`lab.specimen.manage`; entering or correcting a result (until validated) needs `lab.result.enter`. The lab sees the
+patient's name, number, sex and age (the age and sex choose the normal values). Nurses and doctors see each test's
+status and flag (abnormal, critical) on the consultation page, not the values: those come with validation (06.11,
+06.13). Audit: `patient.lab_open`, `patient.lab_collect`, `patient.lab_reject`, `patient.lab_result` with the order
+number and counts, never test names or values. Saved results are never changed; a correction is a new version.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

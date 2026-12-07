@@ -106,7 +106,7 @@ export function LabWorklistPage() {
             <ul className="flex flex-col gap-2">
               {list.orders.map((o) => (
                 <li key={o.id} className="rounded-xl border border-line bg-surface p-4">
-                  <LabOrderCard organizationId={organizationId} order={o} timezone={timezone} canCancel={() => canCancel}
+                  <LabOrderCard organizationId={organizationId} order={o} timezone={timezone} href={`/lab/orders/${o.id}`} canCancel={() => canCancel}
                     onChange={(changed) => setList({ ...list, orders: list.orders.map((x) => (x.id === changed.id ? { ...x, ...changed } : x)) })}>
                     <PatientLine patient={o} />
                   </LabOrderCard>
@@ -120,7 +120,7 @@ export function LabWorklistPage() {
   );
 }
 
-function PatientLine({ patient, extra, urgent }: { patient: LabPatient; extra?: string; urgent?: boolean }) {
+export function PatientLine({ patient, extra, urgent }: { patient: LabPatient; extra?: string; urgent?: boolean }) {
   const { t } = useI18n();
   return (
     <span className="flex flex-wrap items-center gap-2">

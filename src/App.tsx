@@ -1,4 +1,5 @@
 import { LabWorklistPage } from "@/features/lab/LabWorklistPage";
+import { LabOrderPage } from "@/features/lab/LabOrderPage";
 import { LabTestPage } from "@/features/lab/LabTestPage";
 import { LabTestsPage } from "@/features/lab/LabTestsPage";
 import { ChronicDuePage } from "@/features/clinical/ChronicDuePage";
@@ -66,6 +67,7 @@ export default function App() {
                 <Route path="/visits" element={<QueuePage />} />
                 <Route path="/chronic" element={<ChronicDuePage />} />
                 <Route path="/lab" element={<LabWorklistPage />} />
+                <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
                 <Route path="/lab/tests" element={<LabTestsPage />} />
                 <Route path="/lab/tests/new" element={<LabTestPage />} />
                 <Route path="/lab/tests/:testId" element={<LabTestPage />} />

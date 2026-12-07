@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
@@ -7,6 +8,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { cancelLabItem, type LabOrder, type LabOrderItem } from "./orders-api";
+import { FlagBadge } from "./FlagBadge";
 
 /** What the cashier side says about a test: paid or not, no price, or a cancelled test still on an issued bill. */
 function billingBadge(item: LabOrderItem): { key: TranslationKey; tone: "success" | "neutral" | "danger" } | null {
@@ -20,8 +22,9 @@ function billingBadge(item: LabOrderItem): { key: TranslationKey; tone: "success
 }
 
 /** 06.03 / 06.05: an order with its tests, their status and payment. Cancelling a test not yet sampled needs a reason. */
-export function LabOrderCard({ organizationId, order, timezone, canCancel, onChange, children }: {
-  organizationId: string; order: LabOrder; /** The site's timezone: times show as the clinic's clock reads. */ timezone: string; canCancel: (o: LabOrder) => boolean; onChange: (o: LabOrder) => void;
+export function LabOrderCard({ organizationId, order, timezone, canCancel, onChange, href, children }: {
+  organizationId: string; order: LabOrder; /** The site's timezone: times show as the clinic's clock reads. */ timezone: string;
+  /** The lab's page for this order (06.06-06.08), when the reader may open it. */ href?: string; canCancel: (o: LabOrder) => boolean; onChange: (o: LabOrder) => void;
   children?: ReactNode;
 }) {
   const { t, locale } = useI18n();
@@ -30,7 +33,9 @@ export function LabOrderCard({ organizationId, order, timezone, canCancel, onCha
   return (
     <div className="flex flex-col gap-2" data-testid="lab-order">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono font-semibold">{order.orderNumber}</span>
+        {href
+          ? <Link to={href} className="font-mono font-semibold text-brand-hover underline">{order.orderNumber}</Link>
+          : <span className="font-mono font-semibold">{order.orderNumber}</span>}
         {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
         <span className="text-sm text-muted">
           {t(`labOrder.source.${order.source}`)}{order.prescriber && <> · {order.prescriber}</>} · {when}
@@ -79,9 +84,11 @@ function ItemRow({ organizationId, item, canCancel, onChange }: {
         <span className={cancelled ? "text-muted line-through" : ""}>
           <span className="font-semibold">{item.testName}</span>
           {item.note && <span className="text-muted"> · {item.note}</span>}
+          {item.specimenNumber && <span className="font-mono text-sm text-muted"> · {item.specimenNumber}</span>}
         </span>
         <span className="flex flex-wrap items-center gap-2">
           <Badge tone={cancelled ? "neutral" : "brand"}>{t(`labOrder.status.${item.status}`)}</Badge>
+          <FlagBadge flag={item.resultFlag} />
           {billing && <Badge tone={billing.tone}>{t(billing.key)}</Badge>}
           {canCancel && !cancelling && (
             <Button variant="secondary" size="sm" aria-label={t("labOrder.cancelOne", { test: item.testName })}

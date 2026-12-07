@@ -109,6 +109,13 @@ const KNOWN_CODES = [
   "NOT_LEFT_OPEN",
   "REOPEN_TOO_LATE",
   "FOLLOW_UP_CLOSED",
+  "NO_MEASURE",
+  "VITAL_OUT_OF_RANGE",
+  "ALREADY_STRUCK",
+  "INVALID_LABEL",
+  "DETAIL_TOO_LONG",
+  "INVALID_YEAR",
+  "HAS_ALLERGIES",
   // Before INVALID_DATE, which it contains.
   "INVALID_DATES",
   // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).

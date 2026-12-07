@@ -55,6 +55,11 @@ and things the roadmap does not cover.
 | TD-068 | A visit left open shows "Since {date}" only in the waiting room; there is no daily report or automatic closing | Visits forgotten for several days stay until someone closes them | `QueuePage` | 🟢 |
 | TD-069 | A reopened visit forgets its first outcome (kept only in queue events and the audit log) | The visit history shows the final outcome only | `reopen_visit` | 🟢 |
 | TD-070 | A follow-up asked for "with" a person who later leaves the site keeps that name | Reception books someone else; the list still shows the old name | `follow_ups.membership_id` | 🟢 |
+| TD-071 | High/low marks on vital signs use adult ranges only, and are not shown for children; the ranges are not yet approved by a clinician | A child's fast pulse is not marked; a Kintsugi clinician must approve the adult ranges before the pilot | `src/features/clinical/ranges.ts` | 🟠 (ask Kintsugi) |
+| TD-072 | Allergies and medicines are free text, not chosen from a list | Prescriptions (05.09) cannot check allergies automatically until a coded list is added | `patient_background_items` | 🟠 |
+| TD-073 | The waiting room does not show allergies; the doctor sees them only on the record | A severe allergy is not visible at a glance in the queue | `list_queue` | 🟢 |
+| TD-074 | Changes to allergies, medicines and history keep only the latest text (the audit log says who changed what kind of item, not the old value) | An earlier wording cannot be seen again | `update_background_item` | 🟢 |
+| TD-075 | No charts of vital signs over time; earlier measures are listed | Following blood pressure over months means reading the list (05.15) | `VitalsSection` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

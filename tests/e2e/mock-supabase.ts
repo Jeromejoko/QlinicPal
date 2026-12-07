@@ -30,8 +30,8 @@ export interface MockState {
     no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null }>;
   /** Clinical notes of visits (05.04-05.14), as note_json returns them; mine = written by the signed-in person. */
   notes: { id: string; visit_id: string; kind: string; author_name: string; mine: boolean; status: string; late_entry: boolean;
-    started_at: string; current_version: number; row_version: number; draft: Record<string, string | null> | null;
-    amend_reason: string | null; versions: { version: number; content: Record<string, string | null>; signed_at: string;
+    started_at: string; current_version: number; row_version: number; draft: Record<string, unknown> | null;
+    amend_reason: string | null; versions: { version: number; content: Record<string, unknown>; signed_at: string;
       signed_by_name: string; amendment_reason: string | null }[] }[];
   /** Follow-ups asked for when a visit ended (03.11). Their status comes from the appointment, as on the server. */
   followUps: { id: string; visit_id: string; patient_id: string; membership_id: string | null; due_on: string; note: string | null;
@@ -836,6 +836,24 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         return json(route, { patient_id: patientId, ...c });
       }
+      if (name === "get_prescription") {
+        const n = state.notes.find((x) => x.id === body.p_note_id && x.kind === "consultation" && x.current_version > 0);
+        if (!n) return fail("NOT_FOUND");
+        const v = n.versions[0]!;
+        const rx = (v.content.prescriptions ?? []) as unknown[];
+        if (rx.length === 0) return fail("NO_PRESCRIPTION");
+        const visit = state.visits.find((x) => x.id === n.visit_id)!;
+        const p = state.patients.find((x) => x.id === visit.patient_id)!;
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.prescription_print",
+          section: "consultation", fields: [] });
+        return json(route, { note_id: n.id, visit_id: n.visit_id, version: v.version, latest_version: n.current_version, signed_at: v.signed_at,
+          clinic: { name: state.org.name }, site: { name: state.facility.name, address: "Rue de la Joie, Akwa", phone: "+237 6 99 00 00 00",
+            timezone: state.facility.timezone },
+          doctor: { name: v.signed_by_name, job_title: "Médecin généraliste", reg_no: "ONMC-0042" },
+          patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
+            date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated },
+          prescriptions: rx, advice: v.content.advice ?? null, review_in_days: v.content.review_in_days ?? null });
+      }
       if (["open_visit_notes", "start_note", "save_note_draft", "sign_note", "start_amendment", "cancel_amendment"].includes(name)) {
         const now = new Date().toISOString();
         const perms = state.permissions ?? [];
@@ -855,7 +873,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
                 date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated },
               notes: state.notes.filter((n) => n.visit_id === v.id && (n.mine || n.current_version > 0)).map(noteJson),
               can_write_consultation: perms.includes("visit.close_clinical") && perms.includes("clinical.sign"),
-              can_write_nursing: perms.includes("triage.record") && perms.includes("clinical.sign") });
+              can_write_nursing: perms.includes("triage.record") && perms.includes("clinical.sign"),
+              can_prescribe: perms.includes("prescription.create"),
+              allergies: (state.clinical[p.id]?.items ?? []).filter((i) => i.kind === "allergy")
+                .map((i) => ({ label: i.label, severity: i.severity })) });
           }
           if (v.status === "cancelled") return fail("VISIT_CANCELLED");
           let n = state.notes.find((x) => x.visit_id === v.id && x.mine && x.kind === body.p_kind);
@@ -872,14 +893,16 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!n) return fail("NOT_FOUND");
         if (!n.mine) return fail("PERMISSION_DENIED");
         if (n.row_version !== body.p_row_version) return fail("CONFLICT");
-        const clean = (c: Record<string, string | null>) =>
-          Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x?.trim() ? x.trim() : null]));
+        const clean = (c: Record<string, unknown>) =>
+          Object.fromEntries(Object.entries(c).map(([k, x]) => [k, typeof x === "string" ? (x.trim() || null) : x]));
         if (name === "save_note_draft" || name === "sign_note") {
           if (n.status === "signed") return fail("INVALID_TRANSITION");
-          const content = clean(body.p_content as Record<string, string | null>);
+          const content = clean(body.p_content as Record<string, unknown>);
+          if (((content.prescriptions ?? []) as unknown[]).length > 0 && !perms.includes("prescription.create")) return fail("PERMISSION_DENIED");
           if (name === "save_note_draft") n.draft = content;
           else {
             if (!content.complaint) return fail("COMPLAINT_REQUIRED");
+            if (n.kind === "consultation" && ((content.diagnoses ?? []) as unknown[]).length === 0) return fail("DIAGNOSIS_REQUIRED");
             if (n.status === "amending" && JSON.stringify(content) === JSON.stringify(n.versions[0]!.content)) return fail("NOTHING_TO_CHANGE");
             n.current_version += 1;
             n.versions.unshift({ version: n.current_version, content, signed_at: now, signed_by_name: "Aline Mbarga",

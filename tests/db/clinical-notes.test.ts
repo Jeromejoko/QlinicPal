@@ -6,9 +6,9 @@ afterAll(async () => {
 });
 
 // Group 7: consultation notes, signing and amendments (05.04-05.06, 05.14). Synthetic people and text only.
-interface Version { version: number; content: Record<string, string | null>; amendment_reason: string | null; signed_by_name: string }
+interface Version { version: number; content: Record<string, unknown>; amendment_reason: string | null; signed_by_name: string }
 interface Note { id: string; kind: string; status: string; is_mine: boolean; late_entry: boolean; current_version: number; row_version: number;
-  draft: Record<string, string | null> | null; amend_reason: string | null; versions: Version[]; author_name: string }
+  draft: Record<string, unknown> | null; amend_reason: string | null; versions: Version[]; author_name: string }
 
 const register = (user: string, org: string, facility: string, family: string) =>
   asUser<{ r: { patient_id: string } }>(user,
@@ -36,7 +36,10 @@ const open = (user: string, org: string, visit: string) =>
     "select public.open_visit_notes($1, $2) as r", [org, visit]).then((r) => r.rows[0]!.r);
 
 const NOTE = { complaint: "Fièvre et toux depuis 3 jours", history: "Pas de voyage récent.", examination: "Gorge rouge.",
-  assessment: "Infection virale probable.", plan: "Repos, paracétamol, revoir si pas mieux." };
+  assessment: "Infection virale probable.", plan: "Repos, paracétamol, revoir si pas mieux.",
+  // Since group 8 a consultation is signed with at least one diagnosis; the content is stored in this full shape.
+  diagnoses: [{ code: "J06.9", label: "Infection respiratoire haute", certainty: "provisional" }], prescriptions: [], advice: null,
+  review_in_days: null };
 
 async function clinic(label: string) {
   const c = await createClinic(label);

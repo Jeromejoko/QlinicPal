@@ -65,6 +65,13 @@ and things the roadmap does not cover.
 | TD-078 | No note templates per specialty; the five parts are free text | Doctors type the same headings each time | `ConsultationPage` | 🟢 |
 | TD-079 | Unsigned drafts are not listed anywhere; nobody is reminded to sign them | A visit can end with a consultation never signed | `clinical_notes` (report with 05.13) | 🟠 |
 | TD-080 | Note limits and the five parts were chosen without clinician input; the French headings need a clinician's review | Wording may not match how Kintsugi doctors write | `notes.*` translations | 🟠 (ask Kintsugi) |
+| TD-081 | Only a starter list of about 60 ICD-10 codes, with our own short labels; the full list waits for the ICD-10 version and licence decision (docs/02 §9) | Rarer diagnoses are typed without a code, so reports by code miss them | `src/features/clinical/icd10-starter.ts` | 🟠 (decision) |
+| TD-082 | Medicines are free text: no catalogue, no stock check, no dose calculation, no drug interaction check | Spelling varies; the pharmacy (11.01) and stock (Epic 08) cannot link to prescriptions yet | `prescription_item` | 🟠 |
+| TD-083 | The allergy warning matches names only (same name or a shared word of 4+ letters); it does not know drug classes | An allergy to "Pénicilline" does not warn for "Amoxicilline" | `allergyMatches` | 🔴 (needs coded allergies, TD-072) |
+| TD-084 | The allergy confirmation ticked before signing is not stored with the note | Nobody can later see that the doctor confirmed a warning | `ConsultationPage` | 🟢 |
+| TD-085 | Past diagnoses are not listed on the patient's record; they are read visit by visit | A doctor cannot see at a glance that a patient had malaria three times this year (05.13, 05.15) | `get_patient_clinical` | 🟠 |
+| TD-086 | "Review in N days" does not prefill the follow-up when the visit is ended (03.11) | The doctor enters the follow-up date twice | `close_visit` dialog | 🟢 |
+| TD-087 | The printed prescription has no QR code or check number to prove it is genuine | A pharmacy cannot verify a paper prescription | `PrescriptionPage` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

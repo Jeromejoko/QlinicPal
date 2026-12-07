@@ -14,6 +14,8 @@ import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { canReadClinical } from "./api";
 import { ClinicalCard } from "./ClinicalCard";
+import { allergyMatches } from "./icd10-starter";
+import { DiagnosesEditor, PlanView, PrescriptionEditor } from "./PlanEditors";
 import {
   cancelAmendment, NOTE_PARTS, openVisitNotes, saveNoteDraft, signNote, startAmendment, startNote,
   type ClinicalNote, type NoteContent, type NoteKind, type VisitNotes,
@@ -115,8 +117,9 @@ export function ConsultationPage() {
           {ordered.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("notes.none")}</p>}
           {ordered.map((n) => (
             n.isMine && n.status !== "signed"
-              ? <NoteEditor key={`${n.id}-${n.status}`} organizationId={organizationId} note={n} onChange={replace} />
-              : <NoteView key={n.id} organizationId={organizationId} note={n} timezone={visit.timezone} onChange={replace} />
+              ? <NoteEditor key={`${n.id}-${n.status}`} organizationId={organizationId} note={n} onChange={replace}
+                  allergies={page.allergies.map((a) => a.label)} canPrescribe={page.canPrescribe} />
+              : <NoteView key={n.id} organizationId={organizationId} note={n} visitId={visit.id} timezone={visit.timezone} onChange={replace} />
           ))}
         </div>
         <aside className="order-first xl:order-none">
@@ -136,9 +139,20 @@ const PART_LABEL: Record<(typeof NOTE_PARTS)[number], TranslationKey> = {
   assessment: "notes.part.assessment", plan: "notes.part.plan",
 };
 
-function NoteEditor({ organizationId, note, onChange }: { organizationId: string; note: ClinicalNote; onChange: (n: ClinicalNote) => void }) {
+function NoteEditor({ organizationId, note, onChange, allergies, canPrescribe }: {
+  organizationId: string; note: ClinicalNote; onChange: (n: ClinicalNote) => void; allergies: string[]; canPrescribe: boolean;
+}) {
   const { t } = useI18n();
-  const [content, setContent] = useState<NoteContent>({ ...EMPTY, ...note.draft });
+  const consultation = note.kind === "consultation";
+  // A consultation also carries diagnoses, medicines, advice and review (05.07-05.09); a nursing note only the five parts.
+  const [content, setContent] = useState<NoteContent>(() => {
+    const c: NoteContent = { ...EMPTY, ...note.draft };
+    return consultation ? { ...c, diagnoses: c.diagnoses ?? [], prescriptions: c.prescriptions ?? [], advice: c.advice ?? null,
+      review_in_days: c.review_in_days ?? null } : c;
+  });
+  const [checkedAllergies, setCheckedAllergies] = useState(false);
+  const flagged = (content.prescriptions ?? []).some((i) => allergyMatches(i.medicine, allergies).length > 0);
+  const edit = (patch: Partial<NoteContent>) => { setSaved(false); setContent({ ...content, ...patch }); };
   const [current, setCurrent] = useState(note);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -185,15 +199,35 @@ function NoteEditor({ organizationId, note, onChange }: { organizationId: string
         {NOTE_PARTS.map((part) => (
           <TextAreaField key={part} label={t(PART_LABEL[part])} value={content[part] ?? ""} rows={part === "complaint" ? 2 : 4}
             maxLength={part === "complaint" ? 500 : 5000}
-            onChange={(e) => { setSaved(false); setContent({ ...content, [part]: e.target.value }); }} />
+            onChange={(e) => edit({ [part]: e.target.value })} />
         ))}
+        {consultation && (
+          <>
+            <DiagnosesEditor value={content.diagnoses ?? []} onChange={(diagnoses) => edit({ diagnoses })} />
+            <PrescriptionEditor value={content.prescriptions ?? []} onChange={(prescriptions) => edit({ prescriptions })}
+              allergies={allergies} canPrescribe={canPrescribe} />
+            <TextAreaField label={t("notes.advice")} value={content.advice ?? ""} rows={3} maxLength={1000}
+              onChange={(e) => edit({ advice: e.target.value })} />
+            <div className="max-w-60">
+              <TextField label={t("notes.review")} type="number" min={1} max={365} value={content.review_in_days ?? ""}
+                onChange={(e) => edit({ review_in_days: e.target.value ? Number(e.target.value) : null })} />
+            </div>
+          </>
+        )}
         {saved && <p role="status" className="text-sm text-muted">{t("notes.saved")}</p>}
         {confirming ? (
           <div className="flex flex-col gap-2 rounded-lg bg-canvas p-3">
             <p className="text-[15px] font-semibold">{t("notes.signExplain")}</p>
+            {flagged && (
+              <label className="flex items-start gap-2 text-[15px] font-semibold text-danger">
+                <input type="checkbox" className="mt-0.5 size-5 accent-brand" checked={checkedAllergies}
+                  onChange={(e) => setCheckedAllergies(e.target.checked)} />
+                {t("notes.allergyCheck")}
+              </label>
+            )}
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" onClick={() => setConfirming(false)}>{t("common.cancel")}</Button>
-              <Button size="sm" disabled={busy} onClick={sign}>{t("notes.confirmSign")}</Button>
+              <Button size="sm" disabled={busy || (flagged && !checkedAllergies)} onClick={sign}>{t("notes.confirmSign")}</Button>
             </div>
           </div>
         ) : (
@@ -213,8 +247,8 @@ function NoteEditor({ organizationId, note, onChange }: { organizationId: string
   );
 }
 
-function NoteView({ organizationId, note, timezone, onChange }: {
-  organizationId: string; note: ClinicalNote; timezone: string; onChange: (n: ClinicalNote) => void;
+function NoteView({ organizationId, note, visitId, timezone, onChange }: {
+  organizationId: string; note: ClinicalNote; visitId: string; timezone: string; onChange: (n: ClinicalNote) => void;
 }) {
   const { t, locale } = useI18n();
   const [amending, setAmending] = useState(false);
@@ -254,6 +288,12 @@ function NoteView({ organizationId, note, timezone, onChange }: {
         {latest.amendmentReason && <> · {t("notes.amendedBecause", { reason: latest.amendmentReason })}</>}
       </p>
       <NoteText content={latest.content} />
+      {(latest.content.prescriptions?.length ?? 0) > 0 && (
+        <Link to={`/visits/${visitId}/notes/${note.id}/prescription`}
+          className="inline-flex min-h-9 items-center self-start rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas">
+          {t("notes.printRx")}
+        </Link>
+      )}
       {error && <p className="text-[13px] text-danger">{t(error)}</p>}
       {note.isMine && note.status === "signed" && !amending && (
         <Button variant="secondary" size="sm" className="self-start" onClick={() => setAmending(true)}>{t("notes.amend")}</Button>
@@ -291,13 +331,16 @@ function NoteView({ organizationId, note, timezone, onChange }: {
 function NoteText({ content }: { content: NoteContent }) {
   const { t } = useI18n();
   return (
-    <dl className="flex flex-col gap-2">
-      {NOTE_PARTS.filter((p) => content[p]).map((p) => (
-        <div key={p}>
-          <dt className="text-sm font-semibold text-muted">{t(PART_LABEL[p])}</dt>
-          <dd className="whitespace-pre-wrap">{content[p]}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="flex flex-col gap-2">
+      <dl className="flex flex-col gap-2">
+        {NOTE_PARTS.filter((p) => content[p]).map((p) => (
+          <div key={p}>
+            <dt className="text-sm font-semibold text-muted">{t(PART_LABEL[p])}</dt>
+            <dd className="whitespace-pre-wrap">{content[p]}</dd>
+          </div>
+        ))}
+      </dl>
+      <PlanView content={content} />
+    </div>
   );
 }

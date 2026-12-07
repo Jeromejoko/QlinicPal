@@ -1,0 +1,213 @@
+import { useState } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { SelectField, TextField } from "@/components/ui/Field";
+import { useI18n } from "@/lib/i18n/context";
+import { allergyMatches, searchIcd10 } from "./icd10-starter";
+import {
+  MEDICINE_FORMS, MEDICINE_ROUTES, type Certainty, type Diagnosis, type NoteContent, type PrescriptionItem,
+} from "./notes-api";
+
+type T = ReturnType<typeof useI18n>["t"];
+const MAX_DIAGNOSES = 10;
+const MAX_MEDICINES = 20;
+
+/** 05.07: diagnoses, the first is the main one. Search the starter ICD-10 list or type one without a code. */
+export function DiagnosesEditor({ value, onChange }: { value: Diagnosis[]; onChange: (v: Diagnosis[]) => void }) {
+  const { t, locale } = useI18n();
+  const [query, setQuery] = useState("");
+  const hits = searchIcd10(query);
+  const add = (d: Diagnosis) => { onChange([...value, d]); setQuery(""); };
+  const move = (i: number) => onChange([value[i]!, ...value.filter((_, j) => j !== i)]);
+
+  return (
+    <section className="flex flex-col gap-3" aria-label={t("notes.dx.title")}>
+      <h3 className="text-[15px] font-bold">{t("notes.dx.title")}</h3>
+      {value.length === 0 && <p className="text-sm text-muted">{t("notes.dx.none")}</p>}
+      {value.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {value.map((d, i) => (
+            <li key={`${d.code}-${d.label}-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2" data-testid="dx-item">
+              {i === 0 && <Badge tone="brand">{t("notes.dx.main")}</Badge>}
+              <span className="font-mono text-sm">{d.code ?? t("notes.dx.noCode")}</span>
+              <span className="min-w-40 flex-1 font-semibold">{d.label}</span>
+              <select aria-label={t("notes.dx.certaintyOf", { label: d.label })} value={d.certainty}
+                className="min-h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm"
+                onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, certainty: e.target.value as Certainty } : x)))}>
+                <option value="provisional">{t("notes.dx.provisional")}</option>
+                <option value="confirmed">{t("notes.dx.confirmed")}</option>
+              </select>
+              {i > 0 && <Button variant="secondary" size="sm" onClick={() => move(i)}>{t("notes.dx.makeMain")}</Button>}
+              <Button variant="secondary" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {value.length < MAX_DIAGNOSES && (
+        <div className="flex flex-col gap-2">
+          <TextField label={t("notes.dx.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} hint={t("notes.dx.searchHint")} />
+          {query.trim().length >= 2 && (
+            <ul className="flex flex-col rounded-lg border border-line" aria-label={t("notes.dx.results")}>
+              {hits.map((h) => (
+                <li key={h.code} className="border-t border-line-soft first:border-t-0">
+                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-canvas"
+                    onClick={() => add({ code: h.code, label: locale === "fr" ? h.fr : h.en, certainty: "provisional" })}>
+                    <span className="font-mono text-sm">{h.code}</span> · {locale === "fr" ? h.fr : h.en}
+                  </button>
+                </li>
+              ))}
+              <li className="border-t border-line-soft first:border-t-0">
+                <button type="button" className="w-full px-3 py-2 text-left font-semibold text-brand-hover hover:bg-canvas"
+                  onClick={() => add({ code: null, label: query.trim(), certainty: "provisional" })}>
+                  {t("notes.dx.addTyped", { label: query.trim() })}
+                </button>
+              </li>
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const BLANK = { medicine: "", strength: "", form: "", dose: "", route: "", frequency: "", days: "", quantity: "", instructions: "" };
+
+/** 05.09: the medicines of the prescription, with a warning when one matches an allergy. */
+export function PrescriptionEditor({ value, onChange, allergies, canPrescribe }: {
+  value: PrescriptionItem[]; onChange: (v: PrescriptionItem[]) => void; allergies: string[]; canPrescribe: boolean;
+}) {
+  const { t } = useI18n();
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState(BLANK);
+  const [error, setError] = useState(false);
+  const typedMatch = allergyMatches(f.medicine, allergies);
+  const set = (k: keyof typeof BLANK) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+
+  function add() {
+    const days = f.days.trim() ? Number(f.days) : null;
+    if (f.medicine.trim().length < 2 || !f.dose.trim() || !f.frequency.trim()
+        || (days !== null && (!Number.isInteger(days) || days < 1 || days > 365))) {
+      setError(true);
+      return;
+    }
+    const opt = (s: string) => s.trim() || null;
+    onChange([...value, { medicine: f.medicine.trim(), strength: opt(f.strength), form: (opt(f.form) as PrescriptionItem["form"]),
+      dose: f.dose.trim(), route: (opt(f.route) as PrescriptionItem["route"]), frequency: f.frequency.trim(), duration_days: days,
+      quantity: opt(f.quantity), instructions: opt(f.instructions) }]);
+    setF(BLANK);
+    setError(false);
+    setAdding(false);
+  }
+
+  return (
+    <section className="flex flex-col gap-3" aria-label={t("notes.rx.title")}>
+      <h3 className="text-[15px] font-bold">{t("notes.rx.title")}</h3>
+      {!canPrescribe && <p className="text-sm text-muted">{t("notes.rx.noPermission")}</p>}
+      {value.length === 0 && canPrescribe && <p className="text-sm text-muted">{t("notes.rx.none")}</p>}
+      {value.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {value.map((item, i) => {
+            const match = allergyMatches(item.medicine, allergies);
+            return (
+              <li key={i} data-testid="rx-item"
+                className={`flex flex-wrap items-start justify-between gap-2 rounded-lg border p-2 ${match.length ? "border-danger bg-danger-soft" : "border-line"}`}>
+                <span className="flex flex-col">
+                  <MedicineLine t={t} item={item} />
+                  {match.length > 0 && <span className="text-sm font-semibold text-danger" data-testid="rx-allergy">
+                    {t("notes.rx.allergy", { labels: match.join(", ") })}</span>}
+                </span>
+                <Button variant="secondary" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {canPrescribe && value.length < MAX_MEDICINES && !adding && (
+        <Button variant="secondary" size="sm" className="self-start" onClick={() => setAdding(true)}>{t("notes.rx.add")}</Button>
+      )}
+      {adding && (
+        <div className="flex flex-col gap-3 rounded-lg bg-canvas p-3" role="group" aria-label={t("notes.rx.add")}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label={t("notes.rx.medicine")} value={f.medicine} maxLength={200} onChange={set("medicine")} />
+            <TextField label={t("notes.rx.strength")} value={f.strength} maxLength={50} onChange={set("strength")} />
+            <SelectField label={t("notes.rx.form")} value={f.form} onChange={set("form")}>
+              <option value="">—</option>
+              {MEDICINE_FORMS.map((x) => <option key={x} value={x}>{t(`medForm.${x}`)}</option>)}
+            </SelectField>
+            <SelectField label={t("notes.rx.route")} value={f.route} onChange={set("route")}>
+              <option value="">—</option>
+              {MEDICINE_ROUTES.map((x) => <option key={x} value={x}>{t(`medRoute.${x}`)}</option>)}
+            </SelectField>
+            <TextField label={t("notes.rx.dose")} value={f.dose} maxLength={100} onChange={set("dose")} hint={t("notes.rx.doseHint")} />
+            <TextField label={t("notes.rx.frequency")} value={f.frequency} maxLength={100} onChange={set("frequency")}
+              hint={t("notes.rx.frequencyHint")} />
+            <TextField label={t("notes.rx.days")} value={f.days} inputMode="numeric" onChange={set("days")} />
+            <TextField label={t("notes.rx.quantity")} value={f.quantity} maxLength={50} onChange={set("quantity")} />
+          </div>
+          <TextField label={t("notes.rx.instructions")} value={f.instructions} maxLength={300} onChange={set("instructions")} />
+          {typedMatch.length > 0 && <p className="text-sm font-semibold text-danger">{t("notes.rx.allergy", { labels: typedMatch.join(", ") })}</p>}
+          {error && <p className="text-[13px] text-danger" role="alert">{t("notes.rx.incomplete")}</p>}
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => { setAdding(false); setError(false); setF(BLANK); }}>{t("common.cancel")}</Button>
+            <Button size="sm" onClick={add}>{t("notes.rx.addConfirm")}</Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** "Amoxicilline 500 mg, capsule — 1 capsule, by mouth, 3 times a day, for 7 days (21)" and the instructions. */
+export function MedicineLine({ t, item }: { t: T; item: PrescriptionItem }) {
+  const head = [item.medicine, item.strength].filter(Boolean).join(" ") + (item.form ? `, ${t(`medForm.${item.form}`)}` : "");
+  const how = [item.dose, item.route && t(`medRoute.${item.route}`), item.frequency,
+    item.duration_days && t("notes.rx.forDays", { n: item.duration_days })].filter(Boolean).join(", ");
+  return (
+    <>
+      <span><span className="font-semibold">{head}</span>{item.quantity && <> · {t("notes.rx.qty", { q: item.quantity })}</>}</span>
+      <span>{how}</span>
+      {item.instructions && <span className="text-sm text-muted print:text-ink">{item.instructions}</span>}
+    </>
+  );
+}
+
+/** The signed diagnoses, medicines, advice and review of a consultation. */
+export function PlanView({ content }: { content: NoteContent }) {
+  const { t } = useI18n();
+  const dx = content.diagnoses ?? [];
+  const rx = content.prescriptions ?? [];
+  return (
+    <>
+      {dx.length > 0 && (
+        <div data-testid="signed-dx">
+          <p className="text-sm font-semibold text-muted">{t("notes.dx.title")}</p>
+          <ul>
+            {dx.map((d, i) => (
+              <li key={i}>
+                {d.code && <span className="font-mono text-sm">{d.code} · </span>}
+                <span className={i === 0 ? "font-semibold" : ""}>{d.label}</span>
+                <span className="text-sm text-muted"> · {t(`notes.dx.${d.certainty}`)}{i === 0 && ` · ${t("notes.dx.main")}`}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {rx.length > 0 && (
+        <div data-testid="signed-rx">
+          <p className="text-sm font-semibold text-muted">{t("notes.rx.title")}</p>
+          <ol className="flex list-decimal flex-col gap-1 pl-5">
+            {rx.map((item, i) => <li key={i}><span className="flex flex-col"><MedicineLine t={t} item={item} /></span></li>)}
+          </ol>
+        </div>
+      )}
+      {content.advice && (
+        <div>
+          <p className="text-sm font-semibold text-muted">{t("notes.advice")}</p>
+          <p className="whitespace-pre-wrap">{content.advice}</p>
+        </div>
+      )}
+      {content.review_in_days && <p>{t("notes.reviewIn", { n: content.review_in_days })}</p>}
+    </>
+  );
+}

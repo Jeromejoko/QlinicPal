@@ -160,6 +160,13 @@ note needs `visit.close_clinical` (doctor); a nursing note needs `triage.record`
 `clinical.amend` and a reason; every signed version is kept and can never be changed. The audit log records who
 opened, started, signed or amended, never the text.
 
+### 5e. Diagnoses and prescriptions (05.07-05.09)
+Diagnoses, the treatment plan, advice and review are part of the consultation note: whoever may write and sign
+a consultation (doctor) records them. Adding medicines also needs `prescription.create` (doctor), checked by the
+server on every save and signature. Nursing notes have no diagnoses or medicines. A signed prescription can be
+opened for printing by a nurse or doctor of the site; this is audited (`patient.prescription_print`), without the
+medicines.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

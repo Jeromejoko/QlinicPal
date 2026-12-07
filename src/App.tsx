@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import { Card } from "@/components/ui/Card";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
+import { AppointmentsPage, BookPage } from "@/features/appointments/AppointmentsPage";
 import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { SignInPage } from "@/features/auth/SignInPage";
@@ -56,6 +57,8 @@ export default function App() {
                 <Route path="/patients/merge" element={<MergePage />} />
                 <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                 <Route path="/visits" element={<QueuePage />} />
+                <Route path="/appointments" element={<AppointmentsPage />} />
+                <Route path="/appointments/book" element={<BookPage />} />
                 <Route path="/billing" element={<BillingDeskPage />} />
                 <Route path="/billing/visits/:visitId" element={<VisitBillingPage />} />
                 <Route path="/billing/receipts/:receiptId" element={<ReceiptPage />} />

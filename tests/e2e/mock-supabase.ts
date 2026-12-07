@@ -44,6 +44,12 @@ export interface MockState {
     parts: { method: string; provider: string | null; reference: string | null; amount_minor: number }[]; invoice_after: Record<string, unknown> }[];
   /** Pairs marked "not the same person" (02.10), as "a:b". */
   dismissed: string[];
+  /** Weekly working hours and days off per nurse or doctor (03.01). Times are local to Africa/Douala (UTC+1). */
+  schedules: { membership_id: string; slot_minutes: number; blocks: { day: number; start: string; end: string }[]; row_version: number;
+    time_off: { id: string; starts_on: string; ends_on: string; reason: string }[] }[];
+  /** Appointments (03.02-03.04). */
+  appointments: { id: string; patient_id: string; membership_id: string; starts_at: string; ends_at: string; appointment_type: string;
+    note: string | null; status: string; cancel_reason: string | null; visit_id: string | null; reschedule_count: number; row_version: number }[];
   /** Nurses and doctors of the site. */
   clinicians: { membership_id: string; full_name: string; roles: string[] }[];
   /** The next record save fails as if a colleague had saved first. */
@@ -638,6 +644,107 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.org.row_version += 1;
         return json(route, { payment_timing: state.org.payment_timing, row_version: state.org.row_version });
       }
+      if (name === "list_schedules") {
+        return json(route, state.clinicians.map((c) => {
+          const sc = state.schedules.find((x) => x.membership_id === c.membership_id);
+          return { membership_id: c.membership_id, full_name: c.full_name, roles: c.roles,
+            schedule: sc ? { slot_minutes: sc.slot_minutes, blocks: sc.blocks, row_version: sc.row_version } : null,
+            time_off: sc?.time_off ?? [] };
+        }));
+      }
+      if (name === "set_clinician_schedule") {
+        const blocks = body.p_blocks as { day: number; start: string; end: string }[];
+        if (blocks.some((b) => b.start >= b.end)) return fail("INVALID_SCHEDULE");
+        let sc = state.schedules.find((x) => x.membership_id === body.p_membership_id);
+        if ((sc?.row_version ?? null) !== body.p_row_version) return fail("CONFLICT");
+        if (!sc) {
+          sc = { membership_id: String(body.p_membership_id), slot_minutes: 20, blocks: [], row_version: 0, time_off: [] };
+          state.schedules.push(sc);
+        }
+        Object.assign(sc, { slot_minutes: Number(body.p_slot_minutes), blocks, row_version: sc.row_version + 1 });
+        return json(route, { slot_minutes: sc.slot_minutes, blocks, row_version: sc.row_version, outside_count: 0 });
+      }
+      if (name === "add_time_off") {
+        if (String(body.p_ends_on) < String(body.p_starts_on)) return fail("INVALID_DATES");
+        const sc = state.schedules.find((x) => x.membership_id === body.p_membership_id)!;
+        const o = { id: `off-${sc.time_off.length + 1}`, starts_on: String(body.p_starts_on), ends_on: String(body.p_ends_on), reason: String(body.p_reason) };
+        sc.time_off.push(o);
+        const affected = state.appointments.filter((a) => a.membership_id === sc.membership_id && a.status === "booked"
+          && localDate(a.starts_at) >= o.starts_on && localDate(a.starts_at) <= o.ends_on).length;
+        return json(route, { ...o, affected_count: affected });
+      }
+      if (name === "remove_time_off") {
+        for (const sc of state.schedules) sc.time_off = sc.time_off.filter((o) => o.id !== body.p_time_off_id);
+        return json(route, { id: body.p_time_off_id });
+      }
+      if (name === "list_free_slots") return json(route, freeSlots(state, String(body.p_membership_id), String(body.p_date)));
+      if (name === "get_day_calendar") {
+        const date = String(body.p_date);
+        const dow = isoDay(date);
+        const today = state.appointments.filter((a) => a.status !== "cancelled" && localDate(a.starts_at) === date);
+        return json(route, {
+          date, timezone: state.facility.timezone, has_schedules: state.schedules.some((x) => x.blocks.length > 0),
+          clinicians: state.clinicians.filter((c) => {
+            const sc = state.schedules.find((x) => x.membership_id === c.membership_id);
+            return sc?.blocks.some((b) => b.day === dow) || today.some((a) => a.membership_id === c.membership_id);
+          }).map((c) => {
+            const sc = state.schedules.find((x) => x.membership_id === c.membership_id);
+            return { membership_id: c.membership_id, full_name: c.full_name, roles: c.roles, slot_minutes: sc?.slot_minutes ?? null,
+              blocks: (sc?.blocks ?? []).filter((b) => b.day === dow).map((b) => ({ start: b.start, end: b.end })),
+              off: sc?.time_off.find((o) => date >= o.starts_on && date <= o.ends_on)?.reason ?? null,
+              free: freeSlots(state, c.membership_id, date) };
+          }),
+          appointments: today.map((a) => {
+            const pt = state.patients.find((x) => x.id === a.patient_id)!;
+            return { ...appointmentJson(state, a), patient_number: pt.patient_number, family_name: pt.family_name, given_names: pt.given_names,
+              phone: pt.phone_primary, clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "" };
+          }),
+        });
+      }
+      if (name === "book_appointment" || name === "reschedule_appointment") {
+        const member = String(body.p_membership_id);
+        const startsAt = new Date(String(body.p_starts_at)).toISOString();
+        if (!freeSlots(state, member, localDate(startsAt)).includes(startsAt)) return fail("SLOT_TAKEN");
+        const slot = state.schedules.find((x) => x.membership_id === member)!.slot_minutes;
+        const endsAt = new Date(new Date(startsAt).getTime() + slot * 60_000).toISOString();
+        if (name === "book_appointment") {
+          const a = { id: `a-${state.appointments.length + 1}`, patient_id: String(body.p_patient_id), membership_id: member, starts_at: startsAt,
+            ends_at: endsAt, appointment_type: String(body.p_appointment_type), note: (body.p_note as string | null) ?? null, status: "booked",
+            cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 };
+          state.appointments.push(a);
+          return json(route, appointmentJson(state, a));
+        }
+        const a = state.appointments.find((x) => x.id === body.p_appointment_id)!;
+        if (a.row_version !== body.p_row_version) return fail("CONFLICT");
+        Object.assign(a, { membership_id: member, starts_at: startsAt, ends_at: endsAt, reschedule_count: a.reschedule_count + 1,
+          row_version: a.row_version + 1 });
+        return json(route, appointmentJson(state, a));
+      }
+      if (name === "cancel_appointment" || name === "mark_no_show" || name === "check_in_appointment") {
+        const a = state.appointments.find((x) => x.id === body.p_appointment_id)!;
+        if (a.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (a.status !== "booked") return fail("APPOINTMENT_CLOSED");
+        a.row_version += 1;
+        if (name === "cancel_appointment") Object.assign(a, { status: "cancelled", cancel_reason: body.p_reason });
+        if (name === "mark_no_show") a.status = "no_show";
+        if (name === "check_in_appointment") {
+          if (state.visits.some((v) => v.patient_id === a.patient_id && ["checked_in", "in_care"].includes(v.status))) return fail("ALREADY_CHECKED_IN");
+          const v = { id: `v-${state.visits.length + 1}`, patient_id: a.patient_id, ticket_number: state.visits.length + 1,
+            visit_type: a.appointment_type, priority: String(body.p_priority), status: "checked_in", waiting_for: String(body.p_waiting_for),
+            checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+            department_id: (body.p_department_id as string | null) ?? null, assigned_membership_id: a.membership_id };
+          state.visits.push(v);
+          Object.assign(a, { status: "checked_in", visit_id: v.id });
+          return json(route, { ...appointmentJson(state, a), visit: visitJson(state, v) });
+        }
+        return json(route, appointmentJson(state, a));
+      }
+      if (name === "list_patient_appointments") {
+        return json(route, state.appointments.filter((a) => a.patient_id === body.p_patient_id)
+          .sort((x, y) => x.starts_at.localeCompare(y.starts_at))
+          .map((a) => ({ ...appointmentJson(state, a), facility_name: state.facility.name, timezone: state.facility.timezone,
+            clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "" })));
+      }
       if (name === "list_site_clinicians") return json(route, state.clinicians);
       if (name === "check_in_patient") {
         if (state.visits.some((v) => v.patient_id === body.p_patient_id && ["checked_in", "in_care"].includes(v.status))) {
@@ -721,6 +828,8 @@ export function freshState(): MockState {
     invoices: [],
     receipts: [],
     adjustments: [],
+    schedules: [],
+    appointments: [],
     clinicians: [{ membership_id: "m-nurse", full_name: "Nadia Nurse", roles: ["nurse"] },
                  { membership_id: "m-doctor", full_name: "Dr Daniel", roles: ["doctor"] }],
     functionCalls: [],
@@ -754,6 +863,32 @@ function recordJson(state: MockState, p: MockState["patients"][number]) {
     identifiers: p.ids.map((x, i) => ({ id: `d-${i}`, ...x })),
     emergency_contacts: d.emergency_contacts ?? [], insurance: d.insurance ?? [],
   };
+}
+
+/** Africa/Douala is UTC+1 all year. */
+const localDate = (iso: string) => new Date(new Date(iso).getTime() + 3_600_000).toISOString().slice(0, 10);
+const isoDay = (date: string) => ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/** The free times of a person on a local date, as the server computes them. */
+function freeSlots(state: MockState, membershipId: string, date: string): string[] {
+  const sc = state.schedules.find((x) => x.membership_id === membershipId);
+  if (!sc || sc.time_off.some((o) => date >= o.starts_on && date <= o.ends_on)) return [];
+  const out: string[] = [];
+  for (const b of sc.blocks.filter((x) => x.day === isoDay(date)).sort((x, y) => x.start.localeCompare(y.start))) {
+    for (let m = minutes(b.start); m + sc.slot_minutes <= minutes(b.end); m += sc.slot_minutes) {
+      const start = new Date(new Date(`${date}T00:00:00+01:00`).getTime() + m * 60_000);
+      const end = new Date(start.getTime() + sc.slot_minutes * 60_000);
+      const taken = state.appointments.some((a) => a.membership_id === membershipId && ["booked", "checked_in"].includes(a.status)
+        && new Date(a.starts_at) < end && new Date(a.ends_at) > start);
+      if (start.getTime() >= Date.now() && !taken) out.push(start.toISOString());
+    }
+  }
+  return out;
+}
+
+function appointmentJson(state: MockState, a: MockState["appointments"][number]) {
+  return { ...a, facility_id: state.facility.id, fits: true };
 }
 
 function visitJson(state: MockState, v: MockState["visits"][number]) {

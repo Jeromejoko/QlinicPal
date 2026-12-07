@@ -14,6 +14,7 @@ const MENU: { key: TranslationKey; path?: string; permissions?: string[] }[] = [
   { key: "nav.dashboard" },
   { key: "nav.patients", path: "/patients", permissions: ["patient.read", "patient.create"] },
   { key: "nav.visits", path: "/visits", permissions: ["queue.manage", "visit.assign"] },
+  { key: "nav.appointments", path: "/appointments", permissions: ["appointment.manage", "visit.assign"] },
   { key: "nav.billing", path: "/billing", permissions: ["invoice.read", "service.catalog.manage", "price.manage"] },
   { key: "nav.lab" },
   { key: "nav.finance" },

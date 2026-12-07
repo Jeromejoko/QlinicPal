@@ -1,0 +1,190 @@
+import { expect, test, type Page } from "@playwright/test";
+import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+
+// Group 4: working hours, calendar, booking, moving, cancelling, arrival. Synthetic patients only.
+function seed(state: MockState, permissions: string[]) {
+  state.hasClinic = true;
+  state.permissions = permissions;
+  state.patients = ["Ngo Testa", "Mballa"].map((family, i) => ({
+    id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family, given_names: i === 1 ? "Paul" : "Hélène",
+    sex: i === 1 ? "male" : "female", date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: "+237670000001",
+    created_at: new Date(2026, 0, i + 1).toISOString(), status: "active", ids: [],
+  }));
+}
+const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
+/** Dr Daniel works every day 08:00-18:00, 30-minute appointments. */
+const withHours = (state: MockState) => state.schedules.push({ membership_id: "m-doctor", slot_minutes: 30, row_version: 1, time_off: [],
+  blocks: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, start: "08:00", end: "18:00" })) });
+/** A local date in Douala (UTC+1), n days from today. */
+const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).toISOString();
+const appointment = (state: MockState, startsAt: string, patient = "p-1") => state.appointments.push({
+  id: `a-${state.appointments.length + 1}`, patient_id: patient, membership_id: "m-doctor", starts_at: startsAt,
+  ends_at: new Date(new Date(startsAt).getTime() + 30 * 60_000).toISOString(), appointment_type: "follow_up", note: "Vient avec sa mère",
+  status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1,
+});
+
+async function signIn(page: Page, state: MockState) {
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+}
+
+test("reception sets a doctor's working hours and a day off", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Rendez-vous" }).click();
+  await expect(page.getByText("Aucune heure de travail n'est encore définie sur ce site")).toBeVisible();
+  await page.getByRole("button", { name: "Définir les heures de travail" }).click();
+  await page.getByLabel("Infirmier ou médecin").selectOption("m-doctor");
+  const week = page.getByRole("form", { name: "Heures de travail de la semaine" });
+  await week.getByLabel("Durée d'un rendez-vous").selectOption("30");
+  await page.getByTestId("day-1").getByRole("button", { name: "Ajouter des heures" }).click();
+  await page.getByTestId("day-1").getByRole("button", { name: "Ajouter des heures" }).click();
+  await page.getByTestId("day-1").getByLabel("De").nth(1).fill("14:00");
+  await page.getByTestId("day-1").getByLabel("À").nth(1).fill("17:00");
+  await page.getByTestId("day-3").getByRole("button", { name: "Ajouter des heures" }).click();
+  await week.getByRole("button", { name: "Enregistrer la semaine" }).click();
+  await expect(page.getByText("Heures de travail enregistrées.")).toBeVisible();
+  expect(state.rpcCalls.find((c) => c.name === "set_clinician_schedule")!.body).toMatchObject({
+    p_membership_id: "m-doctor", p_row_version: null, p_slot_minutes: 30,
+    p_blocks: [{ day: 1, start: "08:00", end: "12:00" }, { day: 1, start: "14:00", end: "17:00" }, { day: 3, start: "08:00", end: "12:00" }],
+  });
+
+  const off = page.getByRole("form", { name: "Ajouter une absence" });
+  await off.getByLabel("Du").fill(day(3));
+  await off.getByLabel("Au").fill(day(4));
+  await off.getByLabel("Motif").selectOption("training");
+  await off.getByRole("button", { name: "Ajouter une absence" }).click();
+  await expect(page.getByText("Absence ajoutée.")).toBeVisible();
+  await expect(page.getByTestId("time-off")).toContainText("Formation");
+  expect(state.rpcCalls.find((c) => c.name === "add_time_off")!.body)
+    .toMatchObject({ p_membership_id: "m-doctor", p_starts_on: day(3), p_ends_on: day(4), p_reason: "training" });
+});
+
+test("reception books a free time from the calendar", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  withHours(state);
+  await signIn(page, state);
+  await page.goto(`/appointments?date=${day(1)}`);
+  const column = page.getByTestId("calendar-column");
+  await expect(column).toHaveCount(1);
+  await expect(column).toContainText("Dr Daniel");
+  await expect(column).toContainText("08:00–18:00 · 30 min");
+  await column.getByRole("button", { name: "Réserver 09:30 avec Dr Daniel" }).click();
+  const form = page.getByRole("form", { name: "Prendre rendez-vous" });
+  await expect(form).toContainText("09:30 avec Dr Daniel");
+  await form.getByLabel("Trouver le patient").fill("Mballa");
+  await form.getByRole("button", { name: "Rechercher" }).click();
+  await form.getByRole("button", { name: /MBALLA Paul/ }).click();
+  await form.getByLabel("Motif de venue").selectOption("follow_up");
+  await form.getByLabel("Note pour l'accueil (facultatif)").fill("Résultats à rapporter");
+  await form.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.getByText("Rendez-vous réservé.")).toBeVisible();
+  const booked = page.getByTestId("calendar-appointment");
+  await expect(booked).toContainText("09:30");
+  await expect(booked).toContainText("MBALLA Paul");
+  await expect(booked).toContainText("Contrôle / suivi · Résultats à rapporter");
+  await expect(column.getByRole("button", { name: "Réserver 09:30 avec Dr Daniel" })).toHaveCount(0);
+  expect(state.rpcCalls.find((c) => c.name === "book_appointment")!.body).toMatchObject({
+    p_facility_id: "f-1", p_patient_id: "p-2", p_membership_id: "m-doctor", p_starts_at: at(day(1), "09:30"),
+    p_appointment_type: "follow_up", p_note: "Résultats à rapporter",
+  });
+});
+
+test("reception books from the patient's record, then moves and cancels the appointment", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  withHours(state);
+  await signIn(page, state);
+  await page.goto("/patients/p-1");
+  const section = page.getByTestId("patient-appointments");
+  await expect(section).toContainText("Aucun rendez-vous.");
+  await section.getByRole("link", { name: "Prendre rendez-vous" }).click();
+  const form = page.getByRole("form", { name: "Prendre rendez-vous" });
+  await expect(form).toContainText("NGO TESTA Hélène");
+  await form.getByLabel("Jour").fill(day(2));
+  await form.getByRole("button", { name: "10:00" }).click();
+  await form.getByRole("button", { name: "Réserver" }).click();
+  // Back on the calendar, on that day.
+  await expect(page.getByTestId("calendar-appointment")).toContainText("NGO TESTA Hélène");
+  expect(state.rpcCalls.find((c) => c.name === "book_appointment")!.body).toMatchObject({ p_patient_id: "p-1", p_starts_at: at(day(2), "10:00") });
+
+  await page.getByTestId("calendar-appointment").click();
+  const panel = page.getByTestId("appointment-panel");
+  await expect(panel).toContainText("10:00–10:30 · Dr Daniel");
+  await expect(panel.getByRole("button", { name: "Patient arrivé" })).toHaveCount(0); // not today
+  await panel.getByRole("button", { name: "Déplacer" }).click();
+  const move = page.getByRole("form", { name: "Déplacer à un autre moment" });
+  await move.getByRole("button", { name: "11:30" }).click();
+  await move.getByRole("button", { name: "Déplacer à 11:30 avec Dr Daniel" }).click();
+  await expect(page.getByText("Rendez-vous déplacé.")).toBeVisible();
+  await expect(page.getByTestId("calendar-appointment")).toContainText("11:30");
+  expect(state.rpcCalls.find((c) => c.name === "reschedule_appointment")!.body)
+    .toMatchObject({ p_membership_id: "m-doctor", p_starts_at: at(day(2), "11:30"), p_row_version: 1 });
+
+  await page.getByTestId("calendar-appointment").click();
+  await expect(panel).toContainText("déplacé 1 fois");
+  await panel.getByRole("button", { name: "Annuler le rendez-vous" }).click();
+  const cancel = page.getByRole("form", { name: "Annuler le rendez-vous" });
+  await cancel.getByLabel("Motif").selectOption("clinic_request");
+  await cancel.getByRole("button", { name: "Annuler le rendez-vous" }).click();
+  await expect(page.getByText("Rendez-vous annulé.")).toBeVisible();
+  await expect(page.getByTestId("calendar-appointment")).toHaveCount(0);
+  expect(state.rpcCalls.find((c) => c.name === "cancel_appointment")!.body).toMatchObject({ p_reason: "clinic_request" });
+
+  await page.goto("/patients/p-1");
+  await expect(page.getByTestId("patient-appointments")).toContainText("Annulé");
+});
+
+test("a booked patient arrives: the visit goes to the waiting room, assigned to the doctor", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  withHours(state);
+  appointment(state, new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString());
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Rendez-vous" }).click();
+  await page.getByTestId("calendar-appointment").click();
+  const panel = page.getByTestId("appointment-panel");
+  await expect(panel).toContainText("Note : Vient avec sa mère");
+  await panel.getByRole("button", { name: "Patient arrivé" }).click();
+  const arrive = page.getByRole("form", { name: "Enregistrer l'arrivée du patient" });
+  await expect(arrive).toContainText("La visite est attribuée à Dr Daniel.");
+  await arrive.getByRole("radio", { name: "Directement le médecin" }).check();
+  await arrive.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
+  await expect(page.getByText("Arrivée du patient enregistrée.")).toBeVisible();
+  await expect(page.getByTestId("calendar-appointment")).toContainText("Arrivé");
+  expect(state.rpcCalls.find((c) => c.name === "check_in_appointment")!.body)
+    .toMatchObject({ p_appointment_id: "a-1", p_priority: "normal", p_waiting_for: "doctor" });
+  await page.getByRole("link", { name: "Ouvrir la salle d'attente" }).click();
+  await expect(page.getByText("NGO TESTA Hélène")).toBeVisible();
+  expect(state.visits[0]).toMatchObject({ assigned_membership_id: "m-doctor", visit_type: "follow_up" });
+});
+
+test("the owner sees the calendar but cannot book, move or cancel", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["visit.assign", "staff.manage", "invoice.read"]);
+  withHours(state);
+  appointment(state, at(day(1), "09:00"));
+  await signIn(page, state);
+  await page.goto(`/appointments?date=${day(1)}`);
+  await expect(page.getByTestId("calendar-appointment")).toContainText("NGO TESTA Hélène");
+  await expect(page.getByRole("button", { name: /Réserver/ })).toHaveCount(0);
+  await page.getByTestId("calendar-appointment").click();
+  await expect(page.getByRole("button", { name: "Déplacer" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Annuler le rendez-vous" })).toHaveCount(0);
+});
+
+test("a cashier has no appointments menu and is sent away", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["invoice.read", "invoice.create", "payment.record"]);
+  await signIn(page, state);
+  await expect(page.getByRole("link", { name: "Rendez-vous" })).toHaveCount(0);
+  await page.goto("/appointments");
+  await expect(page).toHaveURL(/\/staff$/);
+});

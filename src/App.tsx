@@ -13,6 +13,7 @@ import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
 import { AppShell } from "@/features/shell/AppShell";
 import { DepartmentsPage } from "@/features/settings/DepartmentsPage";
 import { BillingDeskPage } from "@/features/billing/BillingDeskPage";
+import { PatientBillingPage } from "@/features/billing/PatientBillingPage";
 import { ReceiptPage } from "@/features/billing/ReceiptPage";
 import { ServicesPage } from "@/features/billing/ServicesPage";
 import { VisitBillingPage } from "@/features/billing/VisitBillingPage";
@@ -58,6 +59,7 @@ export default function App() {
                 <Route path="/billing" element={<BillingDeskPage />} />
                 <Route path="/billing/visits/:visitId" element={<VisitBillingPage />} />
                 <Route path="/billing/receipts/:receiptId" element={<ReceiptPage />} />
+                <Route path="/billing/patients/:patientId" element={<PatientBillingPage />} />
                 <Route path="/billing/services" element={<ServicesPage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

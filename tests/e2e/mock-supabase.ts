@@ -23,7 +23,7 @@ export interface MockState {
   /** Visits of the clinic's single site (03.05-03.10). */
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
-    department_id: string | null; assigned_membership_id: string | null }[];
+    department_id: string | null; assigned_membership_id: string | null; ticket_date?: string }[];
   /** Files attached to patient records (02.09). */
   documents: { id: string; patient_id: string; category: string; title: string; mime_type: string; size_bytes: number;
     uploaded_at: string; uploaded_by: string; removed?: string }[];
@@ -437,12 +437,14 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           moved: { visits, documents, identifiers, emergency_contacts: false, insurance: false, fields_filled: fields } });
       }
       if (name === "list_billing_visits") {
-        return json(route, state.visits.map((v) => {
+        // Visits without a ticket date are today's.
+        const day = (v: MockState["visits"][number]) => v.ticket_date ?? null;
+        return json(route, state.visits.filter((v) => day(v) === ((body.p_date as string | undefined) ?? null)).map((v) => {
           const p = state.patients.find((x) => x.id === v.patient_id)!;
           const issued = state.invoices.filter((i) => i.visit_id === v.id && i.status !== "draft");
           const total = issued.reduce((sum, i) => sum + i.total_minor, 0);
           const paid = issued.reduce((sum, i) => sum + i.paid_minor, 0);
-          return { visit_id: v.id, ticket_number: v.ticket_number, ticket_date: "2026-12-06", visit_status: v.status, priority: v.priority,
+          return { visit_id: v.id, ticket_number: v.ticket_number, ticket_date: v.ticket_date ?? "2026-12-06", visit_status: v.status, priority: v.priority,
             checked_in_at: v.checked_in_at, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
             given_names: p.given_names, billing_state: visitBillingState(state, v.id), total_minor: total, paid_minor: paid,
             due_minor: total - paid, currency: state.org.default_currency };
@@ -458,9 +460,45 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             facility_name: state.facility.name, timezone: state.facility.timezone },
           patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names },
           billing_state: visitBillingState(state, v.id), payment_required: paymentRequired(state, v), currency: state.org.default_currency,
+          other_due_minor: state.invoices.filter((i) => i.status !== "draft" && i.visit_id !== v.id
+            && state.visits.find((x) => x.id === i.visit_id)?.patient_id === v.patient_id)
+            .reduce((sum, i) => sum + i.total_minor - i.paid_minor, 0),
           invoices: invoices.map((i) => invoiceJson(state, i)),
           receipts: state.receipts.filter((r) => invoices.some((i) => i.id === r.invoice_id))
             .map((r) => ({ id: r.id, receipt_number: r.receipt_number, total_minor: r.total_minor, received_at: r.received_at })),
+        });
+      }
+      if (name === "list_unpaid_invoices") {
+        const rows = state.invoices.filter((i) => ["issued", "partially_paid"].includes(i.status))
+          .sort((a, b) => String(a.issued_at).localeCompare(String(b.issued_at)));
+        return json(route, rows.map((i) => {
+          const v = state.visits.find((x) => x.id === i.visit_id)!;
+          const p = state.patients.find((x) => x.id === v.patient_id)!;
+          return { invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: v.id,
+            ticket_date: v.ticket_date ?? "2026-12-06", ticket_number: v.ticket_number, facility_id: state.facility.id,
+            facility_name: state.facility.name, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
+            given_names: p.given_names, total_minor: i.total_minor, paid_minor: i.paid_minor, due_minor: i.total_minor - i.paid_minor,
+            currency: state.org.default_currency };
+        }));
+      }
+      if (name === "get_patient_billing") {
+        const p = state.patients.find((x) => x.id === body.p_patient_id);
+        if (!p) return fail("NOT_FOUND");
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.billing_open" });
+        const visits = state.visits.filter((v) => v.patient_id === p.id);
+        const invoices = state.invoices.filter((i) => visits.some((v) => v.id === i.visit_id))
+          .sort((a, b) => String(b.issued_at ?? b.created_at).localeCompare(String(a.issued_at ?? a.created_at)));
+        const receipts = state.receipts.filter((r) => invoices.some((i) => i.id === r.invoice_id)).reverse();
+        return json(route, {
+          patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, status: p.status },
+          currency: state.org.default_currency,
+          due_minor: invoices.filter((i) => i.status !== "draft").reduce((sum, i) => sum + i.total_minor - i.paid_minor, 0),
+          invoices: invoices.map((i) => ({ id: i.id, visit_id: i.visit_id, invoice_number: i.invoice_number, status: i.status,
+            ticket_date: state.visits.find((v) => v.id === i.visit_id)!.ticket_date ?? "2026-12-06", facility_name: state.facility.name,
+            timezone: state.facility.timezone, created_at: i.created_at, issued_at: i.issued_at, total_minor: i.total_minor,
+            paid_minor: i.paid_minor, due_minor: i.status === "draft" ? 0 : i.total_minor - i.paid_minor, item_count: i.items.length })),
+          receipts: receipts.map((r) => ({ id: r.id, receipt_number: r.receipt_number, received_at: r.received_at, total_minor: r.total_minor,
+            facility_name: state.facility.name, timezone: state.facility.timezone, methods: [...new Set(r.parts.map((x) => x.method))] })),
         });
       }
       if (name === "start_invoice") {

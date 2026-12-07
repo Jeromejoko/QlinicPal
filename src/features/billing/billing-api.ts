@@ -43,8 +43,10 @@ export interface DeskVisit {
 }
 
 /** The billing desk: today's visits at a site (in the site's timezone) and their payment state. */
-export async function listBillingVisits(organizationId: string, facilityId: string): Promise<DeskVisit[]> {
-  const { data, error } = await getSupabase().rpc("list_billing_visits", { p_organization_id: organizationId, p_facility_id: facilityId });
+export async function listBillingVisits(organizationId: string, facilityId: string, date?: string): Promise<DeskVisit[]> {
+  const { data, error } = await getSupabase().rpc("list_billing_visits", {
+    p_organization_id: organizationId, p_facility_id: facilityId, ...(date ? { p_date: date } : {}),
+  });
   if (error) throw error;
   return ((data ?? []) as Record<string, string | number>[]).map((r) => ({
     visitId: String(r.visit_id), ticketNumber: Number(r.ticket_number), visitStatus: String(r.visit_status), priority: String(r.priority),
@@ -61,6 +63,8 @@ export interface VisitBilling {
   billingState: BillingState;
   paymentRequired: boolean;
   currency: CurrencyCode;
+  /** What the patient still owes on their other visits (04.09). */
+  otherDueMinor: number;
   invoices: Invoice[];
   receipts: { id: string; receiptNumber: string; totalMinor: number; receivedAt: string }[];
 }
@@ -71,7 +75,7 @@ export async function getVisitBilling(organizationId: string, visitId: string): 
   const r = data as {
     visit: { id: string; ticket_number: number; ticket_date: string; status: string; priority: string; facility_name: string; timezone: string };
     patient: { id: string; patient_number: string; family_name: string; given_names: string };
-    billing_state: BillingState; payment_required: boolean; currency: CurrencyCode; invoices: InvoiceJson[];
+    billing_state: BillingState; payment_required: boolean; currency: CurrencyCode; other_due_minor: number; invoices: InvoiceJson[];
     receipts: { id: string; receipt_number: string; total_minor: number; received_at: string }[];
   };
   return {
@@ -79,7 +83,7 @@ export async function getVisitBilling(organizationId: string, visitId: string): 
       priority: r.visit.priority, facilityName: r.visit.facility_name, timezone: r.visit.timezone },
     patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name, givenNames: r.patient.given_names },
     billingState: r.billing_state, paymentRequired: r.payment_required, currency: r.currency,
-    invoices: r.invoices.map(toInvoice),
+    otherDueMinor: Number(r.other_due_minor ?? 0), invoices: r.invoices.map(toInvoice),
     receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, totalMinor: Number(x.total_minor), receivedAt: x.received_at })),
   };
 }
@@ -158,4 +162,61 @@ export async function updateBillingSettings(organizationId: string, rowVersion: 
   });
   if (error) throw error;
   return data as { payment_timing: PaymentTiming; row_version: number };
+}
+
+/** At most this many unpaid invoices are shown; the server sends one more to tell that there are more. */
+export const UNPAID_LIMIT = 500;
+
+export interface UnpaidInvoice {
+  invoiceId: string; invoiceNumber: string; status: InvoiceStatus; issuedAt: string; visitId: string; ticketDate: string;
+  ticketNumber: number; facilityId: string; facilityName: string;
+  patient: { id: string; patientNumber: string; familyName: string; givenNames: string };
+  totalMinor: number; paidMinor: number; dueMinor: number; currency: CurrencyCode;
+}
+
+/** 04.09: every invoice still owed at one site, or at every site the person works at, oldest first. */
+export async function listUnpaidInvoices(organizationId: string, facilityId: string | null = null): Promise<UnpaidInvoice[]> {
+  const { data, error } = await getSupabase().rpc("list_unpaid_invoices", { p_organization_id: organizationId, p_facility_id: facilityId });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, string | number>[]).map((r) => ({
+    invoiceId: String(r.invoice_id), invoiceNumber: String(r.invoice_number), status: r.status as InvoiceStatus,
+    issuedAt: String(r.issued_at), visitId: String(r.visit_id), ticketDate: String(r.ticket_date), ticketNumber: Number(r.ticket_number),
+    facilityId: String(r.facility_id), facilityName: String(r.facility_name),
+    patient: { id: String(r.patient_id), patientNumber: String(r.patient_number), familyName: String(r.family_name), givenNames: String(r.given_names) },
+    totalMinor: Number(r.total_minor), paidMinor: Number(r.paid_minor), dueMinor: Number(r.due_minor), currency: r.currency as CurrencyCode,
+  }));
+}
+
+export interface PatientBilling {
+  patient: { id: string; patientNumber: string; familyName: string; givenNames: string; status: string };
+  currency: CurrencyCode;
+  dueMinor: number;
+  invoices: { id: string; visitId: string; invoiceNumber: string | null; status: InvoiceStatus; ticketDate: string; facilityName: string;
+    timezone: string; createdAt: string; issuedAt: string | null; totalMinor: number; paidMinor: number; dueMinor: number; itemCount: number }[];
+  receipts: { id: string; receiptNumber: string; receivedAt: string; totalMinor: number; facilityName: string; timezone: string;
+    methods: PaymentMethod[] }[];
+}
+
+/** 04.13: a patient's invoices and receipts and what is still owed. Opening it is recorded in the audit log. */
+export async function getPatientBilling(organizationId: string, patientId: string): Promise<PatientBilling> {
+  const { data, error } = await getSupabase().rpc("get_patient_billing", { p_organization_id: organizationId, p_patient_id: patientId });
+  if (error) throw error;
+  const r = data as {
+    patient: { id: string; patient_number: string; family_name: string; given_names: string; status: string };
+    currency: CurrencyCode; due_minor: number;
+    invoices: { id: string; visit_id: string; invoice_number: string | null; status: InvoiceStatus; ticket_date: string; facility_name: string;
+      timezone: string; created_at: string; issued_at: string | null; total_minor: number; paid_minor: number; due_minor: number; item_count: number }[];
+    receipts: { id: string; receipt_number: string; received_at: string; total_minor: number; facility_name: string; timezone: string;
+      methods: PaymentMethod[] | null }[];
+  };
+  return {
+    patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name,
+      givenNames: r.patient.given_names, status: r.patient.status },
+    currency: r.currency, dueMinor: Number(r.due_minor),
+    invoices: r.invoices.map((i) => ({ id: i.id, visitId: i.visit_id, invoiceNumber: i.invoice_number, status: i.status,
+      ticketDate: i.ticket_date, facilityName: i.facility_name, timezone: i.timezone, createdAt: i.created_at, issuedAt: i.issued_at,
+      totalMinor: Number(i.total_minor), paidMinor: Number(i.paid_minor), dueMinor: Number(i.due_minor), itemCount: Number(i.item_count) })),
+    receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, receivedAt: x.received_at, totalMinor: Number(x.total_minor),
+      facilityName: x.facility_name, timezone: x.timezone, methods: x.methods ?? [] })),
+  };
 }

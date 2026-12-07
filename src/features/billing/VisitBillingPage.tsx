@@ -19,10 +19,9 @@ import {
   type Invoice, type MobileProvider, type PaymentMethod, type VisitBilling,
 } from "./billing-api";
 import { listServices, type Service } from "./services-api";
-import { STATE_TONE, useMoney } from "./format";
+import { INVOICE_TONE, STATE_TONE, useMoney } from "./format";
 
 const MAX_PARTS = 4;
-const INVOICE_TONE = { draft: "neutral", issued: "danger", partially_paid: "brand", paid: "success" } as const;
 
 /** 04.03-04.08: one visit's invoices: build and issue them, take payment, reprint receipts. */
 export function VisitBillingPage() {
@@ -100,13 +99,24 @@ export function VisitBillingPage() {
                   .format(new Date(`${data.visit.ticketDate}T00:00:00Z`))}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {data.visit.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
-              <Badge tone={STATE_TONE[data.billingState]}>{t(`billingState.${data.billingState}`)}</Badge>
+            <div className="flex flex-col items-end gap-2">
+              <div className="flex flex-wrap gap-2">
+                {data.visit.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
+                <Badge tone={STATE_TONE[data.billingState]}>{t(`billingState.${data.billingState}`)}</Badge>
+              </div>
+              <Link to={`/billing/patients/${data.patient.id}`} className="text-sm font-semibold text-brand hover:underline">
+                {t("history.link")}
+              </Link>
             </div>
           </div>
           {data.visit.status === "cancelled" && <Alert tone="info">{t("visitBilling.cancelled")}</Alert>}
           {data.paymentRequired && <Alert tone="info">{t("visitBilling.payFirst")}</Alert>}
+          {data.otherDueMinor > 0 && (
+            <Alert tone="info">
+              <span data-testid="other-due">{t("visitBilling.otherDue", { amount: money(data.otherDueMinor, data.currency) })}</span>{" "}
+              <Link to={`/billing/patients/${data.patient.id}`} className="font-semibold underline">{t("history.link")}</Link>
+            </Alert>
+          )}
 
           {data.invoices.length === 0 && <p className="text-muted">{t("visitBilling.noInvoice")}</p>}
           {data.invoices.map((invoice) => (

@@ -18,6 +18,7 @@ import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
 import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
+import { canViewBilling } from "@/features/billing/billing-api";
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -133,6 +134,7 @@ export function PatientProfilePage() {
   };
   const describe = (a: AccessEntry) => {
     if (a.action === "patient.open") return t("profile.action.open");
+    if (a.action === "patient.billing_open") return t("profile.action.billingOpen");
     if (a.action === "patient.register") return t("profile.action.register");
     if (a.action === "patient.document_add") return t("profile.action.documentAdd", { category: categoryLabel(a.section) });
     if (a.action === "patient.document_open") return t("profile.action.documentOpen", { category: categoryLabel(a.section) });
@@ -162,6 +164,11 @@ export function PatientProfilePage() {
               <span>{t(`patients.sex.${record.sex}`)}</span>
               <span>{patientAge(t, record)}</span>
               {record.phone && <span>{formatPhone(record.phone)}</span>}
+              {canViewBilling(clinic?.permissions) && (
+                <Link to={`/billing/patients/${record.id}`} className="text-sm font-semibold text-brand-hover underline">
+                  {t("history.link")}
+                </Link>
+              )}
             </p>
           </div>
 

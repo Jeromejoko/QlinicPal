@@ -5,13 +5,16 @@ import { TransactionsPage } from "@/features/finance/TransactionsPage";
 import { SuppliersPage } from "@/features/finance/SuppliersPage";
 import { ReportsPage } from "@/features/finance/ReportsPage";
 import { AdjustmentsPage } from "@/features/stock/AdjustmentsPage";
+import { AlertsPage } from "@/features/stock/AlertsPage";
 import { ConsumptionPage } from "@/features/stock/ConsumptionPage";
 import { CountsPage } from "@/features/stock/CountsPage";
 import { MovePage } from "@/features/stock/MovePage";
+import { OrdersPage } from "@/features/stock/OrdersPage";
 import { MovementsPage } from "@/features/stock/MovementsPage";
 import { ReagentsPage } from "@/features/stock/ReagentsPage";
 import { SetupPage } from "@/features/stock/SetupPage";
 import { StockPage } from "@/features/stock/StockPage";
+import { ValuationPage } from "@/features/stock/ValuationPage";
 import { CashRegisterPage } from "@/features/finance/CashRegisterPage";
 import { CashSessionPage } from "@/features/finance/CashSessionPage";
 import { CashSessionsPage } from "@/features/finance/CashSessionsPage";
@@ -120,6 +123,9 @@ export default function App() {
                 <Route path="/stock/counts" element={<CountsPage />} />
                 <Route path="/stock/consumption" element={<ConsumptionPage />} />
                 <Route path="/stock/reagents" element={<ReagentsPage />} />
+                <Route path="/stock/alerts" element={<AlertsPage />} />
+                <Route path="/stock/orders" element={<OrdersPage />} />
+                <Route path="/stock/value" element={<ValuationPage />} />
                 <Route path="/stock/setup" element={<SetupPage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

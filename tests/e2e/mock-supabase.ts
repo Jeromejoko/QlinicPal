@@ -129,6 +129,10 @@ export interface MockState {
   stockCounts?: Record<string, unknown>[];
   labReagents?: Record<string, { item_id: string; item_name: string; unit: string; quantity: number }[]>;
   stockShortfalls?: Record<string, unknown>[];
+  /** Group 20: purchase orders (as list_purchase_orders returns them) and canned alerts and valuation answers. */
+  purchaseOrders?: Record<string, unknown>[];
+  stockAlerts?: Record<string, unknown>;
+  stockValuation?: Record<string, unknown>;
   expenses?: Record<string, unknown>[];
   /** What transaction_register returns. */
   register?: Record<string, unknown>;
@@ -646,6 +650,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         "stock_on_hand", "list_stock_movements", "transfer_stock", "list_lab_test_reagents", "set_lab_test_reagents",
         "request_stock_adjustment", "decide_stock_adjustment", "cancel_stock_adjustment", "list_stock_adjustments",
         "start_stock_count", "save_stock_count", "decide_stock_count", "cancel_stock_count", "list_stock_counts", "stock_consumption",
+        "stock_alerts", "stock_valuation", "list_purchase_orders", "save_purchase_order", "place_purchase_order", "end_purchase_order",
+        "receive_purchase_order",
       ].includes(name)) return stockRpc(route, state, name, body);
       if (name.includes("supplier") || ["accounts_receivable", "accounts_payable", "finance_statement", "cash_flow", "export_finance"]
         .includes(name)) return payablesRpc(route, state, name, body);
@@ -2040,6 +2046,71 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
         written_off: sum(r, ["expired", "damaged", "lost"]) })),
       departments: out.filter((m) => m.department_name).map((m) => ({ department_name: m.department_name, item_name: m.item_name,
         unit: m.unit, quantity: -Number(m.quantity) })) });
+  }
+  if (name === "stock_alerts") return json(route, state.stockAlerts ?? { low: [], expiring: [] });
+  if (name === "stock_valuation") return json(route, state.stockValuation ?? { currency: "XAF", total_minor: 0, expired_minor: 0,
+    uncosted_items: 0, items: [], categories: [] });
+  const orders = (state.purchaseOrders ??= []);
+  const manage = perms.includes("procurement.manage");
+  const orderView = (o: Record<string, unknown>) => ({ ...o,
+    can_edit: manage && o.status === "draft", can_receive: manage && ["ordered", "partially_received"].includes(String(o.status)),
+    can_cancel: manage && ["draft", "ordered"].includes(String(o.status)), can_close: manage && o.status === "partially_received" });
+  const orderLines = (o: Record<string, unknown>) => o.lines as Record<string, unknown>[];
+  const findOrder = () => orders.find((x) => x.id === body.p_order_id)!;
+  const bump = (o: Record<string, unknown>, fields: Record<string, unknown>) => Object.assign(o, fields, { row_version: Number(o.row_version) + 1 });
+  if (name === "list_purchase_orders") return json(route, { can_manage: manage, orders: orders.map(orderView) });
+  if (name === "save_purchase_order") {
+    if (!manage) return fail("PERMISSION_DENIED");
+    const lines = (body.p_lines as { item_id: string; quantity: number; unit_cost_minor: number }[]).map((l, i) => ({ id: `pol-${i + 1}`,
+      item_id: l.item_id, item_name: item(l.item_id).name, unit: item(l.item_id).unit, tracks_batches: item(l.item_id).tracks_batches,
+      quantity: l.quantity, unit_cost_minor: l.unit_cost_minor, line_total_minor: Math.round(l.quantity * l.unit_cost_minor),
+      received_quantity: 0 }));
+    if (lines.length === 0) return fail("ORDER_EMPTY");
+    const fields = { supplier_id: body.p_supplier_id, supplier_name: state.suppliers?.find((x) => x.id === body.p_supplier_id)?.name,
+      expected_date: body.p_expected_date, note: body.p_note, lines,
+      total_minor: lines.reduce((a, l) => a + l.line_total_minor, 0) };
+    if (body.p_order_id) return json(route, orderView(bump(findOrder(), fields)));
+    const o = { id: `po-${orders.length + 1}`, order_number: `ESP-PO-2026-${String(orders.length + 1).padStart(6, "0")}`,
+      facility_id: state.facility.id, site_name: state.facility.name, timezone: state.facility.timezone, status: "draft",
+      currency: state.org.default_currency, created_by_name: "Aline Mbarga", created_at: new Date().toISOString(),
+      ordered_by_name: null, ordered_at: null, ended_by_name: null, ended_at: null, end_note: null, row_version: 1, receipts: [],
+      ...fields };
+    orders.unshift(o);
+    return json(route, orderView(o));
+  }
+  if (name === "place_purchase_order") {
+    return json(route, orderView(bump(findOrder(), { status: "ordered", ordered_by_name: "Aline Mbarga",
+      ordered_at: new Date().toISOString() })));
+  }
+  if (name === "end_purchase_order") {
+    const o = findOrder();
+    if (o.status !== "draft" && String(body.p_note ?? "").trim().length < 3) return fail("REASON_REQUIRED");
+    return json(route, orderView(bump(o, { status: o.status === "partially_received" ? "closed" : "cancelled", end_note: body.p_note,
+      ended_by_name: "Aline Mbarga", ended_at: new Date().toISOString() })));
+  }
+  if (name === "receive_purchase_order") {
+    const o = findOrder();
+    const receipts = o.receipts as Record<string, unknown>[];
+    let value = 0;
+    for (const r of body.p_lines as { line_id: string; quantity: number; batch_number: string | null; expiry_date: string | null;
+      unit_cost_minor: number }[]) {
+      const l = orderLines(o).find((x) => x.id === r.line_id)!;
+      if (Number(l.received_quantity) + r.quantity > Number(l.quantity)) return fail("RECEIPT_EXCEEDS_ORDER");
+      l.received_quantity = Number(l.received_quantity) + r.quantity;
+      value += Math.round(r.quantity * r.unit_cost_minor);
+      const batch = r.batch_number ? r.batch_number.toUpperCase() : null;
+      let lot = lots.find((x) => x.location_id === body.p_location_id && x.item_id === l.item_id && x.batch_number === batch);
+      if (!lot) lots.push(lot = { lot_id: `lot-${lots.length + 1}`, location_id: String(body.p_location_id), item_id: String(l.item_id),
+        batch_number: batch, expiry_date: r.expiry_date, quantity: 0 });
+      lot.quantity += r.quantity;
+      record("in", r.quantity, lot, { reason: "receipt", supplier_name: o.supplier_name, unit_cost_minor: r.unit_cost_minor,
+        currency: o.currency, reference: `ESP-GRN-2026-00000${receipts.length + 1}` });
+    }
+    receipts.push({ id: `grn-${receipts.length + 1}`, receipt_number: `ESP-GRN-2026-00000${receipts.length + 1}`,
+      location_name: location(body.p_location_id).name, reference: body.p_reference, note: null, value_minor: value,
+      received_by_name: "Aline Mbarga", received_at: new Date().toISOString() });
+    const done = orderLines(o).every((l) => Number(l.received_quantity) >= Number(l.quantity));
+    return json(route, orderView(bump(o, { status: done ? "received" : "partially_received" })));
   }
   return json(route, { movements: moves.filter((m) => !body.p_item_id || m.item_id === body.p_item_id) });
 }

@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+
+// Group 14: validation, report, results for doctors, revenue, D9 setting (06.11-06.14). Synthetic data only.
+const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "lab.catalog.manage",
+  "patient.read_basic", "clinical.read"];
+const DOCTOR = ["patient.read", "queue.manage", "visit.assign", "triage.record", "clinical.read", "clinical.write", "clinical.sign",
+  "clinical.amend", "visit.close_clinical", "lab.request", "lab.result.read"];
+const OWNER = ["clinic.settings.manage", "staff.manage", "audit.read", "service.catalog.manage", "price.manage", "invoice.read",
+  "lab.catalog.manage", "patient.read", "finance.reports.read"];
+
+const HB_VALUES = [{ key: "hb", name: "Hémoglobine", kind: "number", unit: "g/dL", value: 6.2,
+  range: { low: 12, high: 16, critical_low: 7, critical_high: null }, flag: "critical_low" }];
+const GE_VALUES = [{ key: "result", name: "Résultat", kind: "choice", unit: null, value: "Positif", range: null, flag: "abnormal" }];
+
+function seed(state: MockState, permissions: string[]) {
+  state.hasClinic = true;
+  state.permissions = permissions;
+  state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Ngo Testa", given_names: "Hélène", sex: "female",
+    date_of_birth: "1980-03-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(),
+    status: "active", ids: [] }];
+  state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
+    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+    with_name: "Aline Mbarga", department_id: null, assigned_membership_id: null });
+  const def = (id: string, name: string, parameters: Record<string, unknown>[]) => ({ id, name, code: null, section: "haematology",
+    sample_type: "blood", turnaround_hours: 2, service_id: null, archived: false, row_version: 1, parameters });
+  state.labTests = [
+    def("lt-nfs", "NFS", [{ key: "hb", name: "Hémoglobine", kind: "number", unit: "g/dL", decimals: 1,
+      ranges: [{ sex: "any", low: 12, high: 16, critical_low: 7, critical_high: null }] }]),
+    def("lt-ge", "Goutte épaisse", [{ key: "result", name: "Résultat", kind: "choice", choices: ["Négatif", "Positif"], abnormal: ["Positif"] }]),
+  ];
+  const at = new Date().toISOString();
+  state.labSpecimens = [{ id: "sp-1", order_id: "lo-1", specimen_number: "KIN-S-2026-000001", sample_type: "blood",
+    item_ids: ["li-1", "li-2"], collected_at: at, collected_by_name: "Luc Labo", rejected_at: null, reject_reason: null, row_version: 1 }];
+  state.labResults = {
+    "li-1": [{ version: 1, values: HB_VALUES, flag: "critical", comment: "Contrôlé deux fois", entered_at: at, entered_by_name: "Luc Labo" }],
+    "li-2": [{ version: 1, values: GE_VALUES, flag: "abnormal", comment: null, entered_at: at, entered_by_name: "Aline Mbarga" }],
+  };
+  const item = (n: number, test: string, name: string, extra: Record<string, unknown>) => ({ id: `li-${n}`, test_id: test, test_name: name,
+    note: null, price_minor: 3000, billing: "paid", cancel_reason: null, specimen_id: "sp-1", specimen_number: "KIN-S-2026-000001",
+    result_version: 1, ...extra }) as MockState["labOrders"][number]["items"][number];
+  state.labOrders = [{ id: "lo-1", order_number: "KIN-LAB-2026-000001", visit_id: "v-1", source: "consultation", urgent: false,
+    clinical_info: "Fatigue", prescriber: "Dr Daniel", requested_by_me: true, created_at: at, row_version: 3, items: [
+      item(1, "lt-nfs", "NFS", { status: "validated", result_flag: "critical", validated_version: 1, validated_at: at,
+        validated_by_name: "Léa Labo", row_version: 4 }),
+      item(2, "lt-ge", "Goutte épaisse", { status: "resulted", result_flag: "abnormal", validated_version: 0, row_version: 3,
+        price_minor: 2000, billing: "to_pay" }),
+    ] }];
+}
+
+async function signIn(page: Page, state: MockState) {
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+}
+
+test("the lab validates a result, prints the report and corrects a validated result with a reason", async ({ page }) => {
+  const state = freshState();
+  seed(state, LAB);
+  await signIn(page, state);
+  await page.goto("/lab/orders/lo-1");
+  const nfs = page.getByRole("article", { name: "NFS" });
+  await expect(nfs).toContainText("Validé par Léa Labo");
+  const ge = page.getByRole("article", { name: "Goutte épaisse" });
+  await ge.getByRole("button", { name: "Valider" }).click();
+  await expect(ge).toContainText("Validé par Aline Mbarga");
+  await expect(ge.getByRole("button", { name: "Valider" })).toHaveCount(0);
+  expect(state.access.map((a) => a.action)).toContain("patient.lab_validate");
+
+  // The report: both tests, values, flags in words.
+  await page.getByRole("link", { name: "Compte rendu" }).click();
+  const report = page.getByTestId("lab-report");
+  await expect(report.getByRole("heading", { name: "Compte rendu d'analyses" })).toBeVisible();
+  await expect(report).toContainText("NGO TESTA Hélène");
+  await expect(report).toContainText("Demandé par Dr Daniel");
+  await expect(report.getByTestId("report-test").first()).toContainText("6,2 g/dL");
+  await expect(report.getByTestId("report-test").first()).toContainText("Critique bas");
+  await expect(report.getByTestId("report-test").last()).toContainText("Positif");
+  await expect(page.getByRole("button", { name: "Imprimer" })).toBeVisible();
+  await page.getByRole("button", { name: "← Retour" }).click();
+
+  // Correcting a validated result needs a reason; it is then to validate again.
+  await nfs.getByRole("button", { name: "Corriger" }).click();
+  await nfs.getByLabel("Hémoglobine (g/dL)").fill("12,4");
+  await nfs.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await expect(nfs.getByRole("alert")).toHaveText("Indiquez le motif de la correction (3 caractères au moins).");
+  await nfs.getByLabel("Motif de la correction").fill("Mauvais tube analysé");
+  await nfs.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await expect(nfs).toContainText("Correction de la version validée 1 : à valider de nouveau.");
+  await expect(nfs).toContainText("Motif de la correction : Mauvais tube analysé");
+  expect(state.rpcCalls.filter((c) => c.name === "enter_lab_result").at(-1)!.body).toMatchObject({
+    p_values: { hb: 12.4 }, p_reason: "Mauvais tube analysé" });
+});
+
+test("with the second-technician setting, the person who entered a result does not validate it", async ({ page }) => {
+  const state = freshState();
+  seed(state, LAB);
+  state.org.lab_second_validation = true;
+  await signIn(page, state);
+  await page.goto("/lab/orders/lo-1");
+  const ge = page.getByRole("article", { name: "Goutte épaisse" });
+  await expect(ge).toContainText("Vous avez saisi ce résultat : un autre technicien le valide.");
+  await expect(ge.getByRole("button", { name: "Valider" })).toHaveCount(0);
+});
+
+test("the doctor reads validated results on the consultation page and in the patient's record", async ({ page }) => {
+  const state = freshState();
+  seed(state, DOCTOR);
+  await signIn(page, state);
+  await page.goto("/visits/v-1/notes");
+  const results = page.getByTestId("visit-lab-results");
+  await expect(results).toContainText("NFS");
+  await expect(results).toContainText("6,2 g/dL");
+  await expect(results).toContainText("Critique bas");
+  await expect(results).toContainText("Contrôlé deux fois");
+  await expect(results).not.toContainText("Positif"); // not validated yet
+  await expect(page.getByTestId("visit-lab-orders").getByTestId("lab-item").filter({ hasText: "Goutte épaisse" })).toContainText("Anormal");
+
+  await page.goto("/patients/p-1");
+  const record = page.getByTestId("patient-lab-results");
+  await expect(record.getByRole("heading", { name: "Résultats de laboratoire" })).toBeVisible();
+  expect(state.rpcCalls.some((c) => c.name === "list_patient_lab_results")).toBe(false); // only on demand
+  await record.getByRole("button", { name: "Afficher les résultats" }).click();
+  await expect(record).toContainText("KIN-LAB-2026-000001");
+  await expect(record).toContainText("6,2 g/dL");
+  await record.getByRole("link", { name: "Compte rendu" }).click();
+  await expect(page.getByTestId("lab-report")).toContainText("En attente : Goutte épaisse");
+});
+
+test("the owner sees lab revenue and turns on the second-technician setting", async ({ page }) => {
+  const state = freshState();
+  seed(state, OWNER);
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Laboratoire" }).click();
+  await page.getByRole("link", { name: "Revenus" }).click();
+  const table = page.getByTestId("lab-revenue");
+  await expect(table.getByRole("row", { name: /NFS/ })).toContainText("3 000 FCFA");
+  await expect(table.getByRole("row", { name: /Goutte épaisse/ })).toContainText("2 000 FCFA");
+  await expect(table.getByRole("row", { name: /Total/ })).toContainText("5 000 FCFA");
+  await expect(table.getByRole("row", { name: /NFS/ })).toContainText("1,5 h");
+
+  await page.goto("/settings");
+  const section = page.locator("form").filter({ has: page.getByLabel("Un second technicien valide les résultats") });
+  await section.getByLabel("Un second technicien valide les résultats").check();
+  await section.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Modifications enregistrées.")).toBeVisible();
+  expect(state.org.lab_second_validation).toBe(true);
+});

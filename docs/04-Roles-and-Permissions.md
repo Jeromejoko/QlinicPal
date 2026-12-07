@@ -205,12 +205,21 @@ status and flag (abnormal, critical) on the consultation page, not the values: t
 06.13). Audit: `patient.lab_open`, `patient.lab_collect`, `patient.lab_reject`, `patient.lab_result` with the order
 number and counts, never test names or values. Saved results are never changed; a correction is a new version.
 
+### 5k. Validation, report, results and revenue (06.11-06.14)
+Validating needs `lab.result.validate`. With setting D9 on (Settings → Laboratory, `clinic.settings.manage`), the
+person who entered a result cannot validate it. Correcting a validated result needs `lab.result.enter` and a reason;
+it must then be validated again, and readers keep the last validated version meanwhile. Validated values, the report
+(`get_lab_report`) and a visit's results are for the lab and for nurses and doctors (`lab.result.read`,
+`clinical.read`, `clinical.write`); the patient's list of results (`list_patient_lab_results`) for nurses and doctors
+only. Lab revenue needs `finance.reports.read` (owner) and holds no patient data. Audit: `patient.lab_validate`,
+`patient.lab_report`, `patient.lab_results_open`, `clinic.lab_settings`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|
 | D7 | Doctors and nurses can open **any** patient in their facility, with every opening logged | **Yes** | An "assigned patients only" option can be added later as a feature |
 | D8 | Discount threshold above which owner approval is required | **10%** of the invoice, or a fixed XAF amount | Clinic setting |
-| D9 | Lab results validated by a **second** technician | **Off by default** | Clinic setting |
+| D9 | Lab results validated by a **second** technician | **Off by default** | Clinic setting (Settings → Laboratory, built in 06.11) |
 | D10 | Nurses can issue prescriptions | **No** in the MVP | Possible once clinics can edit roles (after the pilot) |
 | D11 | *Accountant* role (read-only finance, exports, no patient data) | **Yes**: add it if Kintsugi uses an outside accountant | Can be added at any time |
 | D12 | When patients pay for a consultation | **Before seeing the doctor** by default; each clinic chooses (before, or at the end of the visit) | Clinic setting, built with billing (Epic 04). Urgent patients are never held up by payment |

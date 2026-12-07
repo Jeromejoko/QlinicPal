@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
+import { PatientLabResults } from "@/features/lab/PatientLabResults";
 import { useI18n } from "@/lib/i18n/context";
 import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
@@ -159,6 +160,9 @@ export function PatientProfilePage() {
     if (a.action === "patient.lab_collect") return t("profile.action.labCollect");
     if (a.action === "patient.lab_reject") return t("profile.action.labReject");
     if (a.action === "patient.lab_result") return t("profile.action.labResult");
+    if (a.action === "patient.lab_validate") return t("profile.action.labValidate");
+    if (a.action === "patient.lab_report") return t("profile.action.labReport");
+    if (a.action === "patient.lab_results_open") return t("profile.action.labResultsOpen");
     if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
     if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
       return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,
@@ -257,6 +261,11 @@ export function PatientProfilePage() {
           )}
 
           {organizationId && editing === null && <VisitHistory organizationId={organizationId} patientId={record.id} />}
+
+          {organizationId && editing === null && clinic?.permissions.has("lab.result.read") && clinic.permissions.has("clinical.read")
+            && clinic.permissions.has("clinical.write") && (
+            <PatientLabResults organizationId={organizationId} patientId={record.id} onOpened={refreshAccess} />
+          )}
 
           {editing === "details" ? (
             <Card className="flex flex-col gap-4 p-5">

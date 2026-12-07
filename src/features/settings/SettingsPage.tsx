@@ -16,7 +16,9 @@ import {
   type ClinicProfile, type Facility,
 } from "./api";
 import { IDENTIFIER_TYPES } from "@/features/patients/api";
-import { updateBillingSettings, type PaymentTiming } from "@/features/billing/billing-api";
+import { updateBillingSettings, updateDiscountSettings, type PaymentTiming } from "@/features/billing/billing-api";
+import { amountInput, parseAmount } from "@/features/billing/amount";
+import type { CurrencyCode } from "@/lib/money";
 import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
 import { SettingsTabs } from "./SettingsTabs";
 
@@ -68,6 +70,9 @@ export function SettingsPage() {
           <LogoSection clinic={data.clinic} onChanged={afterSave} />
           <PatientRegistrationSection key={`patients-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          {clinic?.permissions.has("discount.approve") && (
+            <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          )}
           {data.facilities.map((facility) => (
             <FacilitySection
               key={`${facility.id}-${facility.rowVersion}`}
@@ -240,6 +245,37 @@ function PaymentTimingSection({ clinic, onSaved }: { clinic: ClinicProfile; onSa
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
         </div>
+      </form>
+    </Section>
+  );
+}
+
+/** D8: above which discount a second person must approve. Owners only. */
+function DiscountSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const currency = clinic.defaultCurrency as CurrencyCode;
+  const [percent, setPercent] = useState(String(clinic.discountThresholdPercent));
+  const [fixed, setFixed] = useState(clinic.discountThresholdMinor === null ? "" : amountInput(clinic.discountThresholdMinor, currency));
+  const { busy, error, setError, run } = useSave(onSaved);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const p = Number(percent);
+    if (!/^\d{1,3}$/.test(percent.trim()) || p > 100) return setError("error.INVALID_PERCENT");
+    const f = fixed.trim() ? parseAmount(fixed, currency) : null;
+    if (fixed.trim() && f === null) return setError("error.INVALID_AMOUNT");
+    void run((key) => updateDiscountSettings(clinic.id, clinic.rowVersion, p, f, key));
+  }
+
+  return (
+    <Section title={t("settings.discountTitle")} intro={t("settings.discountIntro")}>
+      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {error && <div className="sm:col-span-2"><Alert>{t(error)}</Alert></div>}
+        <TextField label={t("settings.discountPercent")} inputMode="numeric" value={percent} onChange={(e) => setPercent(e.target.value)}
+          hint={t("settings.discountPercentHint")} />
+        <TextField label={t("settings.discountFixed", { currency })} inputMode="decimal" value={fixed}
+          onChange={(e) => setFixed(e.target.value)} hint={t("settings.discountFixedHint")} />
+        <SaveRow busy={busy} />
       </form>
     </Section>
   );

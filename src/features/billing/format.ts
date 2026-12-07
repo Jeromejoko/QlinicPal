@@ -1,7 +1,7 @@
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import { format, money, type CurrencyCode } from "@/lib/money";
-import type { BillingState, InvoiceStatus } from "./billing-api";
+import type { Adjustment, BillingState, Invoice, InvoiceStatus } from "./billing-api";
 
 export const STATE_TONE: Record<BillingState, "success" | "neutral" | "danger" | "brand"> = {
   not_billed: "neutral", draft: "neutral", to_pay: "danger", partly_paid: "brand", paid: "success",
@@ -16,5 +16,17 @@ export function useMoney() {
 }
 
 export const INVOICE_TONE: Record<InvoiceStatus, "success" | "neutral" | "danger" | "brand"> = {
-  draft: "neutral", issued: "danger", partially_paid: "brand", paid: "success",
+  draft: "neutral", issued: "danger", partially_paid: "brand", paid: "success", void: "neutral",
 };
+
+/** One line describing a request, e.g. "Refund of 2 000 FCFA (Orange Money)". */
+export function describe(t: ReturnType<typeof useI18n>["t"], money: ReturnType<typeof useMoney>, a: Adjustment,
+  invoice: { currency: Invoice["currency"] }) {
+  const amount = a.amountMinor === null ? "" : money(a.amountMinor, invoice.currency);
+  if (a.kind === "discount") return t("adjust.kind.discount", { amount });
+  if (a.kind === "void") return t("adjust.kind.void");
+  if (a.kind === "refund") {
+    return t("adjust.kind.refund", { amount, method: t(`paymentMethod.${a.method ?? "cash"}`) });
+  }
+  return t("adjust.kind.reversal", { number: a.receiptNumber ?? "" });
+}

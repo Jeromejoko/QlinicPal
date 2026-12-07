@@ -42,6 +42,10 @@ and things the roadmap does not cover.
 | TD-053 | Payments are not tied to a cash session or drawer yet | Cash cannot be counted against what the drawer should hold at the end of the day (comes with Epic 07) | `payments` | 🟠 |
 | TD-054 | Mobile money is recorded by hand; nothing checks the reference with MTN or Orange | A mistyped or invented reference is only caught by reconciling later | `record_payment` | 🟠 |
 | TD-056 | The receipt shows the clinic name but not its logo | A printed receipt looks less official than the clinic's paper ones | `ReceiptPage` | 🟢 |
+| TD-057 | A discount applies to the whole invoice, not to one line | A clinic that discounts only the consultation, not the lab test, must work out the amount by hand | `apply_discount` | 🟢 |
+| TD-058 | A refund by mobile money is sent outside QlinicPal and only recorded here | The refund reference is typed by hand and not checked with MTN or Orange | `decide_adjustment` (refunds) | 🟠 |
+| TD-059 | Nobody is told when a request waits for approval | The cashier must tell the owner; a pending request also blocks that invoice until decided (comes with Epic 10, notifications) | "To approve" list | 🟠 |
+| TD-060 | A clinic where only one person can approve cannot approve that person's own requests | A one-owner clinic where the owner also works the till needs a second person given approval rights (by design, two people always) | `decide_adjustment` | 🟠 (ask Kintsugi) |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

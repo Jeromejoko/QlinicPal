@@ -7,7 +7,7 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const MOBILE_PROVIDERS = ["mtn", "orange", "other"] as const;
 export type MobileProvider = (typeof MOBILE_PROVIDERS)[number];
 export type BillingState = "not_billed" | "draft" | "to_pay" | "partly_paid" | "paid";
-export type InvoiceStatus = "draft" | "issued" | "partially_paid" | "paid";
+export type InvoiceStatus = "draft" | "issued" | "partially_paid" | "paid" | "void";
 
 /** The full billing view (cashier, owner). Reception's invoice.read only shows "paid / not paid" in the queue. */
 export const canViewBilling = (permissions: Set<string> | undefined) =>
@@ -15,14 +15,39 @@ export const canViewBilling = (permissions: Set<string> | undefined) =>
   (permissions.has("invoice.create") || permissions.has("payment.record") || permissions.has("invoice.void"));
 
 export interface InvoiceItem { id: string; serviceId: string; description: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number }
+export type AdjustmentKind = "discount" | "void" | "refund" | "reversal";
+export type AdjustmentStatus = "pending" | "approved" | "rejected" | "cancelled";
+export interface Adjustment {
+  id: string; invoiceId: string; kind: AdjustmentKind; status: AdjustmentStatus; amountMinor: number | null; reason: string;
+  method: PaymentMethod | null; provider: MobileProvider | null; reference: string | null; receiptId: string | null;
+  receiptNumber: string | null; requestedBy: string; requestedByName: string | null; requestedAt: string;
+  decidedByName: string | null; decidedAt: string | null; decisionNote: string | null;
+}
+interface AdjustmentJson {
+  id: string; invoice_id: string; kind: AdjustmentKind; status: AdjustmentStatus; amount_minor: number | null; reason: string;
+  method: PaymentMethod | null; provider: MobileProvider | null; reference: string | null; receipt_id: string | null;
+  receipt_number: string | null; requested_by: string; requested_by_name: string | null; requested_at: string;
+  decided_by_name: string | null; decided_at: string | null; decision_note: string | null;
+}
+const toAdjustment = (a: AdjustmentJson): Adjustment => ({
+  id: a.id, invoiceId: a.invoice_id, kind: a.kind, status: a.status, amountMinor: a.amount_minor === null ? null : Number(a.amount_minor),
+  reason: a.reason, method: a.method, provider: a.provider, reference: a.reference, receiptId: a.receipt_id, receiptNumber: a.receipt_number,
+  requestedBy: a.requested_by, requestedByName: a.requested_by_name, requestedAt: a.requested_at, decidedByName: a.decided_by_name,
+  decidedAt: a.decided_at, decisionNote: a.decision_note,
+});
+
 export interface Invoice {
   id: string; visitId: string; invoiceNumber: string | null; status: InvoiceStatus; currency: CurrencyCode;
-  totalMinor: number; paidMinor: number; dueMinor: number; createdAt: string; issuedAt: string | null; issuedBy: string | null;
-  rowVersion: number; items: InvoiceItem[];
+  subtotalMinor: number; discountMinor: number; discountReason: string | null;
+  totalMinor: number; paidMinor: number; dueMinor: number; refundedMinor: number; voidedAt: string | null; voidReason: string | null;
+  createdAt: string; issuedAt: string | null; issuedBy: string | null;
+  rowVersion: number; items: InvoiceItem[]; adjustments: Adjustment[];
 }
 
 interface InvoiceJson {
   id: string; visit_id: string; invoice_number: string | null; status: InvoiceStatus; currency: CurrencyCode;
+  subtotal_minor?: number; discount_minor?: number; discount_reason?: string | null; refunded_minor?: number;
+  voided_at?: string | null; void_reason?: string | null; adjustments?: AdjustmentJson[];
   total_minor: number; paid_minor: number; due_minor: number; created_at: string; issued_at: string | null; issued_by: string | null;
   row_version: number; items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number;
     line_total_minor: number }[];
@@ -30,6 +55,9 @@ interface InvoiceJson {
 // Amounts arrive as JSON numbers; any realistic amount is far below 2^53.
 const toInvoice = (i: InvoiceJson): Invoice => ({
   id: i.id, visitId: i.visit_id, invoiceNumber: i.invoice_number, status: i.status, currency: i.currency,
+  subtotalMinor: Number(i.subtotal_minor ?? i.total_minor), discountMinor: Number(i.discount_minor ?? 0),
+  discountReason: i.discount_reason ?? null, refundedMinor: Number(i.refunded_minor ?? 0), voidedAt: i.voided_at ?? null,
+  voidReason: i.void_reason ?? null, adjustments: (i.adjustments ?? []).map(toAdjustment),
   totalMinor: Number(i.total_minor), paidMinor: Number(i.paid_minor), dueMinor: Number(i.due_minor), createdAt: i.created_at,
   issuedAt: i.issued_at, issuedBy: i.issued_by, rowVersion: i.row_version,
   items: i.items.map((it) => ({ id: it.id, serviceId: it.service_id, description: it.description,
@@ -65,8 +93,10 @@ export interface VisitBilling {
   currency: CurrencyCode;
   /** What the patient still owes on their other visits (04.09). */
   otherDueMinor: number;
+  /** D8: a discount above this needs a second person. */
+  discountThreshold: { percent: number; fixedMinor: number | null };
   invoices: Invoice[];
-  receipts: { id: string; receiptNumber: string; totalMinor: number; receivedAt: string }[];
+  receipts: { id: string; receiptNumber: string; totalMinor: number; receivedAt: string; reversed: boolean; invoiceIds: string[] }[];
 }
 
 export async function getVisitBilling(organizationId: string, visitId: string): Promise<VisitBilling> {
@@ -76,7 +106,8 @@ export async function getVisitBilling(organizationId: string, visitId: string): 
     visit: { id: string; ticket_number: number; ticket_date: string; status: string; priority: string; facility_name: string; timezone: string };
     patient: { id: string; patient_number: string; family_name: string; given_names: string };
     billing_state: BillingState; payment_required: boolean; currency: CurrencyCode; other_due_minor: number; invoices: InvoiceJson[];
-    receipts: { id: string; receipt_number: string; total_minor: number; received_at: string }[];
+    discount_threshold?: { percent: number; fixed_minor: number | null };
+    receipts: { id: string; receipt_number: string; total_minor: number; received_at: string; reversed?: boolean; invoice_ids?: string[] | null }[];
   };
   return {
     visit: { id: r.visit.id, ticketNumber: r.visit.ticket_number, ticketDate: r.visit.ticket_date, status: r.visit.status,
@@ -84,7 +115,10 @@ export async function getVisitBilling(organizationId: string, visitId: string): 
     patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name, givenNames: r.patient.given_names },
     billingState: r.billing_state, paymentRequired: r.payment_required, currency: r.currency,
     otherDueMinor: Number(r.other_due_minor ?? 0), invoices: r.invoices.map(toInvoice),
-    receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, totalMinor: Number(x.total_minor), receivedAt: x.received_at })),
+    discountThreshold: { percent: r.discount_threshold?.percent ?? 10,
+      fixedMinor: r.discount_threshold?.fixed_minor == null ? null : Number(r.discount_threshold.fixed_minor) },
+    receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, totalMinor: Number(x.total_minor), receivedAt: x.received_at,
+      reversed: !!x.reversed, invoiceIds: x.invoice_ids ?? [] })),
   };
 }
 
@@ -128,6 +162,7 @@ export async function recordPayment(organizationId: string, invoice: Invoice, pa
 
 export interface Receipt {
   id: string; receiptNumber: string; currency: CurrencyCode; totalMinor: number; receivedAt: string; receivedBy: string | null;
+  reversedAt: string | null;
   clinic: { name: string; logoPath: string | null };
   site: { name: string; address: string | null; phone: string | null; timezone: string };
   patient: { patientNumber: string; familyName: string; givenNames: string };
@@ -140,6 +175,7 @@ export async function getReceipt(organizationId: string, receiptId: string): Pro
   if (error) throw error;
   const r = data as {
     id: string; receipt_number: string; currency: CurrencyCode; total_minor: number; received_at: string; received_by: string | null;
+    reversed_at?: string | null;
     clinic: { name: string; logo_path: string | null }; site: { name: string; address: string | null; phone: string | null; timezone: string };
     patient: { patient_number: string; family_name: string; given_names: string };
     parts: { method: PaymentMethod; provider: MobileProvider | null; reference: string | null; amount_minor: number }[];
@@ -147,7 +183,7 @@ export async function getReceipt(organizationId: string, receiptId: string): Pro
   };
   return {
     id: r.id, receiptNumber: r.receipt_number, currency: r.currency, totalMinor: Number(r.total_minor), receivedAt: r.received_at,
-    receivedBy: r.received_by, clinic: { name: r.clinic.name, logoPath: r.clinic.logo_path }, site: r.site,
+    receivedBy: r.received_by, reversedAt: r.reversed_at ?? null, clinic: { name: r.clinic.name, logoPath: r.clinic.logo_path }, site: r.site,
     patient: { patientNumber: r.patient.patient_number, familyName: r.patient.family_name, givenNames: r.patient.given_names },
     parts: r.parts.map((p) => ({ method: p.method, provider: p.provider, reference: p.reference, amountMinor: Number(p.amount_minor) })),
     invoices: r.invoices.map((i) => ({ ...toInvoice(i), paidNowMinor: Number(i.paid_now_minor) })),
@@ -192,9 +228,10 @@ export interface PatientBilling {
   currency: CurrencyCode;
   dueMinor: number;
   invoices: { id: string; visitId: string; invoiceNumber: string | null; status: InvoiceStatus; ticketDate: string; facilityName: string;
-    timezone: string; createdAt: string; issuedAt: string | null; totalMinor: number; paidMinor: number; dueMinor: number; itemCount: number }[];
+    timezone: string; createdAt: string; issuedAt: string | null; totalMinor: number; paidMinor: number; dueMinor: number;
+    refundedMinor: number; itemCount: number }[];
   receipts: { id: string; receiptNumber: string; receivedAt: string; totalMinor: number; facilityName: string; timezone: string;
-    methods: PaymentMethod[] }[];
+    methods: PaymentMethod[]; reversed: boolean }[];
 }
 
 /** 04.13: a patient's invoices and receipts and what is still owed. Opening it is recorded in the audit log. */
@@ -205,9 +242,10 @@ export async function getPatientBilling(organizationId: string, patientId: strin
     patient: { id: string; patient_number: string; family_name: string; given_names: string; status: string };
     currency: CurrencyCode; due_minor: number;
     invoices: { id: string; visit_id: string; invoice_number: string | null; status: InvoiceStatus; ticket_date: string; facility_name: string;
-      timezone: string; created_at: string; issued_at: string | null; total_minor: number; paid_minor: number; due_minor: number; item_count: number }[];
+      timezone: string; created_at: string; issued_at: string | null; total_minor: number; paid_minor: number; due_minor: number;
+      refunded_minor?: number; item_count: number }[];
     receipts: { id: string; receipt_number: string; received_at: string; total_minor: number; facility_name: string; timezone: string;
-      methods: PaymentMethod[] | null }[];
+      methods: PaymentMethod[] | null; reversed?: boolean }[];
   };
   return {
     patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name,
@@ -215,8 +253,90 @@ export async function getPatientBilling(organizationId: string, patientId: strin
     currency: r.currency, dueMinor: Number(r.due_minor),
     invoices: r.invoices.map((i) => ({ id: i.id, visitId: i.visit_id, invoiceNumber: i.invoice_number, status: i.status,
       ticketDate: i.ticket_date, facilityName: i.facility_name, timezone: i.timezone, createdAt: i.created_at, issuedAt: i.issued_at,
-      totalMinor: Number(i.total_minor), paidMinor: Number(i.paid_minor), dueMinor: Number(i.due_minor), itemCount: Number(i.item_count) })),
+      totalMinor: Number(i.total_minor), paidMinor: Number(i.paid_minor), dueMinor: Number(i.due_minor),
+      refundedMinor: Number(i.refunded_minor ?? 0), itemCount: Number(i.item_count) })),
     receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, receivedAt: x.received_at, totalMinor: Number(x.total_minor),
-      facilityName: x.facility_name, timezone: x.timezone, methods: x.methods ?? [] })),
+      facilityName: x.facility_name, timezone: x.timezone, methods: x.methods ?? [], reversed: !!x.reversed })),
   };
+}
+
+/** The permission that approves each kind of request (docs/04). */
+export const APPROVE_PERMISSION: Record<AdjustmentKind, string> = {
+  discount: "discount.approve", void: "invoice.void", refund: "refund.issue", reversal: "refund.issue",
+};
+export const canRequestAdjustment = (permissions: Set<string> | undefined, kind: AdjustmentKind) =>
+  !!permissions && (permissions.has("billing.adjustment.request") || permissions.has(APPROVE_PERMISSION[kind]));
+export const canApproveSomething = (permissions: Set<string> | undefined) =>
+  !!permissions && Object.values(APPROVE_PERMISSION).some((p) => permissions.has(p));
+
+/** D8: does this discount need a second person? Mirrors private.discount_needs_approval. */
+export const discountNeedsApproval = (threshold: { percent: number; fixedMinor: number | null }, subtotalMinor: number, amountMinor: number) =>
+  amountMinor * 100 > subtotalMinor * threshold.percent || (threshold.fixedMinor !== null && amountMinor > threshold.fixedMinor);
+
+/** 04.10: a discount within the threshold, applied at once (0 removes it). */
+export const applyDiscount = (organizationId: string, invoice: Invoice, amountMinor: number, reason: string, idempotencyKey: string) =>
+  invoiceCall("apply_discount", { p_organization_id: organizationId, p_invoice_id: invoice.id, p_row_version: invoice.rowVersion,
+    p_amount_minor: amountMinor, p_reason: reason, p_idempotency_key: idempotencyKey });
+
+export interface AdjustmentRequest {
+  kind: AdjustmentKind; amountMinor?: number | null; reason: string; method?: PaymentMethod | null; provider?: MobileProvider | null;
+  reference?: string | null; receiptId?: string | null;
+}
+
+/** 04.10 / 04.11: ask a second person. */
+export async function requestAdjustment(organizationId: string, invoice: Invoice, request: AdjustmentRequest, idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("request_adjustment", {
+    p_organization_id: organizationId, p_invoice_id: invoice.id, p_row_version: invoice.rowVersion, p_kind: request.kind,
+    p_amount_minor: request.amountMinor ?? null, p_reason: request.reason, p_method: request.method ?? null,
+    p_provider: request.provider ?? null, p_reference: request.reference?.trim() || null, p_receipt_id: request.receiptId ?? null,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toAdjustment(data as AdjustmentJson);
+}
+
+export async function cancelAdjustment(organizationId: string, adjustmentId: string, idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("cancel_adjustment", {
+    p_organization_id: organizationId, p_adjustment_id: adjustmentId, p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toAdjustment(data as AdjustmentJson);
+}
+
+export async function decideAdjustment(organizationId: string, adjustmentId: string, approve: boolean, note: string, idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("decide_adjustment", {
+    p_organization_id: organizationId, p_adjustment_id: adjustmentId, p_approve: approve, p_note: note.trim() || null,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toAdjustment(data as AdjustmentJson);
+}
+
+export interface PendingAdjustment {
+  adjustment: Adjustment; invoiceNumber: string | null; invoiceStatus: InvoiceStatus; visitId: string; facilityName: string;
+  patient: { id: string; patientNumber: string; familyName: string; givenNames: string }; currency: CurrencyCode; canDecide: boolean;
+}
+
+/** Requests waiting for a second person, oldest first. */
+export async function listPendingAdjustments(organizationId: string): Promise<PendingAdjustment[]> {
+  const { data, error } = await getSupabase().rpc("list_adjustments", { p_organization_id: organizationId, p_status: "pending" });
+  if (error) throw error;
+  return ((data ?? []) as { adjustment: AdjustmentJson; invoice_number: string | null; invoice_status: InvoiceStatus; visit_id: string;
+    facility_name: string; patient_id: string; patient_number: string; family_name: string; given_names: string; currency: CurrencyCode;
+    can_decide: boolean }[]).map((r) => ({
+    adjustment: toAdjustment(r.adjustment), invoiceNumber: r.invoice_number, invoiceStatus: r.invoice_status, visitId: r.visit_id,
+    facilityName: r.facility_name,
+    patient: { id: r.patient_id, patientNumber: r.patient_number, familyName: r.family_name, givenNames: r.given_names },
+    currency: r.currency, canDecide: r.can_decide,
+  }));
+}
+
+/** D8: the discount threshold (owners). */
+export async function updateDiscountSettings(organizationId: string, rowVersion: number, percent: number, fixedMinor: number | null,
+  idempotencyKey: string) {
+  const { error } = await getSupabase().rpc("update_discount_settings", {
+    p_organization_id: organizationId, p_row_version: rowVersion, p_percent: percent, p_fixed_minor: fixedMinor,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
 }

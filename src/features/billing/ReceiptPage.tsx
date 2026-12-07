@@ -49,6 +49,11 @@ export function ReceiptPage() {
           {receipt.site.address && <p className="text-muted print:text-ink">{receipt.site.address}</p>}
           {receipt.site.phone && <p className="text-muted print:text-ink">{t("receipt.phone", { phone: receipt.site.phone })}</p>}
         </header>
+        {receipt.reversedAt && (
+          <p className="rounded-lg border-2 border-danger px-3 py-2 text-center font-bold uppercase text-danger" data-testid="receipt-reversed">
+            {t("receipt.reversedOn", { date: dateTime.format(new Date(receipt.reversedAt)) })}
+          </p>
+        )}
         <div className="border-y border-dashed border-line-strong py-3 text-center">
           <h1 className="text-lg font-bold uppercase tracking-wide">{t("receipt.title")}</h1>
           <p className="font-mono font-semibold" data-testid="receipt-number">{receipt.receiptNumber}</p>

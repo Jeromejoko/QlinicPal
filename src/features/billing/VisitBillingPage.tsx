@@ -12,6 +12,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
+import { AdjustmentPanel, DiscountForm } from "./Adjustments";
 import { amountInput, parseAmount } from "./amount";
 import {
   addInvoiceItem, canViewBilling, getVisitBilling, issueInvoice, MOBILE_PROVIDERS, PAYMENT_METHODS, recordPayment,
@@ -122,6 +123,8 @@ export function VisitBillingPage() {
           {data.invoices.map((invoice) => (
             <InvoiceCard key={invoice.id} invoice={invoice} services={services} busy={busy}
               canEdit={canCreate} canPay={!!permissions?.has("payment.record")} dateTime={dateTime}
+              threshold={data.discountThreshold} receipts={data.receipts.filter((r) => r.invoiceIds.includes(invoice.id))}
+              onChanged={() => { setNotice(null); void refresh(); }}
               onAdd={(serviceId, quantity) => act(() => addInvoiceItem(organizationId!, invoice, serviceId, quantity, newIdempotencyKey()))}
               onRemove={(itemId) => act(() => removeInvoiceItem(organizationId!, invoice, itemId, newIdempotencyKey()))}
               onIssue={() => {
@@ -149,6 +152,7 @@ export function VisitBillingPage() {
                     <span>
                       <span className="font-mono font-semibold">{r.receiptNumber}</span>
                       <span className="ml-2 text-sm text-muted">{dateTime.format(new Date(r.receivedAt))}</span>
+                      {r.reversed && <span className="ml-2"><Badge tone="danger">{t("receipt.reversed")}</Badge></span>}
                     </span>
                     <span className="flex items-center gap-3">
                       <span className="font-semibold tabular-nums">{money(r.totalMinor, data.currency)}</span>
@@ -167,15 +171,18 @@ export function VisitBillingPage() {
   );
 }
 
-function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime, onAdd, onRemove, onIssue, onConflict }: {
+function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime, threshold, receipts, onChanged, onAdd, onRemove, onIssue,
+  onConflict }: {
   invoice: Invoice; services: Service[]; busy: boolean; canEdit: boolean; canPay: boolean; dateTime: Intl.DateTimeFormat;
+  threshold: VisitBilling["discountThreshold"]; receipts: VisitBilling["receipts"]; onChanged: () => void;
   onAdd: (serviceId: string, quantity: number) => Promise<void>; onRemove: (itemId: string) => Promise<void>;
   onIssue: () => void; onConflict: () => void;
 }) {
   const { t } = useI18n();
   const money = useMoney();
   const isDraft = invoice.status === "draft";
-  const editable = isDraft && canEdit;
+  const pending = invoice.adjustments.some((a) => a.status === "pending");
+  const editable = isDraft && canEdit && !pending;
 
   return (
     <Card className="flex flex-col gap-4 p-5" data-testid="invoice">
@@ -223,7 +230,18 @@ function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime, onAdd
           </table>
         </div>
       )}
+      {invoice.status === "void" && (
+        <Alert tone="info">{t("adjust.voided", { reason: invoice.voidReason ?? "" })}</Alert>
+      )}
       <dl className="ml-auto grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right">
+        {invoice.discountMinor > 0 && (
+          <>
+            <dt className="text-muted">{t("discount.subtotal")}</dt>
+            <dd className="tabular-nums">{money(invoice.subtotalMinor, invoice.currency)}</dd>
+            <dt className="text-muted">{t("discount.line", { reason: invoice.discountReason ?? "" })}</dt>
+            <dd className="tabular-nums" data-testid="invoice-discount">− {money(invoice.discountMinor, invoice.currency)}</dd>
+          </>
+        )}
         <dt className="text-muted">{t("visitBilling.total")}</dt>
         <dd className="font-bold tabular-nums" data-testid="invoice-total">{money(invoice.totalMinor, invoice.currency)}</dd>
         {!isDraft && (
@@ -232,19 +250,32 @@ function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime, onAdd
             <dd className="tabular-nums">{money(invoice.paidMinor, invoice.currency)}</dd>
             <dt className="text-muted">{t("visitBilling.due")}</dt>
             <dd className="font-bold tabular-nums" data-testid="invoice-due">{money(invoice.dueMinor, invoice.currency)}</dd>
+            {invoice.refundedMinor > 0 && (
+              <>
+                <dt className="text-muted">{t("adjust.refunded")}</dt>
+                <dd className="tabular-nums" data-testid="invoice-refunded">{money(invoice.refundedMinor, invoice.currency)}</dd>
+              </>
+            )}
           </>
         )}
       </dl>
+      {isDraft && canEdit && (
+        <AdjustmentPanel invoice={invoice} receipts={[]} onDone={onChanged} onConflict={onConflict} />
+      )}
       {editable && (
         <>
           <AddLineForm services={services} busy={busy} onAdd={onAdd} />
+          <DiscountForm invoice={invoice} threshold={threshold} onDone={onChanged} onConflict={onConflict} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
             <p className="text-sm text-muted">{t("visitBilling.issueHint")}</p>
             <Button disabled={busy || invoice.items.length === 0} onClick={onIssue}>{t("visitBilling.issue")}</Button>
           </div>
         </>
       )}
-      {canPay && !isDraft && invoice.dueMinor > 0 && <PaymentForm key={invoice.rowVersion} invoice={invoice} onConflict={onConflict} />}
+      {!isDraft && <AdjustmentPanel invoice={invoice} receipts={receipts} onDone={onChanged} onConflict={onConflict} />}
+      {canPay && !isDraft && invoice.status !== "void" && invoice.dueMinor > 0 && !pending && (
+        <PaymentForm key={invoice.rowVersion} invoice={invoice} onConflict={onConflict} />
+      )}
     </Card>
   );
 }

@@ -150,6 +150,9 @@ export function PatientProfilePage() {
     if (a.action === "patient.note_amend") return t("profile.action.noteAmend");
     if (a.action === "patient.prescription_print") return t("profile.action.prescriptionPrint");
     if (a.action === "patient.document_print") return t("profile.action.documentPrint");
+    if (a.action === "patient.chronic_enrol") return t("profile.action.chronicEnrol");
+    if (a.action === "patient.chronic_update") return t("profile.action.chronicUpdate");
+    if (a.action === "patient.chronic_end") return t("profile.action.chronicEnd");
     if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
     if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
       return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,
@@ -237,6 +240,8 @@ export function PatientProfilePage() {
                 ? { id: record.activeVisit.id, ticketNumber: record.activeVisit.ticketNumber } : null}
               canWrite={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)}
               canRecordVitals={clinic?.permissions.has("triage.record") ?? false}
+              canManageChronic={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)
+                && (clinic?.permissions.has("visit.close_clinical") ?? false)}
               startOnVitals={location.hash === "#vitals"} />
           )}
 

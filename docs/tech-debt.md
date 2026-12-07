@@ -59,7 +59,6 @@ and things the roadmap does not cover.
 | TD-072 | Allergies and medicines are free text, not chosen from a list | Prescriptions (05.09) cannot check allergies automatically until a coded list is added | `patient_background_items` | 🟠 |
 | TD-073 | The waiting room does not show allergies; the doctor sees them only on the record | A severe allergy is not visible at a glance in the queue | `list_queue` | 🟢 |
 | TD-074 | Changes to allergies, medicines and history keep only the latest text (the audit log says who changed what kind of item, not the old value) | An earlier wording cannot be seen again | `update_background_item` | 🟢 |
-| TD-075 | No charts of vital signs over time; earlier measures are listed | Following blood pressure over months means reading the list (05.15) | `VitalsSection` | 🟢 |
 | TD-076 | A draft note cannot be discarded; it stays as an unsigned draft that only its author sees | A note started by mistake stays in the author's list for that visit | `clinical_notes` | 🟢 |
 | TD-077 | No autosave: text typed but not saved is lost if the page is closed | A doctor who closes the tab loses unsaved text | `ConsultationPage` | 🟠 |
 | TD-078 | No note templates per specialty; the five parts are free text | Doctors type the same headings each time | `ConsultationPage` | 🟢 |
@@ -69,7 +68,6 @@ and things the roadmap does not cover.
 | TD-082 | Medicines are free text: no catalogue, no stock check, no dose calculation, no drug interaction check | Spelling varies; the pharmacy (11.01) and stock (Epic 08) cannot link to prescriptions yet | `prescription_item` | 🟠 |
 | TD-083 | The allergy warning matches names only (same name or a shared word of 4+ letters); it does not know drug classes | An allergy to "Pénicilline" does not warn for "Amoxicilline" | `allergyMatches` | 🔴 (needs coded allergies, TD-072) |
 | TD-084 | The allergy confirmation ticked before signing is not stored with the note | Nobody can later see that the doctor confirmed a warning | `ConsultationPage` | 🟢 |
-| TD-085 | Past diagnoses are not listed on the patient's record; they are read visit by visit | A doctor cannot see at a glance that a patient had malaria three times this year (05.13, 05.15) | `get_patient_clinical` | 🟠 |
 | TD-086 | "Review in N days" does not prefill the follow-up when the visit is ended (03.11) | The doctor enters the follow-up date twice | `close_visit` dialog | 🟢 |
 | TD-087 | The printed prescription has no QR code or check number to prove it is genuine | A pharmacy cannot verify a paper prescription | `PrescriptionPage` | 🟢 |
 | TD-088 | Exam requests are printed for the patient; they do not reach a lab worklist yet | The clinic's lab works from the paper request until Epic 06 (06.03) | `requests` in note content | 🟠 (Epic 06) |
@@ -78,6 +76,11 @@ and things the roadmap does not cover.
 | TD-091 | Certificates are not numbered or listed, and their wording has not been reviewed for Cameroon | A false copy is hard to spot; the wording may need a clinician's or lawyer's review | `doc.cert.*` translations | 🟠 (ask Kintsugi) |
 | TD-092 | Notes signed before groups 8-9 lack the newer empty fields, so amending one can be signed without a real change | Only affects notes signed before this release (none in the pilot) | `sign_note` | 🟢 |
 | TD-093 | Only the latest signed version of a consultation can be printed | An earlier version is read on screen, not printed | `get_note_document` | 🟢 |
+| TD-094 | The suggested targets (140/90 for high blood pressure, 7.0 mmol/L fasting blood sugar, review every 30 days) and the allowed ranges have not been approved by a clinician | A doctor may keep a suggestion that does not fit the patient | `SUGGESTED` in `ChronicSection.tsx`, `private.chronic_targets` | 🟡 |
+| TD-095 | Patients are not enrolled automatically from a diagnosis (for example I10 or E11), and there are no SMS reminders | A doctor must remember to enrol; the clinic calls patients by hand (Epic 11) | `enrol_chronic` | 🟢 |
+| TD-096 | The charts show vital signs only; HbA1c, CD4, viral load and other lab results come with Epic 06 | Diabetes and HIV follow-up rely on lab results that are not charted yet | `TrendCharts.tsx` | 🟢 |
+| TD-097 | The chronic follow-up list counts any visit as the follow-up visit, even one for another reason | A patient seen for a wound counts as reviewed for their diabetes | `private.chronic_json` | 🟢 |
+| TD-098 | A follow-up belongs to the site where it was started; the due list of another site does not show it | A patient who moves between sites is only called back by the first site | `list_chronic_due` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

@@ -268,6 +268,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const name = path.replace("/rest/v1/rpc/", "");
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
+      if (name === "record_report_export") {
+        state.rpcCalls.push({ name, body });
+        if (!(state.permissions ?? []).includes("data.export")) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        return json(route, { recorded: true });
+      }
       if (name.startsWith("report_")) {
         state.rpcCalls.push({ name, body });
         const answer = state.reports?.[name];

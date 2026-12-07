@@ -131,6 +131,10 @@ and things the roadmap does not cover.
 | TD-151 | The revenue report shows what was billed; refunds and cancelled receipts are not taken off per service | Money received, refunds and reversals are in Finance → Rapports (statement) | `report_revenue` | 🟡 |
 | TD-152 | The stock report gives quantities and the value received, not the value at the start and end of the period | Stock → Valeur gives today's value | `report_inventory` | 🟢 |
 | TD-153 | The wait in the consultations report runs from check-in to the doctor's call, without the time spent at triage | Read it as the total wait before the consultation | `report_consultations` | 🟢 |
+| TD-154 | Only the owner can export reports (`data.export`); an accountant or admin who should export has no role for it | The owner exports and sends the file; decision D11 (accountant role) | `record_report_export` | 🟡 |
+| TD-155 | "PDF" is the browser's print window: the person chooses "Save as PDF", and margins or page breaks vary a little by browser | ADR 0001; a server-made PDF can replace it if needed | `ReportsPage` | 🟢 |
+| TD-156 | The audit records that a report was printed when the print window opens, even if the person then cancels it | Counts as an export attempt | `record_report_export` | 🟢 |
+| TD-157 | Dashboards cannot be exported; only the reports can | Use Rapports for figures to share | `DashboardPage` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

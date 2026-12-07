@@ -4,9 +4,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useMoney } from "@/features/billing/format";
-import {
-  accountsPayable, accountsReceivable, PAYABLE_BUCKETS, RECEIVABLE_BUCKETS, type Payables, type Receivables,
-} from "@/features/finance/payables-api";
+import { PAYABLE_BUCKETS, RECEIVABLE_BUCKETS, type Payables, type Receivables } from "@/features/finance/payables-api";
 import { useDay, useQuantity } from "@/features/stock/helpers";
 import { loadSites, type Site } from "@/features/visits/api";
 import { useClinic } from "@/lib/clinic-context";
@@ -14,36 +12,20 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import {
-  allowedReports, loadConsultations, loadExpenses, loadInventory, loadLaboratory, loadRevenue, loadVolume,
-  type Consultations, type Expenses, type Inventory, type Laboratory, type Period, type ReportKind, type Revenue, type Volume,
+  allowedReports, type Consultations, type Expenses, type Inventory, type Laboratory, type ReportKind, type Revenue, type Volume,
 } from "./api";
+import { download, recordExport, reportSheets } from "./exports";
+import { load, type Data } from "./load";
 import { periodProblem, PRESETS, presetRange } from "./period";
-
-type Data =
-  | { kind: "volume"; value: Volume } | { kind: "consultations"; value: Consultations } | { kind: "laboratory"; value: Laboratory }
-  | { kind: "revenue"; value: Revenue } | { kind: "expenses"; value: Expenses } | { kind: "inventory"; value: Inventory }
-  | { kind: "outstanding"; value: { receivables: Receivables; payables: Payables } };
-
-async function load(kind: ReportKind, p: Period): Promise<Data> {
-  switch (kind) {
-    case "volume": return { kind, value: await loadVolume(p) };
-    case "consultations": return { kind, value: await loadConsultations(p) };
-    case "laboratory": return { kind, value: await loadLaboratory(p) };
-    case "revenue": return { kind, value: await loadRevenue(p) };
-    case "expenses": return { kind, value: await loadExpenses(p) };
-    case "inventory": return { kind, value: await loadInventory(p) };
-    case "outstanding": {
-      const [receivables, payables] = await Promise.all([accountsReceivable(p.organizationId, p.facilityId),
-        accountsPayable(p.organizationId, p.facilityId)]);
-      return { kind, value: { receivables, payables } };
-    }
-  }
-}
+import { buildXlsx, XLSX_TYPE } from "./xlsx";
 
 /** 09.06-09.13: reports for a period and a site; each person sees only the reports about their work. */
 export function ReportsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { clinic } = useClinic();
+  const day = useDay();
+  const periodLabel = usePeriodLabel();
+  const [exporting, setExporting] = useState(false);
   const organizationId = clinic?.organizationId;
   const allowed = allowedReports(clinic?.permissions);
   const [params, setParams] = useSearchParams();
@@ -80,21 +62,61 @@ export function ReportsPage() {
 
   if (clinic && allowed.length === 0) return <Navigate to="/dashboard" replace />;
   const shown = data && data.kind === kind ? data : null;
+  const canExport = clinic?.permissions.has("data.export") ?? false;
+  const siteName = sites.find((s) => s.id === siteId)?.name ?? t("dash.allSites");
+  const periodText = kind === "outstanding" ? t("reports.asOfToday") : t("reports.fromTo", { from: day(from), to: day(to) });
+
+  async function exportAs(format: "xlsx" | "pdf") {
+    if (!shown || !organizationId || !clinic) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const book = reportSheets(shown, { t, clinicName: clinic.name, siteName, periodText,
+        exportedAt: new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date()),
+        periodLabel });
+      const outstanding = shown.kind === "outstanding";
+      await recordExport({ organizationId, facilityId: siteId || null, report: shown.kind, from: outstanding ? null : from,
+        to: outstanding ? null : to, format, rows: book.rows });
+      if (format === "pdf") window.print();
+      else download(`qlinicpal-${shown.kind}-${outstanding ? presetRange("today").from : `${from}-${to}`}.xlsx`,
+        buildXlsx(book.sheets), XLSX_TYPE);
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-[26px] font-bold">{t("nav.reports")}</h1>
-        <p className="text-muted">{t("reports.intro")}</p>
+      {/* On paper: who, what and when, instead of the menu and the filters. */}
+      <div className="hidden print:block" data-testid="print-header">
+        <p className="text-xl font-bold">{clinic?.name}</p>
+        <p className="text-lg font-semibold">{kind && t(`reports.kind.${kind}`)}</p>
+        <p>{periodText} · {siteName}</p>
+        <p className="text-sm text-muted">{t("reports.printedAt", { when: new Date().toLocaleString(locale === "fr" ? "fr-CM" : "en-GB") })}</p>
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
+        <div>
+          <h1 className="text-[26px] font-bold">{t("nav.reports")}</h1>
+          <p className="text-muted">{t("reports.intro")}</p>
+        </div>
+        {canExport && (
+          <div className="flex gap-2" role="group" aria-label={t("reports.export")}>
+            <Button size="sm" variant="secondary" disabled={!shown || exporting} onClick={() => void exportAs("xlsx")}>{t("reports.excel")}</Button>
+            <Button size="sm" variant="secondary" disabled={!shown || exporting} onClick={() => void exportAs("pdf")}>{t("reports.pdf")}</Button>
+          </div>
+        )}
       </div>
       {allowed.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t("reports.which")}>
+        <div className="flex flex-wrap gap-2 print:hidden" role="group" aria-label={t("reports.which")}>
           {allowed.map((k) => (
             <Button key={k} size="sm" variant={k === kind ? "primary" : "secondary"} aria-pressed={k === kind}
               onClick={() => set({ report: k })}>{t(`reports.kind.${k}`)}</Button>
           ))}
         </div>
       )}
-      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" aria-label={t("reports.period")}>
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 print:hidden" aria-label={t("reports.period")}>
         {kind === "outstanding" ? <p className="text-sm text-muted">{t("reports.asOfToday")}</p> : (
           <>
             <div className="flex flex-wrap gap-2">
@@ -162,7 +184,7 @@ function Table({ title, head, right = [], testId, empty, children }: {
 }) {
   const { t } = useI18n();
   return (
-    <section className="flex flex-col gap-2" aria-label={title}>
+    <section className="flex flex-col gap-2 break-inside-avoid" aria-label={title}>
       <h2 className="text-lg font-bold">{title}</h2>
       {empty ? <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("reports.nothing")}</p> : (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">

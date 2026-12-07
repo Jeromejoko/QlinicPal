@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
@@ -76,12 +77,46 @@ test("the owner reads patient volume, consultations, revenue and stock for a cho
   await expect(page).toHaveURL(/report=revenue/);
 
   await page.getByRole("button", { name: "Soldes dus" }).click();
-  await expect(page.getByText("Soldes à ce jour.")).toBeVisible();
+  await expect(page.getByText("Soldes à ce jour.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("outstanding-receivables")).toContainText("0 FCFA");
 
   await page.getByRole("button", { name: "Stock" }).click();
   await expect(page.getByTestId("inventory-items")).toContainText("Paracétamol 500 mg");
   await expect(page.getByTestId("inventory-items")).toContainText("−1");
+});
+
+test("the owner exports a report to Excel and prints another; each export is recorded first", async ({ page }) => {
+  const state = owner();
+  state.permissions = [...OWNER, "data.export"];
+  await page.addInitScript(() => { (window as unknown as { printed: number }).printed = 0;
+    window.print = () => { (window as unknown as { printed: number }).printed += 1; }; });
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Rapports", exact: true }).click();
+  await page.getByRole("button", { name: "Recettes" }).click();
+  await expect(page.getByTestId("revenue-totals")).toContainText("42 000 FCFA");
+
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Excel" }).click()]);
+  const month = new Date();
+  expect(file.suggestedFilename()).toBe(`qlinicpal-revenue-${iso(new Date(month.getFullYear(), month.getMonth(), 1))}-${iso(month)}.xlsx`);
+  const bytes = await readFile(await file.path());
+  expect(bytes.subarray(0, 2).toString()).toBe("PK");
+  const text = bytes.toString("utf8");
+  expect(text).toContain("Consultation générale");
+  expect(text).toContain("Clinique Espoir");
+  expect(text).toContain("<v>42000</v>"); // francs, as a number
+  expect(state.rpcCalls.find((c) => c.name === "record_report_export")?.body).toMatchObject({ p_report: "revenue", p_format: "xlsx",
+    p_rows: 3, p_facility_id: null });
+
+  await page.getByRole("button", { name: "Fréquentation" }).click();
+  await expect(page.getByTestId("volume-totals")).toBeVisible();
+  await page.getByRole("button", { name: "Imprimer ou PDF" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  expect(state.rpcCalls.filter((c) => c.name === "record_report_export").at(-1)?.body).toMatchObject({ p_report: "volume", p_format: "pdf" });
+  // The printed page starts with the clinic, the report and the period.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByTestId("print-header")).toContainText("Clinique Espoir");
+  await expect(page.getByTestId("print-header")).toContainText("Fréquentation");
+  await expect(page.getByRole("button", { name: "Ce mois-ci" })).toBeHidden();
 });
 
 test("the lab sees only the laboratory report", async ({ page }) => {
@@ -97,6 +132,9 @@ test("the lab sees only the laboratory report", async ({ page }) => {
   await expect(page.getByTestId("lab-totals")).toContainText("Délai moyen de validation95 min");
   await expect(page.getByTestId("lab-tests")).toContainText("Goutte épaisseParasitologie12114060 min");
   await expect(page.getByRole("button", { name: "Fréquentation" })).toHaveCount(0);
+  // Exports need the export permission (the owner's).
+  await expect(page.getByRole("button", { name: "Excel" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Imprimer ou PDF" })).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name.startsWith("report_") && c.name !== "report_laboratory")).toBe(false);
 });
 

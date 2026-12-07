@@ -285,7 +285,10 @@ operational report. The other "lim" roles read only the report about their own w
 `clinical.write`) patient volume; doctors (`clinical.write`) their own consultations and diagnoses; the lab
 (`lab.worklist.read`) the laboratory report; the storekeeper (`procurement.manage`) stock. Revenue, expenses and balances
 owed need `finance.reports.read`. Counts and amounts only: no patient names or numbers; diagnoses are counted, never
-linked to a patient. Read only; nothing is audited.
+linked to a patient. Reading is not audited.
+**Exports (09.14):** the Excel file and the print/PDF of a report need `data.export` (owner) and the right to read that
+report; each is audited before the file is made (`report.export`, with the report, format, period, site and number of
+lines, never the figures). ADR 0001: files are made in the browser.
 
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |

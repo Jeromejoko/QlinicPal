@@ -149,6 +149,7 @@ export function PatientProfilePage() {
     if (a.action === "patient.note_sign") return t("profile.action.noteSign");
     if (a.action === "patient.note_amend") return t("profile.action.noteAmend");
     if (a.action === "patient.prescription_print") return t("profile.action.prescriptionPrint");
+    if (a.action === "patient.document_print") return t("profile.action.documentPrint");
     if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
     if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
       return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,

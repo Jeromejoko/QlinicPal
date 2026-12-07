@@ -836,6 +836,39 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         return json(route, { patient_id: patientId, ...c });
       }
+      if (name === "get_note_document") {
+        const n = state.notes.find((x) => x.id === body.p_note_id && x.kind === "consultation" && x.current_version > 0);
+        if (!n) return fail("NOT_FOUND");
+        const v = n.versions[0]!;
+        const c = v.content as Record<string, unknown> & { requests?: { category: string }[]; certificates?: unknown[] };
+        const visit = state.visits.find((x) => x.id === n.visit_id)!;
+        const p = state.patients.find((x) => x.id === visit.patient_id)!;
+        const allergies = (state.clinical[p.id]?.items ?? []).filter((i) => i.kind === "allergy")
+          .map((i) => ({ label: i.label, severity: i.severity, detail: i.detail ?? null }));
+        const vitals = (state.clinical[p.id]?.vitals ?? []).filter((x) => x.visit_id === visit.id && !x.struck_at);
+        const d = String(body.p_document);
+        const exams = (cat: string) => (c.requests ?? []).filter((r) => r.category === cat);
+        const bodies: Record<string, Record<string, unknown>> = {
+          summary: { content: c, allergies, vitals },
+          lab: { requests: exams("lab"), complaint: c.complaint, diagnoses: c.diagnoses, allergies },
+          imaging: { requests: exams("imaging"), complaint: c.complaint, diagnoses: c.diagnoses, allergies },
+          referral: { referral: c.referral, complaint: c.complaint, examination: c.examination, assessment: c.assessment,
+            diagnoses: c.diagnoses, prescriptions: c.prescriptions, allergies, vitals },
+          certificate: { certificate: (c.certificates ?? [])[Number(body.p_index ?? -1)] ?? null },
+        };
+        const b = bodies[d]!;
+        if (((d === "lab" || d === "imaging") && (b.requests as unknown[]).length === 0) || (d === "referral" && !b.referral)
+          || (d === "certificate" && !b.certificate)) return fail("NO_DOCUMENT");
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.document_print",
+          section: "consultation", fields: [] });
+        return json(route, { document: d, note_id: n.id, visit_id: n.visit_id, version: v.version, signed_at: v.signed_at,
+          clinic: { name: state.org.name }, site: { name: state.facility.name, address: "Rue de la Joie, Akwa", phone: "+237 6 99 00 00 00",
+            timezone: state.facility.timezone },
+          doctor: { name: v.signed_by_name, job_title: "Médecin généraliste", reg_no: "ONMC-0042" },
+          patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
+            date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated },
+          visit: { ticket_number: visit.ticket_number, visit_type: visit.visit_type, checked_in_at: visit.checked_in_at }, ...b });
+      }
       if (name === "get_prescription") {
         const n = state.notes.find((x) => x.id === body.p_note_id && x.kind === "consultation" && x.current_version > 0);
         if (!n) return fail("NOT_FOUND");
@@ -899,6 +932,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (n.status === "signed") return fail("INVALID_TRANSITION");
           const content = clean(body.p_content as Record<string, unknown>);
           if (((content.prescriptions ?? []) as unknown[]).length > 0 && !perms.includes("prescription.create")) return fail("PERMISSION_DENIED");
+          if (((content.requests ?? []) as unknown[]).length > 0 && !perms.includes("lab.request")) return fail("PERMISSION_DENIED");
+          if (content.referral && !perms.includes("referral.create")) return fail("PERMISSION_DENIED");
+          if (((content.certificates ?? []) as unknown[]).length > 0 && !perms.includes("certificate.issue")) return fail("PERMISSION_DENIED");
           if (name === "save_note_draft") n.draft = content;
           else {
             if (!content.complaint) return fail("COMPLAINT_REQUIRED");

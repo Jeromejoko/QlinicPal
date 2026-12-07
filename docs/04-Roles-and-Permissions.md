@@ -167,6 +167,13 @@ server on every save and signature. Nursing notes have no diagnoses or medicines
 opened for printing by a nurse or doctor of the site; this is audited (`patient.prescription_print`), without the
 medicines.
 
+### 5f. Exam requests, referrals, certificates and documents (05.10-05.13)
+These are part of the consultation note. Exam requests need `lab.request`, a referral `referral.create`,
+certificates `certificate.issue` (all doctor), checked by the server on every save and signature. Printing a
+document of a signed consultation (summary, lab or imaging request, referral letter, certificate) needs
+`clinical.read` and `clinical.write` (nurse, doctor) at the site and is audited (`patient.document_print`), never
+with the text. A certificate never shows the diagnosis.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

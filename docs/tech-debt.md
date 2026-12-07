@@ -72,6 +72,12 @@ and things the roadmap does not cover.
 | TD-085 | Past diagnoses are not listed on the patient's record; they are read visit by visit | A doctor cannot see at a glance that a patient had malaria three times this year (05.13, 05.15) | `get_patient_clinical` | 🟠 |
 | TD-086 | "Review in N days" does not prefill the follow-up when the visit is ended (03.11) | The doctor enters the follow-up date twice | `close_visit` dialog | 🟢 |
 | TD-087 | The printed prescription has no QR code or check number to prove it is genuine | A pharmacy cannot verify a paper prescription | `PrescriptionPage` | 🟢 |
+| TD-088 | Exam requests are printed for the patient; they do not reach a lab worklist yet | The clinic's lab works from the paper request until Epic 06 (06.03) | `requests` in note content | 🟠 (Epic 06) |
+| TD-089 | The exam starter list is short and in our own wording; no prices | Requests are worded differently; the clinic's test catalogue with prices comes with 06.01-06.02 | `exam-starter.ts` | 🟢 |
+| TD-090 | Referrals have no directory of hospitals and specialists, and no tracking of the reply | The doctor types the name each time; nobody sees whether the patient went | `referral` in note content | 🟢 |
+| TD-091 | Certificates are not numbered or listed, and their wording has not been reviewed for Cameroon | A false copy is hard to spot; the wording may need a clinician's or lawyer's review | `doc.cert.*` translations | 🟠 (ask Kintsugi) |
+| TD-092 | Notes signed before groups 8-9 lack the newer empty fields, so amending one can be signed without a real change | Only affects notes signed before this release (none in the pilot) | `sign_note` | 🟢 |
+| TD-093 | Only the latest signed version of a consultation can be printed | An earlier version is read on screen, not printed | `get_note_document` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

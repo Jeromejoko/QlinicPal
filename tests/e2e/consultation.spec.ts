@@ -33,7 +33,8 @@ const signed = (complaint: string) => ({
   id: "note-x", visit_id: "v-1", kind: "consultation", author_name: "Dr Daniel", mine: false, status: "signed", late_entry: false,
   started_at: new Date().toISOString(), current_version: 1, row_version: 2, draft: null, amend_reason: null,
   versions: [{ version: 1, content: { complaint, history: null, examination: "Gorge rouge", assessment: null, plan: "Repos",
-    diagnoses: [{ code: "J02.9", label: "Pharyngite aiguë", certainty: "provisional" }], prescriptions: [], advice: null, review_in_days: null },
+    diagnoses: [{ code: "J02.9", label: "Pharyngite aiguë", certainty: "provisional" }], prescriptions: [], advice: null, review_in_days: null,
+    requests: [], referral: null, certificates: [] },
     signed_at: new Date().toISOString(), signed_by_name: "Dr Daniel", amendment_reason: null }],
 });
 
@@ -49,7 +50,7 @@ test("the doctor opens the consultation from the waiting room, writes, saves and
   await expect(form).toContainText("Vous seul voyez cette note");
   expect(state.rpcCalls.filter((c) => c.name === "start_note")).toHaveLength(1);
 
-  await form.getByLabel("Examen").fill("Gorge rouge, pas de fièvre");
+  await form.getByLabel("Examen", { exact: true }).fill("Gorge rouge, pas de fièvre");
   await form.getByRole("button", { name: "Enregistrer le brouillon" }).click();
   await expect(form.getByRole("status")).toHaveText("Brouillon enregistré.");
   await form.getByRole("button", { name: "Signer", exact: true }).click();

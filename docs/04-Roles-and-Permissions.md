@@ -223,6 +223,16 @@ never their own register (docs/04 §4 rule 2). Lists of all registers and the di
 `cash_session.reconcile` or `finance.reports.read`; a cashier lists only their own. Registers show receipt numbers and
 amounts, never patients. Audit: `cash_session.open`, `cash_session.close`, `cash_session.reconcile`, with amounts only.
 
+### 5m. Expenses and the transaction register (07.01-07.04)
+Anyone with `expense.create` (owner, admin, cashier, inventory officer) records an expense; someone with `expense.approve`
+(owner) who did not ask for it approves or rejects it, a rejection with a note (docs/04 §4 rule 1). The person who asked
+can withdraw it while it waits. An approved expense is paid by someone with `expense.create`; paid in cash, it leaves
+the payer's open register. Approvers and `finance.reports.read` see every expense; others see their own and the
+approved ones waiting to be paid at their sites. Categories need `clinic.settings.manage`. The transaction register
+(the journal of every payment, refund, cancelled receipt and expense) needs `finance.reports.read` and holds no patient
+names. Audit: `expense.create`, `.approve`, `.reject`, `.cancel`, `.pay` (number, amount, category, never the
+description), `clinic.expense_category`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

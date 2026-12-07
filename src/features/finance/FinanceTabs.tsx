@@ -2,6 +2,7 @@ import { NavLink } from "react-router";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import { canOverseeCash } from "./cash-api";
+import { canUseExpenses } from "./expenses-api";
 
 /** The parts of Finance: my register (cashier); every register and the discrepancies (owner). */
 export function FinanceTabs() {
@@ -13,6 +14,8 @@ export function FinanceTabs() {
       { to: "/finance/sessions", label: t("cash.tabSessions") },
       { to: "/finance/discrepancies", label: t("cash.tabDiscrepancies") },
     ] : []),
+    ...(canUseExpenses(clinic?.permissions) ? [{ to: "/finance/expenses", label: t("expense.tab") }] : []),
+    ...(clinic?.permissions.has("finance.reports.read") ? [{ to: "/finance/transactions", label: t("journal.tab") }] : []),
   ];
   return (
     <nav aria-label={t("nav.finance")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">

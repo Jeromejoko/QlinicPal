@@ -111,6 +111,11 @@ export interface MockState {
   cashSessions?: MockCashSession[];
   cashOutside?: { id: string; receipt_number: string; received_at: string; site_name: string; timezone: string;
     received_by_name: string; cash_minor: number; reversed: boolean }[];
+  /** Expenses (07.02-07.04): categories, and expenses as the commands return them (can_* worked out by the mock). */
+  expenseCategories?: { id: string; name: string; archived: boolean; row_version: number }[];
+  expenses?: Record<string, unknown>[];
+  /** What transaction_register returns. */
+  register?: Record<string, unknown>;
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
@@ -621,6 +626,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
       }
+      if (name.includes("expense") || name === "transaction_register") return expenseRpc(route, state, name, body);
       if (name.endsWith("cash_session") || name === "list_cash_sessions" || name === "cash_discrepancies") {
         return cashSessionRpc(route, state, name, body);
       }
@@ -1650,4 +1656,65 @@ function cashSessionRpc(route: Route, state: MockState, name: string, body: Reco
     differences: closed.filter((x) => x.difference_minor !== 0),
     left_open: sessions.filter((x) => x.status === "open" && Date.now() - Date.parse(x.opened_at) > 24 * 3600_000).map((x) => view(x, true)),
     outside: state.cashOutside ?? [] });
+}
+
+/** 07.01-07.04: expense categories, expenses, the transaction register. */
+function expenseRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
+  const json = (r: Route, data: unknown, status = 200) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+  const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+  const perms = state.permissions ?? [];
+  const cats = (state.expenseCategories ??= []);
+  const list = (state.expenses ??= []);
+  const view = (e: Record<string, unknown>) => ({ ...e,
+    can_decide: e.status === "pending" && !e.mine && perms.includes("expense.approve"),
+    can_pay: e.status === "approved" && perms.includes("expense.create"),
+    can_cancel: e.status === "pending" && e.mine });
+  const find = () => list.find((e) => e.id === body.p_expense_id);
+  const now = new Date().toISOString();
+  if (name === "list_expense_categories") return json(route, cats);
+  if (name === "save_expense_category") {
+    const n = String(body.p_name).trim();
+    if (cats.some((c) => c.name.toLowerCase() === n.toLowerCase() && c.id !== body.p_category_id)) return fail("CATEGORY_TAKEN");
+    let c = cats.find((x) => x.id === body.p_category_id);
+    if (c) Object.assign(c, { name: n, archived: Boolean(body.p_archived), row_version: c.row_version + 1 });
+    else cats.push(c = { id: `cat-${cats.length + 1}`, name: n, archived: false, row_version: 1 });
+    return json(route, c);
+  }
+  if (name === "create_expense") {
+    const e = { id: `ex-${list.length + 1}`, expense_number: `ESP-EXP-2026-${String(list.length + 1).padStart(6, "0")}`,
+      facility_id: state.facility.id, site_name: state.facility.name, timezone: state.facility.timezone, category_id: body.p_category_id,
+      category_name: cats.find((c) => c.id === body.p_category_id)?.name, description: body.p_description, amount_minor: body.p_amount_minor,
+      currency: state.org.default_currency, spent_on: body.p_spent_on, payee: body.p_payee, status: "pending", mine: true,
+      requested_by_name: "Aline Mbarga", requested_at: now, decided_by_name: null, decided_at: null, decision_note: null,
+      paid_by_name: null, paid_at: null, method: null, provider: null, reference: null, in_register: false, row_version: 1 };
+    list.unshift(e);
+    return json(route, view(e));
+  }
+  if (name === "decide_expense") {
+    const e = find();
+    if (!e) return fail("NOT_FOUND");
+    if (e.mine) return fail("SELF_APPROVAL");
+    if (!body.p_approve && String(body.p_note ?? "").trim().length < 3) return fail("REASON_REQUIRED");
+    Object.assign(e, { status: body.p_approve ? "approved" : "rejected", decided_by_name: "Aline Mbarga", decided_at: now,
+      decision_note: body.p_note ?? null, row_version: Number(e.row_version) + 1 });
+    return json(route, view(e));
+  }
+  if (name === "cancel_expense") {
+    const e = find();
+    if (!e) return fail("NOT_FOUND");
+    Object.assign(e, { status: "cancelled", row_version: Number(e.row_version) + 1 });
+    return json(route, view(e));
+  }
+  if (name === "pay_expense") {
+    const e = find();
+    if (!e) return fail("NOT_FOUND");
+    if (body.p_method === "mobile_money" && !body.p_reference) return fail("REFERENCE_REQUIRED");
+    Object.assign(e, { status: "paid", paid_by_name: "Aline Mbarga", paid_at: now, method: body.p_method, provider: body.p_provider,
+      reference: body.p_reference, in_register: body.p_method === "cash", row_version: Number(e.row_version) + 1 });
+    return json(route, view(e));
+  }
+  if (name === "list_expenses") return json(route, { currency: state.org.default_currency, expenses: list.map(view) });
+  if (!perms.includes("finance.reports.read")) return fail("PERMISSION_DENIED");
+  return json(route, state.register ?? { currency: state.org.default_currency, count: 0, entries: [], totals: {} });
 }

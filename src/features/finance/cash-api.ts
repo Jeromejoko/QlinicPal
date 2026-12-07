@@ -22,6 +22,7 @@ export interface SessionDetail extends CashSession {
   receiptList: { id: string; receiptNumber: string; receivedAt: string; totalMinor: number; cashMinor: number; reversed: boolean;
     reversedAfterClose: boolean }[] | null;
   refundList: { id: string; amountMinor: number; refundedAt: string; invoiceNumber: string | null }[] | null;
+  expenseList: { id: string; expenseNumber: string; amountMinor: number; paidAt: string; categoryName: string }[] | null;
 }
 
 interface SessionJson {
@@ -36,6 +37,7 @@ interface DetailJson extends SessionJson {
   receipt_list: { id: string; receipt_number: string; received_at: string; total_minor: number; cash_minor: number; reversed: boolean;
     reversed_after_close: boolean | null }[] | null;
   refund_list: { id: string; amount_minor: number; refunded_at: string; invoice_number: string | null }[] | null;
+  expense_list?: { id: string; expense_number: string; amount_minor: number; paid_at: string; category_name: string }[] | null;
 }
 
 const num = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v));
@@ -55,6 +57,8 @@ const toDetail = (s: DetailJson): SessionDetail => ({
     reversedAfterClose: !!r.reversed_after_close })) ?? null,
   refundList: s.refund_list?.map((r) => ({ id: r.id, amountMinor: Number(r.amount_minor), refundedAt: r.refunded_at,
     invoiceNumber: r.invoice_number })) ?? null,
+  expenseList: s.expense_list?.map((e) => ({ id: e.id, expenseNumber: e.expense_number, amountMinor: Number(e.amount_minor),
+    paidAt: e.paid_at, categoryName: e.category_name })) ?? null,
 });
 
 async function call<T>(name: string, args: Record<string, unknown>): Promise<T> {

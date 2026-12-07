@@ -103,6 +103,19 @@ export function CashSessionPage() {
           </ul>
         </section>
       )}
+      {session.expenseList && session.expenseList.length > 0 && (
+        <section className="flex flex-col gap-2" aria-label={t("cash.expenses")}>
+          <h2 className="font-bold">{t("cash.expenses")}</h2>
+          <ul className="flex flex-col gap-1">
+            {session.expenseList.map((e) => (
+              <li key={e.id}>
+                {when(e.paidAt, tz)} · <span className="font-mono text-sm">{e.expenseNumber}</span> · {e.categoryName}
+                {" · "}{money(e.amountMinor, session.currency)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

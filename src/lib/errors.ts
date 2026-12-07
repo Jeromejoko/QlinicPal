@@ -139,6 +139,8 @@ const KNOWN_CODES = [
   "INVALID_RESULT",
   "SAME_VALIDATOR",
   "SESSION_ALREADY_OPEN",
+  "CATEGORY_TAKEN",
+  "CATEGORY_UNAVAILABLE",
   // Before INVALID_DATE, which it contains.
   "INVALID_DATES",
   // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).

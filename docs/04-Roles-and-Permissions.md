@@ -259,6 +259,15 @@ consumption report needs `stock.read`. Audit: `stock.transfer`, `stock.reagents`
 `.approve`, `.reject`, `.cancel`, `stock_count.start`, `.submit`, `.approve`, `.reject`, `.cancel`. Lab consumption
 points to the lab test, never to the patient.
 
+### 5q. Alerts, suppliers, purchase orders, goods received, valuation (08.10, 08.11, 08.14-08.17)
+Low-stock and expiry alerts are read by anyone who may see stock (`stock.read`, `stock.movement.post`,
+`procurement.manage`), for the sites they can access. Suppliers are kept by `procurement.manage` as well as
+`expense.create` (one list for Stock and Finance). Purchase orders are drafted, placed, cancelled and closed with
+`procurement.manage` at the site; goods are received against a placed order with `procurement.manage` and
+`stock.movement.post`. Orders and the value of stock are read with `procurement.manage`, `clinic.settings.manage` or
+`finance.reports.read`. Audit: `supplier.save`, `purchase_order.save`, `.place`, `.cancel`, `.close`,
+`goods_receipt.create` (numbers, amounts, line counts). No patient data.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

@@ -110,14 +110,18 @@ and things the roadmap does not cover.
 | TD-126 | Exported amounts are whole minor units; right for XAF (no decimals), wrong for a currency with cents | Convert to the major unit before a clinic uses another currency | `export_finance`, `toCsv` | 🟢 |
 | TD-127 | Supplier bills are not linked to stock received or purchase orders | Comes with Epic 08 (stock) | `supplier_bills` | 🟢 |
 | TD-128 | Export codes (type, account, method, status) are turned into words in the browser; the database returns codes | A future server-side export (scheduled e-mail) needs its own labels | `ReportsPage` | 🟢 |
-| TD-132 | Unit costs are kept on stock in, but stock is not valued yet | Valuation comes with 08.17 (group 20) | `stock_movements.unit_cost_minor` | 🟢 |
-| TD-133 | The minimum level is per item for the whole clinic, not per site or location | A clinic with two sites may want different levels; alerts come in group 20 | `inventory_items.min_level` | 🟢 |
+| TD-133 | The minimum level is per item for the whole clinic, not per site or location | A clinic with two sites may want different levels; low-stock alerts compare each site with the same level | `inventory_items.min_level` | 🟢 |
 | TD-134 | The stock movements list shows the latest 1 000 movements of a period | Busy periods need a shorter range or a filter | `list_stock_movements` | 🟢 |
 | TD-135 | Transfers only between locations of the same site | Moving stock to another site means a stock out and a stock in | `transfer_stock` | 🟢 |
 | TD-136 | A batch found during a count that was never received cannot be added by the count | It is received as stock in first | `start_stock_count` | 🟢 |
 | TD-137 | Lab reagents are used once per test, on its first result: repeated samples, controls and calibration are not counted | Lab stock drifts; corrected by adjustments or counts | `private.consume_lab_reagents` | 🟡 |
 | TD-138 | The count is blind on screen only: the server still sends the quantity on record while a count is open | Someone reading the network could see it | `private.stock_count_json` | 🟢 |
 | TD-139 | Some shared error messages are worded for other screens (`REASON_REQUIRED` speaks of merging records, `INVALID_QUANTITY` of 1 to 100) | Stock screens check first, so the wording rarely shows | `src/lib/errors.ts` | 🟢 |
+| TD-140 | Purchase orders have no approval step or spending limit | The storekeeper places any order; the owner sees them all in Commandes | `place_purchase_order` | 🟡 |
+| TD-141 | A goods receipt does not create the supplier bill | The bill is entered again in Finance; the receipt number is on the movements to match them | `receive_purchase_order`, `create_supplier_bill` | 🟡 |
+| TD-142 | Valuation uses each batch's average receipt cost: no transport or other landed costs, and batches received without a cost are not valued | The value can be below what was really paid | `stock_valuation` | 🟢 |
+| TD-143 | Alerts show only inside the app (no SMS, e-mail or badge in the menu) | Someone must open Stock → Alertes to see them | `stock_alerts` | 🟢 |
+| TD-144 | Returns to the supplier are not linked to a goods receipt or an order | A return is a stock out with the reason "returned to the supplier" | `issue_stock` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

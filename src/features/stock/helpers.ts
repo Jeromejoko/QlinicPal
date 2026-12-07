@@ -22,3 +22,7 @@ export const canSeeStock = (p: Set<string> | undefined) =>
 export const STATUS_TONE: Record<DecisionStatus | CountStatus, "brand" | "success" | "neutral" | "danger"> = {
   pending: "brand", open: "neutral", submitted: "brand", approved: "success", rejected: "danger", cancelled: "neutral",
 };
+
+/** Purchase orders and the value of stock: the storekeeper, the owner, finance readers. */
+export const canReadProcurement = (p: Set<string> | undefined) =>
+  !!p && (p.has("procurement.manage") || p.has("clinic.settings.manage") || p.has("finance.reports.read"));

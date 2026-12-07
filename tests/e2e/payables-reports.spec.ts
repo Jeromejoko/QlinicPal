@@ -124,7 +124,7 @@ test("the owner reads receivables, payables, the statement and the cash flow, th
     rows: [["ESP-EXP-2026-000001", "Loyer; décembre", 1500, "paid"], ["ESP-EXP-2026-000002", "=CMD()", 300, "pending"]] };
   await signIn(page, state);
   await page.goto("/finance");
-  await page.getByRole("link", { name: "Rapports" }).click();
+  await page.getByRole("navigation", { name: "Finances" }).getByRole("link", { name: "Rapports" }).click();
 
   const ar = page.getByTestId("receivables-summary");
   await expect(ar).toContainText("Total dû (2 factures)6 000 FCFA");

@@ -57,6 +57,7 @@ import { RegisterPatientPage } from "@/features/patients/RegisterPatientPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { StaffPage } from "@/features/staff/StaffPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { ReportsPage as OperationalReportsPage } from "@/features/reports/ReportsPage";
 import { useAuth } from "@/lib/auth-context";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { useClinic } from "@/lib/clinic-context";
@@ -129,6 +130,7 @@ export default function App() {
                 <Route path="/stock/orders" element={<OrdersPage />} />
                 <Route path="/stock/value" element={<ValuationPage />} />
                 <Route path="/stock/setup" element={<SetupPage />} />
+                <Route path="/reports" element={<OperationalReportsPage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/departments" element={<DepartmentsPage />} />

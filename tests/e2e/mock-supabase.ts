@@ -268,6 +268,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const name = path.replace("/rest/v1/rpc/", "");
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
+      if (name.startsWith("report_")) {
+        state.rpcCalls.push({ name, body });
+        const answer = state.reports?.[name];
+        return answer ? json(route, answer) : json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+      }
       if (name === "list_queue") {
         const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
         const active = state.visits.filter((v) => ["checked_in", "in_care"].includes(v.status))

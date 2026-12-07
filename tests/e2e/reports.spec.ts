@@ -1,0 +1,111 @@
+import { expect, test, type Page } from "@playwright/test";
+import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+
+// Group 22: reports and date-range filters (09.06-09.13). Counts and amounts only, synthetic data only.
+const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "finance.reports.read", "stock.read"];
+const LAB = ["reports.operational.read", "lab.worklist.read", "lab.result.enter", "stock.read"];
+
+async function signIn(page: Page, state: MockState) {
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+}
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function owner() {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = OWNER;
+  state.reports = {
+    report_patient_volume: { grain: "day", totals: { visits: 14, patients: 12, new_patients: 5, urgent: 2, cancelled: 1 },
+      rows: [{ period: iso(new Date()), visits: 14, new_patients: 5, urgent: 2, cancelled: 1 }],
+      by_type: [{ key: "consultation", visits: 10 }, { key: "lab_only", visits: 4 }],
+      by_sex: [{ key: "female", visits: 8 }, { key: "male", visits: 6 }],
+      by_age: [{ key: "0_4", visits: 3 }, { key: "25_44", visits: 11 }],
+      by_department: [{ name: "Pédiatrie", visits: 3 }, { name: null, visits: 11 }] },
+    report_consultations: { scope: "all", totals: { consultations: 9, visits_ended: 8 },
+      clinicians: [{ name: "Dr Daniel", consultations: 6, patients: 6, wait_minutes: 25 }],
+      outcomes: [{ key: "home", visits: 7 }, { key: "referred", visits: 1 }],
+      diagnoses: [{ code: "B54", label: "Paludisme", count: 4 }] },
+    report_revenue: { currency: "XAF", totals: { invoices: 6, billed_minor: 42000, discounts_minor: 2000, paid_minor: 30000 },
+      by_service: [{ name: "Consultation générale", category: "consultation", quantity: 6, amount_minor: 30000 }],
+      by_category: [{ category: "consultation", amount_minor: 30000 }],
+      by_department: [{ name: null, amount_minor: 42000, invoices: 6 }] },
+    report_inventory: { currency: "XAF", totals: { received_value_minor: 10000 },
+      items: [{ name: "Paracétamol 500 mg", unit: "boîte", category: "Médicaments", opening: 10, received: 50, used: 8, returned: 2,
+        other_out: 0, transfers: 0, corrections: -1, closing: 49, received_value_minor: 10000 }] },
+  };
+  return state;
+}
+
+test("the owner reads patient volume, consultations, revenue and stock for a chosen period", async ({ page }) => {
+  const state = owner();
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Rapports", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Rapports" })).toBeVisible();
+
+  // Patient volume, this month by default.
+  await expect(page.getByTestId("volume-totals")).toContainText("Visites14");
+  await expect(page.getByTestId("volume-age")).toContainText("Moins de 5 ans3");
+  await expect(page.getByTestId("volume-department")).toContainText("Sans service11");
+  const month = new Date();
+  const first = state.rpcCalls.find((c) => c.name === "report_patient_volume");
+  expect(first?.body).toMatchObject({ p_from: iso(new Date(month.getFullYear(), month.getMonth(), 1)), p_to: iso(month), p_facility_id: null });
+
+  // A quick period, then a period that is too long.
+  await page.getByRole("button", { name: "Le mois dernier" }).click();
+  await expect.poll(() => state.rpcCalls.filter((c) => c.name === "report_patient_volume").at(-1)?.body.p_to)
+    .toBe(iso(new Date(month.getFullYear(), month.getMonth(), 0)));
+  await page.getByLabel("Du").fill("2020-01-01");
+  await expect(page.getByRole("alert")).toHaveText("Choisissez une période d'un an au plus.");
+  await page.getByRole("button", { name: "Ce mois-ci" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Consultations" }).click();
+  await expect(page.getByTestId("clinicians")).toContainText("Dr Daniel6625 min");
+  await expect(page.getByTestId("diagnoses")).toContainText("B54Paludisme4");
+  await expect(page.getByTestId("outcomes")).toContainText("Retour à domicile7");
+
+  await page.getByRole("button", { name: "Recettes" }).click();
+  await expect(page.getByTestId("revenue-totals")).toContainText("Facturé42 000 FCFA");
+  await expect(page.getByTestId("revenue-services")).toContainText("Consultation générale");
+  await expect(page).toHaveURL(/report=revenue/);
+
+  await page.getByRole("button", { name: "Soldes dus" }).click();
+  await expect(page.getByText("Soldes à ce jour.")).toBeVisible();
+  await expect(page.getByTestId("outstanding-receivables")).toContainText("0 FCFA");
+
+  await page.getByRole("button", { name: "Stock" }).click();
+  await expect(page.getByTestId("inventory-items")).toContainText("Paracétamol 500 mg");
+  await expect(page.getByTestId("inventory-items")).toContainText("−1");
+});
+
+test("the lab sees only the laboratory report", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = LAB;
+  state.reports = { report_laboratory: { totals: { requested: 20, validated: 17, cancelled: 1, open: 2, urgent: 3, abnormal: 5,
+    turnaround_minutes: 95 }, tests: [{ name: "Goutte épaisse", section: "parasitology", requested: 12, validated: 11, cancelled: 0,
+    abnormal: 4, turnaround_minutes: 60 }], sections: [{ section: "parasitology", requested: 12, validated: 11 }] } };
+  await signIn(page, state);
+  await page.getByRole("link", { name: "Rapports", exact: true }).click();
+  await expect(page.getByTestId("lab-totals")).toContainText("Demandés20");
+  await expect(page.getByTestId("lab-totals")).toContainText("Délai moyen de validation95 min");
+  await expect(page.getByTestId("lab-tests")).toContainText("Goutte épaisseParasitologie12114060 min");
+  await expect(page.getByRole("button", { name: "Fréquentation" })).toHaveCount(0);
+  expect(state.rpcCalls.some((c) => c.name.startsWith("report_") && c.name !== "report_laboratory")).toBe(false);
+});
+
+test("people without reports have no Reports menu", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["cash_session.open", "invoice.read"];
+  await signIn(page, state);
+  await expect(page.getByRole("link", { name: "Rapports", exact: true })).toHaveCount(0);
+  await page.goto("/reports");
+  await expect(page).toHaveURL(/\/dashboard$/);
+});

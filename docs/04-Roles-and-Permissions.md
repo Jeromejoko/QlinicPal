@@ -278,6 +278,15 @@ patients" with `clinical.write` (visits with me, my unsigned notes, my open lab 
 decision" counts each kind only with the permission that decides it, and never the person's own requests. Read only;
 nothing is audited.
 
+### 5s. Reports and date-range filters (09.06-09.13)
+**Rapports** shows figures for a period (at most one year, each site's own days) and one site or all the sites the
+person can access. Owners and clinic admins (`reports.operational.read` with `clinic.settings.manage`) read every
+operational report. The other "lim" roles read only the report about their own work: reception (`visit.checkin` without
+`clinical.write`) patient volume; doctors (`clinical.write`) their own consultations and diagnoses; the lab
+(`lab.worklist.read`) the laboratory report; the storekeeper (`procurement.manage`) stock. Revenue, expenses and balances
+owed need `finance.reports.read`. Counts and amounts only: no patient names or numbers; diagnoses are counted, never
+linked to a patient. Read only; nothing is audited.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

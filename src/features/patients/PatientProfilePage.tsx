@@ -155,6 +155,10 @@ export function PatientProfilePage() {
     if (a.action === "patient.chronic_end") return t("profile.action.chronicEnd");
     if (a.action === "patient.lab_order") return t("profile.action.labOrder");
     if (a.action === "patient.lab_cancel") return t("profile.action.labCancel");
+    if (a.action === "patient.lab_open") return t("profile.action.labOpen");
+    if (a.action === "patient.lab_collect") return t("profile.action.labCollect");
+    if (a.action === "patient.lab_reject") return t("profile.action.labReject");
+    if (a.action === "patient.lab_result") return t("profile.action.labResult");
     if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
     if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
       return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,

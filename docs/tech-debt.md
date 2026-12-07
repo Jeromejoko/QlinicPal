@@ -90,6 +90,10 @@ and things the roadmap does not cover.
 | TD-105 | When an amended note changes only the note or urgency of a test already sent, the order does not change | The lab may miss a changed instruction | `private.lab_orders_from_note` | 🟢 |
 | TD-106 | The printed exam request still lists every test, including those sent to the clinic's own lab | Paper and screen can both be used for the same test | exam request print page | 🟢 |
 | TD-107 | A late note signed after the visit was closed still creates a lab order on that closed visit | An order may appear for a patient who has left | `private.lab_orders_from_note` | 🟢 |
+| TD-108 | Sample labels have no barcode and are laid out for an A4 printer, not a label printer | Labels are cut by hand; numbers are read, not scanned | `LabOrderPage.tsx` (labels) | 🟢 |
+| TD-109 | A critical result is not sent to the doctor: the lab sees "tell the doctor now" and the doctor sees "Critical" only when they open the consultation | A dangerous value depends on a phone call | 06.10, notifications | 🟡 |
+| TD-110 | Normal values are chosen with the recorded birth date even when it is estimated, and "other"/"unknown" sex only matches ranges for any sex | A borderline child or adult range may be the wrong one | `private.lab_pick_range` | 🟢 |
+| TD-111 | Results are checked against the test definition at the time of entry; changing a test's results in the catalogue while samples wait changes the form | A result form may differ from what was ordered | `enter_lab_result` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

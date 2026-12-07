@@ -136,6 +136,7 @@ const KNOWN_CODES = [
   "INVALID_SERVICE",
   "INVALID_TESTS",
   "PRESCRIBER_REQUIRED",
+  "INVALID_RESULT",
   // Before INVALID_DATE, which it contains.
   "INVALID_DATES",
   // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).

@@ -39,7 +39,7 @@ const NOTE = { complaint: "Fièvre et toux depuis 3 jours", history: "Pas de voy
   assessment: "Infection virale probable.", plan: "Repos, paracétamol, revoir si pas mieux.",
   // Since group 8 a consultation is signed with at least one diagnosis; the content is stored in this full shape.
   diagnoses: [{ code: "J06.9", label: "Infection respiratoire haute", certainty: "provisional" }], prescriptions: [], advice: null,
-  review_in_days: null };
+  review_in_days: null, requests: [], referral: null, certificates: [] };
 
 async function clinic(label: string) {
   const c = await createClinic(label);

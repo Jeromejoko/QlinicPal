@@ -2258,6 +2258,13 @@ export const en = {
   "reports.transfers": "Transfers",
   "reports.corrections": "Corrections",
   "reports.closing": "At the end",
+  "reports.fromTo": "{from} to {to}",
+  "reports.printedAt": "Printed on {when}",
+  "reports.exportedAt": "Exported on",
+  "reports.export": "Export",
+  "reports.excel": "Excel",
+  "reports.pdf": "Print or PDF",
+  "reports.summary": "Summary",
 } as const;
 
 export type TranslationKey = keyof typeof en;

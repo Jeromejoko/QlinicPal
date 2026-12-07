@@ -2260,4 +2260,11 @@ export const fr: Record<TranslationKey, string> = {
   "reports.transfers": "Transferts",
   "reports.corrections": "Corrections",
   "reports.closing": "À la fin",
+  "reports.fromTo": "du {from} au {to}",
+  "reports.printedAt": "Imprimé le {when}",
+  "reports.exportedAt": "Exporté le",
+  "reports.export": "Exporter",
+  "reports.excel": "Excel",
+  "reports.pdf": "Imprimer ou PDF",
+  "reports.summary": "Résumé",
 };

@@ -1,0 +1,99 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { patientName } from "@/features/patients/format";
+import { errorMessageKey } from "@/lib/errors";
+import { useI18n } from "@/lib/i18n/context";
+import type { TranslationKey } from "@/lib/i18n";
+import { listUnpaidInvoices, UNPAID_LIMIT, type UnpaidInvoice } from "./billing-api";
+import { useMoney } from "./format";
+
+const DAY_MS = 86_400_000;
+
+/** 04.09: every invoice still owed at the sites the person works at, oldest first. */
+export function UnpaidList({ organizationId }: { organizationId: string }) {
+  const { t, locale } = useI18n();
+  const money = useMoney();
+  const [rows, setRows] = useState<UnpaidInvoice[] | null>(null);
+  const [loadedAt, setLoadedAt] = useState(0);
+  const [error, setError] = useState<TranslationKey | null>(null);
+
+  useEffect(() => {
+    listUnpaidInvoices(organizationId).then((list) => {
+      setRows(list);
+      setLoadedAt(Date.now());
+    }, (caught: unknown) => setError(errorMessageKey(caught)));
+  }, [organizationId]);
+
+  if (error) return <Alert>{t(error)}</Alert>;
+  if (!rows) return <p className="text-muted">{t("common.loading")}</p>;
+  const shown = rows.slice(0, UNPAID_LIMIT);
+  const total = shown.reduce((sum, r) => sum + r.dueMinor, 0);
+  const severalSites = new Set(shown.map((r) => r.facilityId)).size > 1;
+  const dateFormat = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+  return (
+    <Card className="flex flex-col gap-3 p-5">
+      <div>
+        <h2 className="text-xl font-bold">{t("unpaid.title")}</h2>
+        <p className="text-muted">{t("unpaid.intro")}</p>
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-muted">{t("unpaid.empty")}</p>
+      ) : (
+        <>
+          <p className="text-[15px]" data-testid="unpaid-summary">
+            {t("unpaid.summary", { count: shown.length, due: money(total, shown[0]!.currency) })}
+          </p>
+          {rows.length > UNPAID_LIMIT && <Alert tone="info">{t("unpaid.more", { count: UNPAID_LIMIT })}</Alert>}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left">
+              <thead>
+                <tr className="text-[13px] text-muted">
+                  <th className="py-2 pr-3 font-semibold">{t("unpaid.colVisit")}</th>
+                  <th className="py-2 pr-3 font-semibold">{t("patients.colName")}</th>
+                  <th className="py-2 pr-3 font-semibold">{t("unpaid.colInvoice")}</th>
+                  {severalSites && <th className="py-2 pr-3 font-semibold">{t("checkin.site")}</th>}
+                  <th className="py-2 pr-3 text-right font-semibold">{t("desk.colDue")}</th>
+                  <th className="py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const days = Math.max(0, Math.floor((loadedAt - new Date(r.issuedAt).getTime()) / DAY_MS));
+                  return (
+                    <tr key={r.invoiceId} className="border-t border-line-soft" data-testid="unpaid-invoice">
+                      <td className="py-2.5 pr-3 text-sm">
+                        {dateFormat.format(new Date(`${r.ticketDate}T00:00:00Z`))}
+                        <span className="block text-muted">{days === 0 ? t("unpaid.today") : t("unpaid.daysAgo", { days })}</span>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <Link to={`/billing/patients/${r.patient.id}`} className="font-semibold hover:underline">{patientName(r.patient)}</Link>
+                        <span className="block font-mono text-[13px] text-muted">{r.patient.patientNumber}</span>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className="font-mono text-sm">{r.invoiceNumber}</span>
+                        {r.status === "partially_paid" && <span className="block"><Badge tone="brand">{t("invoiceStatus.partially_paid")}</Badge></span>}
+                      </td>
+                      {severalSites && <td className="py-2.5 pr-3 text-sm">{r.facilityName}</td>}
+                      <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{money(r.dueMinor, r.currency)}</td>
+                      <td className="py-2.5 text-right">
+                        <Link to={`/billing/visits/${r.visitId}`}
+                          className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold hover:bg-canvas"
+                          aria-label={`${t("unpaid.collect")} ${r.invoiceNumber}`}>
+                          {t("unpaid.collect")}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
-import { SelectField } from "@/components/ui/Field";
+import { SelectField, TextField } from "@/components/ui/Field";
 import { patientName } from "@/features/patients/format";
 import { loadSites, type Site } from "@/features/visits/api";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
@@ -12,12 +12,16 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { canViewBilling, listBillingVisits, type DeskVisit } from "./billing-api";
+import { UnpaidList } from "./UnpaidList";
 import { BillingTabs } from "./BillingTabs";
 import { STATE_TONE, useMoney } from "./format";
 
 const REFRESH_MS = 20_000;
 
-/** 04.03: the billing desk: today's visits at the site, what they owe, and a way in to bill and take payment. */
+/** A date as YYYY-MM-DD in a timezone. */
+const dayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+
+/** 04.03 / 04.09: the billing desk: a day's visits at the site and what they owe, or every invoice still owed. */
 export function BillingDeskPage() {
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
@@ -29,6 +33,9 @@ export function BillingDeskPage() {
   const [visits, setVisits] = useState<DeskVisit[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [onlyDue, setOnlyDue] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "unpaid" ? "unpaid" : "day";
+  const date = params.get("date") ?? "";
   const latest = useRef(0);
 
   useEffect(() => {
@@ -40,10 +47,10 @@ export function BillingDeskPage() {
   }, [organizationId, allowed]);
 
   const refresh = useCallback(async () => {
-    if (!organizationId || !siteId) return;
+    if (!organizationId || !siteId || view !== "day") return;
     const request = ++latest.current;
     try {
-      const list = await listBillingVisits(organizationId, siteId);
+      const list = await listBillingVisits(organizationId, siteId, date || undefined);
       if (request === latest.current) {
         setVisits(list);
         setError(null);
@@ -51,7 +58,7 @@ export function BillingDeskPage() {
     } catch (caught) {
       if (request === latest.current) setError(errorMessageKey(caught));
     }
-  }, [organizationId, siteId]);
+  }, [organizationId, siteId, view, date]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
@@ -63,6 +70,16 @@ export function BillingDeskPage() {
   // Billing staff without the desk (e.g. prices only) go to the prices.
   if (clinic && !allowed) return <Navigate to="/billing/services" replace />;
   const timeZone = sites?.find((s) => s.id === siteId)?.timezone ?? "Africa/Douala";
+  const today = dayIn(timeZone);
+  const setParam = (name: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next, { replace: true });
+    setVisits(null);
+  };
+  const tabClass = (active: boolean) =>
+    `min-h-10 rounded-lg px-4 text-[15px] font-semibold ${active ? "bg-brand-soft text-brand-hover" : "text-muted hover:bg-canvas"}`;
   const time = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { timeStyle: "short", timeZone });
   const shown = (visits ?? []).filter((v) => !onlyDue || v.billingState !== "paid");
   const due = (visits ?? []).reduce((sum, v) => sum + v.dueMinor, 0);
@@ -71,10 +88,25 @@ export function BillingDeskPage() {
     <div className="flex max-w-5xl flex-col gap-6">
       <h1 className="text-[26px] font-bold">{t("nav.billing")}</h1>
       <BillingTabs />
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("desk.views")}>
+        <button type="button" className={tabClass(view === "day")} aria-pressed={view === "day"} onClick={() => setParam("view", "")}>
+          {t("desk.viewDay")}
+        </button>
+        <button type="button" className={tabClass(view === "unpaid")} aria-pressed={view === "unpaid"} onClick={() => setParam("view", "unpaid")}>
+          {t("desk.viewUnpaid")}
+        </button>
+      </div>
+      {view === "unpaid" && organizationId && <UnpaidList organizationId={organizationId} />}
+      {view === "day" && (<>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">{t("desk.title")}</h2>
+          <h2 className="text-xl font-bold">{date && date !== today ? t("desk.titleDay") : t("desk.title")}</h2>
           <p className="text-muted">{t("desk.intro")}</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+        <div className="w-44">
+          <TextField label={t("desk.date")} type="date" max={today} value={date || today}
+            onChange={(e) => setParam("date", e.target.value && e.target.value !== today ? e.target.value : "")} />
         </div>
         {sites && sites.length > 1 && (
           <div className="w-56">
@@ -84,6 +116,7 @@ export function BillingDeskPage() {
             </SelectField>
           </div>
         )}
+        </div>
       </div>
       {error && <Alert>{t(error)}</Alert>}
       {!visits && !error && <p className="text-muted">{t("common.loading")}</p>}
@@ -91,7 +124,7 @@ export function BillingDeskPage() {
         <Card className="flex flex-col gap-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[15px]" data-testid="desk-summary">
-              {t("desk.summary", { count: visits.length, due: money(due, visits[0]?.currency) })}
+              {t(date && date !== today ? "desk.summaryDay" : "desk.summary", { count: visits.length, due: money(due, visits[0]?.currency) })}
             </p>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={onlyDue} onChange={(e) => setOnlyDue(e.target.checked)} className="size-4 accent-brand" />
@@ -99,7 +132,7 @@ export function BillingDeskPage() {
             </label>
           </div>
           {shown.length === 0 ? (
-            <p className="text-muted">{t(visits.length === 0 ? "desk.empty" : "desk.allPaid")}</p>
+            <p className="text-muted">{t(visits.length > 0 ? "desk.allPaid" : date && date !== today ? "desk.emptyDay" : "desk.empty")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left">
@@ -143,6 +176,7 @@ export function BillingDeskPage() {
           )}
         </Card>
       )}
+      </>)}
     </div>
   );
 }

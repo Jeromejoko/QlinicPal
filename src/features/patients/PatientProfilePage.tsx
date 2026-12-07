@@ -144,6 +144,10 @@ export function PatientProfilePage() {
     if (a.action === "patient.clinical_open") return t("profile.action.clinicalOpen");
     if (a.action === "patient.vitals_record") return t("profile.action.vitalsRecord");
     if (a.action === "patient.vitals_strike") return t("profile.action.vitalsStrike");
+    if (a.action === "patient.notes_open") return t("profile.action.notesOpen");
+    if (a.action === "patient.note_start") return t("profile.action.noteStart");
+    if (a.action === "patient.note_sign") return t("profile.action.noteSign");
+    if (a.action === "patient.note_amend") return t("profile.action.noteAmend");
     if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
     if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
       return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,

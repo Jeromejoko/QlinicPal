@@ -116,6 +116,7 @@ const KNOWN_CODES = [
   "DETAIL_TOO_LONG",
   "INVALID_YEAR",
   "HAS_ALLERGIES",
+  "COMPLAINT_REQUIRED",
   // Before INVALID_DATE, which it contains.
   "INVALID_DATES",
   // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).

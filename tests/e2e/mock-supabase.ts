@@ -28,6 +28,11 @@ export interface MockState {
   /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
   clinical: Record<string, { vitals: Record<string, unknown>[]; items: Record<string, unknown>[];
     no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null }>;
+  /** Clinical notes of visits (05.04-05.14), as note_json returns them; mine = written by the signed-in person. */
+  notes: { id: string; visit_id: string; kind: string; author_name: string; mine: boolean; status: string; late_entry: boolean;
+    started_at: string; current_version: number; row_version: number; draft: Record<string, string | null> | null;
+    amend_reason: string | null; versions: { version: number; content: Record<string, string | null>; signed_at: string;
+      signed_by_name: string; amendment_reason: string | null }[] }[];
   /** Follow-ups asked for when a visit ended (03.11). Their status comes from the appointment, as on the server. */
   followUps: { id: string; visit_id: string; patient_id: string; membership_id: string | null; due_on: string; note: string | null;
     appointment_id: string | null; close_reason: string | null; row_version: number }[];
@@ -831,6 +836,69 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         return json(route, { patient_id: patientId, ...c });
       }
+      if (["open_visit_notes", "start_note", "save_note_draft", "sign_note", "start_amendment", "cancel_amendment"].includes(name)) {
+        const now = new Date().toISOString();
+        const perms = state.permissions ?? [];
+        const noteJson = (n: MockState["notes"][number]) => ({ ...n, is_mine: n.mine, draft: n.mine ? n.draft : null,
+          amend_reason: n.mine ? n.amend_reason : null });
+        const audit = (action: string, section: string) =>
+          state.access.unshift({ occurred_at: now, actor_name: "Aline Mbarga", action, section, fields: [] });
+        if (name === "open_visit_notes" || name === "start_note") {
+          const v = state.visits.find((x) => x.id === body.p_visit_id);
+          if (!v) return fail("NOT_FOUND");
+          if (name === "open_visit_notes") {
+            const p = state.patients.find((x) => x.id === v.patient_id)!;
+            audit("patient.notes_open", "notes");
+            return json(route, { visit: { ...visitJson(state, v), closed_at: v.closed_at ?? null, outcome: v.outcome ?? null,
+              facility_name: state.facility.name, timezone: state.facility.timezone },
+              patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
+                date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated },
+              notes: state.notes.filter((n) => n.visit_id === v.id && (n.mine || n.current_version > 0)).map(noteJson),
+              can_write_consultation: perms.includes("visit.close_clinical") && perms.includes("clinical.sign"),
+              can_write_nursing: perms.includes("triage.record") && perms.includes("clinical.sign") });
+          }
+          if (v.status === "cancelled") return fail("VISIT_CANCELLED");
+          let n = state.notes.find((x) => x.visit_id === v.id && x.mine && x.kind === body.p_kind);
+          if (!n) {
+            n = { id: `note-${state.notes.length + 1}`, visit_id: v.id, kind: String(body.p_kind), author_name: "Aline Mbarga", mine: true,
+              status: "draft", late_entry: v.status === "clinically_closed", started_at: now, current_version: 0, row_version: 1,
+              draft: { complaint: null, history: null, examination: null, assessment: null, plan: null }, amend_reason: null, versions: [] };
+            state.notes.push(n);
+            audit("patient.note_start", String(body.p_kind));
+          }
+          return json(route, noteJson(n));
+        }
+        const n = state.notes.find((x) => x.id === body.p_note_id);
+        if (!n) return fail("NOT_FOUND");
+        if (!n.mine) return fail("PERMISSION_DENIED");
+        if (n.row_version !== body.p_row_version) return fail("CONFLICT");
+        const clean = (c: Record<string, string | null>) =>
+          Object.fromEntries(Object.entries(c).map(([k, x]) => [k, x?.trim() ? x.trim() : null]));
+        if (name === "save_note_draft" || name === "sign_note") {
+          if (n.status === "signed") return fail("INVALID_TRANSITION");
+          const content = clean(body.p_content as Record<string, string | null>);
+          if (name === "save_note_draft") n.draft = content;
+          else {
+            if (!content.complaint) return fail("COMPLAINT_REQUIRED");
+            if (n.status === "amending" && JSON.stringify(content) === JSON.stringify(n.versions[0]!.content)) return fail("NOTHING_TO_CHANGE");
+            n.current_version += 1;
+            n.versions.unshift({ version: n.current_version, content, signed_at: now, signed_by_name: "Aline Mbarga",
+              amendment_reason: n.amend_reason });
+            Object.assign(n, { status: "signed", draft: null, amend_reason: null });
+            audit("patient.note_sign", n.kind);
+          }
+        }
+        if (name === "start_amendment") {
+          if (n.status !== "signed") return fail("INVALID_TRANSITION");
+          const reason = String(body.p_reason ?? "").trim();
+          if (!reason) return fail("REASON_REQUIRED");
+          Object.assign(n, { status: "amending", amend_reason: reason, draft: { ...n.versions[0]!.content } });
+          audit("patient.note_amend", n.kind);
+        }
+        if (name === "cancel_amendment") Object.assign(n, { status: "signed", amend_reason: null, draft: null });
+        n.row_version += 1;
+        return json(route, noteJson(n));
+      }
       if (name === "close_visit") {
         const v = state.visits.find((x) => x.id === body.p_visit_id)!;
         if (body.p_row_version !== v.row_version) return fail("CONFLICT");
@@ -945,6 +1013,7 @@ export function freshState(): MockState {
     details: {},
     visits: [],
     clinical: {},
+    notes: [],
     followUps: [],
     documents: [],
     dismissed: [],

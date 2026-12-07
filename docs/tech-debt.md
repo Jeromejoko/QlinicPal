@@ -60,6 +60,11 @@ and things the roadmap does not cover.
 | TD-073 | The waiting room does not show allergies; the doctor sees them only on the record | A severe allergy is not visible at a glance in the queue | `list_queue` | 🟢 |
 | TD-074 | Changes to allergies, medicines and history keep only the latest text (the audit log says who changed what kind of item, not the old value) | An earlier wording cannot be seen again | `update_background_item` | 🟢 |
 | TD-075 | No charts of vital signs over time; earlier measures are listed | Following blood pressure over months means reading the list (05.15) | `VitalsSection` | 🟢 |
+| TD-076 | A draft note cannot be discarded; it stays as an unsigned draft that only its author sees | A note started by mistake stays in the author's list for that visit | `clinical_notes` | 🟢 |
+| TD-077 | No autosave: text typed but not saved is lost if the page is closed | A doctor who closes the tab loses unsaved text | `ConsultationPage` | 🟠 |
+| TD-078 | No note templates per specialty; the five parts are free text | Doctors type the same headings each time | `ConsultationPage` | 🟢 |
+| TD-079 | Unsigned drafts are not listed anywhere; nobody is reminded to sign them | A visit can end with a consultation never signed | `clinical_notes` (report with 05.13) | 🟠 |
+| TD-080 | Note limits and the five parts were chosen without clinician input; the French headings need a clinician's review | Wording may not match how Kintsugi doctors write | `notes.*` translations | 🟠 (ask Kintsugi) |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

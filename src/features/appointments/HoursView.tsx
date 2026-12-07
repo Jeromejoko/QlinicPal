@@ -22,6 +22,8 @@ export function HoursView({ organizationId, facilityId, timezone, canManage }: {
   const [people, setPeople] = useState<ClinicianSchedule[] | null>(null);
   const [membershipId, setMembershipId] = useState("");
   const [error, setError] = useState<TranslationKey | null>(null);
+  // Kept here: saving redraws the week editor, which would lose its own message.
+  const [weekNotice, setWeekNotice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -45,7 +47,7 @@ export function HoursView({ organizationId, facilityId, timezone, canManage }: {
   return (
     <div className="flex flex-col gap-4">
       <div className="max-w-sm">
-        <SelectField label={t("hours.person")} value={person.membershipId} onChange={(e) => setMembershipId(e.target.value)}>
+        <SelectField label={t("hours.person")} value={person.membershipId} onChange={(e) => { setMembershipId(e.target.value); setWeekNotice(null); }}>
           {people.map((p) => (
             <option key={p.membershipId} value={p.membershipId}>
               {p.name}{p.schedule?.blocks.length ? "" : ` · ${t("hours.noneYet")}`}
@@ -54,21 +56,21 @@ export function HoursView({ organizationId, facilityId, timezone, canManage }: {
         </SelectField>
       </div>
       <WeekEditor key={`${person.membershipId}-${person.schedule?.rowVersion ?? 0}`} organizationId={organizationId}
-        facilityId={facilityId} person={person} canManage={canManage} onSaved={refresh} />
+        facilityId={facilityId} person={person} canManage={canManage} notice={weekNotice} onNotice={setWeekNotice} onSaved={refresh} />
       <TimeOffEditor key={`off-${person.membershipId}`} organizationId={organizationId} facilityId={facilityId}
         timezone={timezone} person={person} canManage={canManage} onSaved={refresh} />
     </div>
   );
 }
 
-function WeekEditor({ organizationId, facilityId, person, canManage, onSaved }: {
-  organizationId: string; facilityId: string; person: ClinicianSchedule; canManage: boolean; onSaved: () => Promise<void>;
+function WeekEditor({ organizationId, facilityId, person, canManage, notice, onNotice, onSaved }: {
+  organizationId: string; facilityId: string; person: ClinicianSchedule; canManage: boolean; notice: string | null;
+  onNotice: (n: string | null) => void; onSaved: () => Promise<void>;
 }) {
   const { t } = useI18n();
   const [slot, setSlot] = useState(person.schedule?.slotMinutes ?? 20);
   const [blocks, setBlocks] = useState<Block[]>(person.schedule?.blocks ?? []);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
   const lengths = SLOT_LENGTHS.includes(slot) ? SLOT_LENGTHS : [...SLOT_LENGTHS, slot].sort((a, b) => a - b);
@@ -79,10 +81,10 @@ function WeekEditor({ organizationId, facilityId, person, canManage, onSaved }: 
     event.preventDefault();
     setBusy(true);
     setError(null);
-    setNotice(null);
+    onNotice(null);
     try {
       const r = await setClinicianSchedule(organizationId, facilityId, person, slot, blocks, requestKey);
-      setNotice(r.outside_count > 0 ? t("hours.savedOutside", { count: r.outside_count }) : t("hours.saved"));
+      onNotice(r.outside_count > 0 ? t("hours.savedOutside", { count: r.outside_count }) : t("hours.saved"));
       setRequestKey(newIdempotencyKey());
       await onSaved();
     } catch (caught) {

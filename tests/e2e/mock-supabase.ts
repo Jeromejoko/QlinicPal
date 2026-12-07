@@ -25,6 +25,9 @@ export interface MockState {
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
     department_id: string | null; assigned_membership_id: string | null; ticket_date?: string;
     outcome?: string | null; closed_at?: string | null; closed_by_me?: boolean }[];
+  /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
+  clinical: Record<string, { vitals: Record<string, unknown>[]; items: Record<string, unknown>[];
+    no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null }>;
   /** Follow-ups asked for when a visit ended (03.11). Their status comes from the appointment, as on the server. */
   followUps: { id: string; visit_id: string; patient_id: string; membership_id: string | null; due_on: string; note: string | null;
     appointment_id: string | null; close_reason: string | null; row_version: number }[];
@@ -780,6 +783,54 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         v.row_version += 1;
         return json(route, visitJson(state, v));
       }
+      if (["get_patient_clinical", "record_vital_signs", "strike_vital_signs", "add_background_item", "update_background_item",
+        "remove_background_item", "confirm_no_known_allergies"].includes(name)) {
+        const allItems = Object.values(state.clinical).flatMap((c) => c.items);
+        const allVitals = Object.values(state.clinical).flatMap((c) => c.vitals);
+        const visit = state.visits.find((v) => v.id === body.p_visit_id);
+        const patientId = String(body.p_patient_id ?? visit?.patient_id
+          ?? Object.keys(state.clinical).find((k) => state.clinical[k]!.items.some((i) => i.id === body.p_item_id)
+            || state.clinical[k]!.vitals.some((v) => v.id === body.p_vital_signs_id)));
+        const c = (state.clinical[patientId] ??= { vitals: [], items: [], no_known_allergies: null });
+        const now = new Date().toISOString();
+        if (name === "get_patient_clinical") {
+          state.access.unshift({ occurred_at: now, actor_name: "Aline Mbarga", action: "patient.clinical_open", section: "clinical", fields: [] });
+        }
+        if (name === "record_vital_signs") {
+          const m = body.p_measures as Record<string, number>;
+          if (Object.keys(m).length === 0) return fail("NO_MEASURE");
+          if ((m.temperature ?? 37) > 45 || (m.systolic === undefined) !== (m.diastolic === undefined)) return fail("VITAL_OUT_OF_RANGE");
+          c.vitals.unshift({ id: `vs-${allVitals.length + 1}`, visit_id: visit!.id, ticket_number: visit!.ticket_number,
+            ticket_date: localDate(now), facility_name: state.facility.name, recorded_at: now, recorded_by_name: "Aline Mbarga",
+            temperature: null, pulse: null, respiratory_rate: null, systolic: null, diastolic: null, spo2: null, weight: null, height: null,
+            glucose: null, pain: null, ...m, note: body.p_note ?? null, struck_at: null, struck_reason: null, can_strike: true });
+        }
+        if (name === "strike_vital_signs") {
+          const v = c.vitals.find((x) => x.id === body.p_vital_signs_id)!;
+          Object.assign(v, { struck_at: now, struck_reason: body.p_reason, can_strike: false });
+        }
+        const fields = () => ({ label: body.p_label, detail: body.p_detail ?? null, year: body.p_year ?? null,
+          allergy_type: body.p_allergy_type ?? null, severity: body.p_allergy_type ? (body.p_severity ?? "unknown") : null });
+        if (name === "add_background_item") {
+          const kind = String(body.p_kind);
+          const status = kind === "allergy" ? "active" : kind === "medication" ? (body.p_status ?? "current")
+            : kind === "condition" ? (body.p_status ?? "ongoing") : null;
+          c.items.push({ id: `bi-${allItems.length + 1}`, kind, ...fields(), status, updated_at: now, updated_by_name: "Aline Mbarga", row_version: 1 });
+          if (kind === "allergy") c.no_known_allergies = null;
+        }
+        if (name === "update_background_item" || name === "remove_background_item") {
+          const item = c.items.find((i) => i.id === body.p_item_id)!;
+          if (item.row_version !== body.p_row_version) return fail("CONFLICT");
+          if (name === "remove_background_item") c.items = c.items.filter((i) => i !== item);
+          else Object.assign(item, fields(), { status: item.kind === "allergy" ? "active" : body.p_status ?? null,
+            row_version: (item.row_version as number) + 1 });
+        }
+        if (name === "confirm_no_known_allergies") {
+          if (c.items.some((i) => i.kind === "allergy")) return fail("HAS_ALLERGIES");
+          c.no_known_allergies = { confirmed_at: now, confirmed_by_name: "Aline Mbarga" };
+        }
+        return json(route, { patient_id: patientId, ...c });
+      }
       if (name === "close_visit") {
         const v = state.visits.find((x) => x.id === body.p_visit_id)!;
         if (body.p_row_version !== v.row_version) return fail("CONFLICT");
@@ -893,6 +944,7 @@ export function freshState(): MockState {
     access: [],
     details: {},
     visits: [],
+    clinical: {},
     followUps: [],
     documents: [],
     dismissed: [],

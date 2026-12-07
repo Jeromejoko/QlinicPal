@@ -21,6 +21,9 @@ import { CheckInForm } from "@/features/visits/CheckInForm";
 import { canSeeAppointments } from "@/features/appointments/api";
 import { PatientAppointments } from "@/features/appointments/PatientAppointments";
 import { VisitHistory } from "@/features/visits/VisitHistory";
+import { canReadClinical } from "@/features/clinical/api";
+import { ClinicalCard } from "@/features/clinical/ClinicalCard";
+import { ageInYears } from "@/lib/age";
 import { canViewBilling } from "@/features/billing/billing-api";
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
@@ -138,6 +141,14 @@ export function PatientProfilePage() {
   const describe = (a: AccessEntry) => {
     if (a.action === "patient.open") return t("profile.action.open");
     if (a.action === "patient.billing_open") return t("profile.action.billingOpen");
+    if (a.action === "patient.clinical_open") return t("profile.action.clinicalOpen");
+    if (a.action === "patient.vitals_record") return t("profile.action.vitalsRecord");
+    if (a.action === "patient.vitals_strike") return t("profile.action.vitalsStrike");
+    if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
+    if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
+      return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,
+        { kind: t(`clinicalKind.${a.section}` as TranslationKey) });
+    }
     if (a.action === "patient.register") return t("profile.action.register");
     if (a.action === "patient.document_add") return t("profile.action.documentAdd", { category: categoryLabel(a.section) });
     if (a.action === "patient.document_open") return t("profile.action.documentOpen", { category: categoryLabel(a.section) });
@@ -211,6 +222,16 @@ export function PatientProfilePage() {
 
           {record.status === "merged" && record.mergedIntoNumber && (
             <Alert>{t("profile.mergedInto", { number: record.mergedIntoNumber })}</Alert>
+          )}
+
+          {organizationId && canReadClinical(clinic?.permissions) && editing === null && (
+            <ClinicalCard key={record.id} organizationId={organizationId} patientId={record.id}
+              ageYears={record.dateOfBirth ? ageInYears(record.dateOfBirth) : null}
+              activeVisit={record.status !== "merged" && record.activeVisit
+                ? { id: record.activeVisit.id, ticketNumber: record.activeVisit.ticketNumber } : null}
+              canWrite={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)}
+              canRecordVitals={clinic?.permissions.has("triage.record") ?? false}
+              startOnVitals={location.hash === "#vitals"} />
           )}
 
           {record.status !== "merged" && organizationId && canSeeAppointments(clinic?.permissions) && editing === null && (

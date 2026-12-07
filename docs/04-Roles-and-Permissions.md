@@ -147,6 +147,12 @@ and removing a patient who left need `queue.manage` (receptionist, nurse, doctor
 department or assigned nurse/doctor needs `visit.assign` (owner too). Staff limited to some sites can only
 work on the queues of those sites.
 
+### 5c. Clinical information (05.01-05.03)
+Reading a patient's allergies, medicines, history and vital signs needs `clinical.read` and `clinical.write`
+(nurse, doctor); the lab's limited view comes with Epic 06. Opening it is written to the audit log. Recording
+vital signs needs `triage.record`; only the person who recorded them can mark them "entered in error".
+Allergies, medicines and history are changed with `clinical.write`. Audit entries never contain the values.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

@@ -45,6 +45,12 @@ and things the roadmap does not cover.
 | TD-057 | A discount applies to the whole invoice, not to one line | A clinic that discounts only the consultation, not the lab test, must work out the amount by hand | `apply_discount` | 🟢 |
 | TD-058 | A refund by mobile money is sent outside QlinicPal and only recorded here | The refund reference is typed by hand and not checked with MTN or Orange | `decide_adjustment` (refunds) | 🟠 |
 | TD-059 | Nobody is told when a request waits for approval | The cashier must tell the owner; a pending request also blocks that invoice until decided (comes with Epic 10, notifications) | "To approve" list | 🟠 |
+| TD-061 | The calendar shows one day as lists, not a week view or a time grid | Reception planning a week ahead clicks day by day | `AppointmentsPage` | 🟢 |
+| TD-062 | Owners can see the calendar but cannot set working hours or book (they have no `appointment.manage`) | An owner who runs the front desk on busy days needs the Receptionist role too | docs/04 matrix | 🟠 (ask Kintsugi) |
+| TD-063 | No squeezing an extra patient into a taken time (overbooking) | A doctor who agrees to see one more patient must be booked at a free time or seen as a walk-in | `check_booking` | 🟠 (ask Kintsugi) |
+| TD-064 | Days off are whole days; working hours cannot be planned ahead (a new week applies at once) | A half-day off, or new hours from next month, must be entered on the day | `clinician_time_off`, `clinician_schedules` | 🟢 |
+| TD-065 | A new patient must be registered before booking (no quick registration from the booking form) | A first-time caller is registered with only a name and phone, then booked | `BookForm` | 🟢 |
+| TD-066 | The calendar does not refresh by itself (the waiting room does, every 15 seconds) | Two receptionists see each other's bookings only after changing day or booking (a taken time is refused with a clear message) | `AppointmentsPage` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

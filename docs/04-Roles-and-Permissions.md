@@ -233,6 +233,14 @@ approved ones waiting to be paid at their sites. Categories need `clinic.setting
 names. Audit: `expense.create`, `.approve`, `.reject`, `.cancel`, `.pay` (number, amount, category, never the
 description), `clinic.expense_category`.
 
+### 5n. Suppliers, receivables, payables, statements and export (07.09-07.14)
+Anyone with `expense.create` keeps the supplier list, records a supplier bill and pays an approved one (in one or more
+parts; cash leaves the payer's open register). Someone with `expense.approve` who did not record the bill approves or
+rejects it, a rejection with a note. Receivables (patient invoice and patient numbers, never names), payables, the
+revenue and expense statement and the cash flow need `finance.reports.read`. The CSV export for the accountant needs
+`data.export` (owner); each export is audited (`finance.export`, with the kind, period and number of lines). Audit:
+`supplier.save`, `supplier_bill.create`, `.approve`, `.reject`, `.cancel`, `.pay` (number and amount).
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

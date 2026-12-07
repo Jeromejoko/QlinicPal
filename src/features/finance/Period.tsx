@@ -4,8 +4,8 @@ import { SelectField, TextField } from "@/components/ui/Field";
 import { useI18n } from "@/lib/i18n/context";
 import type { usePeriod } from "./helpers";
 
-export function PeriodForm({ period, busy, onSubmit }: {
-  period: ReturnType<typeof usePeriod>; busy: boolean; onSubmit: (event: FormEvent) => void;
+export function PeriodForm({ period, busy, onSubmit, hideSubmit = false }: {
+  period: ReturnType<typeof usePeriod>; busy: boolean; onSubmit: (event: FormEvent) => void; hideSubmit?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -22,7 +22,7 @@ export function PeriodForm({ period, busy, onSubmit }: {
           </SelectField>
         </div>
       )}
-      <Button type="submit" disabled={busy}>{t("labRevenue.show")}</Button>
+      {!hideSubmit && <Button type="submit" disabled={busy}>{t("labRevenue.show")}</Button>}
     </form>
   );
 }

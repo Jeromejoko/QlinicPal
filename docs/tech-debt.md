@@ -103,9 +103,13 @@ and things the roadmap does not cover.
 | TD-118 | Cash handed to the bank or to a safe is not recorded | It shows as a shortfall on the register; the owner explains it in the check note | `cash_sessions`, later feature | 🟡 |
 | TD-120 | A clinic whose only owner is also its cashier cannot get that owner's registers checked | Needs a second owner, or a decision to allow it | `reconcile_cash_session` | 🟢 |
 | TD-121 | No photo or scan of the paper receipt can be attached to an expense | The approver relies on the description alone | `expenses` | 🟡 |
-| TD-122 | The journal is on a cash basis: revenue is counted when paid, not when billed; there are no accounts receivable or payable entries yet | Statements will need 07.09-07.12 | `journal_lines` | 🟡 |
+| TD-122 | The journal is on a cash basis: revenue counts when paid and expenses when paid. Receivables and payables are worked out from bills, not posted to the journal; there is no balance sheet | Enough for a small clinic; an accountant doing accrual accounts rebuilds them from the export | `journal_lines`, 07.12 | 🟡 |
 | TD-123 | An expense cannot be corrected once saved, nor cancelled once approved | A mistake needs a new expense and a rejection of the wrong one (before approval) | `expenses` | 🟢 |
-| TD-124 | The transaction register shows the latest 1 000 movements of a period (totals cover all) | Very busy periods need a shorter range; export comes with 07.14 | `transaction_register` | 🟢 |
+| TD-124 | The transaction register shows the latest 1 000 movements of a period (totals cover all); receivables list the oldest 1 000 bills | The CSV export (07.14) has every line | `transaction_register`, `accounts_receivable` | 🟢 |
+| TD-125 | A supplier bill cannot be corrected once saved, nor a supplier payment reversed; no credit notes from suppliers | A mistake needs the bill rejected (before approval) and a new one | `supplier_bills`, `supplier_payments` | 🟡 |
+| TD-126 | Exported amounts are whole minor units; right for XAF (no decimals), wrong for a currency with cents | Convert to the major unit before a clinic uses another currency | `export_finance`, `toCsv` | 🟢 |
+| TD-127 | Supplier bills are not linked to stock received or purchase orders | Comes with Epic 08 (stock) | `supplier_bills` | 🟢 |
+| TD-128 | Export codes (type, account, method, status) are turned into words in the browser; the database returns codes | A future server-side export (scheduled e-mail) needs its own labels | `ReportsPage` | 🟢 |
 | TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability

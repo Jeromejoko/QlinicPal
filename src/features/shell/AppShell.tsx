@@ -18,7 +18,7 @@ const MENU: { key: TranslationKey; path?: string; permissions?: string[] }[] = [
   { key: "nav.appointments", path: "/appointments", permissions: ["appointment.manage", "visit.assign"] },
   { key: "nav.billing", path: "/billing", permissions: ["invoice.read", "service.catalog.manage", "price.manage"] },
   { key: "nav.lab", path: "/lab", permissions: ["lab.catalog.manage", "lab.worklist.read", "lab.request"] },
-  { key: "nav.finance", path: "/finance", permissions: ["cash_session.open", "cash_session.reconcile", "finance.reports.read", "expense.create", "expense.approve"] },
+  { key: "nav.finance", path: "/finance", permissions: ["cash_session.open", "cash_session.reconcile", "finance.reports.read", "expense.create", "expense.approve", "data.export"] },
   { key: "nav.stock" },
   { key: "nav.staff", path: "/staff" },
   { key: "nav.settings", path: "/settings", permissions: ["clinic.settings.manage"] },

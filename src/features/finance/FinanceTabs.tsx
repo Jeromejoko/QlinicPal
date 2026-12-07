@@ -14,8 +14,11 @@ export function FinanceTabs() {
       { to: "/finance/sessions", label: t("cash.tabSessions") },
       { to: "/finance/discrepancies", label: t("cash.tabDiscrepancies") },
     ] : []),
-    ...(canUseExpenses(clinic?.permissions) ? [{ to: "/finance/expenses", label: t("expense.tab") }] : []),
+    ...(canUseExpenses(clinic?.permissions) ? [{ to: "/finance/expenses", label: t("expense.tab") },
+      { to: "/finance/suppliers", label: t("supplier.tab") }] : []),
     ...(clinic?.permissions.has("finance.reports.read") ? [{ to: "/finance/transactions", label: t("journal.tab") }] : []),
+    ...(clinic?.permissions.has("finance.reports.read") || clinic?.permissions.has("data.export")
+      ? [{ to: "/finance/reports", label: t("report.tab") }] : []),
   ];
   return (
     <nav aria-label={t("nav.finance")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">

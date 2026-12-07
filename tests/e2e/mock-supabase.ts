@@ -113,6 +113,11 @@ export interface MockState {
     received_by_name: string; cash_minor: number; reversed: boolean }[];
   /** Expenses (07.02-07.04): categories, and expenses as the commands return them (can_* worked out by the mock). */
   expenseCategories?: { id: string; name: string; archived: boolean; row_version: number }[];
+  /** Group 17: suppliers, their bills, the report answers and the export (07.09-07.14). */
+  suppliers?: { id: string; name: string; phone: string | null; note: string | null; archived: boolean; row_version: number }[];
+  supplierBills?: Record<string, unknown>[];
+  reports?: Record<string, unknown>;
+  exportResult?: { columns: string[]; rows: unknown[][] };
   expenses?: Record<string, unknown>[];
   /** What transaction_register returns. */
   register?: Record<string, unknown>;
@@ -626,6 +631,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
       }
+      if (name.includes("supplier") || ["accounts_receivable", "accounts_payable", "finance_statement", "cash_flow", "export_finance"]
+        .includes(name)) return payablesRpc(route, state, name, body);
       if (name.includes("expense") || name === "transaction_register") return expenseRpc(route, state, name, body);
       if (name.endsWith("cash_session") || name === "list_cash_sessions" || name === "cash_discrepancies") {
         return cashSessionRpc(route, state, name, body);
@@ -1717,4 +1724,75 @@ function expenseRpc(route: Route, state: MockState, name: string, body: Record<s
   if (name === "list_expenses") return json(route, { currency: state.org.default_currency, expenses: list.map(view) });
   if (!perms.includes("finance.reports.read")) return fail("PERMISSION_DENIED");
   return json(route, state.register ?? { currency: state.org.default_currency, count: 0, entries: [], totals: {} });
+}
+
+function payablesRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
+  const json = (r: Route, data: unknown, status = 200) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+  const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+  const perms = state.permissions ?? [];
+  const suppliers = (state.suppliers ??= []);
+  const bills = (state.supplierBills ??= []);
+  const view = (b: Record<string, unknown>) => ({ ...b, due_minor: Number(b.amount_minor) - Number(b.paid_minor),
+    can_decide: b.status === "pending" && !b.mine && perms.includes("expense.approve"),
+    can_pay: (b.status === "approved" || b.status === "partially_paid") && perms.includes("expense.create"),
+    can_cancel: b.status === "pending" && b.mine });
+  const find = () => bills.find((b) => b.id === body.p_bill_id);
+  const now = new Date().toISOString();
+  if (name === "list_suppliers") return json(route, suppliers);
+  if (name === "save_supplier") {
+    const n = String(body.p_name).trim();
+    if (suppliers.some((x) => x.name.toLowerCase() === n.toLowerCase() && x.id !== body.p_supplier_id)) return fail("SUPPLIER_TAKEN");
+    let x = suppliers.find((y) => y.id === body.p_supplier_id);
+    if (x) Object.assign(x, { name: n, archived: Boolean(body.p_archived), row_version: x.row_version + 1 });
+    else suppliers.push(x = { id: `sup-${suppliers.length + 1}`, name: n, phone: (body.p_phone as string | null) ?? null, note: null,
+      archived: false, row_version: 1 });
+    return json(route, x);
+  }
+  if (name === "create_supplier_bill") {
+    const b = { id: `bil-${bills.length + 1}`, bill_number: `ESP-BIL-2026-${String(bills.length + 1).padStart(6, "0")}`,
+      facility_id: state.facility.id, site_name: state.facility.name, timezone: state.facility.timezone, supplier_id: body.p_supplier_id,
+      supplier_name: suppliers.find((x) => x.id === body.p_supplier_id)?.name, supplier_reference: body.p_supplier_reference,
+      category_id: body.p_category_id, category_name: state.expenseCategories?.find((c) => c.id === body.p_category_id)?.name,
+      description: body.p_description, amount_minor: body.p_amount_minor, paid_minor: 0, currency: state.org.default_currency,
+      bill_date: body.p_bill_date, due_date: body.p_due_date, status: "pending", mine: true, requested_by_name: "Aline Mbarga",
+      requested_at: now, decided_by_name: null, decided_at: null, decision_note: null, row_version: 1, payments: [] };
+    bills.unshift(b);
+    return json(route, view(b));
+  }
+  if (name === "decide_supplier_bill") {
+    const b = find();
+    if (!b) return fail("NOT_FOUND");
+    if (b.mine) return fail("SELF_APPROVAL");
+    if (!body.p_approve && String(body.p_note ?? "").trim().length < 3) return fail("REASON_REQUIRED");
+    Object.assign(b, { status: body.p_approve ? "approved" : "rejected", decided_by_name: "Aline Mbarga", decided_at: now,
+      decision_note: body.p_note ?? null, row_version: Number(b.row_version) + 1 });
+    return json(route, view(b));
+  }
+  if (name === "cancel_supplier_bill") {
+    const b = find();
+    if (!b) return fail("NOT_FOUND");
+    Object.assign(b, { status: "cancelled", row_version: Number(b.row_version) + 1 });
+    return json(route, view(b));
+  }
+  if (name === "pay_supplier_bill") {
+    const b = find();
+    if (!b) return fail("NOT_FOUND");
+    const paid = Number(b.paid_minor) + Number(body.p_amount_minor);
+    if (paid > Number(b.amount_minor)) return fail("AMOUNT_TOO_HIGH");
+    if (body.p_method === "mobile_money" && !body.p_reference) return fail("REFERENCE_REQUIRED");
+    Object.assign(b, { paid_minor: paid, status: paid === Number(b.amount_minor) ? "paid" : "partially_paid",
+      row_version: Number(b.row_version) + 1,
+      payments: [...(b.payments as unknown[]), { id: `pay-${paid}`, amount_minor: body.p_amount_minor, method: body.p_method,
+        reference: body.p_reference, paid_at: now, in_register: body.p_method === "cash", paid_by_name: "Aline Mbarga" }] });
+    return json(route, view(b));
+  }
+  if (name === "list_supplier_bills") return json(route, { currency: state.org.default_currency, bills: bills.map(view) });
+  if (name === "export_finance") {
+    if (!perms.includes("data.export")) return fail("PERMISSION_DENIED");
+    return json(route, { kind: body.p_kind, currency: state.org.default_currency, ...(state.exportResult ?? { columns: [], rows: [] }) });
+  }
+  if (!perms.includes("finance.reports.read")) return fail("PERMISSION_DENIED");
+  const answer = state.reports?.[name];
+  return answer ? json(route, answer) : fail("NOT_FOUND");
 }

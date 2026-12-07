@@ -72,7 +72,7 @@ export const listExpenses = (organizationId: string, facilityId: string | null, 
 export type Account = Method | "patient_revenue" | "patient_refunds" | "expenses";
 export const METHOD_ACCOUNTS: Method[] = ["cash", "mobile_money", "card", "bank_transfer"];
 export interface Entry {
-  id: string; kind: "payment" | "refund" | "reversal" | "expense"; reference: string | null; occurredAt: string; siteName: string;
+  id: string; kind: "payment" | "refund" | "reversal" | "expense" | "supplier_payment"; reference: string | null; occurredAt: string; siteName: string;
   timezone: string; byName: string | null; inRegister: boolean;
   lines: { account: Account; debitMinor: number; creditMinor: number; categoryName: string | null }[];
 }

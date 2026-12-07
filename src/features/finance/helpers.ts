@@ -8,6 +8,7 @@ export function financeHome(permissions: Set<string> | undefined) {
   if (permissions?.has("cash_session.open")) return "/finance/cash";
   if (permissions?.has("cash_session.reconcile") || permissions?.has("finance.reports.read")) return "/finance/sessions";
   if (permissions?.has("expense.create") || permissions?.has("expense.approve")) return "/finance/expenses";
+  if (permissions?.has("data.export")) return "/finance/reports";
   return "/staff";
 }
 

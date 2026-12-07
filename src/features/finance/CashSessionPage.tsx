@@ -116,6 +116,19 @@ export function CashSessionPage() {
           </ul>
         </section>
       )}
+      {session.supplierPaymentList && session.supplierPaymentList.length > 0 && (
+        <section className="flex flex-col gap-2" aria-label={t("cash.supplierPayments")}>
+          <h2 className="font-bold">{t("cash.supplierPayments")}</h2>
+          <ul className="flex flex-col gap-1">
+            {session.supplierPaymentList.map((e) => (
+              <li key={e.id}>
+                {when(e.paidAt, tz)} · <span className="font-mono text-sm">{e.billNumber}</span> · {e.supplierName}
+                {" · "}{money(e.amountMinor, session.currency)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

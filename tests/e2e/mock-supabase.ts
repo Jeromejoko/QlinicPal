@@ -10,6 +10,16 @@ function fakeJwt(): string {
   return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: USER.id, role: "authenticated", aud: "authenticated", exp: now + 3600, iat: now, email: USER.email })}.signature`;
 }
 
+export interface MockCashSession {
+  id: string; cashier_name: string; mine: boolean; status: "open" | "closed" | "reconciled"; opening_float_minor: number;
+  opened_at: string; open_note?: string | null; closed_at?: string | null; counted_minor?: number | null; close_note?: string | null;
+  reconciled_at?: string | null; reconciled_by_name?: string | null; reconcile_note?: string | null; row_version: number;
+  receipts: number; cash_in_minor: number; cash_out_minor: number; live_expected_minor: number;
+  other_methods?: Record<string, number>;
+  receipt_list?: { id: string; receipt_number: string; received_at: string; total_minor: number; cash_minor: number; reversed: boolean;
+    reversed_after_close: boolean }[];
+}
+
 export interface MockState {
   hasClinic: boolean;
   rpcCalls: { name: string; body: Record<string, unknown> }[];
@@ -97,6 +107,10 @@ export interface MockState {
   functionCalls: { name: string; body: Record<string, unknown>; authorization: string | null }[];
   passwordSet?: string;
   resetRequestedFor?: string;
+  /** Cash registers (07.05-07.08), as the commands return them; live_expected_minor is what the server would compute. */
+  cashSessions?: MockCashSession[];
+  cashOutside?: { id: string; receipt_number: string; received_at: string; site_name: string; timezone: string;
+    received_by_name: string; cash_minor: number; reversed: boolean }[];
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
@@ -606,6 +620,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, state.labOrders
           .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
+      }
+      if (name.endsWith("cash_session") || name === "list_cash_sessions" || name === "cash_discrepancies") {
+        return cashSessionRpc(route, state, name, body);
       }
       if (name === "lab_revenue") {
         if (!(state.permissions ?? []).includes("finance.reports.read")) return fail("PERMISSION_DENIED");
@@ -1547,4 +1564,90 @@ function invoiceJson(state: MockState, i: MockState["invoices"][number]) {
 
 function adjustmentJson(state: MockState, a: MockState["adjustments"][number]) {
   return { ...a, receipt_number: state.receipts.find((r) => r.id === a.receipt_id)?.receipt_number ?? null };
+}
+
+/** 07.05-07.08: cash registers. */
+function cashSessionRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
+  const sessions = (state.cashSessions ??= []);
+  const perms = state.permissions ?? [];
+  const oversee = perms.includes("cash_session.reconcile") || perms.includes("finance.reports.read");
+  const json = (r: Route, data: unknown, status = 200) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+  const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+  const view = (s: MockCashSession, full: boolean) => {
+    const closed = s.status !== "open";
+    const expected = closed || full ? (closed ? s.opening_float_minor + s.cash_in_minor - s.cash_out_minor : s.live_expected_minor) : null;
+    return { ...s, facility_id: state.facility.id, site_name: state.facility.name, timezone: state.facility.timezone,
+      currency: state.org.default_currency, open_note: s.open_note ?? null, closed_at: s.closed_at ?? null,
+      counted_minor: s.counted_minor ?? null, close_note: s.close_note ?? null, reconciled_at: s.reconciled_at ?? null,
+      reconciled_by_name: s.reconciled_by_name ?? null, reconcile_note: s.reconcile_note ?? null,
+      cash_in_minor: closed || full ? s.cash_in_minor : null, cash_out_minor: closed || full ? s.cash_out_minor : null,
+      expected_minor: expected, difference_minor: closed ? (s.counted_minor ?? 0) - expected! : null,
+      other_methods: closed || full ? (s.other_methods ?? {}) : null };
+  };
+  const detail = (s: MockCashSession) => {
+    const full = oversee || s.status !== "open";
+    return { ...view(s, full), can_reconcile: s.status === "closed" && !s.mine && perms.includes("cash_session.reconcile"),
+      receipt_list: full ? (s.receipt_list ?? []) : null, refund_list: full ? [] : null };
+  };
+  const find = () => sessions.find((x) => x.id === body.p_session_id);
+  if (name === "open_cash_session") {
+    if (sessions.some((x) => x.mine && x.status === "open")) return fail("SESSION_ALREADY_OPEN");
+    const s: MockCashSession = { id: `cs-${sessions.length + 1}`, cashier_name: "Aline Mbarga", mine: true, status: "open",
+      opening_float_minor: Number(body.p_opening_float_minor), opened_at: new Date().toISOString(), open_note: (body.p_note as string) ?? null,
+      row_version: 1, receipts: 0, cash_in_minor: 0, cash_out_minor: 0, live_expected_minor: Number(body.p_opening_float_minor) };
+    sessions.unshift(s);
+    return json(route, view(s, false));
+  }
+  if (name === "get_my_cash_session") {
+    const open = sessions.find((x) => x.mine && x.status === "open");
+    const last = sessions.filter((x) => x.mine && x.status !== "open").sort((a, b) => String(b.closed_at).localeCompare(String(a.closed_at)))[0];
+    return json(route, { open: open ? view(open, false) : null, last: last ? view(last, true) : null });
+  }
+  if (name === "close_cash_session") {
+    const s = find();
+    if (!s || !s.mine) return fail("NOT_FOUND");
+    if (s.status !== "open") return fail("INVALID_TRANSITION");
+    const counted = Number(body.p_counted_minor);
+    const note = typeof body.p_note === "string" ? body.p_note.trim() : "";
+    if (counted !== s.live_expected_minor && note.length < 3) return fail("REASON_REQUIRED");
+    s.cash_out_minor = s.opening_float_minor + s.cash_in_minor - s.live_expected_minor;
+    Object.assign(s, { status: "closed", closed_at: new Date().toISOString(), counted_minor: counted, close_note: note || null,
+      row_version: s.row_version + 1 });
+    return json(route, view(s, true));
+  }
+  if (name === "list_cash_sessions") {
+    return json(route, { currency: state.org.default_currency, sessions: sessions.filter((x) => oversee || x.mine).map((x) => view(x, oversee)) });
+  }
+  if (name === "get_cash_session") {
+    const s = find();
+    if (!s || (!oversee && !s.mine)) return fail("NOT_FOUND");
+    return json(route, detail(s));
+  }
+  if (name === "reconcile_cash_session") {
+    const s = find();
+    if (!s) return fail("NOT_FOUND");
+    if (s.mine) return fail("SELF_APPROVAL");
+    if (s.status !== "closed") return fail("INVALID_TRANSITION");
+    const note = typeof body.p_note === "string" ? body.p_note.trim() : "";
+    if (view(s, true).difference_minor !== 0 && note.length < 3) return fail("REASON_REQUIRED");
+    Object.assign(s, { status: "reconciled", reconciled_at: new Date().toISOString(), reconciled_by_name: "Aline Mbarga",
+      reconcile_note: note || null, row_version: s.row_version + 1 });
+    return json(route, detail(s));
+  }
+  // cash_discrepancies
+  if (!oversee) return fail("PERMISSION_DENIED");
+  const closed = sessions.filter((x) => x.status !== "open").map((x) => view(x, true));
+  const names = [...new Set(closed.map((x) => x.cashier_name))].sort();
+  return json(route, { currency: state.org.default_currency,
+    cashiers: names.map((n) => {
+      const mine = closed.filter((x) => x.cashier_name === n);
+      return { cashier_name: n, sessions: mine.length, with_difference: mine.filter((x) => x.difference_minor !== 0).length,
+        short_minor: mine.reduce((a, x) => a + Math.max(0, -(x.difference_minor ?? 0)), 0),
+        over_minor: mine.reduce((a, x) => a + Math.max(0, x.difference_minor ?? 0), 0),
+        to_check: mine.filter((x) => x.status === "closed").length };
+    }),
+    differences: closed.filter((x) => x.difference_minor !== 0),
+    left_open: sessions.filter((x) => x.status === "open" && Date.now() - Date.parse(x.opened_at) > 24 * 3600_000).map((x) => view(x, true)),
+    outside: state.cashOutside ?? [] });
 }

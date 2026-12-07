@@ -1,4 +1,9 @@
 import { LabWorklistPage } from "@/features/lab/LabWorklistPage";
+import { CashRegisterPage } from "@/features/finance/CashRegisterPage";
+import { CashSessionPage } from "@/features/finance/CashSessionPage";
+import { CashSessionsPage } from "@/features/finance/CashSessionsPage";
+import { DiscrepanciesPage } from "@/features/finance/DiscrepanciesPage";
+import { FinanceIndex } from "@/features/finance/FinanceIndex";
 import { LabOrderPage } from "@/features/lab/LabOrderPage";
 import { LabReportPage } from "@/features/lab/LabReportPage";
 import { LabRevenuePage } from "@/features/lab/LabRevenuePage";
@@ -85,6 +90,11 @@ export default function App() {
                 <Route path="/billing/receipts/:receiptId" element={<ReceiptPage />} />
                 <Route path="/billing/patients/:patientId" element={<PatientBillingPage />} />
                 <Route path="/billing/services" element={<ServicesPage />} />
+                <Route path="/finance" element={<FinanceIndex />} />
+                <Route path="/finance/cash" element={<CashRegisterPage />} />
+                <Route path="/finance/sessions" element={<CashSessionsPage />} />
+                <Route path="/finance/sessions/:sessionId" element={<CashSessionPage />} />
+                <Route path="/finance/discrepancies" element={<DiscrepanciesPage />} />
                 <Route path="/staff" element={<StaffPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/departments" element={<DepartmentsPage />} />

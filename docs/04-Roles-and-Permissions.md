@@ -214,6 +214,15 @@ it must then be validated again, and readers keep the last validated version mea
 only. Lab revenue needs `finance.reports.read` (owner) and holds no patient data. Audit: `patient.lab_validate`,
 `patient.lab_report`, `patient.lab_results_open`, `clinic.lab_settings`.
 
+### 5l. Cash registers (07.05-07.08)
+A cashier (`cash_session.open`, `cash_session.close`) opens one register per site with the starting cash, and closes
+only their own, counting the drawer without seeing the expected amount first; a difference needs a note. Every receipt
+they take at that site while it is open joins it; a cash refund joins the register of the cashier who asked for it.
+The owner (`cash_session.reconcile`) checks each closed register, with a note when there is a shortfall or surplus, and
+never their own register (docs/04 §4 rule 2). Lists of all registers and the discrepancy report need
+`cash_session.reconcile` or `finance.reports.read`; a cashier lists only their own. Registers show receipt numbers and
+amounts, never patients. Audit: `cash_session.open`, `cash_session.close`, `cash_session.reconcile`, with amounts only.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

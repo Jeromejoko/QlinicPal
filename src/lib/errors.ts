@@ -138,6 +138,7 @@ const KNOWN_CODES = [
   "PRESCRIBER_REQUIRED",
   "INVALID_RESULT",
   "SAME_VALIDATOR",
+  "SESSION_ALREADY_OPEN",
   // Before INVALID_DATE, which it contains.
   "INVALID_DATES",
   // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).

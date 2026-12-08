@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import { Card } from "@/components/ui/Card";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
+import { IdleSignOut } from "@/features/auth/IdleSignOut";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { AppShell } from "@/features/shell/AppShell";
 import { useAuth } from "@/lib/auth-context";
@@ -68,6 +69,7 @@ const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatie
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
 const OperationalReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 
 export default function App() {
@@ -160,7 +162,13 @@ function SignedOutOnly() {
 function SignedInOnly() {
   const { session, loading } = useAuth();
   if (loading) return <FullPageLoading />;
-  return session ? <Outlet /> : <Navigate to="/sign-in" replace />;
+  if (!session) return <Navigate to="/sign-in" replace />;
+  return (
+    <>
+      <IdleSignOut />
+      <Outlet />
+    </>
+  );
 }
 
 /**
@@ -169,8 +177,10 @@ function SignedInOnly() {
  */
 function WithClinic() {
   const { clinic, invitations, suspended, loading } = useClinic();
+  const { secondFactorConfirmed } = useAuth();
   if (loading) return <FullPageLoading />;
-  if (clinic) return <Outlet />;
+  // 01.05: a sensitive permission needs a sign-in confirmed with a code before the app opens.
+  if (clinic) return clinic.needsSecondFactor && !secondFactorConfirmed ? <SecondFactorPage /> : <Outlet />;
   if (invitations.length > 0) return <Navigate to="/invitations" replace />;
   if (suspended) return <SuspendedPage />;
   return <Navigate to="/create-clinic" replace />;

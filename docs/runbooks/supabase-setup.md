@@ -31,6 +31,17 @@ list the migrations as applied, then deploy the server functions (`invite-staff`
 
 **Authentication → Sign In / Providers → Email**: leave email sign-in on, with **Confirm email** on.
 
+**Second sign-in factor** (feature 01.05): in **Authentication → Multi-Factor**, make sure **TOTP (App
+Authenticator)** is enabled (it is on by default). People who hold a sensitive permission set up an authenticator app
+the first time they sign in.
+
+**Lost phone** (TD-173): in **Authentication → Users**, open the person, find their authenticator factor and delete it.
+At their next sign-in they set up the app again. Check the person's identity first (in person or by a call back to the
+number the clinic holds), and note who asked and when in the feedback log.
+
+**Optional, paid plans:** **Authentication → Sessions** can also end sessions on the server after a period without
+activity. The app already signs people out after 15 minutes (TD-174).
+
 **Staff invitation emails** (feature 01.07): Supabase sends them with its built-in mail service, which only
 allows a few emails per hour and is meant for testing. Before the pilot, set your own email sender in
 **Project Settings → Authentication → SMTP Settings**. The wording is in **Authentication → Emails → Invite user**

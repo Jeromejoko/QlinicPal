@@ -13,6 +13,8 @@ export interface CurrentClinic {
   roleKeys: string[];
   /** Used only to show or hide buttons. The database checks every action again. */
   permissions: Set<string>;
+  /** Holds a permission that counts only after a second sign-in factor (database flag `requires_second_factor`). */
+  needsSecondFactor: boolean;
 }
 
 /** A clinic that has invited the signed-in person and is waiting for their answer. */

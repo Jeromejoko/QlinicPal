@@ -29,7 +29,7 @@ async function attempt(user: string, fn: string, args: unknown[], commit = false
   try {
     await client.query("begin");
     await client.query("set local role authenticated");
-    await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: user, role: "authenticated" })]);
+    await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: user, role: "authenticated", aal: "aal2" })]);
     const r = await client.query<{ r: unknown }>(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")}) as r`, args);
     await client.query(commit ? "commit" : "rollback");
     return `OK:${JSON.stringify(r.rows[0]?.r ?? null)}`;

@@ -35,7 +35,7 @@ async function asUserRestored<T extends pg.QueryResultRow>(userId: string, sql: 
   try {
     await client.query("begin");
     await client.query("set local role authenticated");
-    await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: userId, role: "authenticated" })]);
+    await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: userId, role: "authenticated", aal: "aal2" })]);
     const r = await client.query<T>(sql, args);
     await client.query("commit");
     return r;

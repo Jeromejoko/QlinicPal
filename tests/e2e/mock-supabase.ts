@@ -5,11 +5,17 @@ import { expect, type Page, type Route } from "@playwright/test";
 export const USER = { id: "11111111-1111-4111-8111-111111111111", email: "aline@example.test", fullName: "Aline Mbarga" };
 export const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-function fakeJwt(): string {
+function fakeJwt(aal: "aal1" | "aal2"): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
-  return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: USER.id, role: "authenticated", aud: "authenticated", exp: now + 3600, iat: now, email: USER.email })}.signature`;
+  return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: USER.id, role: "authenticated", aud: "authenticated", exp: now + 3600, iat: now, email: USER.email, aal })}.signature`;
 }
+
+/** Permissions that count only after a second sign-in factor (supabase/migrations/20270111000001_second_factor.sql). */
+export const SENSITIVE_PERMISSIONS = ["staff.manage", "clinic.settings.manage", "price.manage", "audit.read", "data.export",
+  "cash_session.reconcile", "discount.approve", "refund.issue", "invoice.void", "expense.approve", "stock.adjust.approve"];
+/** The code the mock authenticator app shows. */
+export const TOTP_CODE = "123456";
 
 export interface MockCashSession {
   id: string; cashier_name: string; mine: boolean; status: "open" | "closed" | "reconciled"; opening_float_minor: number;
@@ -139,6 +145,10 @@ export interface MockState {
   register?: Record<string, unknown>;
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
+  /** Assurance level of a password sign-in: "aal2" by default so screens are not gated; "aal1" to test the second factor. */
+  aal?: "aal1" | "aal2";
+  /** Authenticator apps set up for the user (01.05). */
+  factors?: { id: string; status: "verified" | "unverified" }[];
   /** dashboard_summary figures (09.01-09.05); sections still follow the permissions. */
   dashboard?: Record<string, Record<string, unknown>>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
@@ -186,6 +196,18 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
   const json = (route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) =>
     route.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
 
+  const userJson = () => ({
+    id: USER.id, aud: "authenticated", role: "authenticated", email: USER.email,
+    user_metadata: { full_name: USER.fullName }, app_metadata: {}, created_at: "2026-01-01T00:00:00Z",
+    factors: (state.factors ?? []).map((f) => ({ id: f.id, status: f.status, factor_type: "totp", friendly_name: "QlinicPal",
+      created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" })),
+  });
+  const tokenResponse = (aal: "aal1" | "aal2") => {
+    const now = Math.floor(Date.now() / 1000);
+    return { access_token: fakeJwt(aal), token_type: "bearer", expires_in: 3600, expires_at: now + 3600,
+      refresh_token: "refresh-token", user: userJson() };
+  };
+
   await page.route("http://supabase.test/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -196,20 +218,31 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (body.password !== "correct-horse") {
         return json(route, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
       }
-      const now = Math.floor(Date.now() / 1000);
-      return json(route, {
-        access_token: fakeJwt(),
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: now + 3600,
-        refresh_token: "refresh-token",
-        user: {
-          id: USER.id, aud: "authenticated", role: "authenticated", email: USER.email,
-          user_metadata: { full_name: USER.fullName }, app_metadata: {}, created_at: new Date().toISOString(),
-        },
-      });
+      return json(route, tokenResponse(state.aal ?? "aal2"));
     }
     if (path === "/auth/v1/logout") return route.fulfill({ status: 204 });
+    if (path === "/auth/v1/user" && request.method() === "GET") return json(route, userJson());
+    if (path === "/auth/v1/factors" && request.method() === "POST") {
+      const id = `factor-${(state.factors ?? []).length + 1}`;
+      state.factors = [...(state.factors ?? []), { id, status: "unverified" }];
+      return json(route, { id, type: "totp", friendly_name: "QlinicPal",
+        totp: { qr_code: "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/>", secret: "JBSWY3DPEHPK3PXP", uri: "otpauth://totp/QlinicPal" } });
+    }
+    const factorPath = /^\/auth\/v1\/factors\/([^/]+)(?:\/(challenge|verify))?$/.exec(path);
+    if (factorPath) {
+      const [, id, step] = factorPath;
+      if (!step) {
+        state.factors = (state.factors ?? []).filter((f) => f.id !== id);
+        return json(route, { id });
+      }
+      if (step === "challenge") return json(route, { id: `challenge-${id}`, type: "totp", expires_at: Math.floor(Date.now() / 1000) + 300 });
+      if ((request.postDataJSON() as { code: string }).code !== TOTP_CODE) {
+        return json(route, { code: 422, error_code: "mfa_verification_failed", msg: "Invalid TOTP code entered" }, 422);
+      }
+      state.factors = (state.factors ?? []).map((f) => (f.id === id ? { ...f, status: "verified" as const } : f));
+      state.aal = "aal2";
+      return json(route, tokenResponse("aal2"));
+    }
     if (path === "/auth/v1/recover") {
       state.resetRequestedFor = (request.postDataJSON() as { email: string }).email;
       state.resetRedirect = url.searchParams.get("redirect_to");
@@ -226,7 +259,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         id: "m-owner", organization_id: ORG_ID, status: "active",
         organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale,
           default_currency: state.org.default_currency },
-        membership_roles: [{ roles: { key: "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({ permission_key })) } }],
+        membership_roles: [{ roles: { key: "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({
+          permission_key, permissions: { requires_second_factor: SENSITIVE_PERMISSIONS.includes(permission_key) } })) } }],
       });
       if (state.suspended) rows.push({
         id: "m-suspended", organization_id: "org-old", status: "suspended",

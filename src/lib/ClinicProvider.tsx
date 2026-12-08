@@ -10,7 +10,12 @@ interface MembershipRow {
   organization_id: string;
   status: "active" | "invited" | "suspended";
   organizations: { name: string; slug: string; logo_path: string | null; default_locale: "fr-CM" | "en-CM"; default_currency?: string } | null;
-  membership_roles: { roles: { key: string; role_permissions: { permission_key: string }[] } | null }[];
+  membership_roles: {
+    roles: {
+      key: string;
+      role_permissions: { permission_key: string; permissions: { requires_second_factor: boolean } | null }[];
+    } | null;
+  }[];
 }
 
 interface Result {
@@ -34,6 +39,8 @@ function toClinic(row: MembershipRow | undefined): CurrentClinic | null {
     permissions: new Set(
       row.membership_roles.flatMap((mr) => mr.roles?.role_permissions.map((p) => p.permission_key) ?? []),
     ),
+    needsSecondFactor: row.membership_roles.some((mr) =>
+      mr.roles?.role_permissions.some((p) => p.permissions?.requires_second_factor) ?? false),
   };
 }
 
@@ -59,7 +66,7 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
     getSupabase()
       .from("memberships")
       .select(
-        "id, organization_id, status, organizations(name, slug, logo_path, default_locale, default_currency), membership_roles(roles(key, role_permissions(permission_key)))",
+        "id, organization_id, status, organizations(name, slug, logo_path, default_locale, default_currency), membership_roles(roles(key, role_permissions(permission_key, permissions(requires_second_factor))))",
       )
       .eq("user_id", userId)
       .in("status", ["active", "invited", "suspended"])

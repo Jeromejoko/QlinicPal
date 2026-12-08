@@ -7,7 +7,7 @@ clinical, security and compliance sign-off before real patient data.
 
 **Software and security**
 - [ ] Every 🔴 row in `docs/tech-debt.md` closed, or accepted in writing by the product owner with a reason.
-      Today this includes: MFA (TD-166), sign-out after inactivity (TD-167), backup plan and files copy (TD-027,
+      Today this includes: backup plan and files copy (TD-027,
       TD-033, TD-168), error monitoring (TD-016), production project (TD-017), email sender and French emails
       (TD-010, TD-007), sign-in settings tested live (TD-030), Kintsugi decisions D3 and D11 (TD-031), legal advice and
       hosting (TD-032), patient information notice and record of processing (TD-170), data-processing terms with
@@ -43,7 +43,9 @@ Decision recorded: go / no-go, date, by whom.
 5. **Stock → Catalogue**: categories, items, locations; then an **opening count** on the evening before go-live so
    that the stock on the screen matches the shelves.
 6. **Rendez-vous**: each doctor's working hours.
-7. **Personnel**: invite each person with their role; nobody gets the owner role except the owner.
+7. **Personnel**: invite each person with their role; nobody gets the owner role except the owner. The owner, and
+   anyone given a role that approves money or manages staff, sets up an authenticator app on their own phone at
+   their first sign-in (01.05); check each can sign in with their code before go-live.
 8. No old patient records are imported: patients are registered when they come (search first, so nobody is
    registered twice). Paper files stay the reference for past history.
 

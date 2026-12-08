@@ -34,12 +34,33 @@ export async function asUser<T extends pg.QueryResultRow = pg.QueryResultRow>(
   sql: string,
   params: unknown[] = [],
 ): Promise<pg.QueryResult<T>> {
+  return runAs<T>(userId, "aal2", sql, params);
+}
+
+/**
+ * Same as asUser, but signed in with a password only (no second factor, "aal1"): sensitive permissions do not count
+ * (docs/feature-specs/01.05-second-factor-idle-sign-out.md). asUser stands for a fully confirmed sign-in.
+ */
+export async function asUserWithoutSecondFactor<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  userId: string,
+  sql: string,
+  params: unknown[] = [],
+): Promise<pg.QueryResult<T>> {
+  return runAs<T>(userId, "aal1", sql, params);
+}
+
+async function runAs<T extends pg.QueryResultRow>(
+  userId: string | null,
+  aal: "aal1" | "aal2",
+  sql: string,
+  params: unknown[],
+): Promise<pg.QueryResult<T>> {
   const client = await pool.connect();
   try {
     await client.query("begin");
     await client.query(`set local role ${userId ? "authenticated" : "anon"}`);
     await client.query("select set_config('request.jwt.claims', $1, true)", [
-      JSON.stringify(userId ? { sub: userId, role: "authenticated" } : { role: "anon" }),
+      JSON.stringify(userId ? { sub: userId, role: "authenticated", aal } : { role: "anon" }),
     ]);
     const result = await client.query<T>(sql, params);
     await client.query("commit");

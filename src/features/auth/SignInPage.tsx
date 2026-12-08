@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +8,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { getSupabase } from "@/lib/supabase";
 import { AuthLayout } from "./AuthLayout";
+import { SIGNED_OUT_IDLE_KEY } from "./IdleSignOut";
 
 export function SignInPage() {
   const { t } = useI18n();
@@ -15,6 +16,9 @@ export function SignInPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
+  // 01.05: say once why the person is back on this page.
+  const [idle] = useState(() => sessionStorage.getItem(SIGNED_OUT_IDLE_KEY) === "1");
+  useEffect(() => sessionStorage.removeItem(SIGNED_OUT_IDLE_KEY), []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -29,6 +33,7 @@ export function SignInPage() {
   return (
     <AuthLayout title={t("auth.signInTitle")}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        {idle && !error && <Alert tone="info">{t("idle.signedOut")}</Alert>}
         {error && <Alert>{t(error)}</Alert>}
         <TextField label={t("auth.email")} type="email" autoComplete="email" required value={email}
           onChange={(e) => setEmail(e.target.value)} />

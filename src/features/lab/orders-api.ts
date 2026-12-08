@@ -60,7 +60,7 @@ export interface Worklist { orders: WorklistOrder[]; waiting: WaitingVisit[] }
 interface ItemJson { id: string; test_id: string; test_name: string; note: string | null; status: ItemStatus; price_minor: number | null;
   billing: ItemBilling; cancel_reason: string | null; specimen_id?: string | null; specimen_number?: string | null;
   result_flag?: ResultFlag | null; result_version?: number; validated_version?: number; row_version: number }
-interface OrderJson { id: string; order_number: string; visit_id: string; source: OrderSource; urgent: boolean; clinical_info: string | null;
+export interface OrderJson { id: string; order_number: string; visit_id: string; source: OrderSource; urgent: boolean; clinical_info: string | null;
   prescriber: string | null; requested_by_me: boolean | null; created_at: string; items: ItemJson[]; row_version: number;
   results?: ValidatedJson[] }
 interface ValidatedJson { item_id: string; test_name: string; specimen_number: string | null; collected_at: string | null; version: number;
@@ -68,7 +68,7 @@ interface ValidatedJson { item_id: string; test_name: string; specimen_number: s
 interface PatientJson { patient_id: string; patient_number: string; family_name: string; given_names: string; sex: string;
   date_of_birth: string | null; dob_is_estimated: boolean }
 
-const toOrder = (o: OrderJson): LabOrder => ({
+export const toOrder = (o: OrderJson): LabOrder => ({
   id: o.id, orderNumber: o.order_number, visitId: o.visit_id, source: o.source, urgent: o.urgent, clinicalInfo: o.clinical_info,
   prescriber: o.prescriber, requestedByMe: o.requested_by_me ?? false, createdAt: o.created_at, rowVersion: o.row_version,
   items: o.items.map((i) => ({ id: i.id, testId: i.test_id, testName: i.test_name, note: i.note, status: i.status,

@@ -98,7 +98,7 @@ export const toFollowup = (e: ChronicJson): ChronicFollowup => ({
   nextDueOn: e.next_due_on, overdue: e.overdue, endedAt: e.ended_at, endReason: e.end_reason, rowVersion: e.row_version,
 });
 
-interface ClinicalJson {
+export interface ClinicalJson {
   no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null;
   items: { id: string; kind: BackgroundKind; label: string; detail: string | null; year: number | null; status: string | null;
     allergy_type: AllergyType | null; severity: Severity | null; updated_at: string; updated_by_name: string | null; row_version: number }[];
@@ -109,7 +109,7 @@ interface ClinicalJson {
   diagnoses?: { code: string | null; label: string; certainty: string | null; main: boolean; ticket_date: string; visit_id: string }[];
 }
 
-const toClinical = (r: ClinicalJson): Clinical => ({
+export const toClinical = (r: ClinicalJson): Clinical => ({
   noKnownAllergies: r.no_known_allergies && { confirmedAt: r.no_known_allergies.confirmed_at, confirmedByName: r.no_known_allergies.confirmed_by_name },
   items: r.items.map((i) => ({ id: i.id, kind: i.kind, label: i.label, detail: i.detail, year: i.year, status: i.status,
     allergyType: i.allergy_type, severity: i.severity, updatedAt: i.updated_at, updatedByName: i.updated_by_name, rowVersion: i.row_version })),

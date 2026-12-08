@@ -26,6 +26,7 @@ import { canReadClinical } from "@/features/clinical/api";
 import { ClinicalCard } from "@/features/clinical/ClinicalCard";
 import { ageInYears } from "@/lib/age";
 import { canViewBilling } from "@/features/billing/billing-api";
+import { canExportRecord } from "./record-export-api";
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -163,6 +164,7 @@ export function PatientProfilePage() {
     if (a.action === "patient.lab_validate") return t("profile.action.labValidate");
     if (a.action === "patient.lab_report") return t("profile.action.labReport");
     if (a.action === "patient.lab_results_open") return t("profile.action.labResultsOpen");
+    if (a.action === "patient.record_export") return t("profile.action.recordExport");
     if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
     if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
       return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,
@@ -197,6 +199,11 @@ export function PatientProfilePage() {
               <span>{t(`patients.sex.${record.sex}`)}</span>
               <span>{patientAge(t, record)}</span>
               {record.phone && <span>{formatPhone(record.phone)}</span>}
+              {record.status !== "merged" && canExportRecord(clinic?.permissions) && (
+                <Link to={`/patients/${record.id}/print`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
+                  {t("rp.button")}
+                </Link>
+              )}
               {canViewBilling(clinic?.permissions) && (
                 <Link to={`/billing/patients/${record.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
                   {t("history.link")}

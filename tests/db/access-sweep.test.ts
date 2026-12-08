@@ -44,7 +44,7 @@ async function attempt(user: string, fn: string, args: unknown[], commit = false
 /** Inputs that pass the first checks, so a call reaches the permission check rather than stopping at "bad input". */
 const TEXT: Record<string, string> = {
   "request_adjustment.p_kind": "discount", "set_member_status.p_status": "active", "record_report_export.p_report": "volume",
-  "record_report_export.p_format": "xlsx",
+  "record_report_export.p_format": "xlsx", "export_patient_record.p_reason": "patient_request",
 };
 
 let a: Awaited<ReturnType<typeof runClinicDay>>;
@@ -381,7 +381,7 @@ describe("each role of the clinic (10.02)", () => {
     // Medical content: doctors and nurses only (the owner and the clinic admin do not read it).
     only(["nurse", "doctor"], ["get_patient_clinical", "open_visit_notes", "get_prescription", "get_note_document",
       "list_patient_lab_results", "record_vital_signs"]);
-    only(["doctor"], ["sign_note", "start_amendment", "save_note_draft"]);
+    only(["doctor"], ["sign_note", "start_amendment", "save_note_draft", "export_patient_record"]);
     // Lab work: lab technicians only.
     only(["lab_technician"], ["collect_lab_samples", "enter_lab_result", "validate_lab_result", "list_lab_worklist"]);
     // Taking money: cashiers only; approving and checking it: the owner (and the approver roles for billing).

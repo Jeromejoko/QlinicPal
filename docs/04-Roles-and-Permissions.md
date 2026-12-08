@@ -56,6 +56,7 @@ Legend:
 | `patient.create`, `patient.update` | | | ✓ | | ✓ | ✓ | | |
 | `patient.merge` | ✓ | | | | | ✓ | | |
 | `patient.documents.read` / `.upload` | | | upload | | ✓ | ✓ | | |
+| `patient.record.export` (print the whole record, TD-171) | | | | | | ✓ | | |
 | **Visits** | | | | | | | | |
 | `appointment.manage` | | | ✓ | | ✓ | ✓ | | |
 | `visit.checkin`, `queue.manage` | | | ✓ | | ✓ | ✓ | | |
@@ -310,6 +311,13 @@ after the code. Before the code, such a person keeps every ordinary permission o
 database (`permissions.requires_second_factor`) and the screens read it, so the two cannot disagree.
 Everyone is signed out after 15 minutes without activity, with a one-minute warning.
 **Tests:** `tests/db/second-factor.test.ts`, `tests/e2e/second-factor.spec.ts`.
+
+### 5v. Printing the whole record (TD-171)
+A patient's request for their record, or a transfer of care, is answered by a **doctor** (`patient.record.export`),
+because the printout holds medical content and medical secrecy applies. The permission also needs clinical access, so
+giving it to another role never shows medical content to someone who cannot read it on screen. The reason is asked
+first and the printout is in the record's access list (audit `patient.record_export`, reason and counts only).
+Billing is not in it (TD-179). **Tests:** `tests/db/patient-record-export.test.ts`, `tests/e2e/record-print.spec.ts`.
 
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |

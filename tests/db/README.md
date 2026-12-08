@@ -14,3 +14,7 @@ TEST_DATABASE_ADMIN_URL=postgres://postgres@127.0.0.1:5432/postgres npm run test
 ```
 
 The test database `qlinicpal_test` is dropped and recreated on every run. Data is synthetic only.
+
+The backup test (`backup-restore.test.ts`) also needs `pg_dump` and `pg_restore` of the same major version as the
+server. If the ones on your `PATH` differ, point `PG_BIN` at the right folder, for example
+`PG_BIN=/usr/lib/postgresql/17/bin`. It creates and drops a second database, `qlinicpal_restore`.

@@ -150,9 +150,12 @@ and things the roadmap does not cover.
 | TD-016 | No error monitoring | We only learn about crashes when someone tells us. Must never send medical data | app + server functions | 🔴 |
 | TD-017 | Only a development Supabase project | No separate production database, and no tested way to undo a bad migration | deploy workflow, runbook | 🔴 |
 | TD-018 | Error message matching is loose | Codes are matched by text, so `USER_NOT_FOUND` shows the "no longer exists" message | `src/lib/errors.ts` | 🟢 |
-| TD-027 | Backup and recovery (feature 01.12) not built | If data is lost or damaged, there is no tested way to get it back. Clinical and financial records must not be lost | Supabase plan, scheduled job, runbook | 🔴 |
+| TD-027 | Backup and recovery (feature 01.12): the restore is tested (10.10) and the runbook written, but no backup is scheduled on the live project yet | Until the plan is chosen (TD-033), only Supabase's plan defaults protect the data | Supabase plan, scheduled job, `docs/runbooks/backup-restore.md` | 🔴 |
 | TD-049 | Uploaded files are not scanned and their type is taken from what the browser declares | A renamed or harmful file could be stored; it is only ever served back as a download/view to signed-in staff, with the declared type | storage, `add_patient_document` | 🟠 |
 | TD-019 | Changing a password does not ask for the current one, nor sign out other devices | A stolen, unlocked phone could change the password; an old session elsewhere stays open | Supabase "Secure password change", `ResetPasswordPage` | 🟠 |
+| TD-166 | No second sign-in factor (MFA) for privileged users (owner, `staff.manage`, `cash_session.reconcile`, `discount.approve`), asked by docs/02 §7 | A stolen password gives full control of the clinic | Supabase Auth MFA, sign-in screen | 🔴 |
+| TD-167 | No automatic sign-out after inactivity | On a shared reception or consultation computer the next person uses the previous person's access. Decide the delay per role; keep an unsaved note | `AuthProvider` | 🔴 |
+| TD-168 | Uploaded patient files and logos (Supabase Storage) are not in database backups | Lost with the project unless copied separately (`docs/runbooks/backup-restore.md`) | storage, backup plan (TD-033) | 🔴 |
 
 ## Testing and code health
 
@@ -170,6 +173,8 @@ and things the roadmap does not cover.
 | TD-162 | The Supabase client includes its live-update (realtime) part, unused today, in the first download | Roughly 15 kB more on the first visit; drop it if the client allows when live updates are still not needed | `src/lib/supabase.ts`, `scripts/check-size.mjs` | 🟢 |
 | TD-163 | Phone and tablet checks run in a desktop browser at phone size, with mostly empty screens | Real devices (touch, on-screen keyboard, small Android phones) and screens full of records are checked only in the UAT | `tests/e2e/mobile.spec.ts`, `docs/testing/uat-scripts.md` | 🟢 |
 | TD-164 | The slow-3G test uses a simulated connection and a mock server; the busy-clinic test runs on the test database, not Supabase | Real timings on the pilot's connection and hosting are to be measured during the pilot | `tests/e2e/performance.spec.ts`, `tests/db/volume.test.ts` | 🟢 |
+| TD-165 | No data entry while offline (ADR 0002): during an outage the clinic works on paper and enters it afterwards | Double entry after an outage. Revisit with a device assessment and the encrypted queue of docs/02 §8 if outages are frequent in the pilot | `docs/runbooks/downtime.md` | 🟢 |
+| TD-169 | The sign-in token is kept in the browser's local storage (Supabase's default) | The security policy blocks the usual ways to steal it; a shared computer is covered by sign-out after inactivity (TD-167) | `src/lib/supabase.ts` | 🟢 |
 
 ## Waiting on decisions or outside work (not code)
 

@@ -20,6 +20,12 @@ describe("errorMessageKey", () => {
     expect(errorMessageKey({ message: "Password should be at least 8 characters." })).toBe("auth.passwordTooShort");
   });
 
+  it("says the connection was lost when no answer came back (10.06)", () => {
+    expect(errorMessageKey(new TypeError("Failed to fetch"))).toBe("connection.lost");
+    expect(errorMessageKey({ message: "TypeError: NetworkError when attempting to fetch resource." })).toBe("connection.lost");
+    expect(errorMessageKey(new TypeError("Load failed"))).toBe("connection.lost");
+  });
+
   it("falls back to a generic message", () => {
     expect(errorMessageKey(new Error("socket hang up"))).toBe("common.error");
     expect(errorMessageKey(null)).toBe("common.error");

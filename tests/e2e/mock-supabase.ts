@@ -1,4 +1,5 @@
-import type { Page, Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { expect, type Page, type Route } from "@playwright/test";
 
 /** Simulated Supabase for browser tests. Synthetic data only. */
 export const USER = { id: "11111111-1111-4111-8111-111111111111", email: "aline@example.test", fullName: "Aline Mbarga" };
@@ -158,7 +159,30 @@ export interface MockState {
   resetRedirect?: string | null;
 }
 
+/**
+ * 10.09: every browser test runs with the security headers the live site sends (vercel.json), with the test's
+ * Supabase address in place of the real one. Anything the browser blocks under them fails the test.
+ */
+const PRODUCTION_HEADERS = (JSON.parse(readFileSync("vercel.json", "utf8")) as {
+  headers: { source: string; headers: { key: string; value: string }[] }[];
+}).headers.find((h) => h.source === "/(.*)")!.headers.map(({ key, value }) =>
+  [key.toLowerCase(), value.replaceAll("https://*.supabase.co", "http://supabase.test").replaceAll("wss://*.supabase.co", "ws://supabase.test")] as const);
+
+async function applyProductionHeaders(page: Page): Promise<void> {
+  await page.route((url) => url.host === "localhost:4173", async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    return route.fulfill({ response, headers: { ...response.headers(), ...Object.fromEntries(PRODUCTION_HEADERS) } });
+  });
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) {
+      expect.soft(message.text(), "blocked by the live site's security policy (vercel.json)").toBe("");
+    }
+  });
+}
+
 export async function mockSupabase(page: Page, state: MockState): Promise<void> {
+  await applyProductionHeaders(page);
   const json = (route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) =>
     route.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
 

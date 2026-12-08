@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { Link, NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
 import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
@@ -8,6 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import { useOnline } from "@/lib/use-online";
 
 /** Menu in roadmap order. Items without a path are shown greyed out until their epic is built. */
 /** An item with permissions is shown to people who have at least one of them. */
@@ -31,6 +33,8 @@ export function AppShell() {
   const { session, signOut } = useAuth();
   const { clinic, invitations } = useClinic();
   const logoUrl = useLogoUrl(clinic?.logoPath);
+  const online = useOnline();
+  const { pathname } = useLocation();
   const fullName = (session?.user.user_metadata?.full_name as string | undefined) || session?.user.email;
 
   return (
@@ -84,6 +88,12 @@ export function AppShell() {
             </Button>
           </div>
         </header>
+        {!online && (
+          // 10.06: said at once, before anyone fills a form that cannot be sent (docs/runbooks/downtime.md).
+          <div role="alert" className="border-b border-danger/30 bg-danger-soft px-4 py-2.5 text-sm font-semibold text-danger md:px-8 print:hidden">
+            {t("connection.offline")}
+          </div>
+        )}
         {invitations.length > 0 && (
           <div role="status" className="flex flex-wrap items-center gap-3 border-b border-brand/20 bg-brand-soft px-4 py-2.5 text-sm text-brand-hover md:px-8">
             {t("invitations.banner", { count: invitations.length })}
@@ -92,9 +102,11 @@ export function AppShell() {
         )}
         <main className="px-4 py-6 md:px-8 md:py-7 print:p-0">
           {/* The menu stays while a screen is fetched the first time (10.07). */}
-          <Suspense fallback={<p role="status" className="text-muted">{t("common.loading")}</p>}>
-            <Outlet />
-          </Suspense>
+          <ScreenErrorBoundary resetKey={pathname}>
+            <Suspense fallback={<p role="status" className="text-muted">{t("common.loading")}</p>}>
+              <Outlet />
+            </Suspense>
+          </ScreenErrorBoundary>
         </main>
       </div>
     </div>

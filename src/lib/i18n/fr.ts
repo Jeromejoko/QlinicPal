@@ -13,6 +13,10 @@ export const fr: Record<TranslationKey, string> = {
   "common.comingSoon": "Bientôt",
   "common.error": "Une erreur est survenue. Veuillez réessayer.",
   "common.retry": "Réessayer",
+  "connection.offline": "Pas de connexion Internet. Rien ne peut être enregistré avant son retour. Pour l'urgent, utilisez les fiches papier.",
+  "connection.lost": "La connexion a été perdue avant la réponse : ceci n'a peut-être pas été enregistré. Au retour de la connexion, vérifiez, puis réessayez : un même formulaire n'est jamais enregistré deux fois.",
+  "connection.screenFailed": "Cet écran n'a pas pu être téléchargé. Vérifiez la connexion Internet, puis rechargez la page.",
+  "connection.reload": "Recharger la page",
 
   "config.missingTitle": "Pas encore connecté",
   "config.missingBody": "Cette copie de QlinicPal n'est pas reliée à sa base de données. Définissez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY, puis redéployez.",

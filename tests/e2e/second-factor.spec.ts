@@ -36,9 +36,11 @@ test("the owner sets up an authenticator app at the first sign-in, then confirms
   expect(state.factors).toEqual([{ id: "factor-1", status: "verified" }]);
 
   // The next sign-in asks only for the code.
-  await page.getByRole("button", { name: "Se déconnecter" }).first().click();
   state.aal = "aal1";
-  await signIn(page, state);
+  await page.getByRole("button", { name: "Se déconnecter" }).first().click();
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Saisissez votre code" })).toBeVisible();
   await expect(page.getByTestId("totp-secret")).toHaveCount(0);
   await page.getByLabel("Code à 6 chiffres").fill(TOTP_CODE);

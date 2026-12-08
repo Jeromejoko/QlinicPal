@@ -36,7 +36,7 @@ export function PatientBillingPage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <Link to="/billing" className="text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
+      <Link to="/billing" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
       {error && <Alert>{t(error)}</Alert>}
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
       {data && (
@@ -48,7 +48,7 @@ export function PatientBillingPage() {
               <p className="font-mono text-muted">{data.patient.patientNumber}</p>
             </div>
             {clinic?.permissions.has("patient.read") && (
-              <Link to={`/patients/${data.patient.id}`} className="text-sm font-semibold text-brand hover:underline">
+              <Link to={`/patients/${data.patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                 {t("history.openRecord")}
               </Link>
             )}
@@ -129,7 +129,7 @@ export function PatientBillingPage() {
                     </span>
                     <span className="flex items-center gap-3">
                       <span className="font-semibold tabular-nums">{money(r.totalMinor, data.currency)}</span>
-                      <Link to={`/billing/receipts/${r.id}`} className="text-sm font-semibold text-brand hover:underline"
+                      <Link to={`/billing/receipts/${r.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline"
                         aria-label={`${t("visitBilling.viewReceipt")} ${r.receiptNumber}`}>
                         {t("visitBilling.viewReceipt")}
                       </Link>

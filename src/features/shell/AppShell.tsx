@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Link, NavLink, Outlet } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
@@ -90,7 +91,10 @@ export function AppShell() {
           </div>
         )}
         <main className="px-4 py-6 md:px-8 md:py-7 print:p-0">
-          <Outlet />
+          {/* The menu stays while a screen is fetched the first time (10.07). */}
+          <Suspense fallback={<p role="status" className="text-muted">{t("common.loading")}</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

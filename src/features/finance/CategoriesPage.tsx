@@ -53,7 +53,7 @@ export function CategoriesPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <Link to="/finance/expenses" className="self-start text-sm font-semibold text-brand-hover underline">← {t("expense.tab")}</Link>
+      <Link to="/finance/expenses" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("expense.tab")}</Link>
       <h1 className="text-2xl font-bold">{t("expense.categoriesTitle")}</h1>
       <p className="text-muted">{t("expense.categoriesIntro")}</p>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3" aria-label={t("expense.addCategory")}>

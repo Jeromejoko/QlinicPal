@@ -100,6 +100,8 @@ RLS enabled on all exposed tenant tables and storage objects; default deny. Enfo
 ### 8. Offline and low-bandwidth strategy
 Do not assume Supabase provides offline synchronization automatically. Prototype early in Epic 00. Cache application shell and non-sensitive reference data. For approved managed devices only, allow a minimal encrypted queue of draft registration or triage entries after device/security assessment. Do not cache entire patient charts. Disable offline clinical signing, result validation, refunds, final payment posting and stock posting initially. Clearly display offline, pending, synced and conflict states; never claim an unsynced transaction is posted.
 
+Low bandwidth (10.07): each screen and each language is downloaded only when first needed, built files are cached for a year, and CI fails if the first download goes over its size budget (`npm run size`; budgets in `docs/feature-specs/10.07-10.08-performance-mobile.md`). Every screen must fit a 360 px phone and keep tap targets of at least 24 px (`tests/e2e/mobile.spec.ts`).
+
 Use client-generated UUIDs, idempotency keys, record versions and ordered retry. Server revalidates permissions and constraints on reconnect. Conflicts in identity, clinical or financial data require human review; no silent last-write-wins. Define device enrollment, encryption key lifecycle, local expiry, logout purge and lost-device response. Browser storage has limitations; if secure offline persistence cannot be demonstrated, use approved paper downtime procedures or a separately engineered local application. Test interruptions, duplicate retries and multi-device conflicts.
 
 ### 9. Financial and inventory integrity

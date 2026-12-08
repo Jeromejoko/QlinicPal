@@ -67,7 +67,7 @@ export function DuplicatesPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <Link to="/patients" className="self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
+      <Link to="/patients" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
       <div className="flex flex-col gap-1">
         <h1 className="text-[26px] font-bold">{t("duplicates.title")}</h1>
         <p className="text-muted">{t("duplicates.intro")}</p>
@@ -252,7 +252,7 @@ export function MergePage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <Link to={back} className="self-start text-sm font-semibold text-brand-hover underline">← {t("merge.back")}</Link>
+      <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("merge.back")}</Link>
       <div className="flex flex-col gap-1">
         <h1 className="text-[26px] font-bold">{t("merge.title")}</h1>
         <p className="text-muted">{t("merge.intro")}</p>

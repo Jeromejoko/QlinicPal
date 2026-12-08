@@ -65,7 +65,7 @@ export function ChronicSection({ organizationId, patientId, clinical, canManage,
             ))}
           </ul>
         ) : (
-          <button type="button" className="self-start text-sm font-semibold text-brand-hover underline" onClick={() => setShowEnded(true)}>
+          <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline" onClick={() => setShowEnded(true)}>
             {t("chronic.showEnded", { count: ended.length })}
           </button>
         )
@@ -283,7 +283,7 @@ export function PastDiagnoses({ clinical }: { clinical: Clinical }) {
         </ul>
       )}
       {clinical.diagnoses.length > 5 && !all && (
-        <button type="button" className="self-start text-sm font-semibold text-brand-hover underline" onClick={() => setAll(true)}>
+        <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline" onClick={() => setAll(true)}>
           {t("pastDx.showAll", { count: clinical.diagnoses.length })}
         </button>
       )}

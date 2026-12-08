@@ -1,63 +1,10 @@
-import { LabWorklistPage } from "@/features/lab/LabWorklistPage";
-import { CategoriesPage } from "@/features/finance/CategoriesPage";
-import { ExpensesPage } from "@/features/finance/ExpensesPage";
-import { TransactionsPage } from "@/features/finance/TransactionsPage";
-import { SuppliersPage } from "@/features/finance/SuppliersPage";
-import { ReportsPage } from "@/features/finance/ReportsPage";
-import { AdjustmentsPage } from "@/features/stock/AdjustmentsPage";
-import { AlertsPage } from "@/features/stock/AlertsPage";
-import { ConsumptionPage } from "@/features/stock/ConsumptionPage";
-import { CountsPage } from "@/features/stock/CountsPage";
-import { MovePage } from "@/features/stock/MovePage";
-import { OrdersPage } from "@/features/stock/OrdersPage";
-import { MovementsPage } from "@/features/stock/MovementsPage";
-import { ReagentsPage } from "@/features/stock/ReagentsPage";
-import { SetupPage } from "@/features/stock/SetupPage";
-import { StockPage } from "@/features/stock/StockPage";
-import { ValuationPage } from "@/features/stock/ValuationPage";
-import { CashRegisterPage } from "@/features/finance/CashRegisterPage";
-import { CashSessionPage } from "@/features/finance/CashSessionPage";
-import { CashSessionsPage } from "@/features/finance/CashSessionsPage";
-import { DiscrepanciesPage } from "@/features/finance/DiscrepanciesPage";
-import { FinanceIndex } from "@/features/finance/FinanceIndex";
-import { LabOrderPage } from "@/features/lab/LabOrderPage";
-import { LabReportPage } from "@/features/lab/LabReportPage";
-import { LabRevenuePage } from "@/features/lab/LabRevenuePage";
-import { LabTestPage } from "@/features/lab/LabTestPage";
-import { LabTestsPage } from "@/features/lab/LabTestsPage";
-import { ChronicDuePage } from "@/features/clinical/ChronicDuePage";
+import { lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router";
 import { Card } from "@/components/ui/Card";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
-import { AppointmentsPage, BookPage } from "@/features/appointments/AppointmentsPage";
-import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
-import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { SignInPage } from "@/features/auth/SignInPage";
-import { SignUpPage } from "@/features/auth/SignUpPage";
-import { InvitationsPage } from "@/features/invitations/InvitationsPage";
-import { SuspendedPage } from "@/features/invitations/SuspendedPage";
-import { WelcomePage } from "@/features/invitations/WelcomePage";
-import { CreateClinicPage } from "@/features/onboarding/CreateClinicPage";
 import { AppShell } from "@/features/shell/AppShell";
-import { DepartmentsPage } from "@/features/settings/DepartmentsPage";
-import { BillingDeskPage } from "@/features/billing/BillingDeskPage";
-import { PatientBillingPage } from "@/features/billing/PatientBillingPage";
-import { ReceiptPage } from "@/features/billing/ReceiptPage";
-import { ServicesPage } from "@/features/billing/ServicesPage";
-import { VisitBillingPage } from "@/features/billing/VisitBillingPage";
-import { DuplicatesPage, MergePage } from "@/features/patients/MergePages";
-import { PatientProfilePage } from "@/features/patients/PatientProfilePage";
-import { QueuePage } from "@/features/visits/QueuePage";
-import { ConsultationPage } from "@/features/clinical/ConsultationPage";
-import { PrescriptionPage } from "@/features/clinical/PrescriptionPage";
-import { DocumentPage } from "@/features/clinical/DocumentPage";
-import { PatientsPage } from "@/features/patients/PatientsPage";
-import { RegisterPatientPage } from "@/features/patients/RegisterPatientPage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { StaffPage } from "@/features/staff/StaffPage";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import { ReportsPage as OperationalReportsPage } from "@/features/reports/ReportsPage";
 import { useAuth } from "@/lib/auth-context";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { useClinic } from "@/lib/clinic-context";
@@ -65,80 +12,140 @@ import { ClinicProvider } from "@/lib/ClinicProvider";
 import { useI18n } from "@/lib/i18n/context";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
+// 10.07: each screen is downloaded when first opened, so the first load on a slow connection stays small.
+const LabWorklistPage = lazy(() => import("@/features/lab/LabWorklistPage").then((m) => ({ default: m.LabWorklistPage })));
+const CategoriesPage = lazy(() => import("@/features/finance/CategoriesPage").then((m) => ({ default: m.CategoriesPage })));
+const ExpensesPage = lazy(() => import("@/features/finance/ExpensesPage").then((m) => ({ default: m.ExpensesPage })));
+const TransactionsPage = lazy(() => import("@/features/finance/TransactionsPage").then((m) => ({ default: m.TransactionsPage })));
+const SuppliersPage = lazy(() => import("@/features/finance/SuppliersPage").then((m) => ({ default: m.SuppliersPage })));
+const ReportsPage = lazy(() => import("@/features/finance/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+const AdjustmentsPage = lazy(() => import("@/features/stock/AdjustmentsPage").then((m) => ({ default: m.AdjustmentsPage })));
+const AlertsPage = lazy(() => import("@/features/stock/AlertsPage").then((m) => ({ default: m.AlertsPage })));
+const ConsumptionPage = lazy(() => import("@/features/stock/ConsumptionPage").then((m) => ({ default: m.ConsumptionPage })));
+const CountsPage = lazy(() => import("@/features/stock/CountsPage").then((m) => ({ default: m.CountsPage })));
+const MovePage = lazy(() => import("@/features/stock/MovePage").then((m) => ({ default: m.MovePage })));
+const OrdersPage = lazy(() => import("@/features/stock/OrdersPage").then((m) => ({ default: m.OrdersPage })));
+const MovementsPage = lazy(() => import("@/features/stock/MovementsPage").then((m) => ({ default: m.MovementsPage })));
+const ReagentsPage = lazy(() => import("@/features/stock/ReagentsPage").then((m) => ({ default: m.ReagentsPage })));
+const SetupPage = lazy(() => import("@/features/stock/SetupPage").then((m) => ({ default: m.SetupPage })));
+const StockPage = lazy(() => import("@/features/stock/StockPage").then((m) => ({ default: m.StockPage })));
+const ValuationPage = lazy(() => import("@/features/stock/ValuationPage").then((m) => ({ default: m.ValuationPage })));
+const CashRegisterPage = lazy(() => import("@/features/finance/CashRegisterPage").then((m) => ({ default: m.CashRegisterPage })));
+const CashSessionPage = lazy(() => import("@/features/finance/CashSessionPage").then((m) => ({ default: m.CashSessionPage })));
+const CashSessionsPage = lazy(() => import("@/features/finance/CashSessionsPage").then((m) => ({ default: m.CashSessionsPage })));
+const DiscrepanciesPage = lazy(() => import("@/features/finance/DiscrepanciesPage").then((m) => ({ default: m.DiscrepanciesPage })));
+const FinanceIndex = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.FinanceIndex })));
+const LabOrderPage = lazy(() => import("@/features/lab/LabOrderPage").then((m) => ({ default: m.LabOrderPage })));
+const LabReportPage = lazy(() => import("@/features/lab/LabReportPage").then((m) => ({ default: m.LabReportPage })));
+const LabRevenuePage = lazy(() => import("@/features/lab/LabRevenuePage").then((m) => ({ default: m.LabRevenuePage })));
+const LabTestPage = lazy(() => import("@/features/lab/LabTestPage").then((m) => ({ default: m.LabTestPage })));
+const LabTestsPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabTestsPage })));
+const ChronicDuePage = lazy(() => import("@/features/clinical/ChronicDuePage").then((m) => ({ default: m.ChronicDuePage })));
+const AppointmentsPage = lazy(() => import("@/features/appointments/AppointmentsPage").then((m) => ({ default: m.AppointmentsPage })));
+const BookPage = lazy(() => import("@/features/appointments/AppointmentsPage").then((m) => ({ default: m.BookPage })));
+const ForgotPasswordPage = lazy(() => import("@/features/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import("@/features/auth/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage })));
+const SignUpPage = lazy(() => import("@/features/auth/SignUpPage").then((m) => ({ default: m.SignUpPage })));
+const InvitationsPage = lazy(() => import("@/features/invitations/InvitationsPage").then((m) => ({ default: m.InvitationsPage })));
+const SuspendedPage = lazy(() => import("@/features/invitations/SuspendedPage").then((m) => ({ default: m.SuspendedPage })));
+const WelcomePage = lazy(() => import("@/features/invitations/WelcomePage").then((m) => ({ default: m.WelcomePage })));
+const CreateClinicPage = lazy(() => import("@/features/onboarding/CreateClinicPage").then((m) => ({ default: m.CreateClinicPage })));
+const DepartmentsPage = lazy(() => import("@/features/settings/DepartmentsPage").then((m) => ({ default: m.DepartmentsPage })));
+const BillingDeskPage = lazy(() => import("@/features/billing/BillingDeskPage").then((m) => ({ default: m.BillingDeskPage })));
+const PatientBillingPage = lazy(() => import("@/features/billing/PatientBillingPage").then((m) => ({ default: m.PatientBillingPage })));
+const ReceiptPage = lazy(() => import("@/features/billing/ReceiptPage").then((m) => ({ default: m.ReceiptPage })));
+const ServicesPage = lazy(() => import("@/features/billing/ServicesPage").then((m) => ({ default: m.ServicesPage })));
+const VisitBillingPage = lazy(() => import("@/features/billing/VisitBillingPage").then((m) => ({ default: m.VisitBillingPage })));
+const DuplicatesPage = lazy(() => import("@/features/patients/MergePages").then((m) => ({ default: m.DuplicatesPage })));
+const MergePage = lazy(() => import("@/features/patients/MergePages").then((m) => ({ default: m.MergePage })));
+const PatientProfilePage = lazy(() => import("@/features/patients/PatientProfilePage").then((m) => ({ default: m.PatientProfilePage })));
+const QueuePage = lazy(() => import("@/features/visits/QueuePage").then((m) => ({ default: m.QueuePage })));
+const ConsultationPage = lazy(() => import("@/features/clinical/ConsultationPage").then((m) => ({ default: m.ConsultationPage })));
+const PrescriptionPage = lazy(() => import("@/features/clinical/PrescriptionPage").then((m) => ({ default: m.PrescriptionPage })));
+const DocumentPage = lazy(() => import("@/features/clinical/DocumentPage").then((m) => ({ default: m.DocumentPage })));
+const PatientsPage = lazy(() => import("@/features/patients/PatientsPage").then((m) => ({ default: m.PatientsPage })));
+const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatientPage").then((m) => ({ default: m.RegisterPatientPage })));
+const SettingsPage = lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
+const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const OperationalReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+
 export default function App() {
   if (!isSupabaseConfigured()) return <NotConfigured />;
   return (
     <AuthProvider>
       <ClinicProvider>
-        <Routes>
-          <Route element={<SignedOutOnly />}>
-            <Route path="/sign-in" element={<SignInPage />} />
-            <Route path="/sign-up" element={<SignUpPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          </Route>
-          {/* Open whether or not signed in: the reset link signs the person in, an expired one does not. */}
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route element={<SignedInOnly />}>
-            <Route path="/welcome" element={<WelcomePage />} />
-            <Route path="/invitations" element={<InvitationsPage />} />
-            <Route path="/create-clinic" element={<CreateClinicPage />} />
-            <Route element={<WithClinic />}>
-              <Route element={<AppShell />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/patients" element={<PatientsPage />} />
-                <Route path="/patients/new" element={<RegisterPatientPage />} />
-                <Route path="/patients/duplicates" element={<DuplicatesPage />} />
-                <Route path="/patients/merge" element={<MergePage />} />
-                <Route path="/patients/:patientId" element={<PatientProfilePage />} />
-                <Route path="/visits" element={<QueuePage />} />
-                <Route path="/chronic" element={<ChronicDuePage />} />
-                <Route path="/lab" element={<LabWorklistPage />} />
-                <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
-                <Route path="/lab/orders/:orderId/report" element={<LabReportPage />} />
-                <Route path="/lab/revenue" element={<LabRevenuePage />} />
-                <Route path="/lab/tests" element={<LabTestsPage />} />
-                <Route path="/lab/tests/new" element={<LabTestPage />} />
-                <Route path="/lab/tests/:testId" element={<LabTestPage />} />
-                <Route path="/visits/:visitId/notes" element={<ConsultationPage />} />
-                <Route path="/visits/:visitId/notes/:noteId/prescription" element={<PrescriptionPage />} />
-                <Route path="/visits/:visitId/notes/:noteId/print/:document" element={<DocumentPage />} />
-                <Route path="/appointments" element={<AppointmentsPage />} />
-                <Route path="/appointments/book" element={<BookPage />} />
-                <Route path="/billing" element={<BillingDeskPage />} />
-                <Route path="/billing/visits/:visitId" element={<VisitBillingPage />} />
-                <Route path="/billing/receipts/:receiptId" element={<ReceiptPage />} />
-                <Route path="/billing/patients/:patientId" element={<PatientBillingPage />} />
-                <Route path="/billing/services" element={<ServicesPage />} />
-                <Route path="/finance" element={<FinanceIndex />} />
-                <Route path="/finance/cash" element={<CashRegisterPage />} />
-                <Route path="/finance/sessions" element={<CashSessionsPage />} />
-                <Route path="/finance/sessions/:sessionId" element={<CashSessionPage />} />
-                <Route path="/finance/discrepancies" element={<DiscrepanciesPage />} />
-                <Route path="/finance/expenses" element={<ExpensesPage />} />
-                <Route path="/finance/expenses/categories" element={<CategoriesPage />} />
-                <Route path="/finance/transactions" element={<TransactionsPage />} />
-                <Route path="/finance/suppliers" element={<SuppliersPage />} />
-                <Route path="/finance/reports" element={<ReportsPage />} />
-                <Route path="/stock" element={<StockPage />} />
-                <Route path="/stock/move" element={<MovePage />} />
-                <Route path="/stock/movements" element={<MovementsPage />} />
-                <Route path="/stock/adjustments" element={<AdjustmentsPage />} />
-                <Route path="/stock/counts" element={<CountsPage />} />
-                <Route path="/stock/consumption" element={<ConsumptionPage />} />
-                <Route path="/stock/reagents" element={<ReagentsPage />} />
-                <Route path="/stock/alerts" element={<AlertsPage />} />
-                <Route path="/stock/orders" element={<OrdersPage />} />
-                <Route path="/stock/value" element={<ValuationPage />} />
-                <Route path="/stock/setup" element={<SetupPage />} />
-                <Route path="/reports" element={<OperationalReportsPage />} />
-                <Route path="/staff" element={<StaffPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/settings/departments" element={<DepartmentsPage />} />
+        <Suspense fallback={<FullPageLoading />}>
+          <Routes>
+            <Route element={<SignedOutOnly />}>
+              <Route path="/sign-in" element={<SignInPage />} />
+              <Route path="/sign-up" element={<SignUpPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            </Route>
+            {/* Open whether or not signed in: the reset link signs the person in, an expired one does not. */}
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route element={<SignedInOnly />}>
+              <Route path="/welcome" element={<WelcomePage />} />
+              <Route path="/invitations" element={<InvitationsPage />} />
+              <Route path="/create-clinic" element={<CreateClinicPage />} />
+              <Route element={<WithClinic />}>
+                <Route element={<AppShell />}>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/patients" element={<PatientsPage />} />
+                  <Route path="/patients/new" element={<RegisterPatientPage />} />
+                  <Route path="/patients/duplicates" element={<DuplicatesPage />} />
+                  <Route path="/patients/merge" element={<MergePage />} />
+                  <Route path="/patients/:patientId" element={<PatientProfilePage />} />
+                  <Route path="/visits" element={<QueuePage />} />
+                  <Route path="/chronic" element={<ChronicDuePage />} />
+                  <Route path="/lab" element={<LabWorklistPage />} />
+                  <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
+                  <Route path="/lab/orders/:orderId/report" element={<LabReportPage />} />
+                  <Route path="/lab/revenue" element={<LabRevenuePage />} />
+                  <Route path="/lab/tests" element={<LabTestsPage />} />
+                  <Route path="/lab/tests/new" element={<LabTestPage />} />
+                  <Route path="/lab/tests/:testId" element={<LabTestPage />} />
+                  <Route path="/visits/:visitId/notes" element={<ConsultationPage />} />
+                  <Route path="/visits/:visitId/notes/:noteId/prescription" element={<PrescriptionPage />} />
+                  <Route path="/visits/:visitId/notes/:noteId/print/:document" element={<DocumentPage />} />
+                  <Route path="/appointments" element={<AppointmentsPage />} />
+                  <Route path="/appointments/book" element={<BookPage />} />
+                  <Route path="/billing" element={<BillingDeskPage />} />
+                  <Route path="/billing/visits/:visitId" element={<VisitBillingPage />} />
+                  <Route path="/billing/receipts/:receiptId" element={<ReceiptPage />} />
+                  <Route path="/billing/patients/:patientId" element={<PatientBillingPage />} />
+                  <Route path="/billing/services" element={<ServicesPage />} />
+                  <Route path="/finance" element={<FinanceIndex />} />
+                  <Route path="/finance/cash" element={<CashRegisterPage />} />
+                  <Route path="/finance/sessions" element={<CashSessionsPage />} />
+                  <Route path="/finance/sessions/:sessionId" element={<CashSessionPage />} />
+                  <Route path="/finance/discrepancies" element={<DiscrepanciesPage />} />
+                  <Route path="/finance/expenses" element={<ExpensesPage />} />
+                  <Route path="/finance/expenses/categories" element={<CategoriesPage />} />
+                  <Route path="/finance/transactions" element={<TransactionsPage />} />
+                  <Route path="/finance/suppliers" element={<SuppliersPage />} />
+                  <Route path="/finance/reports" element={<ReportsPage />} />
+                  <Route path="/stock" element={<StockPage />} />
+                  <Route path="/stock/move" element={<MovePage />} />
+                  <Route path="/stock/movements" element={<MovementsPage />} />
+                  <Route path="/stock/adjustments" element={<AdjustmentsPage />} />
+                  <Route path="/stock/counts" element={<CountsPage />} />
+                  <Route path="/stock/consumption" element={<ConsumptionPage />} />
+                  <Route path="/stock/reagents" element={<ReagentsPage />} />
+                  <Route path="/stock/alerts" element={<AlertsPage />} />
+                  <Route path="/stock/orders" element={<OrdersPage />} />
+                  <Route path="/stock/value" element={<ValuationPage />} />
+                  <Route path="/stock/setup" element={<SetupPage />} />
+                  <Route path="/reports" element={<OperationalReportsPage />} />
+                  <Route path="/staff" element={<StaffPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/settings/departments" element={<DepartmentsPage />} />
+                </Route>
               </Route>
             </Route>
-          </Route>
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </Suspense>
       </ClinicProvider>
     </AuthProvider>
   );

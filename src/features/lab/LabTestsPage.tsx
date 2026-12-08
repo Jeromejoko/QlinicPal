@@ -119,7 +119,7 @@ export function LabTestsPage() {
                 </ul>
               </section>
             ) : (
-              <button type="button" className="self-start text-sm font-semibold text-brand-hover underline" onClick={() => setShowArchived(true)}>
+              <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline" onClick={() => setShowArchived(true)}>
                 {t("lab.tests.showArchived", { count: archived.length })}
               </button>
             )

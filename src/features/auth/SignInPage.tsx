@@ -34,7 +34,7 @@ export function SignInPage() {
           onChange={(e) => setEmail(e.target.value)} />
         <TextField label={t("auth.password")} type="password" autoComplete="current-password" required
           value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Link to="/forgot-password" className="-mt-2 self-end text-sm font-semibold text-brand hover:text-brand-hover">
+        <Link to="/forgot-password" className="inline-flex min-h-11 items-center -mt-2 self-end text-sm font-semibold text-brand hover:text-brand-hover">
           {t("auth.forgotLink")}
         </Link>
         <Button type="submit" disabled={busy || !email || !password}>

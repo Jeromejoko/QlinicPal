@@ -132,7 +132,7 @@ export function BillingDeskPage() {
             <p className="text-[15px]" data-testid="desk-summary">
               {t(date && date !== today ? "desk.summaryDay" : "desk.summary", { count: visits.length, due: money(due, visits[0]?.currency) })}
             </p>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={onlyDue} onChange={(e) => setOnlyDue(e.target.checked)} className="size-4 accent-brand" />
               {t("desk.onlyDue")}
             </label>

@@ -45,7 +45,7 @@ export function VitalsSection({ organizationId, clinical, ageYears, activeVisit,
       {latest && <VitalsSet organizationId={organizationId} set={latest} ageYears={ageYears} onChange={onChange} />}
       {earlier.length > 0 && (
         showAll ? earlier.map((s) => <VitalsSet key={s.id} organizationId={organizationId} set={s} ageYears={ageYears} onChange={onChange} />) : (
-          <button type="button" className="self-start text-sm font-semibold text-brand-hover underline" onClick={() => setShowAll(true)}>
+          <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline" onClick={() => setShowAll(true)}>
             {t("vitals.showEarlier", { count: earlier.length })}
           </button>
         )

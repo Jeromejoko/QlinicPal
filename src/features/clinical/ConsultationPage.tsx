@@ -104,7 +104,7 @@ export function ConsultationPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link to={active ? "/visits" : `/patients/${patient.id}`} className="self-start text-sm font-semibold text-brand-hover underline">
+      <Link to={active ? "/visits" : `/patients/${patient.id}`} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">
         ← {t(active ? "notes.backQueue" : "notes.backRecord")}
       </Link>
       <div className="flex flex-col gap-1">
@@ -348,7 +348,7 @@ function NoteView({ organizationId, note, visitId, timezone, onChange }: {
       )}
       {earlier.length > 0 && (
         <div className="flex flex-col gap-3 border-t border-line-soft pt-3">
-          <button type="button" className="self-start text-sm font-semibold text-brand-hover underline" aria-expanded={showOld}
+          <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline" aria-expanded={showOld}
             onClick={() => setShowOld(!showOld)}>
             {t(showOld ? "notes.hideEarlier" : "notes.showEarlier", { count: earlier.length })}
           </button>

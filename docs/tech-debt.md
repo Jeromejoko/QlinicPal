@@ -161,13 +161,15 @@ and things the roadmap does not cover.
 | TD-020 | Browser tests use a simulated Supabase | Screens are tested, but not against real sign-in and real database rules together | `tests/e2e` | 🟠 |
 | TD-021 | Server function not tested against real Supabase sign-in | Its logic is unit-tested; the Supabase calls themselves are not | `invite-staff` | 🟠 |
 | TD-022 | No generated database types | Mistyped column or command names are only caught by tests, not by the editor | `src/`, `supabase gen types` | 🟢 |
-| TD-023 | One JavaScript bundle for the whole app | Fine now (about 95 kB compressed); split per module as epics are added, for slow networks | `vite.config.ts` | 🟢 |
 | TD-025 | A replaced logo file may stay in storage if its deletion fails | Harmless (private, unused) but wastes space | `src/features/settings/api.ts` | 🟢 |
 | TD-026 | The logo link expires after one hour | A page left open all day shows a broken logo until reloaded | `useLogoUrl` | 🟢 |
 | TD-158 | The automated clinic day runs on the test database, not on live Supabase with real sign-in | It proves the commands, rules and figures; the pilot test script (`docs/testing/uat-scripts.md`) covers the live system and screens | `tests/db/clinic-day.test.ts` | 🟠 |
 | TD-159 | Test records made on the pilot clinic cannot be removed (posted payments are permanent by design) | Test figures would mix with real ones; run the script in a separate test clinic, or on the pilot before go-live | `docs/testing/uat-scripts.md` | 🟠 |
 | TD-160 | Six clinical commands (notes, amendments, lab line cancel, closing a visit) answer a stranger "not allowed" for a real record id and "not found" for a made-up one | Tells a stranger that a record exists, but only if they already hold the clinic id and a random record id; nothing is shown or changed. Check the permission before looking up the record | `sign_note`, `save_note_draft`, `start_amendment`, `cancel_amendment`, `cancel_lab_item`, `close_visit` | 🟢 |
 | TD-161 | 12 of 66 clinic tables hold no records in the sweep's clinic day (merges, uploads, receipt reversals, goods receipts, supplier payments…) | Those tables are swept only by their own feature tests, not by the all-command sweep | `tests/db/access-sweep.test.ts` | 🟢 |
+| TD-162 | The Supabase client includes its live-update (realtime) part, unused today, in the first download | Roughly 15 kB more on the first visit; drop it if the client allows when live updates are still not needed | `src/lib/supabase.ts`, `scripts/check-size.mjs` | 🟢 |
+| TD-163 | Phone and tablet checks run in a desktop browser at phone size, with mostly empty screens | Real devices (touch, on-screen keyboard, small Android phones) and screens full of records are checked only in the UAT | `tests/e2e/mobile.spec.ts`, `docs/testing/uat-scripts.md` | 🟢 |
+| TD-164 | The slow-3G test uses a simulated connection and a mock server; the busy-clinic test runs on the test database, not Supabase | Real timings on the pilot's connection and hosting are to be measured during the pilot | `tests/e2e/performance.spec.ts`, `tests/db/volume.test.ts` | 🟢 |
 
 ## Waiting on decisions or outside work (not code)
 

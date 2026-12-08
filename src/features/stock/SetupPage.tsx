@@ -271,7 +271,7 @@ function Categories({ organizationId, setup, onSaved }: {
         {setup.categories.map((c) => (
           <li key={c.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5">
             <span className={c.archived ? "text-muted line-through" : ""}>{c.name}</span>
-            <button type="button" className="text-sm font-semibold text-brand-hover underline disabled:text-muted" disabled={s.busy}
+            <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline disabled:text-muted" disabled={s.busy}
               aria-label={`${t(c.archived ? "expense.restore" : "expense.archive")} ${c.name}`}
               onClick={() => void s.run(() => saveCategory(organizationId, { ...c, archived: !c.archived }, newIdempotencyKey()), onSaved)}>
               {t(c.archived ? "expense.restore" : "expense.archive")}

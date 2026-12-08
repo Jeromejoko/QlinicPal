@@ -96,7 +96,7 @@ export function LabTestPage() {
   if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/dashboard" replace />;
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <Link to="/lab/tests" className="self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>
+      <Link to="/lab/tests" className="inline-flex min-h-11 items-center self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>
       {error && <Alert>{t(error)}</Alert>}
       {test === undefined && !error && <p className="text-muted">{t("common.loading")}</p>}
       {test !== undefined && organizationId && (
@@ -315,7 +315,7 @@ function ParameterCard({ index, p, disabled, onChange, onNameBlur, onRemove }: {
             </div>
           )}
           {!disabled && p.ranges.length < 10 && (
-            <button type="button" className="self-start text-sm font-semibold text-brand-hover underline"
+            <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline"
               onClick={() => onChange({ ranges: [...p.ranges, { sex: "any", fromYears: "", toYears: "", low: "", high: "", criticalLow: "", criticalHigh: "" }] })}>
               {t("lab.range.add")}
             </button>

@@ -190,7 +190,7 @@ function OpenRegister({ organizationId, session, currency, onClosed }: {
         <h3 className="font-bold">{t("cash.closeTitle")}</h3>
         <p className="text-muted">{t("cash.closeIntro")}</p>
         {currency === "XAF" && (
-          <button type="button" className="self-start text-sm font-semibold text-brand-hover underline"
+          <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline"
             onClick={() => setHelper(!helper)} aria-expanded={helper}>
             {t(helper ? "cash.helperHide" : "cash.helperShow")}
           </button>

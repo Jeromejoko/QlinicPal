@@ -1,24 +1,73 @@
 name: Apply database migrations
 
-# Applies migrations and deploys server functions. Runs only after CI has passed on main,
-# so untested changes never reach Supabase.
-# Also runnable by hand from the Actions tab.
+# Applies migrations and deploys server functions (docs/runbooks/supabase-setup.md, docs/runbooks/production-deploy.md).
+# - Automatically, after CI has passed on main: development only, so untested changes never reach Supabase.
+# - By hand from the Actions tab (Run workflow): choose development or production.
+#   Production runs only from main, only for a commit whose CI passed, and waits for the reviewer set on the
+#   GitHub environment `production` to approve it.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      target:
+        description: Which Supabase project to update
+        type: choice
+        options: [development, production]
+        default: development
 
+permissions:
+  contents: read
+  actions: read
+
+# One run at a time per project; a production run never cancels or waits on a development run.
 concurrency:
-  group: deploy-database
+  group: deploy-database-${{ inputs.target || 'development' }}
   cancel-in-progress: false
 
 jobs:
-  migrate:
+  # Checks that need no secrets, before anyone is asked to approve.
+  guard:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    environment: development
+    outputs:
+      target: ${{ steps.target.outputs.target }}
+      sha: ${{ steps.target.outputs.sha }}
+    steps:
+      - name: Choose the project and the commit
+        id: target
+        env:
+          TARGET: ${{ inputs.target || 'development' }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "### Target: $TARGET, commit ${SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Production runs from main only
+        if: steps.target.outputs.target == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production can only be updated from main (this run is from ${GITHUB_REF#refs/heads/}). Choose 'main' in 'Use workflow from'."
+          exit 1
+      - name: Production needs a commit whose CI passed
+        if: steps.target.outputs.target == 'production'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&status=success&per_page=1" \
+            --jq '.total_count')
+          if [ "$result" = "0" ]; then
+            echo "::error::CI has not passed on main for commit ${SHA:0:7}. Wait for CI to finish green, then run again."
+            exit 1
+          fi
+
+  migrate:
+    needs: guard
+    runs-on: ubuntu-latest
+    # The GitHub environment holds that project's settings; `production` also requires a reviewer's approval.
+    environment: ${{ needs.guard.outputs.target }}
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -26,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ needs.guard.outputs.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -47,3 +96,5 @@ jobs:
       # Server functions (supabase/functions/). Bundled by Supabase, so no Docker is needed.
       - name: Deploy server functions
         run: npx supabase functions deploy invite-staff --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
+      - name: Show migrations after the run
+        run: npx supabase migration list --remote --password "$SUPABASE_DB_PASSWORD"

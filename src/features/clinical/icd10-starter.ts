@@ -1,3 +1,5 @@
+import { sameDrugFamily } from "./drug-families";
+
 /**
  * 05.07: a short starter list of ICD-10 codes common in outpatient clinics. The codes are WHO ICD-10; the labels are
  * our own short wording. The full list waits for the ICD-10 version and licence decision (docs/02 §9, TD-081).
@@ -91,13 +93,15 @@ export function searchIcd10(query: string, limit = 8): Icd10Entry[] {
 
 /**
  * The patient's allergies a medicine name seems to match: the same name, or a word of 4 letters or more of one found
- * in the other, ignoring accents and case. A help only: allergies are free text (TD-072), and drug classes are not known.
+ * in the other, ignoring accents and case; or a medicine of the same drug family, or of a family with known
+ * cross-reactions (TD-083, `drug-families.ts`). A help only: allergies are free text (TD-072).
  */
 export function allergyMatches(medicine: string, allergies: readonly string[]): string[] {
   const m = fold(medicine);
   const mWords = m.split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
   return allergies.filter((a) => {
     const f = fold(a);
-    return f.trim() === m.trim() || f.split(/[^a-z0-9]+/).some((w) => w.length >= 4 && m.includes(w)) || mWords.some((w) => f.includes(w));
+    return f.trim() === m.trim() || f.split(/[^a-z0-9]+/).some((w) => w.length >= 4 && m.includes(w)) || mWords.some((w) => f.includes(w))
+      || sameDrugFamily(medicine, a);
   });
 }

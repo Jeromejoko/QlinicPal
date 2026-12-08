@@ -152,7 +152,6 @@ and things the roadmap does not cover.
 | TD-027 | Backup and recovery (feature 01.12): the restore is tested (10.10) and the runbook written, but no backup is scheduled on the live project yet | Until the plan is chosen (TD-033), only Supabase's plan defaults protect the data | Supabase plan, scheduled job, `docs/runbooks/backup-restore.md` | 🔴 |
 | TD-049 | Uploaded files are not scanned and their type is taken from what the browser declares | A renamed or harmful file could be stored; it is only ever served back as a download/view to signed-in staff, with the declared type | storage, `add_patient_document` | 🟠 |
 | TD-019 | Changing a password does not ask for the current one, nor sign out other devices | A stolen, unlocked phone could change the password; an old session elsewhere stays open | Supabase "Secure password change", `ResetPasswordPage` | 🟠 |
-| TD-168 | Uploaded patient files and logos (Supabase Storage) are not in database backups | Lost with the project unless copied separately (`docs/runbooks/backup-restore.md`) | storage, backup plan (TD-033) | 🔴 |
 
 ## Testing and code health
 
@@ -180,11 +179,12 @@ and things the roadmap does not cover.
 | TD-030 | Runbook steps 2–3: Supabase sign-in addresses and Vercel settings, then test live: sign-up, invitation, password reset (also for an invited person who never chose a password) | Product owner | 🔴 |
 | TD-031 | Ask Kintsugi about decisions D3 and D11 | Product owner | 🔴 |
 | TD-032 | Legal advice on D6 (data protection) and where data may be hosted | Product owner + counsel | 🔴 |
-| TD-033 | Decide the backup plan and its cost (for TD-027): Supabase paid daily backups, point-in-time restore, an extra encrypted copy outside Supabase, how long copies are kept, who can restore, and how often restores are tested | Product owner + Claude, to discuss | 🔴 |
+| TD-033 | Decide the backup plan and its cost (for TD-027): Supabase paid daily backups, point-in-time restore, an extra encrypted copy outside Supabase (the files copy is built and waits for a store: `docs/runbooks/backup-restore.md` §2b), how long copies are kept, who can restore, and how often restores are tested | Product owner + Claude, to discuss | 🔴 |
 | TD-170 | Patient information notice and the record of processing (one-page register) not written | Law 2024/017: patients must be told who holds their data, why, how long and their rights (`docs/compliance/cameroon-review.md`) | Product owner + counsel | 🔴 |
 | TD-171 | No printout of a patient's whole record to hand over when a patient asks for access | Right of access; today only notes, prescriptions, lab reports and receipts print one by one | Product owner (then build) | 🟠 |
 | TD-172 | Data-processing terms with Supabase and Vercel not reviewed and accepted for the clinic | They process patient data on the clinic's behalf | Product owner + counsel | 🔴 |
 | TD-173 | No recovery codes for the second sign-in factor, and no screen to reset it: a lost phone is reset by whoever runs the Supabase project, in its dashboard (`docs/runbooks/supabase-setup.md`) | The owner cannot do sensitive work until reset; the reset is not in the clinic's audit trail | Supabase dashboard; later a reset command for `staff.manage` | 🟠 |
 | TD-175 | No alert when the app or the database is down, slow, or a backup fails (docs/02 §12). Errors are counted daily (TD-016 done), but an outage is only seen in the Supabase and Vercel dashboards | The clinic may notice an outage before we do | uptime check, backup-success check | 🟠 |
 | TD-176 | Errors before sign-in (sign-in, password and invitation pages) are not recorded | The database accepts reports only from signed-in people, so the internet cannot fill the error log | `report_client_error` | 🟢 |
+| TD-177 | The files copy is weekly, and `verify`/`restore` read a whole copy into memory | Files uploaded since the last Sunday are only in Supabase; a copy of several GB needs a computer with that much memory (streaming later) | `scripts/storage-backup.mjs`, `files-backup.yml` | 🟢 |
 | TD-174 | The inactivity delay is fixed at 15 minutes for everyone, and only the browser enforces it | A clinic may want a different delay; an open session stays valid on the server until its token expires | `IdleSignOut`; Supabase session time-box (paid plan) | 🟢 |

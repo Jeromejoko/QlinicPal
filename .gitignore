@@ -11,3 +11,7 @@ supabase/.temp/
 supabase/.branches/
 .DS_Store
 *.log
+
+# Backup keys and encrypted copies never go in the repository (TD-168).
+*.pem
+*.qpfiles

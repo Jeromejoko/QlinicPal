@@ -63,7 +63,8 @@ test("the doctor records diagnoses, prescribes with an allergy warning, signs an
   await add.getByLabel("Quantité (facultatif)").fill("24");
   await add.getByRole("button", { name: "Ajouter", exact: true }).click();
   await form.getByRole("button", { name: "Ajouter un médicament" }).click();
-  await add.getByLabel("Médicament").fill("Pénicilline V");
+  // TD-083: same drug family as the allergy, not the same name.
+  await add.getByLabel("Médicament").fill("Amoxicilline 500 mg");
   await expect(add).toContainText("Allergie connue : Pénicilline");
   await add.getByLabel("Dose").fill("1 comprimé");
   await add.getByLabel("Fréquence").fill("3 fois par jour");
@@ -86,13 +87,13 @@ test("the doctor records diagnoses, prescribes with an allergy warning, signs an
   const note = page.getByTestId("signed-note");
   await expect(note.getByTestId("signed-dx")).toContainText("Céphalée de tension · Provisoire · Principal");
   await expect(note.getByTestId("signed-dx")).toContainText("B54 · Paludisme, sans précision · Confirmé");
-  await expect(note.getByTestId("signed-rx")).toContainText("Pénicilline V");
+  await expect(note.getByTestId("signed-rx")).toContainText("Amoxicilline 500 mg");
   await expect(note).toContainText("À revoir dans 3 jours");
   expect(state.rpcCalls.filter((c) => c.name === "sign_note").at(-1)!.body).toMatchObject({ p_content: {
     diagnoses: [{ code: null, label: "Céphalée de tension", certainty: "provisional" },
                 { code: "B54", label: "Paludisme, sans précision", certainty: "confirmed" }],
     prescriptions: [{ medicine: "Artéméther-luméfantrine", strength: "20/120 mg", form: "tablet", dose: "4 comprimés", route: "oral",
-      frequency: "2 fois par jour", duration_days: 3, quantity: "24", instructions: null }, expect.objectContaining({ medicine: "Pénicilline V" })],
+      frequency: "2 fois par jour", duration_days: 3, quantity: "24", instructions: null }, expect.objectContaining({ medicine: "Amoxicilline 500 mg" })],
     advice: "Dormir sous moustiquaire.", review_in_days: 3 } });
 
   await note.getByRole("link", { name: "Imprimer l'ordonnance" }).click();

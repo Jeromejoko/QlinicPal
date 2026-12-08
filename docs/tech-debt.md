@@ -153,8 +153,6 @@ and things the roadmap does not cover.
 | TD-027 | Backup and recovery (feature 01.12): the restore is tested (10.10) and the runbook written, but no backup is scheduled on the live project yet | Until the plan is chosen (TD-033), only Supabase's plan defaults protect the data | Supabase plan, scheduled job, `docs/runbooks/backup-restore.md` | 🔴 |
 | TD-049 | Uploaded files are not scanned and their type is taken from what the browser declares | A renamed or harmful file could be stored; it is only ever served back as a download/view to signed-in staff, with the declared type | storage, `add_patient_document` | 🟠 |
 | TD-019 | Changing a password does not ask for the current one, nor sign out other devices | A stolen, unlocked phone could change the password; an old session elsewhere stays open | Supabase "Secure password change", `ResetPasswordPage` | 🟠 |
-| TD-166 | No second sign-in factor (MFA) for privileged users (owner, `staff.manage`, `cash_session.reconcile`, `discount.approve`), asked by docs/02 §7 | A stolen password gives full control of the clinic | Supabase Auth MFA, sign-in screen | 🔴 |
-| TD-167 | No automatic sign-out after inactivity | On a shared reception or consultation computer the next person uses the previous person's access. Decide the delay per role; keep an unsaved note | `AuthProvider` | 🔴 |
 | TD-168 | Uploaded patient files and logos (Supabase Storage) are not in database backups | Lost with the project unless copied separately (`docs/runbooks/backup-restore.md`) | storage, backup plan (TD-033) | 🔴 |
 
 ## Testing and code health
@@ -174,7 +172,7 @@ and things the roadmap does not cover.
 | TD-163 | Phone and tablet checks run in a desktop browser at phone size, with mostly empty screens | Real devices (touch, on-screen keyboard, small Android phones) and screens full of records are checked only in the UAT | `tests/e2e/mobile.spec.ts`, `docs/testing/uat-scripts.md` | 🟢 |
 | TD-164 | The slow-3G test uses a simulated connection and a mock server; the busy-clinic test runs on the test database, not Supabase | Real timings on the pilot's connection and hosting are to be measured during the pilot | `tests/e2e/performance.spec.ts`, `tests/db/volume.test.ts` | 🟢 |
 | TD-165 | No data entry while offline (ADR 0002): during an outage the clinic works on paper and enters it afterwards | Double entry after an outage. Revisit with a device assessment and the encrypted queue of docs/02 §8 if outages are frequent in the pilot | `docs/runbooks/downtime.md` | 🟢 |
-| TD-169 | The sign-in token is kept in the browser's local storage (Supabase's default) | The security policy blocks the usual ways to steal it; a shared computer is covered by sign-out after inactivity (TD-167) | `src/lib/supabase.ts` | 🟢 |
+| TD-169 | The sign-in token is kept in the browser's local storage (Supabase's default) | The security policy blocks the usual ways to steal it; a shared computer is covered by sign-out after 15 minutes without activity (01.05) | `src/lib/supabase.ts` | 🟢 |
 
 ## Waiting on decisions or outside work (not code)
 
@@ -187,3 +185,5 @@ and things the roadmap does not cover.
 | TD-170 | Patient information notice and the record of processing (one-page register) not written | Law 2024/017: patients must be told who holds their data, why, how long and their rights (`docs/compliance/cameroon-review.md`) | Product owner + counsel | 🔴 |
 | TD-171 | No printout of a patient's whole record to hand over when a patient asks for access | Right of access; today only notes, prescriptions, lab reports and receipts print one by one | Product owner (then build) | 🟠 |
 | TD-172 | Data-processing terms with Supabase and Vercel not reviewed and accepted for the clinic | They process patient data on the clinic's behalf | Product owner + counsel | 🔴 |
+| TD-173 | No recovery codes for the second sign-in factor, and no screen to reset it: a lost phone is reset by whoever runs the Supabase project, in its dashboard (`docs/runbooks/supabase-setup.md`) | The owner cannot do sensitive work until reset; the reset is not in the clinic's audit trail | Supabase dashboard; later a reset command for `staff.manage` | 🟠 |
+| TD-174 | The inactivity delay is fixed at 15 minutes for everyone, and only the browser enforces it | A clinic may want a different delay; an open session stays valid on the server until its token expires | `IdleSignOut`; Supabase session time-box (paid plan) | 🟢 |

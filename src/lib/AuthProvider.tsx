@@ -4,6 +4,18 @@ import { useNavigate } from "react-router";
 import { AuthContext } from "./auth-context";
 import { getSupabase } from "./supabase";
 
+/** The "aal" claim of the sign-in token (only read here to choose the screen; the database checks it on every call). */
+function assuranceLevel(session: Session | null): string | null {
+  const payload = session?.access_token.split(".")[1];
+  if (!payload) return null;
+  try {
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    return (JSON.parse(json) as { aal?: string }).aal ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,6 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       signOut: async () => {
         await getSupabase().auth.signOut();
+      },
+      secondFactorConfirmed: assuranceLevel(session) === "aal2",
+      reloadSession: async () => {
+        const { data } = await getSupabase().auth.getSession();
+        setSession(data.session);
       },
     }),
     [session, loading],

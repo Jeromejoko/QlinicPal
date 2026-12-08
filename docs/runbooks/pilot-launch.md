@@ -7,8 +7,8 @@ clinical, security and compliance sign-off before real patient data.
 
 **Software and security**
 - [ ] Every 🔴 row in `docs/tech-debt.md` closed, or accepted in writing by the product owner with a reason.
-      Today this includes: backup plan and files copy (TD-027,
-      TD-033, TD-168), production project (TD-017), email sender and French emails
+      Today this includes: backup plan and its store (TD-027,
+      TD-033), files backup switched on (TD-178), production project (TD-017), email sender and French emails
       (TD-010, TD-007), sign-in settings tested live (TD-030), Kintsugi decisions D3 and D11 (TD-031), legal advice and
       hosting (TD-032), patient information notice and record of processing (TD-170), data-processing terms with
       Supabase and Vercel (TD-172).
@@ -19,6 +19,8 @@ clinical, security and compliance sign-off before real patient data.
 **Sign-offs** (names and dates in each document)
 - [ ] Compliance: `docs/compliance/cameroon-review.md` §4 (counsel, product owner, Kintsugi).
 - [ ] Security: `docs/security/review-2026-12.md` (product owner).
+- [ ] Files backup: **Weekly files backup** run once by hand and green, and that copy checked with `verify` on the
+      owner's computer (`docs/runbooks/backup-restore.md` §2b).
 - [ ] Error alerts: **Daily error check** run once by hand and green; the owner receives GitHub's email for a test issue
       (`docs/runbooks/error-monitoring.md`).
 - [ ] Clinical: Kintsugi's medical lead has done the doctor, nurse and lab parts of the test script and agrees the

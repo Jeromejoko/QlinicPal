@@ -1,11 +1,12 @@
 # Connecting Supabase, GitHub and Vercel (development)
 
 This is the development project: synthetic data only, never real patients.
-Production gets its own Supabase project with separate credentials, set up before the pilot.
+Production has its own Supabase project (QlinicPal-Prod) with separate credentials: see `production-deploy.md`.
 
 ## How it fits together
 - **GitHub** holds the code. When a change is merged into `main` and the checks pass, the workflow
-  `.github/workflows/deploy-database.yml` applies any new database migrations to Supabase.
+  `.github/workflows/deploy-database.yml` applies any new database migrations to the development project.
+  Production is updated only by hand, with approval (`production-deploy.md`).
 - **Supabase** holds the database and sign-in accounts.
 - **Vercel** shows the app. It needs the Supabase web address and the *public* key.
 
@@ -21,7 +22,7 @@ Inside it, add:
 | Secret | `SUPABASE_DB_PASSWORD` | The database password chosen when the project was created. If lost: **Project Settings → Database → Reset database password** |
 | Variable | `SUPABASE_PROJECT_REF` | The project's ID: the part after `/project/` in the Supabase dashboard address (about 20 letters) |
 
-Then run it once: **Actions → Apply database migrations → Run workflow**. It should finish green and
+Then run it once: **Actions → Apply database migrations → Run workflow** (project: `development`). It should finish green and
 list the migrations as applied, then deploy the server functions (`invite-staff`).
 
 ## 2. Supabase: sign-in settings

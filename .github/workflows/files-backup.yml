@@ -1,0 +1,62 @@
+name: Weekly files backup
+
+# TD-168: an encrypted copy of the uploaded files (Supabase Storage, bucket clinic-files), stored outside Supabase.
+# The copy is locked with the owner's public key before it leaves this machine; only the owner's private key, kept
+# offline, can open it. Nothing is kept on GitHub (this repository is public). docs/runbooks/backup-restore.md.
+on:
+  schedule:
+    - cron: "13 2 * * 0" # Sundays, 03:13 in Douala
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: files-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment: development
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_PUBLIC_KEY: ${{ vars.BACKUP_PUBLIC_KEY }}
+      BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+      BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+    steps:
+      - name: Check settings
+        id: settings
+        run: |
+          missing=""
+          for name in SUPABASE_PROJECT_REF SUPABASE_SERVICE_ROLE_KEY BACKUP_PUBLIC_KEY BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Files backup not set up yet (TD-033). Missing:$missing. See docs/runbooks/backup-restore.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.settings.outputs.ready == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: Copy and lock the files
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          export SUPABASE_URL="https://$SUPABASE_PROJECT_REF.supabase.co"
+          node scripts/storage-backup.mjs backup "$RUNNER_TEMP/files.qpfiles"
+      - name: Store the locked copy outside Supabase
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          NAME="files/$(date -u +%F).qpfiles"
+          aws s3 cp "$RUNNER_TEMP/files.qpfiles" "s3://$BACKUP_S3_BUCKET/$NAME" --endpoint-url "$BACKUP_S3_ENDPOINT" --only-show-errors
+          aws s3 ls "s3://$BACKUP_S3_BUCKET/$NAME" --endpoint-url "$BACKUP_S3_ENDPOINT"
+          rm -f "$RUNNER_TEMP/files.qpfiles"

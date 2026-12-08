@@ -26,7 +26,7 @@ No password, connection string or key is written in this file, in the code or in
 - Every copy holds all patient data: only the product owner and the administrator can reach it.
 
 ## 2b. Weekly copy of the files (TD-168)
-Built and waiting for the store to be chosen (TD-033). Until then the **Weekly files backup** workflow only warns.
+Built and waiting for the store to be chosen (TD-033, TD-178). Until then the **Weekly files backup** workflow only warns.
 Spec: `docs/feature-specs/td-168-files-backup.md`.
 
 **Set-up, once**

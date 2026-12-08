@@ -1,0 +1,28 @@
+name: Wish (improvement)
+description: An improvement or a new need from the clinic (severity S4).
+title: "[S4] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "**No patient data.** Describe the need with made-up details."
+  - type: input
+    id: who
+    attributes:
+      label: Who needs it (role)
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: What they need, and why
+      description: What do they do today instead? How often?
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This request contains no patient data.
+          required: true

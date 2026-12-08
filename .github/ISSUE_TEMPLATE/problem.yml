@@ -1,0 +1,51 @@
+name: Problem (bug)
+description: Something in QlinicPal does not work as it should (docs/runbooks/feedback-and-bugs.md).
+title: "[S?] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No patient data.** No name, phone, patient number, diagnosis, result or screenshot showing a patient.
+        Describe the situation with made-up details; we reproduce it with test data.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - "S1 critical: care blocked or endangered, wrong person sees data, data lost or wrong, money wrong, app down"
+        - "S2 major: a task cannot be done, no workaround"
+        - "S3 minor: harder than it should be, a workaround exists"
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Screen and role
+      placeholder: "Laboratoire → Liste de travail, as a lab technician"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What was done, step by step
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened, and what happened instead
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: Date, time and device
+      placeholder: "2027-01-12 10:40, reception computer, Chrome"
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This report contains no patient data.
+          required: true

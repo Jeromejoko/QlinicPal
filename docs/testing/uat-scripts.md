@@ -29,10 +29,10 @@ Amounts in XAF. / Montants en XAF.
 | # | Who / Qui | Do / Faire | Expected / Attendu |
 |---|---|---|---|
 | 0.1 | Owner | **Personnel**: invite the six staff above with their role. / Invitez les six personnes avec leur rôle. | Each person receives an email, chooses a password and lands on **Tableau de bord**. / Chacun reçoit un e-mail, choisit un mot de passe et arrive sur le tableau de bord. |
-| 0.2 | Owner | **Facturation → Services**: *Consultation générale* 5 000 (consultation); *Goutte épaisse* 2 000 (laboratoire). | Both prices are listed. / Les deux tarifs sont listés. |
-| 0.3 | Lab | **Laboratoire → Examens → Nouveau**: *Goutte épaisse*, parasitology, blood; parameters *Résultat* (Négatif / Positif, abnormal: Positif) and *Densité parasitaire* (number, /µL); linked to the price *Goutte épaisse*. | The test shows its price, 2 000. / L'examen affiche son tarif, 2 000. |
+| 0.2 | Owner | **Facturation → Services et tarifs**: *Consultation générale* 5 000 (consultation); *Goutte épaisse* 2 000 (laboratoire). | Both prices are listed. / Les deux tarifs sont listés. |
+| 0.3 | Lab | **Laboratoire → Examens et prix → Nouveau**: *Goutte épaisse*, parasitology, blood; parameters *Résultat* (Négatif / Positif, abnormal: Positif) and *Densité parasitaire* (number, /µL); linked to the price *Goutte épaisse*. | The test shows its price, 2 000. / L'examen affiche son tarif, 2 000. |
 | 0.4 | Reception | **Rendez-vous**: set Dr Daniel's hours for today, 20-minute slots. / Horaires du Dr Daniel pour aujourd'hui, créneaux de 20 min. | Free slots appear. / Des créneaux libres apparaissent. |
-| 0.5 | Storekeeper | **Stock → Paramètres**: category *Antipaludiques*, item *Artéméther-luméfantrine 20/120* (boîte, minimum 5), location *Pharmacie*. Then **Stock → Mouvements**: receive 100 boxes at 1 500, delivery note BL-2026-001. | **Stock**: 100 in Pharmacie. **Stock → Valeur**: 150 000. |
+| 0.5 | Storekeeper | **Stock → Catalogue**: category *Antipaludiques*, item *Artéméther-luméfantrine 20/120* (boîte, minimum 5), location *Pharmacie*. Then **Stock → Entrées et sorties**: receive 100 boxes at 1 500, delivery note BL-2026-001. | **Stock**: 100 in Pharmacie. **Stock → Valeur**: 150 000. |
 
 ## 1. Reception / Accueil
 
@@ -54,7 +54,7 @@ Amounts in XAF. / Montants en XAF.
 
 | # | Who | Do / Faire | Expected / Attendu |
 |---|---|---|---|
-| 3.1 | Cashier | **Finances → Caisse**: open the register with a float of 10 000. / Ouvrez la caisse avec un fonds de 10 000. | The register is open. / La caisse est ouverte. |
+| 3.1 | Cashier | **Finances → Ma caisse**: open the register with a float of 10 000. / Ouvrez la caisse avec un fonds de 10 000. | The register is open. / La caisse est ouverte. |
 | 3.2 | Cashier | **Facturation**: bill *Consultation générale* on her visit, issue it, take 5 000 cash. | A receipt is printed. Paid 5 000, due 0. / Reçu imprimé. Payé 5 000, reste 0. |
 
 ## 4. Doctor / Médecin
@@ -89,7 +89,7 @@ Amounts in XAF. / Montants en XAF.
 | 7.1 | Cashier | On the consultation, ask for a 1 000 cash refund, reason *Consultation de contrôle offerte*. | Waits for approval. / En attente d'approbation. |
 | 7.2 | Owner | Approve it. | 1 000 leaves the register. / 1 000 sortent de la caisse. |
 | 7.3 | Doctor | End the visit: outcome home, follow-up in 14 days with Dr Daniel, note *Contrôle goutte épaisse*. | The visit is closed; the follow-up is in the list. / Visite clôturée ; le suivi est listé. |
-| 7.4 | Nurse | **Stock → Consommation**: give 1 box from Pharmacie, reason care. | Pharmacie: 99 boxes. / Pharmacie : 99 boîtes. |
+| 7.4 | Nurse | **Stock → Entrées et sorties → Sortie de stock**: give 1 box from Pharmacie, reason care. | Pharmacie: 99 boxes. / Pharmacie : 99 boîtes. |
 
 ## 8. Expense and closing the register / Dépense et clôture de caisse
 
@@ -98,7 +98,7 @@ Amounts in XAF. / Montants en XAF.
 | 8.1 | Cashier | **Finances → Dépenses**: *Carburant du groupe électrogène*, 3 000, payee *Station Total*. | Waits for approval. / En attente d'approbation. |
 | 8.2 | Owner | Approve it. Cashier: pay it in cash. / Approuvez. Caissier : payez en espèces. | Status paid. / Statut payé. |
 | 8.3 | Cashier | Count the cash and close the register with **11 000**. | Expected 11 000, counted 11 000, **difference 0**. / Attendu 11 000, compté 11 000, **écart 0**. |
-| 8.4 | Owner | **Finances → Sessions**: reconcile the register. / Rapprochez la caisse. | Reconciled; no approval waiting on the dashboard. / Rapprochée ; aucune approbation en attente. |
+| 8.4 | Owner | **Finances → Caisses**: reconcile the register. / Rapprochez la caisse. | Reconciled; no approval waiting on the dashboard. / Rapprochée ; aucune approbation en attente. |
 
 **Why 11 000 / Pourquoi 11 000**: float 10 000 + consultation 5 000 − refund 1 000 − fuel 3 000. The MoMo payment is not cash.
 / Fonds 10 000 + consultation 5 000 − remboursement 1 000 − carburant 3 000. Le paiement MoMo n'est pas en espèces.
@@ -108,10 +108,10 @@ Amounts in XAF. / Montants en XAF.
 | # | Where / Où | Expected / Attendu |
 |---|---|---|
 | 9.1 | **Finances → Rapports**, today | Received 6 500 · refunded 1 000 · net 5 500 · expenses 3 000 · result 2 500 · discounts 500. / Encaissé 6 500 · remboursé 1 000 · net 5 500 · dépenses 3 000 · résultat 2 500 · remises 500. |
-| 9.2 | **Rapports → Revenue / Recettes** | 2 invoices, billed 7 000, discounts 500. / 2 factures, facturé 7 000, remises 500. |
-| 9.3 | **Rapports → Outstanding / Impayés** | Patients owe 0. / Les patients doivent 0. |
+| 9.2 | **Rapports → Recettes** | 2 invoices, billed 7 000, discounts 500. / 2 factures, facturé 7 000, remises 500. |
+| 9.3 | **Rapports → Soldes dus** | Patients owe 0. / Les patients doivent 0. |
 | 9.4 | **Finances → Transactions** | 4 entries: 2 payments, 1 refund, 1 expense. / 4 écritures : 2 paiements, 1 remboursement, 1 dépense. |
-| 9.5 | **Rapports → Inventory / Stock** | Artéméther-luméfantrine: received 100, used 1, end 99, value received 150 000. |
+| 9.5 | **Rapports → Stock** | Artéméther-luméfantrine: received 100, used 1, end 99, value received 150 000. |
 | 9.6 | **Rapports → Consultations** | 1 consultation; diagnosis B54 *Paludisme*, 1 time, with no patient name. / 1 consultation ; B54, 1 fois, sans nom de patient. |
 | 9.7 | **Tableau de bord** | 1 visit, 1 patient, 1 lab test today. / 1 visite, 1 patient, 1 examen aujourd'hui. |
 | 9.8 | **Rapports**: export one report to Excel and print one to PDF. | The figures in the files match the screen. / Les chiffres des fichiers correspondent à l'écran. |

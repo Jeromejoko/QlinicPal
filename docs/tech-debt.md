@@ -184,3 +184,6 @@ and things the roadmap does not cover.
 | TD-031 | Ask Kintsugi about decisions D3 and D11 | Product owner | 🔴 |
 | TD-032 | Legal advice on D6 (data protection) and where data may be hosted | Product owner + counsel | 🔴 |
 | TD-033 | Decide the backup plan and its cost (for TD-027): Supabase paid daily backups, point-in-time restore, an extra encrypted copy outside Supabase, how long copies are kept, who can restore, and how often restores are tested | Product owner + Claude, to discuss | 🔴 |
+| TD-170 | Patient information notice and the record of processing (one-page register) not written | Law 2024/017: patients must be told who holds their data, why, how long and their rights (`docs/compliance/cameroon-review.md`) | Product owner + counsel | 🔴 |
+| TD-171 | No printout of a patient's whole record to hand over when a patient asks for access | Right of access; today only notes, prescriptions, lab reports and receipts print one by one | Product owner (then build) | 🟠 |
+| TD-172 | Data-processing terms with Supabase and Vercel not reviewed and accepted for the clinic | They process patient data on the clinic's behalf | Product owner + counsel | 🔴 |

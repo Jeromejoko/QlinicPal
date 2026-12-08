@@ -61,12 +61,12 @@ export interface ClinicalNote {
   /** Signed versions, newest first. */
   versions: NoteVersion[];
 }
-interface NoteJson {
+export interface NoteJson {
   id: string; kind: NoteKind; author_name: string; is_mine: boolean; status: NoteStatus; late_entry: boolean; started_at: string;
   current_version: number; row_version: number; draft: NoteContent | null; amend_reason: string | null;
   versions: { version: number; content: NoteContent; signed_at: string; signed_by_name: string; amendment_reason: string | null }[];
 }
-const toNote = (n: NoteJson): ClinicalNote => ({
+export const toNote = (n: NoteJson): ClinicalNote => ({
   id: n.id, kind: n.kind, authorName: n.author_name, isMine: n.is_mine, status: n.status, lateEntry: n.late_entry,
   startedAt: n.started_at, currentVersion: n.current_version, rowVersion: n.row_version, draft: n.draft, amendReason: n.amend_reason,
   versions: n.versions.map((v) => ({ version: v.version, content: v.content, signedAt: v.signed_at, signedByName: v.signed_by_name,

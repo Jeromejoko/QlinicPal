@@ -723,6 +723,29 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
       }
+      if (name === "export_patient_record") {
+        // TD-171: the whole record, as public.export_patient_record returns it (signed notes only, oldest first).
+        state.rpcCalls.push({ name, body });
+        const perms = state.permissions ?? [];
+        if (!["patient.record.export", "clinical.read", "clinical.write"].every((k) => perms.includes(k))) return fail("PERMISSION_DENIED");
+        const p = state.patients.find((x) => x.id === body.p_patient_id);
+        if (!p) return fail("NOT_FOUND");
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.record_export",
+          section: String(body.p_reason), fields: [] });
+        const visits = state.visits.filter((v) => v.patient_id === p.id).sort((a, b) => a.checked_in_at.localeCompare(b.checked_in_at));
+        return json(route, {
+          clinic: { name: state.org.name }, site: { name: state.facility.name, address: null, phone: null, timezone: state.facility.timezone },
+          sites: [state.facility.name], printed_at: new Date().toISOString(), printed_by: USER.fullName, reason: body.p_reason,
+          patient: recordJson(state, p), clinical: clinicalJson(state, p.id),
+          visits: visits.map((v) => ({ ...visitJson(state, v), ticket_date: v.ticket_date ?? v.checked_in_at.slice(0, 10),
+            outcome: v.outcome ?? null, closed_at: v.closed_at ?? null, facility_name: state.facility.name, timezone: state.facility.timezone,
+            assigned_name: v.with_name, notes: state.notes.filter((n) => n.visit_id === v.id && n.current_version > 0)
+              .map((n) => { const copy: Record<string, unknown> = { ...n, is_mine: n.mine }; delete copy.draft; delete copy.amend_reason; return copy; }) })),
+          lab: state.labOrders.filter((o) => visits.some((v) => v.id === o.visit_id) && validatedOf(o).length > 0)
+            .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })),
+          documents: state.documents.filter((d) => d.patient_id === p.id && !d.removed).map(docJson),
+        });
+      }
       if (["list_stock_setup", "save_stock_category", "save_inventory_item", "save_stock_location", "receive_stock", "issue_stock",
         "stock_on_hand", "list_stock_movements", "transfer_stock", "list_lab_test_reagents", "set_lab_test_reagents",
         "request_stock_adjustment", "decide_stock_adjustment", "cancel_stock_adjustment", "list_stock_adjustments",

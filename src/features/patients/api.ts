@@ -196,7 +196,7 @@ export interface PatientRecord extends PatientSummary {
   activeVisit: (Visit & { facilityName: string }) | null;
 }
 
-interface RecordJson extends PatientRow {
+export interface RecordJson extends PatientRow {
   phone_secondary: string | null; address_text: string | null; city: string | null; preferred_language: "fr" | "en" | null;
   occupation: string | null; status: PatientRecord["status"]; merged_into_number: string | null; row_version: number;
   updated_at: string; registered_site: PatientRecord["registeredSite"]; registered_by: string | null; updated_by?: string | null;
@@ -207,7 +207,7 @@ interface RecordJson extends PatientRow {
   active_visit?: (Parameters<typeof toVisit>[0] & { facility_name: string }) | null;
 }
 
-const toRecord = (r: RecordJson): PatientRecord => ({
+export const toRecord = (r: RecordJson): PatientRecord => ({
   ...toSummary(r), phoneSecondary: r.phone_secondary, addressText: r.address_text, city: r.city,
   preferredLanguage: r.preferred_language, occupation: r.occupation, status: r.status, mergedIntoNumber: r.merged_into_number,
   rowVersion: r.row_version, updatedAt: r.updated_at, registeredSite: r.registered_site,

@@ -185,6 +185,9 @@
  "export_finance": [
   "owner"
  ],
+ "export_patient_record": [
+  "doctor"
+ ],
  "finance_statement": [
   "owner"
  ],

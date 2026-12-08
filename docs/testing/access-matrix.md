@@ -62,6 +62,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `enter_lab_result` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `export_finance` | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `export_patient_record` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `finance_statement` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |

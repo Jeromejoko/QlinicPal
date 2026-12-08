@@ -50,6 +50,9 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
 4. Résultats : visibles seulement une fois validés par le labo ; les valeurs anormales sont signalées.
    / Results show only once validated by the lab; abnormal values are flagged.
 5. Terminez la visite : issue, suivi éventuel (date, médecin). / End the visit: outcome, and a follow-up if needed.
+6. Un patient demande son dossier : sur sa fiche, **Imprimer le dossier complet**, choisissez le motif, imprimez, et
+   faites signer la case « Reçu par ». / A patient asks for their record: on their page, **Print the whole record**,
+   choose the reason, print, and have the "Received by" box signed.
 
 ## Laboratoire / Laboratory
 1. **Laboratoire** : la liste de travail, les urgences en premier. Prélevez et imprimez les étiquettes.

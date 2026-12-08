@@ -122,6 +122,11 @@ A profile is not tenant-owned: one person can work at two clinics. What they can
 | `role_permissions (role_id, permission_key)` | Which permissions each role has |
 | `membership_roles (organization_id, membership_id, role_id)` | A person can hold several roles, e.g. owner **and** doctor |
 
+#### 4.5b `app_errors` (TD-016)
+Cleaned error reports, one row per fingerprint per day with a counter. A platform table with no clinic and no person:
+RLS on and no access for signed-in people; written only through `report_client_error` (signed-in browser) and
+`report_server_error` (server functions). Kept 90 days. ADR 0003, `docs/runbooks/error-monitoring.md`.
+
 #### 4.6 `departments` and `specialties` (01.09)
 `departments (id, organization_id, facility_id, name, archived_at)` and
 `specialties (id, organization_id, name, archived_at)`, plus `membership_specialties`.

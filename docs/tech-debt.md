@@ -147,7 +147,6 @@ and things the roadmap does not cover.
 | TD-013 | Nothing checks the audit chain regularly | Tampering would only be found if someone runs `verify_audit_chain` | scheduled job | 🟠 |
 | TD-014 | Old idempotency keys are never cleaned up | The table grows forever | `private.idempotency_keys` | 🟢 |
 | TD-015 | Outbox events have no worker yet | Events are recorded but nothing sends them (needed once notifications/sync start) | `private.outbox_events` | 🟠 |
-| TD-016 | No error monitoring | We only learn about crashes when someone tells us. Must never send medical data | app + server functions | 🔴 |
 | TD-017 | Only a development Supabase project | No separate production database, and no tested way to undo a bad migration | deploy workflow, runbook | 🔴 |
 | TD-018 | Error message matching is loose | Codes are matched by text, so `USER_NOT_FOUND` shows the "no longer exists" message | `src/lib/errors.ts` | 🟢 |
 | TD-027 | Backup and recovery (feature 01.12): the restore is tested (10.10) and the runbook written, but no backup is scheduled on the live project yet | Until the plan is chosen (TD-033), only Supabase's plan defaults protect the data | Supabase plan, scheduled job, `docs/runbooks/backup-restore.md` | 🔴 |
@@ -186,4 +185,6 @@ and things the roadmap does not cover.
 | TD-171 | No printout of a patient's whole record to hand over when a patient asks for access | Right of access; today only notes, prescriptions, lab reports and receipts print one by one | Product owner (then build) | 🟠 |
 | TD-172 | Data-processing terms with Supabase and Vercel not reviewed and accepted for the clinic | They process patient data on the clinic's behalf | Product owner + counsel | 🔴 |
 | TD-173 | No recovery codes for the second sign-in factor, and no screen to reset it: a lost phone is reset by whoever runs the Supabase project, in its dashboard (`docs/runbooks/supabase-setup.md`) | The owner cannot do sensitive work until reset; the reset is not in the clinic's audit trail | Supabase dashboard; later a reset command for `staff.manage` | 🟠 |
+| TD-175 | No alert when the app or the database is down, slow, or a backup fails (docs/02 §12). Errors are counted daily (TD-016 done), but an outage is only seen in the Supabase and Vercel dashboards | The clinic may notice an outage before we do | uptime check, backup-success check | 🟠 |
+| TD-176 | Errors before sign-in (sign-in, password and invitation pages) are not recorded | The database accepts reports only from signed-in people, so the internet cannot fill the error log | `report_client_error` | 🟢 |
 | TD-174 | The inactivity delay is fixed at 15 minutes for everyone, and only the browser enforces it | A clinic may want a different delay; an open session stays valid on the server until its token expires | `IdleSignOut`; Supabase session time-box (paid plan) | 🟢 |

@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/error-report";
 import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 
 /** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
@@ -182,5 +183,7 @@ export function errorMessageKey(error: unknown): TranslationKey {
   if (/different from the old password/i.test(message)) return "auth.samePassword";
   if (/password should be at least|weak password/i.test(message)) return "auth.passwordTooShort";
   if (/only request this after|rate limit|too many requests/i.test(message)) return "auth.tooManyRequests";
+  // An answer the app does not know how to explain: worth a look (TD-016).
+  reportError("unexpected_answer", error);
   return "common.error";
 }

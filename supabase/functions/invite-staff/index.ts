@@ -75,8 +75,12 @@ Deno.serve(async (req) => {
   try {
     const result = await handleInvite(body, deps);
     return reply(result.status, result.body);
-  } catch {
+  } catch (error) {
     console.error("invite-staff: unexpected failure"); // no personal data in logs
+    // TD-016: counted in the error log by type only; the message could hold an email.
+    await admin.rpc("report_server_error", {
+      p_source: "invite-staff", p_error_name: error instanceof Error ? error.name : "Error",
+    }).then(() => undefined, () => undefined);
     return reply(500, { error: "INTERNAL" });
   }
 });

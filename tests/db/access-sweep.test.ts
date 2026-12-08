@@ -210,8 +210,9 @@ describe("the database is built so that clinics stay apart (10.03)", () => {
               exists (select 1 from pg_attribute x where x.attrelid = c.oid and x.attname = 'organization_id' and not x.attisdropped) as org
        from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p')`);
     expect(tables.rows.filter((r) => !r.rls).map((r) => r.t)).toEqual([]);
-    // The only tables without a clinic column: the clinics themselves, people's own profiles and the shared role catalogue.
-    expect(tables.rows.filter((r) => !r.org).map((r) => r.t).sort()).toEqual(["organizations", "permissions", "profiles", "role_permissions"]);
+    // The only tables without a clinic column: the clinics themselves, people's own profiles, the shared role catalogue
+    // and the cleaned error log, which holds no clinic and no person (TD-016) and which nobody signed in can read.
+    expect(tables.rows.filter((r) => !r.org).map((r) => r.t).sort()).toEqual(["app_errors", "organizations", "permissions", "profiles", "role_permissions"]);
     const views = await asSuperuser("select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('v', 'm')");
     expect(views.rowCount).toBe(0);
     const writes = await asSuperuser<{ t: string; p: string }>(

@@ -175,6 +175,8 @@ export function errorMessageKey(error: unknown): TranslationKey {
     const key = `error.${code}`;
     if (message.includes(code) && isTranslationKey(key)) return key;
   }
+  // 10.06: the request never got an answer (Chrome, Firefox, Safari wording; Supabase wraps them the same way).
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) return "connection.lost";
   if (/invalid login credentials/i.test(message)) return "auth.invalidCredentials";
   if (/email not confirmed/i.test(message)) return "auth.emailNotConfirmed";
   if (/different from the old password/i.test(message)) return "auth.samePassword";

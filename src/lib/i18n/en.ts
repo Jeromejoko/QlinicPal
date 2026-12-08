@@ -11,6 +11,10 @@ export const en = {
   "common.comingSoon": "Coming soon",
   "common.error": "Something went wrong. Please try again.",
   "common.retry": "Try again",
+  "connection.offline": "No internet connection. Nothing can be saved until it is back. For urgent work, use the paper forms.",
+  "connection.lost": "The connection was lost before the answer came back, so this may not have been saved. When the connection is back, check, then try again: the same form is never recorded twice.",
+  "connection.screenFailed": "This screen could not be downloaded. Check the internet connection, then reload the page.",
+  "connection.reload": "Reload the page",
 
   "config.missingTitle": "Not connected yet",
   "config.missingBody": "This copy of QlinicPal is not connected to its database. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then redeploy.",

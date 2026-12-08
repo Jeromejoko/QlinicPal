@@ -16,4 +16,9 @@ export default tseslint.config(
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
     },
   },
+  {
+    // 10.09: the app never writes to the browser console, where patient details could end up in logs or screenshots.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "no-console": "error" },
+  },
 );

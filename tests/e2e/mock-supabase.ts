@@ -333,6 +333,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         return json(route, { recorded: true });
       }
+      if (name === "report_client_error") {
+        state.rpcCalls.push({ name, body });
+        return route.fulfill({ status: 204 });
+      }
       if (name.startsWith("report_")) {
         state.rpcCalls.push({ name, body });
         const answer = state.reports?.[name];

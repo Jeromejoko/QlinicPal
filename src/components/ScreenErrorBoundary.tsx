@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { reportError } from "@/lib/error-report";
 import { useI18n } from "@/lib/i18n/context";
 
 /**
@@ -15,7 +16,8 @@ export class ScreenErrorBoundary extends Component<{ resetKey: string; children:
     return { failedAt: "pending" };
   }
 
-  componentDidCatch(): void {
+  componentDidCatch(error: unknown): void {
+    reportError("screen", error);
     // Remember where it failed, so moving to another address gives that screen a fresh try.
     this.setState({ failedAt: this.props.resetKey });
   }

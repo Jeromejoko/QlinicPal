@@ -16,7 +16,7 @@ Support small outpatient clinics in Cameroon first, then other African markets. 
 | Offline | PWA with constrained encrypted local queue | Limited connectivity without uncontrolled replication |
 | Source control | GitHub; Claude Code and Lovable | Versioned changes and independent review |
 | Testing | Vitest, Playwright, SQL/RLS integration tests | Test business logic, workflows and isolation |
-| Monitoring | Sanitized logs, metrics and error tracking | Avoid disclosure of health data |
+| Monitoring | Sanitized logs, metrics and error tracking (errors: `public.app_errors`, ADR 0003) | Avoid disclosure of health data |
 
 ### 3. Logical system architecture
 ```text

@@ -47,7 +47,7 @@ Every sheet carries the date, time, the patient's full name, phone number and, i
 - Internet down at the clinic: the internet provider; try the backup connection (mobile data on the clinic phone)
   if the clinic has one.
 - QlinicPal down while the internet works: the administrator, who checks the Supabase and Vercel status pages and the
-  error monitoring (TD-016), and tells the clinic how long it is expected to last.
+  error log (`docs/runbooks/error-monitoring.md`), and tells the clinic how long it is expected to last.
 - Data lost or wrong after the outage: the administrator; see `docs/runbooks/backup-restore.md`.
 
 ## 6. After each outage

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
@@ -37,7 +38,7 @@ export function SignInPage() {
         {error && <Alert>{t(error)}</Alert>}
         <TextField label={t("auth.email")} type="email" autoComplete="email" required value={email}
           onChange={(e) => setEmail(e.target.value)} />
-        <TextField label={t("auth.password")} type="password" autoComplete="current-password" required
+        <PasswordField label={t("auth.password")} autoComplete="current-password" required
           value={password} onChange={(e) => setPassword(e.target.value)} />
         <Link to="/forgot-password" className="inline-flex min-h-11 items-center -mt-2 self-end text-sm font-semibold text-brand hover:text-brand-hover">
           {t("auth.forgotLink")}

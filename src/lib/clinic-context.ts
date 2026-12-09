@@ -13,7 +13,12 @@ export interface CurrentClinic {
   roleKeys: string[];
   /** Used only to show or hide buttons. The database checks every action again. */
   permissions: Set<string>;
-  /** Holds a permission that counts only after a second sign-in factor (database flag `requires_second_factor`). */
+  /** The clinic requires the authenticator app for sensitive permissions (Settings, ADR 0004). */
+  requireSecondFactor: boolean;
+  /**
+   * The clinic requires the app and this person holds a sensitive permission (database flag `requires_second_factor`):
+   * the app opens only after a code.
+   */
   needsSecondFactor: boolean;
 }
 

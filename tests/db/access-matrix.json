@@ -766,6 +766,10 @@
   "owner",
   "clinic_admin"
  ],
+ "update_security_settings": [
+  "owner",
+  "clinic_admin"
+ ],
  "update_service": [
   "owner",
   "clinic_admin"

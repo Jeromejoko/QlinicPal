@@ -184,6 +184,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `update_lab_test` | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `update_patient` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `update_patient_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `update_security_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_specialty` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_visit_assignment` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |

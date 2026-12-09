@@ -48,9 +48,10 @@ Decision recorded: go / no-go, date, by whom.
 5. **Stock → Catalogue**: categories, items, locations; then an **opening count** on the evening before go-live so
    that the stock on the screen matches the shelves.
 6. **Rendez-vous**: each doctor's working hours.
-7. **Personnel**: invite each person with their role; nobody gets the owner role except the owner. The owner, and
-   anyone given a role that approves money or manages staff, sets up an authenticator app on their own phone at
-   their first sign-in (01.05); check each can sign in with their code before go-live.
+7. **Personnel**: invite each person with their role; nobody gets the owner role except the owner. Decide whether to
+   require the authenticator app for the roles that approve money or manage staff (**Settings → Sign-in security**,
+   ADR 0004); if so, each sets it up on their own phone at their next sign-in: check each can sign in with their code
+   before go-live.
 8. No old patient records are imported: patients are registered when they come (search first, so nobody is
    registered twice). Paper files stay the reference for past history.
 

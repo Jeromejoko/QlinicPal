@@ -33,8 +33,8 @@ list the migrations as applied, then deploy the server functions (`invite-staff`
 **Authentication → Sign In / Providers → Email**: leave email sign-in on, with **Confirm email** on.
 
 **Second sign-in factor** (feature 01.05): in **Authentication → Multi-Factor**, make sure **TOTP (App
-Authenticator)** is enabled (it is on by default). People who hold a sensitive permission set up an authenticator app
-the first time they sign in.
+Authenticator)** is enabled (it is on by default). The app is optional (ADR 0004): each person can turn it on in **My
+account**, and the owner can require it for sensitive roles in **Settings → Sign-in security**.
 
 **Lost phone** (TD-173): in **Authentication → Users**, open the person, find their authenticator factor and delete it.
 At their next sign-in they set up the app again. Check the person's identity first (in person or by a call back to the

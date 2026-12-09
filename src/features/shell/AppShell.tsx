@@ -82,7 +82,9 @@ export function AppShell() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <LanguageSelect />
-            <span className="text-sm font-medium">{fullName}</span>
+            <Link to="/account" className="text-sm font-medium text-ink underline-offset-2 hover:underline" title={t("account.title")}>
+              {fullName}
+            </Link>
             <Button variant="secondary" size="sm" onClick={() => void signOut()}>
               {t("common.signOut")}
             </Button>

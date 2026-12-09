@@ -86,10 +86,23 @@ test("a new staff member chooses a password from the invitation link", async ({ 
   await expect(page.getByRole("heading", { name: "Vos invitations" })).toBeVisible(); // signed in before moving on
   await page.goto("/welcome");
   await expect(page.getByRole("heading", { name: "Bienvenue Aline Mbarga" })).toBeVisible();
-  await page.getByLabel("Nouveau mot de passe").fill("short");
+  const password = page.getByLabel("Nouveau mot de passe");
+  const repeat = page.getByLabel("Confirmez le mot de passe");
+  await password.fill("short");
+  await repeat.fill("short");
   await page.getByRole("button", { name: "Enregistrer et continuer" }).click();
   await expect(page.getByRole("alert")).toHaveText("Le mot de passe doit comporter au moins 8 caractères.");
-  await page.getByLabel("Nouveau mot de passe").fill("a-good-long-password");
+  // The password is typed twice, and can be shown to check it.
+  await password.fill("a-good-long-password");
+  await repeat.fill("a-good-long-pasword");
+  await page.getByRole("button", { name: "Enregistrer et continuer" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Les deux mots de passe ne sont pas identiques.");
+  await expect(repeat).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Afficher" }).nth(1).click();
+  await expect(repeat).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Masquer" }).click();
+  await expect(repeat).toHaveAttribute("type", "password");
+  await repeat.fill("a-good-long-password");
   await page.getByRole("button", { name: "Enregistrer et continuer" }).click();
   await expect(page.getByRole("heading", { name: "Vos invitations" })).toBeVisible();
   expect(state.passwordSet).toBe("a-good-long-password");

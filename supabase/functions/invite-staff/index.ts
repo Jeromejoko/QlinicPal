@@ -56,9 +56,13 @@ Deno.serve(async (req) => {
       if (error) throw new Error("lookup failed");
       return (data as string | null) ?? null;
     },
-    async inviteByEmail(email, fullName, redirectTo) {
+    async clinicName(organizationId) {
+      const { data, error } = await caller.from("organizations").select("name").eq("id", organizationId).maybeSingle();
+      return error ? null : ((data as { name?: string } | null)?.name ?? null);
+    },
+    async inviteByEmail(email, metadata, redirectTo) {
       const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-        data: { full_name: fullName },
+        data: metadata,
         redirectTo,
       });
       if (error || !data.user) return { error: error?.message ?? "no user" };

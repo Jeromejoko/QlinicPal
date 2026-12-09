@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { authConfig, differences, run } from "../../scripts/email-templates.mjs";
 
 /* TD-007: the Supabase Auth email templates (supabase/templates/, docs/runbooks/email-templates.md). */
 const dir = new URL("../../supabase/templates/", import.meta.url);
@@ -39,5 +40,42 @@ describe("auth email templates", () => {
     for (const href of html.matchAll(/href="([^"]*)"/g)) expect(href[1]).toBe("{{ .ConfirmationURL }}");
     // Go template blocks are balanced.
     expect((html.match(/\{\{ if /g) ?? []).length).toBe((html.match(/\{\{ end \}\}/g) ?? []).length);
+  });
+});
+
+describe("putting the templates into Supabase (TD-183)", () => {
+  const fake = (current: Record<string, string>) => {
+    const calls: { method: string; url: string; body?: Record<string, string> }[] = [];
+    const fetchImpl = (async (url: string, init: { method: string; body?: string }) => {
+      calls.push({ method: init.method, url, body: init.body ? JSON.parse(init.body) : undefined });
+      return new Response(JSON.stringify(init.method === "GET" ? current : {}), { status: 200 });
+    }) as unknown as typeof fetch;
+    return { calls, fetchImpl };
+  };
+
+  it("sends the twelve fields the Management API expects", () => {
+    const config = authConfig();
+    expect(Object.keys(config)).toHaveLength(12);
+    expect(config.mailer_subjects_invite).toBe("Invitation to QlinicPal / Invitation à QlinicPal");
+    expect(config.mailer_templates_reauthentication_content).toContain("{{ .Token }}");
+  });
+
+  it("updates only when the project differs, and check never changes anything", async () => {
+    const stale = fake({ ...authConfig(), mailer_subjects_invite: "You have been invited" });
+    expect(await run("check", { ref: "abc", token: "t", fetchImpl: stale.fetchImpl })).toEqual({ differ: ["invite"] });
+    expect(stale.calls.map((c) => c.method)).toEqual(["GET"]);
+    expect(await run("push", { ref: "abc", token: "t", fetchImpl: stale.fetchImpl })).toEqual({ updated: ["invite"] });
+    const patch = stale.calls.at(-1)!;
+    expect(patch.method).toBe("PATCH");
+    expect(patch.url).toBe("https://api.supabase.com/v1/projects/abc/config/auth");
+    expect(patch.body).toEqual(authConfig());
+
+    const same = fake(authConfig());
+    expect(await run("push", { ref: "abc", token: "t", fetchImpl: same.fetchImpl })).toEqual({ updated: [] });
+    expect(same.calls.map((c) => c.method)).toEqual(["GET"]);
+  });
+
+  it("finds every template on a project that still has Supabase's defaults", () => {
+    expect(differences(authConfig(), {})).toEqual(["confirmation", "email_change", "invite", "magic_link", "reauthentication", "recovery"]);
   });
 });

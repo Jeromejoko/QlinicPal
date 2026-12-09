@@ -40,7 +40,9 @@ approval of `production`. Until it is set up, both jobs skip production with a w
    update* `production`, then **Run workflow**.
 4. The `guard` job checks the run is from `main` and that CI passed on that commit. Then the run waits:
    **Review deployments → tick `production` → Approve and deploy**.
-5. Read the step **Show pending migrations** before and **Show migrations after the run**: every migration should
+5. The run also deploys the server functions and puts the sign-in email templates of `supabase/templates/` into the
+   project (`email-templates.md`).
+6. Read the step **Show pending migrations** before and **Show migrations after the run**: every migration should
    now have a value in the *Remote* column.
 
 ## If something goes wrong

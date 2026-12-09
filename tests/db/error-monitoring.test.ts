@@ -82,4 +82,19 @@ describe("error monitoring (TD-016)", () => {
     expect(await row(f)).toHaveLength(1);
     expect(await row("testold")).toHaveLength(0);
   });
+  it("gives the daily check counts only, and only to the service key (TD-181)", async () => {
+    type Summary = { kinds: number; total: number; new_kinds: number };
+    const summary = async () => (await asServiceRole<{ s: Summary }>("select public.error_summary() as s")).rows[0]!.s;
+    await expect(asUser(person, "select public.error_summary()")).rejects.toThrow(/permission denied/);
+    await expect(asUser(null, "select public.error_summary()")).rejects.toThrow(/permission denied/);
+    const before = await summary();
+    const [fresh, seen] = [fp(), fp()];
+    await asSuperuser(`insert into app_errors (fingerprint, kind, message, occurrences) values ($1, 'screen', 'a', 3), ($2, 'screen', 'b', 2)`,
+      [fresh, seen]);
+    await asSuperuser(`insert into app_errors (day, last_seen_at, fingerprint, kind, message) values
+      (current_date - 5, now() - interval '5 days', $1, 'screen', 'b')`, [seen]);
+    const after = await summary();
+    expect(after).toEqual({ kinds: before.kinds + 2, total: before.total + 5, new_kinds: before.new_kinds + 1 });
+    expect(Object.keys(after).sort()).toEqual(["kinds", "new_kinds", "total"]);
+  });
 });

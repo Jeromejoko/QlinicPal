@@ -20,6 +20,19 @@ branches → `main`**.
 The Supabase sign-in settings of section 2 of `supabase-setup.md` (Site URL, redirect URLs, second factor, email
 sender) must also be set on QlinicPal-Prod, with the production web address only (no `*.vercel.app` previews).
 
+## Scheduled jobs on production (TD-181)
+The daily error check and the weekly files backup also run on production. They cannot use the `production`
+environment, because its required reviewer would have to approve every run. They use a second environment instead:
+
+**Settings → Environments → New environment** named `production-jobs`:
+- **Required reviewers:** none. **Deployment branches and tags → Selected branches → `main`.**
+- Variable `SUPABASE_PROJECT_REF`: QlinicPal-Prod's ID (the same as in `production`).
+- Secret `SUPABASE_SERVICE_ROLE_KEY`: QlinicPal-Prod → **Project Settings → API keys** → the secret key.
+- For the files backup, also the store settings of `backup-restore.md` §2b, step 3.
+
+It never holds `SUPABASE_ACCESS_TOKEN` or the database password: those can change the database and stay behind the
+approval of `production`. Until it is set up, both jobs skip production with a warning.
+
 ## Each time
 1. Merge the pull request into `main` and wait for **CI** to finish green on `main`.
 2. Check that the automatic **Apply database migrations** run on development finished green.

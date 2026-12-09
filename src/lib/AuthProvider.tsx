@@ -51,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await getSupabase().auth.signOut();
       },
       secondFactorConfirmed: assuranceLevel(session) === "aal2",
+      secondFactorEnrolled: session?.user.factors?.some((f) => f.status === "verified") ?? false,
       reloadSession: async () => {
         const { data } = await getSupabase().auth.getSession();
         setSession(data.session);

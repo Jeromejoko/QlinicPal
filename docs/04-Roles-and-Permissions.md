@@ -303,8 +303,10 @@ each role is the reviewed access matrix, `docs/testing/access-matrix.md`; any ch
 reviewed against this document.
 
 ### 5u. Second sign-in factor and sign-out after inactivity (01.05)
-These permissions are **sensitive**: they count only when the sign-in was confirmed with a 6-digit code from an
-authenticator app: `staff.manage`, `clinic.settings.manage`, `price.manage`, `audit.read`, `data.export`,
+The authenticator app is **optional** (ADR 0004). Anyone can turn it on in **My account**. A clinic can require it for
+the sensitive roles (**Settings → Sign-in security**, `organizations.require_second_factor`, off by default, changed with
+`clinic.settings.manage` and audited). These permissions are **sensitive**: when the clinic requires the app, or when
+the person turned it on, they count only when the sign-in was confirmed with a 6-digit code from the app: `staff.manage`, `clinic.settings.manage`, `price.manage`, `audit.read`, `data.export`,
 `cash_session.reconcile`, `discount.approve`, `refund.issue`, `invoice.void`, `expense.approve`, `stock.adjust.approve`.
 The roles that hold them (Owner, Clinic administrator, Discount approver, Refund approver) also count as those roles only
 after the code. Before the code, such a person keeps every ordinary permission of their roles. The list lives in the

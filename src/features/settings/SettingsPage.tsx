@@ -12,7 +12,7 @@ import { FACILITY_CODE_PATTERN } from "@/lib/slug";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
   loadSettings, LOGO_MAX_BYTES, LOGO_TYPES, removeLogo, replaceLogo, updateClinicProfile, updateFacility,
-  updateLabSettings, updatePatientSettings, useLogoUrl,
+  updateLabSettings, updatePatientSettings, updateSecuritySettings, useLogoUrl,
   type ClinicProfile, type Facility,
 } from "./api";
 import { IDENTIFIER_TYPES } from "@/features/patients/api";
@@ -71,6 +71,7 @@ export function SettingsPage() {
           <PatientRegistrationSection key={`patients-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <LabSettingsSection key={`lab-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          <SecuritySection key={`security-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           {clinic?.permissions.has("discount.approve") && clinic.permissions.has("clinic.settings.manage") && (
             <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           )}
@@ -271,6 +272,36 @@ function LabSettingsSection({ clinic, onSaved }: { clinic: ClinicProfile; onSave
           <span>
             <span className="block font-semibold">{t("settings.labSecond")}</span>
             <span className="block text-sm text-muted">{t("settings.labSecondHint")}</span>
+          </span>
+        </label>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+/** ADR 0004: the authenticator app is optional unless the clinic requires it for sensitive permissions. */
+function SecuritySection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const [require, setRequire] = useState(clinic.requireSecondFactor);
+  const { busy, error, run } = useSave(onSaved);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void run((key) => updateSecuritySettings(clinic.id, clinic.rowVersion, require, key));
+  }
+
+  return (
+    <Section title={t("settings.securityTitle")} intro={t("settings.securityIntro")}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {error && <Alert>{t(error)}</Alert>}
+        <label className="flex items-start gap-3 text-[15px]">
+          <input type="checkbox" className="mt-1 size-5 accent-brand" checked={require} onChange={(e) => setRequire(e.target.checked)} />
+          <span>
+            <span className="block font-semibold">{t("settings.requireSecondFactor")}</span>
+            <span className="block text-sm text-muted">{t("settings.requireSecondFactorHint")}</span>
           </span>
         </label>
         <div className="flex justify-end">

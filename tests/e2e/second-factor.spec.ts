@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, TOTP_CODE, type MockState } from "./mock-supabase";
 
-/* 01.05: second sign-in factor and automatic sign-out. docs/feature-specs/01.05-second-factor-idle-sign-out.md */
+/*
+ * 01.05: second sign-in factor (optional since ADR 0004) and automatic sign-out.
+ * docs/feature-specs/01.05-second-factor-idle-sign-out.md, docs/feature-specs/01.05-optional-second-factor.md
+ */
 
 async function signIn(page: Page, state: MockState) {
   await mockSupabase(page, state);
@@ -13,10 +16,20 @@ async function signIn(page: Page, state: MockState) {
 
 const dashboard = (page: Page) => expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 
-test("the owner sets up an authenticator app at the first sign-in, then confirms each sign-in with a code", async ({ page }) => {
+test("by default the owner signs in with a password only: no authenticator app is asked for", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   state.aal = "aal1";
+  await signIn(page, state);
+  await dashboard(page);
+  await expect(page.getByRole("heading", { name: "Protégez votre compte par un code" })).toHaveCount(0);
+});
+
+test("in a clinic that requires it, the owner sets up an authenticator app at the first sign-in, then confirms each sign-in with a code", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.aal = "aal1";
+  state.org.require_second_factor = true;
   await signIn(page, state);
 
   await expect(page.getByRole("heading", { name: "Protégez votre compte par un code" })).toBeVisible();
@@ -53,15 +66,17 @@ test("an abandoned set-up is replaced by a fresh one", async ({ page }) => {
   state.hasClinic = true;
   state.aal = "aal1";
   state.factors = [{ id: "factor-old", status: "unverified" }];
+  state.org.require_second_factor = true;
   await signIn(page, state);
   await expect(page.getByTestId("totp-secret")).toBeVisible();
   expect(state.factors.map((f) => f.id)).not.toContain("factor-old");
 });
 
-test("staff without sensitive permissions are not asked for a code", async ({ page }) => {
+test("staff without sensitive permissions are not asked for a code, even when the clinic requires it", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   state.aal = "aal1";
+  state.org.require_second_factor = true;
   state.permissions = ["patient.read", "queue.manage", "clinical.read", "clinical.write"];
   await signIn(page, state);
   await dashboard(page);
@@ -87,4 +102,64 @@ test("after 15 minutes without activity the person is warned, then signed out", 
   await page.clock.fastForward("05:30");
   await expect(page.getByText("Vous avez été déconnecté après 15 minutes sans activité.")).toBeVisible();
   await expect(page.getByLabel("Mot de passe")).toBeVisible();
+});
+
+test("anyone can turn the authenticator app on in My account; sign-in then asks for the code; it can be turned off", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.aal = "aal1";
+  await signIn(page, state);
+  await dashboard(page);
+
+  await page.getByRole("link", { name: "Aline Mbarga" }).click();
+  await expect(page.getByRole("heading", { name: "Mon compte" })).toBeVisible();
+  await expect(page.getByTestId("authenticator-status")).toHaveText("Désactivée : vous vous connectez avec votre mot de passe seulement.");
+  expect(state.factors ?? []).toEqual([]); // nothing is set up before the person asks
+  await page.getByRole("button", { name: "Activer" }).click();
+  await expect(page.getByTestId("totp-secret")).toHaveText("JBSWY3DPEHPK3PXP");
+  await page.getByLabel("Code à 6 chiffres").fill(TOTP_CODE);
+  await page.getByRole("button", { name: "Valider" }).click();
+  await expect(page.getByTestId("authenticator-status")).toHaveText("Activée : chaque connexion demande un code de votre application.");
+
+  // The next sign-in asks for the code, though the clinic does not require it.
+  state.aal = "aal1";
+  await page.getByRole("button", { name: "Se déconnecter" }).first().click();
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Saisissez votre code" })).toBeVisible();
+  await page.getByLabel("Code à 6 chiffres").fill(TOTP_CODE);
+  await page.getByRole("button", { name: "Valider" }).click();
+  await dashboard(page);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Désactiver" }).click();
+  await page.getByRole("button", { name: "La désactiver" }).click();
+  await expect(page.getByTestId("authenticator-status")).toHaveText("Désactivée : vous vous connectez avec votre mot de passe seulement.");
+  expect(state.factors).toEqual([]);
+});
+
+test("when the clinic requires it, an owner who has the app cannot turn it off", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.org.require_second_factor = true;
+  state.factors = [{ id: "factor-1", status: "verified" }];
+  await signIn(page, state);
+  await page.goto("/account");
+  await expect(page.getByText("Votre clinique l'exige pour votre rôle")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Désactiver" })).toHaveCount(0);
+});
+
+test("the owner can require the authenticator app for sensitive roles in Settings", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  await signIn(page, state);
+  await dashboard(page);
+  await page.goto("/settings");
+  const box = page.getByLabel("Exiger l'application d'authentification pour les rôles sensibles");
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await box.locator("xpath=ancestor::form").getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Modifications enregistrées")).toBeVisible();
+  expect(state.org.require_second_factor).toBe(true);
 });

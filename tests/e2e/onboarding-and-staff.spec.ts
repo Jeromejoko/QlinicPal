@@ -10,9 +10,14 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
 
-  // No clinic yet: the person is asked to create one, with suggestions filled from the name.
+  // No clinic yet: the person is asked to create one. Only the name is asked; the rest is filled from it, shown as a
+  // summary that can be changed. There is no language question: it follows the screen language.
   await expect(page.getByRole("heading", { name: "Créer votre clinique" })).toBeVisible();
   await page.getByLabel("Nom de la clinique").fill("Clinique Espoir");
+  await expect(page.getByLabel("Nom web")).toHaveCount(0);
+  await expect(page.getByLabel("Langue de la clinique")).toHaveCount(0);
+  await expect(page.getByTestId("clinic-details")).toContainText("Nom web : clinique-espoir · Premier site : Clinique Espoir (code ESP)");
+  await page.getByRole("button", { name: "Modifier" }).click();
   await expect(page.getByLabel("Nom web")).toHaveValue("clinique-espoir");
   await expect(page.getByLabel("Nom du site")).toHaveValue("Clinique Espoir");
   await expect(page.getByLabel("Code du site")).toHaveValue("ESP");

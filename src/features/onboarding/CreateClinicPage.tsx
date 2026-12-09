@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { SelectField, TextField } from "@/components/ui/Field";
+import { TextField } from "@/components/ui/Field";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
@@ -22,7 +22,11 @@ export function CreateClinicPage() {
   const [slug, setSlug] = useState("");
   const [facilityName, setFacilityName] = useState("");
   const [code, setCode] = useState("");
-  const [clinicLocale, setClinicLocale] = useState(locale === "en" ? "en-CM" : "fr-CM");
+  // The clinic's language only chooses the language of the starter lists (expense and stock categories); everyone
+  // picks their own screen language. It follows the screen language here and can be changed in Settings.
+  const clinicLocale = locale === "en" ? "en-CM" : "fr-CM";
+  // The web name, site name and site code are filled in from the clinic name; most people never need to change them.
+  const [showDetails, setShowDetails] = useState(false);
   const [edited, setEdited] = useState({ slug: false, facilityName: false, code: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -45,9 +49,9 @@ export function CreateClinicPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setTouched(true);
-    if (name.trim().length < 2 || facilityName.trim().length < 2 || !SLUG_PATTERN.test(slug) || !FACILITY_CODE_PATTERN.test(code)) {
-      return;
-    }
+    const detailsValid = facilityName.trim().length >= 2 && SLUG_PATTERN.test(slug) && FACILITY_CODE_PATTERN.test(code);
+    if (!detailsValid) setShowDetails(true);
+    if (name.trim().length < 2 || !detailsValid) return;
     const params = {
       p_name: name.trim(),
       p_slug: slug,
@@ -67,7 +71,10 @@ export function CreateClinicPage() {
     });
     setBusy(false);
     if (rpcError) {
-      setError(errorMessageKey(rpcError));
+      const key = errorMessageKey(rpcError);
+      // A taken web name or site code is fixed in the details.
+      if (key === "error.SLUG_TAKEN" || key === "error.CODE_TAKEN" || key === "error.INVALID_SLUG" || key === "error.INVALID_FACILITY_CODE") setShowDetails(true);
+      setError(key);
       return;
     }
     reload();
@@ -80,27 +87,38 @@ export function CreateClinicPage() {
         {error && <Alert>{t(error)}</Alert>}
         <TextField label={t("onboarding.clinicName")} required value={name} error={nameError}
           onChange={(e) => changeName(e.target.value)} />
-        <TextField label={t("onboarding.slug")} required value={slug} hint={t("onboarding.slugHint")} error={slugError}
-          onChange={(e) => {
-            setSlug(e.target.value.toLowerCase());
-            setEdited((s) => ({ ...s, slug: true }));
-          }} />
-        <TextField label={t("onboarding.facilityName")} required value={facilityName}
-          hint={t("onboarding.facilityNameHint")} error={facilityError}
-          onChange={(e) => {
-            setFacilityName(e.target.value);
-            setEdited((s) => ({ ...s, facilityName: true }));
-          }} />
-        <TextField label={t("onboarding.facilityCode")} required value={code} maxLength={6}
-          hint={t("onboarding.facilityCodeHint", { example: `${code || "ESP"}-000123` })} error={codeError}
-          onChange={(e) => {
-            setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
-            setEdited((s) => ({ ...s, code: true }));
-          }} />
-        <SelectField label={t("onboarding.language")} value={clinicLocale} onChange={(e) => setClinicLocale(e.target.value)}>
-          <option value="fr-CM">Français</option>
-          <option value="en-CM">English</option>
-        </SelectField>
+        {!showDetails && (
+          <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-canvas p-3 text-sm" data-testid="clinic-details">
+            <span className="text-muted">
+              {t("onboarding.detailsSummary", { slug: slug || "…", site: facilityName || "…", code: code || "…" })}
+            </span>
+            <button type="button" className="font-semibold text-brand hover:text-brand-hover" onClick={() => setShowDetails(true)}>
+              {t("onboarding.changeDetails")}
+            </button>
+          </div>
+        )}
+        {showDetails && (
+          <fieldset className="flex flex-col gap-4 rounded-lg border border-line p-3">
+            <legend className="px-1 text-sm font-semibold text-muted">{t("onboarding.details")}</legend>
+            <TextField label={t("onboarding.slug")} required value={slug} hint={t("onboarding.slugHint")} error={slugError}
+              onChange={(e) => {
+                setSlug(e.target.value.toLowerCase());
+                setEdited((s) => ({ ...s, slug: true }));
+              }} />
+            <TextField label={t("onboarding.facilityName")} required value={facilityName}
+              hint={t("onboarding.facilityNameHint")} error={facilityError}
+              onChange={(e) => {
+                setFacilityName(e.target.value);
+                setEdited((s) => ({ ...s, facilityName: true }));
+              }} />
+            <TextField label={t("onboarding.facilityCode")} required value={code} maxLength={6}
+              hint={t("onboarding.facilityCodeHint", { example: `${code || "ESP"}-000123` })} error={codeError}
+              onChange={(e) => {
+                setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+                setEdited((s) => ({ ...s, code: true }));
+              }} />
+          </fieldset>
+        )}
         <Button type="submit" disabled={busy}>
           {busy ? t("common.loading") : t("onboarding.submit")}
         </Button>

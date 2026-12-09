@@ -153,7 +153,7 @@ export interface MockState {
   dashboard?: Record<string, Record<string, unknown>>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
-    discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; row_version: number };
+    discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null }[];
@@ -213,6 +213,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     const url = new URL(request.url());
     const path = url.pathname;
 
+    if (path === "/auth/v1/token" && url.searchParams.get("grant_type") === "refresh_token") {
+      return json(route, tokenResponse(state.aal ?? "aal2"));
+    }
     if (path === "/auth/v1/token") {
       const body = request.postDataJSON() as { password?: string };
       if (body.password !== "correct-horse") {
@@ -233,6 +236,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const [, id, step] = factorPath;
       if (!step) {
         state.factors = (state.factors ?? []).filter((f) => f.id !== id);
+        // Without a confirmed app, a fresh token is "password only" again.
+        if (!state.factors.some((f) => f.status === "verified")) state.aal = "aal1";
         return json(route, { id });
       }
       if (step === "challenge") return json(route, { id: `challenge-${id}`, type: "totp", expires_at: Math.floor(Date.now() / 1000) + 300 });
@@ -258,7 +263,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (state.hasClinic) rows.push({
         id: "m-owner", organization_id: ORG_ID, status: "active",
         organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale,
-          default_currency: state.org.default_currency },
+          default_currency: state.org.default_currency, require_second_factor: state.org.require_second_factor ?? false },
         membership_roles: [{ roles: { key: "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({
           permission_key, permissions: { requires_second_factor: SENSITIVE_PERMISSIONS.includes(permission_key) } })) } }],
       });
@@ -775,6 +780,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         return json(route, { currency: state.org.default_currency, from: body.p_from, to: body.p_to,
           tests: [...rows.values()].sort((a, b) => String(a.test_name).localeCompare(String(b.test_name))) });
+      }
+      if (name === "update_security_settings") {
+        if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
+        state.org.require_second_factor = Boolean(body.p_require_second_factor);
+        state.org.row_version += 1;
+        return json(route, { require_second_factor: state.org.require_second_factor, row_version: state.org.row_version });
       }
       if (name === "update_lab_settings") {
         if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");

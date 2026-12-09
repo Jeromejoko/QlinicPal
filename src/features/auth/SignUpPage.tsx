@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
@@ -14,6 +15,7 @@ export function SignUpPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -22,6 +24,10 @@ export function SignUpPage() {
     event.preventDefault();
     if (password.length < 8) {
       setError("auth.passwordTooShort");
+      return;
+    }
+    if (password !== confirm) {
+      setError("auth.passwordsDiffer");
       return;
     }
     setBusy(true);
@@ -62,9 +68,11 @@ export function SignUpPage() {
           onChange={(e) => setFullName(e.target.value)} />
         <TextField label={t("auth.email")} type="email" autoComplete="email" required value={email}
           onChange={(e) => setEmail(e.target.value)} />
-        <TextField label={t("auth.password")} type="password" autoComplete="new-password" required minLength={8}
+        <PasswordField label={t("auth.password")} autoComplete="new-password" required minLength={8}
           hint={t("auth.passwordHint")} value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Button type="submit" disabled={busy || !fullName.trim() || !email || !password}>
+        <PasswordField label={t("auth.confirmPassword")} autoComplete="new-password" required
+          value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <Button type="submit" disabled={busy || !fullName.trim() || !email || !password || !confirm}>
           {busy ? t("common.loading") : t("auth.signUp")}
         </Button>
         <p className="text-center text-sm text-muted">

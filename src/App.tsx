@@ -67,6 +67,7 @@ const PrescriptionPage = lazy(() => import("@/features/clinical/PrescriptionPage
 const DocumentPage = lazy(() => import("@/features/clinical/DocumentPage").then((m) => ({ default: m.DocumentPage })));
 const PatientsPage = lazy(() => import("@/features/patients/PatientsPage").then((m) => ({ default: m.PatientsPage })));
 const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatientPage").then((m) => ({ default: m.RegisterPatientPage })));
+const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
@@ -94,6 +95,7 @@ export default function App() {
               <Route element={<WithClinic />}>
                 <Route element={<AppShell />}>
                   <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
                   <Route path="/patients/new" element={<RegisterPatientPage />} />
                   <Route path="/patients/duplicates" element={<DuplicatesPage />} />
@@ -179,10 +181,11 @@ function SignedInOnly() {
  */
 function WithClinic() {
   const { clinic, invitations, suspended, loading } = useClinic();
-  const { secondFactorConfirmed } = useAuth();
+  const { secondFactorConfirmed, secondFactorEnrolled } = useAuth();
   if (loading) return <FullPageLoading />;
-  // 01.05: a sensitive permission needs a sign-in confirmed with a code before the app opens.
-  if (clinic) return clinic.needsSecondFactor && !secondFactorConfirmed ? <SecondFactorPage /> : <Outlet />;
+  // 01.05 (ADR 0004): the code is asked for when the person turned the app on, or when the clinic requires it of
+  // people with sensitive permissions. Otherwise a password is enough.
+  if (clinic) return (clinic.needsSecondFactor || secondFactorEnrolled) && !secondFactorConfirmed ? <SecondFactorPage /> : <Outlet />;
   if (invitations.length > 0) return <Navigate to="/invitations" replace />;
   if (suspended) return <SuspendedPage />;
   return <Navigate to="/create-clinic" replace />;

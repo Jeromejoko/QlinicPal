@@ -133,13 +133,11 @@ and things the roadmap does not cover.
 | TD-155 | "PDF" is the browser's print window: the person chooses "Save as PDF", and margins or page breaks vary a little by browser | ADR 0001; a server-made PDF can replace it if needed | `ReportsPage` | 🟢 |
 | TD-156 | The audit records that a report was printed when the print window opens, even if the person then cancels it | Counts as an export attempt | `record_report_export` | 🟢 |
 | TD-157 | Dashboards cannot be exported; only the reports can | Use Rapports for figures to share | `DashboardPage` | 🟢 |
-| TD-007 | Sign-in emails (invitation, password reset, confirmation) use Supabase's default English wording | Staff may receive an English email from a French clinic | Supabase dashboard → Emails | 🔴 |
 
 ## Security and reliability
 
 | ID | Item | Why it matters | Where | Priority |
 |---|---|---|---|---|
-| TD-010 | Own email sender (SMTP) | Supabase's built-in sender allows only a few emails per hour and is for testing | Supabase settings, runbook §2 | 🔴 |
 | TD-011 | No limit on how many invitations an admin sends | A compromised admin account could send many emails | `invite-staff` | 🟠 |
 | TD-012 | Server function accepts calls from any website (CORS `*`) | Safe because every call needs the person's token, but tighter is better | `invite-staff/index.ts` | 🟢 |
 | TD-013 | Nothing checks the audit chain regularly | Tampering would only be found if someone runs `verify_audit_chain` | scheduled job | 🟠 |
@@ -188,4 +186,5 @@ and things the roadmap does not cover.
 | TD-177 | The files copy is weekly, and `verify`/`restore` read a whole copy into memory | Files uploaded since the last Sunday are only in Supabase; a copy of several GB needs a computer with that much memory (streaming later) | `scripts/storage-backup.mjs`, `files-backup.yml` | 🟢 |
 | TD-180 | The drug-family list for the allergy warning (TD-083 done) is a starter list written by the developers, not yet reviewed by a pharmacist or doctor; brands and families beyond it (e.g. anticonvulsants, iodinated contrast) are not known | A medicine of an unlisted family or brand gets no family warning; a listed cross-reaction may warn more than a clinician would | `src/features/clinical/drug-families.ts` | 🟠 (review before go-live) |
 | TD-182 | The scheduled jobs on production use the service key (full access to that project) from the `production-jobs` environment, which has no approval step; it can only be used by workflows on `main` | Anyone who can change a workflow on `main` could read it; a narrower database role for the error count, and a read-only Storage key for the files copy, would limit that | `.github/workflows/error-check.yml`, `files-backup.yml` | 🟢 |
+| TD-183 | Sign-in emails (TD-007 done) do not name the clinic, and are the same for every clinic; they are pasted into Supabase by hand, so the dashboard can drift from `supabase/templates/` | An invitation says "your clinic's team" instead of "Kintsugi Clinics"; a change made only in the dashboard is lost on a new project | `supabase/templates/`, invite-staff | 🟢 |
 | TD-174 | The inactivity delay is fixed at 15 minutes for everyone, and only the browser enforces it | A clinic may want a different delay; an open session stays valid on the server until its token expires | `IdleSignOut`; Supabase session time-box (paid plan) | 🟢 |

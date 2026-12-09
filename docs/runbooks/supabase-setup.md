@@ -43,10 +43,10 @@ number the clinic holds), and note who asked and when in the feedback log.
 **Optional, paid plans:** **Authentication → Sessions** can also end sessions on the server after a period without
 activity. The app already signs people out after 15 minutes (TD-174).
 
-**Staff invitation emails** (feature 01.07): Supabase sends them with its built-in mail service, which only
-allows a few emails per hour and is meant for testing. Before the pilot, set your own email sender in
-**Project Settings → Authentication → SMTP Settings**. The wording is in **Authentication → Emails → Invite user**
-(you can write it in French and English). Do the same for **Reset password** and **Confirm signup**.
+**Emails** (invitations, password resets, confirmations): production sends them through Resend from
+`noreply@qlinicpal.com` (custom SMTP, TD-010). The wording, in English then French, is in `supabase/templates/`: paste
+it as described in `email-templates.md` (TD-007). Development can keep Supabase's built-in sender (a few emails per
+hour, for testing), but should get the same templates.
 
 ## 3. Vercel: point the app at Supabase
 In Vercel: **QlinicPal project → Settings → Environment Variables**, for Production and Preview:

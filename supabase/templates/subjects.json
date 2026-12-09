@@ -1,0 +1,26 @@
+{
+  "invite": {
+    "template": "Invite user",
+    "subject": "Invitation to QlinicPal / Invitation à QlinicPal"
+  },
+  "recovery": {
+    "template": "Reset password",
+    "subject": "Reset your QlinicPal password / Réinitialisez votre mot de passe QlinicPal"
+  },
+  "confirmation": {
+    "template": "Confirm sign up",
+    "subject": "Confirm your QlinicPal account / Confirmez votre compte QlinicPal"
+  },
+  "email_change": {
+    "template": "Change email address",
+    "subject": "Confirm your new email address / Confirmez votre nouvelle adresse e-mail"
+  },
+  "magic_link": {
+    "template": "Magic link",
+    "subject": "Your QlinicPal sign-in link / Votre lien de connexion QlinicPal"
+  },
+  "reauthentication": {
+    "template": "Reauthentication",
+    "subject": "Your QlinicPal confirmation code / Votre code de confirmation QlinicPal"
+  }
+}

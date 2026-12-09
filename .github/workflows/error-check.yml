@@ -3,6 +3,10 @@ name: Daily error check
 # TD-016: every morning, count the errors the app recorded in the last 24 hours (public.app_errors) and, if there were
 # any, open an issue so GitHub emails the repository owner. The issue holds counts only: this repository is public, and
 # the details stay in Supabase (docs/runbooks/error-monitoring.md).
+# TD-181: runs for development and for production. Production's settings are in the GitHub environment
+# `production-jobs` (main only, no approval, so the daily run does not wait for anyone): the project's service key and
+# its ID, nothing else (docs/runbooks/production-deploy.md). The count is read with `public.error_summary()`, so no
+# Supabase account token is needed.
 on:
   schedule:
     - cron: "17 6 * * *" # 07:17 in Douala
@@ -14,34 +18,55 @@ permissions:
 
 jobs:
   count:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: development
+            project: development
+          - environment: production-jobs
+            project: production
     runs-on: ubuntu-latest
-    environment: development
+    environment: ${{ matrix.environment }}
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      PROJECT: ${{ matrix.project }}
     steps:
+      - name: Check settings
+        id: settings
+        run: |
+          missing=""
+          for name in SUPABASE_PROJECT_REF SUPABASE_SERVICE_ROLE_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Error check for $PROJECT not set up yet. Missing:$missing. See docs/runbooks/error-monitoring.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v7
+        if: steps.settings.outputs.ready == 'true'
       - uses: actions/setup-node@v7
+        if: steps.settings.outputs.ready == 'true'
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Check settings
-        run: |
-          for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF; do
-            if [ -z "${!name}" ]; then echo "::error::$name is not set (see docs/runbooks/supabase-setup.md)"; exit 1; fi
-          done
-      - run: npx supabase link --project-ref "$SUPABASE_PROJECT_REF"
       - name: Count the last 24 hours
-        run: npx supabase db query --remote --read-only --output-format json -f scripts/error-summary.sql > "$RUNNER_TEMP/errors.json"
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          curl -sS --fail-with-body -X POST "https://$SUPABASE_PROJECT_REF.supabase.co/rest/v1/rpc/error_summary" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" -d '{}' > "$RUNNER_TEMP/errors.json"
       - name: Open an issue if there were errors
+        if: steps.settings.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           DAY=$(date -u +%F)
-          node scripts/error-summary.mjs "$RUNNER_TEMP/errors.json" "$DAY" > "$RUNNER_TEMP/issue.md"
+          node scripts/error-summary.mjs "$RUNNER_TEMP/errors.json" "$DAY" "$PROJECT" > "$RUNNER_TEMP/issue.md"
           if [ -s "$RUNNER_TEMP/issue.md" ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "App errors on $DAY" --body-file "$RUNNER_TEMP/issue.md"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "App errors on $DAY ($PROJECT)" --body-file "$RUNNER_TEMP/issue.md"
           else
-            echo "No error recorded in the last 24 hours."
+            echo "No error recorded in the last 24 hours ($PROJECT)."
           fi

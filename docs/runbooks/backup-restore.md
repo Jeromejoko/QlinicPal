@@ -39,19 +39,21 @@ Spec: `docs/feature-specs/td-168-files-backup.md`.
    ```
    Put `qlinicpal-backup-private.pem` on two USB keys kept in two places, and the passphrase in your password
    manager. **Without both, the copies cannot be opened.** Then delete the private key from the computer.
-3. In GitHub: **Settings → Environments → development**, add:
+3. In GitHub: **Settings → Environments**, in **development** and in **production-jobs** (production, see
+   `production-deploy.md`; the same key pair and store can serve both), add:
 
 | Kind | Name | Value |
 |---|---|---|
-| Secret | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → **Project Settings → API keys** → the secret (service-role) key |
+| Secret | `SUPABASE_SERVICE_ROLE_KEY` | That project's Supabase → **Project Settings → API keys** → the secret (service-role) key (also used by the daily error check) |
+| Variable | `SUPABASE_PROJECT_REF` | That project's ID (already in `development`) |
 | Variable | `BACKUP_PUBLIC_KEY` | The whole content of `qlinicpal-backup-public.pem` |
 | Variable | `BACKUP_S3_ENDPOINT` | The store's S3 address, for example `https://<account>.r2.cloudflarestorage.com` |
 | Variable | `BACKUP_S3_BUCKET` | The bucket name |
 | Variable | `BACKUP_S3_REGION` | Only if the store asks for one (R2: leave it out) |
 | Secret | `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` | The store's access key |
 
-4. **Actions → Weekly files backup → Run workflow**. It should end green with "Backed up N file(s)" and list the new
-   `files/<date>.qpfiles`.
+4. **Actions → Weekly files backup → Run workflow**. Each project's line should end green with "Backed up N file(s)"
+   and list the new `development/files/<date>.qpfiles` or `production/files/<date>.qpfiles`.
 
 **Checking a copy** (in the restore drill, section 5): download a copy from the store, then on your computer:
 ```bash

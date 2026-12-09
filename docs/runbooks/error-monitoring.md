@@ -14,9 +14,19 @@ For whoever runs QlinicPal. How errors are recorded: `docs/feature-specs/td-016-
 
 ## 2. The daily alert
 Every morning at 07:17 (Douala), the **Daily error check** (GitHub → Actions) counts the last 24 hours. If there was
-anything, it opens a GitHub issue "App errors on <date>" with counts only, and GitHub emails you. Nothing is opened on
-a quiet day. It uses the same `development` environment settings as the database workflow
-(`docs/runbooks/supabase-setup.md` §1); run it once by hand (**Run workflow**) to check it is green.
+anything, it opens a GitHub issue "App errors on <date> (development)" or "… (production)" with counts only, and GitHub
+emails you. Nothing is opened on a quiet day.
+
+It checks both projects (TD-181). Each needs, in its GitHub environment (`development`, and `production-jobs` for
+production, see `production-deploy.md`):
+
+| Kind | Name | Value |
+|---|---|---|
+| Variable | `SUPABASE_PROJECT_REF` | The project's ID |
+| Secret | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → **Project Settings → API keys** → the secret (service-role) key |
+
+The key is used only to call `public.error_summary()`, which returns three counts. A project without these settings is
+skipped with a warning. Run it once by hand (**Run workflow**) to check both lines are green.
 
 ## 3. Reading the details
 In Supabase: **SQL Editor**, then:

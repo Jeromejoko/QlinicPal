@@ -125,7 +125,8 @@ A profile is not tenant-owned: one person can work at two clinics. What they can
 #### 4.5b `app_errors` (TD-016)
 Cleaned error reports, one row per fingerprint per day with a counter. A platform table with no clinic and no person:
 RLS on and no access for signed-in people; written only through `report_client_error` (signed-in browser) and
-`report_server_error` (server functions). Kept 90 days. ADR 0003, `docs/runbooks/error-monitoring.md`.
+`report_server_error` (server functions); counted for the daily check by `error_summary()` (service key only, three
+counts, TD-181). Kept 90 days. ADR 0003, `docs/runbooks/error-monitoring.md`.
 
 #### 4.6 `departments` and `specialties` (01.09)
 `departments (id, organization_id, facility_id, name, archived_at)` and

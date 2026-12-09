@@ -145,6 +145,7 @@ test("when the clinic requires it, an owner who has the app cannot turn it off",
   state.org.require_second_factor = true;
   state.factors = [{ id: "factor-1", status: "verified" }];
   await signIn(page, state);
+  await dashboard(page); // signed in before moving on
   await page.goto("/account");
   await expect(page.getByText("Votre clinique l'exige pour votre rôle")).toBeVisible();
   await expect(page.getByRole("button", { name: "Désactiver" })).toHaveCount(0);

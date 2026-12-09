@@ -147,6 +147,8 @@ export interface MockState {
   permissions?: string[];
   /** Assurance level of a password sign-in: "aal2" by default so screens are not gated; "aal1" to test the second factor. */
   aal?: "aal1" | "aal2";
+  /** Web names already used by other clinics (create_organization answers SLUG_TAKEN). */
+  takenSlugs?: string[];
   /** Authenticator apps set up for the user (01.05). */
   factors?: { id: string; status: "verified" | "unverified" }[];
   /** dashboard_summary figures (09.01-09.05); sections still follow the permissions. */
@@ -386,6 +388,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       state.rpcCalls.push({ name, body });
       if (name === "create_organization") {
+        if ((state.takenSlugs ?? []).includes(String(body.p_slug))) return json(route, { code: "P0001", message: "SLUG_TAKEN", details: null, hint: null }, 400);
         state.hasClinic = true;
         return json(route, { organization_id: ORG_ID, facility_id: "f-1", membership_id: "m-owner" });
       }

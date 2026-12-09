@@ -10,24 +10,20 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
 
-  // No clinic yet: the person is asked to create one. Only the name is asked; the rest is filled from it, shown as a
-  // summary that can be changed. There is no language question: it follows the screen language.
+  // No clinic yet: the person is asked to create one. Only the name is asked; the web name, first site, site code and
+  // language are made from it (and the screen language), and can be changed later in Settings.
   await expect(page.getByRole("heading", { name: "Créer votre clinique" })).toBeVisible();
-  await page.getByLabel("Nom de la clinique").fill("Clinique Espoir");
   await expect(page.getByLabel("Nom web")).toHaveCount(0);
+  await expect(page.getByLabel("Code du site")).toHaveCount(0);
   await expect(page.getByLabel("Langue de la clinique")).toHaveCount(0);
-  await expect(page.getByTestId("clinic-details")).toContainText("Nom web : clinique-espoir · Premier site : Clinique Espoir (code ESP)");
-  await page.getByRole("button", { name: "Modifier" }).click();
-  await expect(page.getByLabel("Nom web")).toHaveValue("clinique-espoir");
-  await expect(page.getByLabel("Nom du site")).toHaveValue("Clinique Espoir");
-  await expect(page.getByLabel("Code du site")).toHaveValue("ESP");
+  await page.getByLabel("Nom de la clinique").fill("Clinique Espoir");
   await page.getByRole("button", { name: "Créer la clinique" }).click();
 
   // The clinic is created through the database command, with a request key; the owner goes on to add staff.
   await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
   const create = state.rpcCalls.find((c) => c.name === "create_organization");
   expect(create?.body).toMatchObject({
-    p_name: "Clinique Espoir", p_slug: "clinique-espoir", p_facility_code: "ESP", p_locale: "fr-CM",
+    p_name: "Clinique Espoir", p_slug: "clinique-espoir", p_facility_name: "Clinique Espoir", p_facility_code: "ESP", p_locale: "fr-CM",
   });
   expect(String(create?.body.p_idempotency_key)).toMatch(/^[0-9a-f-]{36}$/);
 
@@ -89,4 +85,20 @@ test("people land on the dashboard; on a phone the menu is one compact row", asy
   await page.setViewportSize({ width: 390, height: 844 });
   const heading = await page.getByRole("heading", { name: "Tableau de bord" }).boundingBox();
   expect(heading && heading.y + heading.height).toBeLessThan(844);
+});
+
+test("a web name already used by another clinic gets a number, without asking", async ({ page }) => {
+  const state = freshState();
+  state.takenSlugs = ["clinique-espoir"];
+  await mockSupabase(page, state);
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.getByLabel("Nom de la clinique").fill("Clinique Espoir");
+  await page.getByRole("button", { name: "Créer la clinique" }).click();
+  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  const slugs = state.rpcCalls.filter((c) => c.name === "create_organization").map((c) => String(c.body.p_slug));
+  expect(slugs[0]).toBe("clinique-espoir");
+  expect(slugs.at(-1)).toMatch(/^clinique-espoir-\d{4}$/);
 });

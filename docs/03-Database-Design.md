@@ -74,6 +74,7 @@ Permissions are specified in 04-Roles-and-Permissions.md. Open questions are in 
 | default_currency | char(3) not null | `XAF` |
 | default_locale | text not null | `fr-CM` or `en-CM` |
 | status | text not null | `trial`, `active`, `suspended`, `closed` |
+| setup_checklist_dismissed_at | timestamptz | When the dashboard's setup list was hidden (01.02); null = shown |
 | created_at, updated_at, row_version | | |
 
 #### 4.2 `facilities`: a physical site of an organization

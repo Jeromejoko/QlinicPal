@@ -57,6 +57,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `decide_stock_count` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `decide_supplier_bill` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `dismiss_possible_duplicate` |  |  |  |  |  |  |  |  |  |  | Needs two similar patients; the day has one. Covered in `patient-documents-merge.test.ts`. |
+| `dismiss_setup_checklist` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `end_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `end_purchase_order` |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -161,6 +162,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_patient_emergency_contacts` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_patient_insurance` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `setup_progress` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `sign_note` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `start_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `start_invoice` |  |  |  | ✓ |  |  |  |  |  |  |  |

@@ -170,6 +170,10 @@
   "owner"
  ],
  "dismiss_possible_duplicate": [],
+ "dismiss_setup_checklist": [
+  "owner",
+  "clinic_admin"
+ ],
  "end_chronic": [
   "doctor"
  ],
@@ -663,6 +667,10 @@
   "doctor"
  ],
  "set_service_price": [
+  "owner",
+  "clinic_admin"
+ ],
+ "setup_progress": [
   "owner",
   "clinic_admin"
  ],

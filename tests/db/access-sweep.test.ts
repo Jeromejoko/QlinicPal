@@ -391,7 +391,7 @@ describe("each role of the clinic (10.02)", () => {
     only(["owner", "discount_approver", "refund_approver"], ["decide_adjustment"]);
     // Staff and settings: owner and clinic admin.
     only(["owner", "clinic_admin"], ["add_staff_member", "invite_staff_member", "set_member_roles", "update_clinic_profile",
-      "update_security_settings"]);
+      "update_security_settings", "setup_progress", "dismiss_setup_checklist"]);
     // No role reaches everything; the approver roles alone reach almost nothing.
     for (const role of ROLES) expect(Object.values(matrix).filter((r) => r.includes(role)).length, role).toBeLessThan(fns.length * 0.6);
   });

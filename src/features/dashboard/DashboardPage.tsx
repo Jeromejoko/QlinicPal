@@ -9,6 +9,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import { SetupChecklist } from "./SetupChecklist";
 import { APPROVAL_KINDS, loadDashboard, type ApprovalKind, type DashboardSummary } from "./api";
 
 /** A date as YYYY-MM-DD in a timezone. */
@@ -29,6 +30,7 @@ export function DashboardPage() {
   const money = useMoney();
   const organizationId = clinic?.organizationId;
   const canFinance = clinic?.permissions.has("finance.reports.read") ?? false;
+  const canSetUp = clinic?.permissions.has("clinic.settings.manage") ?? false;
   const [sites, setSites] = useState<Site[]>([]);
   const [siteId, setSiteId] = useState("");
   const [data, setData] = useState<DashboardSummary | null>(null);
@@ -79,6 +81,7 @@ export function DashboardPage() {
           </div>
         )}
       </div>
+      {canSetUp && organizationId && <SetupChecklist organizationId={organizationId} />}
       {error && <Alert>{t(error)}</Alert>}
       {nothing && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("dash.nothing")}</p>}
 

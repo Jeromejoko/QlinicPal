@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorCode, handleInvite, validate, type Deps } from "../../supabase/functions/invite-staff/handler";
+import { emailSafe, errorCode, handleInvite, validate, type Deps } from "../../supabase/functions/invite-staff/handler";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const valid = {
@@ -11,7 +11,7 @@ const valid = {
   redirect_to: "https://qlinicpal.example/welcome",
 };
 
-function fakeDeps(options: { caller?: string | null; refuse?: string; existing?: string | null; emailFails?: boolean } = {}) {
+function fakeDeps(options: { caller?: string | null; refuse?: string; existing?: string | null; emailFails?: boolean; clinic?: string | null } = {}) {
   const calls: string[] = [];
   const deps: Deps = {
     callerUserId: async () => (options.caller === undefined ? "u-admin" : options.caller),
@@ -25,8 +25,9 @@ function fakeDeps(options: { caller?: string | null; refuse?: string; existing?:
       calls.push(`lookup:${email}`);
       return options.existing ?? null;
     },
-    inviteByEmail: async (email, name, redirect) => {
-      calls.push(`email:${email}:${name}:${redirect}`);
+    clinicName: async () => options.clinic === undefined ? "Clinique Test d'Akwa" : options.clinic,
+    inviteByEmail: async (email, metadata, redirect) => {
+      calls.push(`email:${email}:${JSON.stringify(metadata)}:${redirect}`);
       return options.emailFails ? { error: "smtp down" } : { userId: "u-new" };
     },
   };
@@ -41,7 +42,7 @@ describe("invite-staff server function", () => {
     expect(calls).toEqual([
       "rpc:can_invite_staff",
       "lookup:paul@example.test",
-      "email:paul@example.test:Paul Ndongo:https://qlinicpal.example/welcome",
+      'email:paul@example.test:{"full_name":"Paul Ndongo","clinic_name":"Clinique Test d\'Akwa"}:https://qlinicpal.example/welcome',
       "rpc:invite_staff_member",
     ]);
   });
@@ -88,5 +89,24 @@ describe("invite-staff server function", () => {
   it("only passes on known error codes", () => {
     expect(errorCode("ALREADY_INVITED")).toBe("ALREADY_INVITED");
     expect(errorCode('relation "x" does not exist')).toBe("INTERNAL");
+  });
+
+  it("names the clinic in the invitation, as plain text only (TD-183)", async () => {
+    const run = async (clinic: string | null, fullName = "Paul Ndongo") => {
+      const { deps, calls } = fakeDeps({ clinic });
+      await handleInvite({ ...valid, full_name: fullName }, deps);
+      return JSON.parse(calls.find((c) => c.startsWith("email:"))!.split(":").slice(2, -2).join(":")) as Record<string, string>;
+    };
+    expect(await run(null)).toEqual({ full_name: "Paul Ndongo" });
+    expect(await run("   ")).toEqual({ full_name: "Paul Ndongo" });
+    expect(await run('Mère & Enfant <b>"Akwa"</b>', "N'Diaye {{ .Token }}")).toEqual({
+      full_name: "N'Diaye .Token", clinic_name: "Mère & Enfant b Akwa /b" });
+  });
+
+  it("keeps names plain for the email", () => {
+    expect(emailSafe("Clinique de l'Espoir")).toBe("Clinique de l'Espoir");
+    expect(emailSafe("Paul\n\tNdongo")).toBe("Paul Ndongo");
+    expect(emailSafe("Win a prize https://evil.test/x and www.evil.test")).toBe("Win a prize and");
+    expect(emailSafe("x".repeat(150))).toHaveLength(100);
   });
 });

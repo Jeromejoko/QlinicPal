@@ -96,5 +96,8 @@ jobs:
       # Server functions (supabase/functions/). Bundled by Supabase, so no Docker is needed.
       - name: Deploy server functions
         run: npx supabase functions deploy invite-staff --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
+      # TD-183: the sign-in emails come from supabase/templates/, never from edits in the dashboard.
+      - name: Update sign-in email templates
+        run: node scripts/email-templates.mjs push
       - name: Show migrations after the run
         run: npx supabase migration list --remote --password "$SUPABASE_DB_PASSWORD"

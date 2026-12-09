@@ -13,8 +13,18 @@ export interface Deps {
   callerRpc(name: string, params: Record<string, unknown>): Promise<RpcResult>;
   /** Service role only: the account id for an email, or null. */
   lookupUserIdByEmail(email: string): Promise<string | null>;
-  /** Service role only: create the account and have Supabase email the invitation link. */
-  inviteByEmail(email: string, fullName: string, redirectTo: string | undefined): Promise<{ userId: string } | { error: string }>;
+  /** As the caller (row security applies): the clinic's name, or null if it cannot be read. */
+  clinicName(organizationId: string): Promise<string | null>;
+  /**
+   * Service role only: create the account and have Supabase email the invitation link. `metadata` becomes the
+   * account's user metadata, which the email template reads (`{{ .Data.full_name }}`, `{{ .Data.clinic_name }}`).
+   */
+  inviteByEmail(email: string, metadata: InviteMetadata, redirectTo: string | undefined): Promise<{ userId: string } | { error: string }>;
+}
+
+export interface InviteMetadata {
+  full_name: string;
+  clinic_name?: string;
 }
 
 export interface InviteRequest {
@@ -31,6 +41,22 @@ export interface InviteRequest {
 export interface Reply {
   status: number;
   body: Record<string, unknown>;
+}
+
+/**
+ * TD-183: names typed by people end up in an HTML email. Keep plain text only: no markup or template characters
+ * (< > " ` { } \\), no control characters, no web addresses (a name that looks like a link invites phishing), at most
+ * 100 characters. Apostrophes and "&" stay: "Clinique de l'Espoir", "N'Diaye", "Mère & Enfant".
+ */
+export function emailSafe(value: string): string {
+  return value
+    // eslint-disable-next-line no-control-regex -- removing control characters is the point
+    .replace(/[\u0000-\u001f\u007f<>"`{}\\]/g, " ")
+    .replace(/\b(?:https?:\/\/|www\.)\S*/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100)
+    .trim();
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,7 +125,10 @@ export async function handleInvite(input: unknown, deps: Deps): Promise<Reply> {
   let userId = await deps.lookupUserIdByEmail(request.email);
   let delivery: "email_sent" | "existing_account" = "existing_account";
   if (!userId) {
-    const created = await deps.inviteByEmail(request.email, request.full_name, request.redirect_to);
+    const clinic = emailSafe((await deps.clinicName(request.organization_id)) ?? "");
+    const metadata: InviteMetadata = { full_name: emailSafe(request.full_name) };
+    if (clinic) metadata.clinic_name = clinic;
+    const created = await deps.inviteByEmail(request.email, metadata, request.redirect_to);
     if ("error" in created) return { status: 502, body: { error: "EMAIL_NOT_SENT" } };
     userId = created.userId;
     delivery = "email_sent";

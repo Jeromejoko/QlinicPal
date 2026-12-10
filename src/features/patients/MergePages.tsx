@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
@@ -92,7 +93,7 @@ export function DuplicatesPage() {
                       {t("duplicates.notSame")}
                     </Button>
                     <Link to={`/patients/merge?a=${pair.a.id}&b=${pair.b.id}`}
-                      className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3.5 text-sm font-semibold text-white hover:bg-brand-hover">
+                      className={buttonClass("primary", "sm")}>
                       {t("duplicates.compare")}
                     </Link>
                   </div>
@@ -202,7 +203,7 @@ export function MergePage() {
             {r.fieldsFilled.length > 0 && <li>{t("merge.filledFields")}</li>}
           </ul>
           <Link to={`/patients/${done.kept.id}`}
-            className="inline-flex min-h-11 items-center self-start rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+            className={`${buttonClass("primary", "md")} self-start`}>
             {t("merge.openKept")}
           </Link>
         </Card>

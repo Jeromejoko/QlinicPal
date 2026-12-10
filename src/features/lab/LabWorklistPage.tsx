@@ -86,7 +86,7 @@ export function LabWorklistPage() {
               <h2 id="waiting-title" className="text-lg font-bold">{t("worklist.waiting")}</h2>
               <ul className="flex flex-col gap-2">
                 {list.waiting.map((v) => (
-                  <li key={v.visitId} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" data-testid="lab-waiting">
+                  <li key={v.visitId} className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4" data-testid="lab-waiting">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <PatientLine patient={v} extra={t("queue.ticket", { n: v.ticketNumber })} urgent={v.priority === "urgent"} />
                       {entering !== v.visitId && <Button size="sm" onClick={() => setEntering(v.visitId)}>{t("worklist.enter")}</Button>}
@@ -105,7 +105,7 @@ export function LabWorklistPage() {
             {list.orders.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("worklist.none")}</p>}
             <ul className="flex flex-col gap-2">
               {list.orders.map((o) => (
-                <li key={o.id} className="rounded-xl border border-line bg-surface p-4">
+                <li key={o.id} className="rounded-card border-2 border-ink bg-surface p-4">
                   <LabOrderCard organizationId={organizationId} order={o} timezone={timezone} href={`/lab/orders/${o.id}`} canCancel={() => canCancel}
                     onChange={(changed) => setList({ ...list, orders: list.orders.map((x) => (x.id === changed.id ? { ...x, ...changed } : x)) })}>
                     <PatientLine patient={o} />

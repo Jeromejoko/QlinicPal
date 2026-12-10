@@ -54,7 +54,7 @@ export function IdleSignOut() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 print:hidden">
       <div role="alertdialog" aria-modal="true" aria-labelledby="idle-warning"
-        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-line bg-surface p-6 shadow-lg">
+        className="flex w-full max-w-sm flex-col gap-4 rounded-card border-2 border-ink bg-surface p-6 shadow-lg">
         <p id="idle-warning" className="text-[15px] font-semibold">{t("idle.warning", { seconds: secondsLeft })}</p>
         <Button onClick={() => { noteActivity(); setSecondsLeft(null); }} autoFocus>{t("idle.stay")}</Button>
       </div>

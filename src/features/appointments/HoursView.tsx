@@ -120,11 +120,11 @@ function WeekEditor({ organizationId, facilityId, person, canManage, notice, onN
                     <div key={i} className="flex flex-wrap items-center gap-2">
                       <input type="time" step={300} value={b.start} disabled={!canManage} aria-label={t("hours.from")}
                         onChange={(e) => change(i, { start: e.target.value })}
-                        className="min-h-11 rounded-lg border border-line-strong bg-surface px-2 tabular-nums" />
+                        className="min-h-11 rounded-[10px] border-2 border-line-strong bg-surface px-2 tabular-nums" />
                       <span>–</span>
                       <input type="time" step={300} value={b.end === "24:00" ? "23:59" : b.end} disabled={!canManage} aria-label={t("hours.to")}
                         onChange={(e) => change(i, { end: e.target.value })}
-                        className="min-h-11 rounded-lg border border-line-strong bg-surface px-2 tabular-nums" />
+                        className="min-h-11 rounded-[10px] border-2 border-line-strong bg-surface px-2 tabular-nums" />
                       {canManage && (
                         <Button variant="secondary" size="sm" onClick={() => setBlocks(blocks.filter((_, j) => j !== i))}>
                           {t("hours.remove")}

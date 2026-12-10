@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
@@ -47,18 +48,18 @@ export function RegisterPatientPage() {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {clinic?.permissions.has("patient.read") && clinic.permissions.has("visit.checkin") && (
               <Link to={`/patients/${done.id}?checkin=1`}
-                className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+                className={buttonClass("primary", "md")}>
                 {t("checkin.now")}
               </Link>
             )}
             {clinic?.permissions.has("patient.read") && (
               <Link to={`/patients/${done.id}`}
-                className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4.5 text-[15px] font-semibold hover:bg-canvas">
+                className={buttonClass("secondary", "md")}>
                 {t("register.openRecord")}
               </Link>
             )}
             <Button variant="secondary" onClick={() => { setDone(null); setFormKey((k) => k + 1); }}>{t("register.another")}</Button>
-            <Link to="/patients" className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4.5 text-[15px] font-semibold hover:bg-canvas">
+            <Link to="/patients" className={buttonClass("secondary", "md")}>
               {t("register.backToList")}
             </Link>
           </div>
@@ -310,7 +311,7 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
       )}
 
       {similar && (
-        <div ref={warningRef} role="alertdialog" aria-labelledby="similar-title" className="rounded-xl border border-danger/30 bg-danger-soft p-5">
+        <div ref={warningRef} role="alertdialog" aria-labelledby="similar-title" className="rounded-card border-2 border-danger bg-danger-soft p-5">
           <h2 id="similar-title" className="text-lg font-bold">{t("register.similarTitle")}</h2>
           <p className="mt-1 text-sm">{t("register.similarIntro")}</p>
           <ul className="mt-3 flex flex-col gap-2">
@@ -323,7 +324,7 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
             ))}
           </ul>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Link to="/patients" className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+            <Link to="/patients" className={buttonClass("primary", "md")}>
               {t("register.useExisting")}
             </Link>
             <Button variant="secondary" disabled={busy} onClick={(e) => void submit(e as unknown as FormEvent, true)}>

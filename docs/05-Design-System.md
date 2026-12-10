@@ -1,12 +1,13 @@
 # QlinicPal
 ## Design system (feature 00.07)
-Version 0.1 | Approved direction: **A · Calme clinique** | December 2026
+Version 0.2 | Approved direction: **B · Clear navy** (ADR 0005, replaces A · Calme clinique) | December 2026
 
-The approved mock-up is the "A · Calme clinique" board on the design canvas. These rules turn it into code.
+The approved look is the product owner's clickable prototype (`Jeromejoko/qlinicpal-health-os`). Only its look,
+layout and wording are used, never its code or sample data. These rules turn it into code.
 The tokens live in `src/index.css` (`@theme`). The building blocks live in `src/components/ui/`.
 
 ### Principles
-- **Calm and clinical:** white surfaces on a soft grey page, one teal accent, no decoration.
+- **Clear and confident:** white cards with a navy outline on a near-white page, one navy-blue colour for actions, a bright blue edge for emphasis, no decoration.
 - **Readable on cheap screens and in bright light:** body text 15–16px, nothing below 13px, contrast at least 4.5:1.
 - **Easy to tap:** every button, link and field is at least 44px tall.
 - **Bilingual:** every word comes from a translation key (`src/lib/i18n/`). Layouts must fit French, which runs about 20% longer than English.
@@ -15,18 +16,21 @@ The tokens live in `src/index.css` (`@theme`). The building blocks live in `src/
 ### Colours
 | Token | Hex | Use |
 |---|---|---|
-| `canvas` | #F6F8F9 | Page background |
+| `canvas` | #FBFDFE | Page background |
 | `surface` | #FFFFFF | Cards, menu, tables, inputs |
-| `line` / `line-soft` / `line-strong` | #E2E8F0 / #F1F5F9 / #CBD5E1 | Borders, row dividers, input borders |
-| `ink` | #0F172A | Main text |
-| `muted` | #475569 | Secondary text and labels |
-| `brand` / `brand-hover` | #0F766E / #115E59 | Primary buttons, logo, links |
-| `brand-soft` | #E6F4F2 | Selected menu item, role chips |
+| `line` / `line-soft` | #D7DFE8 / #EAF1F8 | Borders between areas, row dividers |
+| `line-strong` | #7D8AA1 | Field borders (3.5:1 on white) |
+| `ink` | #0C142D | Main text, card outlines |
+| `muted` | #515E75 | Secondary text and labels (6.5:1) |
+| `brand` / `brand-hover` | #072C99 / #051F70 | Primary buttons, links, selected items, logo (11.5:1) |
+| `brand-soft` | #E8EEFC | Selected menu item, role chips |
+| `accent` | #0095F9 | **Shapes only**: the primary button's edge, progress bars. Never text (3.2:1). |
 | `success` on `success-soft` | #166534 on #DCFCE7 | "Active" status |
 | `danger` on `danger-soft` | #B91C1C on #FEF2F2 | Errors, "Suspended" warnings |
 
 ### Type
-Inter, self-hosted. There is no call to Google Fonts, which saves bandwidth and avoids a third party.
+Plus Jakarta Sans, self-hosted (`@fontsource-variable/plus-jakarta-sans`). There is no call to Google Fonts, which saves
+bandwidth and avoids a third party. Page and section titles are set slightly tight (-0.02em).
 | Use | Size / weight |
 |---|---|
 | Page title | 26px / 700 |
@@ -35,12 +39,15 @@ Inter, self-hosted. There is no call to Google Fonts, which saves bandwidth and 
 | Labels, table headers, chips | 13–14px / 500–600 |
 
 ### Shapes and spacing
-- **Corners:** cards 12px; buttons and inputs 8px; chips fully rounded.
+- **Corners:** cards 20px (`rounded-card`); buttons and inputs 10px; chips fully rounded.
+- **Outlines:** cards have a 2px navy outline (`cardClass`); buttons and fields have 2px borders; a field's border turns navy on focus.
 - **Spacing:** steps of 4px. Page padding is 28–32px. Gaps between sections are 24px.
 - **Buttons:**
-  - primary: teal fill, white text
-  - secondary: white with a grey border
-  - danger: white with a red border
+  - primary: navy-blue fill, white text, a bright blue edge underneath that it presses into on hover and click
+    (no movement with reduced motion)
+  - secondary: white with a 2px navy border
+  - danger: white with a 2px red border
+  - A link that acts as a button uses `buttonClass(variant, size)` from `src/components/ui/styles.ts`.
 
   All are at least 44px tall, or 36px for actions inside table rows, with the row providing the larger tap area.
 

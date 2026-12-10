@@ -81,7 +81,7 @@ export function MovementsPage() {
       {error && <Alert>{t(error)}</Alert>}
       {rows && rows.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("stock.noMovements")}</p>}
       {rows && rows.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
           <table className="w-full text-left text-[15px]" data-testid="movements">
             <thead>
               <tr className="border-b border-line text-sm text-muted">

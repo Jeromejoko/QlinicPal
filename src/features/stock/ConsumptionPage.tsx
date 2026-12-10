@@ -65,7 +65,7 @@ export function ConsumptionPage() {
       {error && <Alert>{t(error)}</Alert>}
       {data && data.items.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("consumption.empty")}</p>}
       {data && data.items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
           <table className="w-full text-left text-[15px]" data-testid="consumption">
             <thead>
               <tr className="border-b border-line text-sm text-muted">
@@ -97,7 +97,7 @@ export function ConsumptionPage() {
       {data && data.departments.length > 0 && (
         <section className="flex flex-col gap-2" aria-label={t("consumption.byDepartment")}>
           <h2 className="text-lg font-bold">{t("consumption.byDepartment")}</h2>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
             <table className="w-full text-left text-[15px]" data-testid="consumption-departments">
               <thead>
                 <tr className="border-b border-line text-sm text-muted">

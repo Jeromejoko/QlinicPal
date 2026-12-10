@@ -397,7 +397,7 @@ function ReceiveForm({ organizationId, order, setup, currency, onCancel, onDone 
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 rounded-xl border border-line p-4"
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 rounded-card border-2 border-ink p-4"
       aria-label={t("orders.receiveTitle", { number: order.orderNumber })}>
       <h3 className="font-bold">{t("orders.receiveTitle", { number: order.orderNumber })}</h3>
       <div className="grid gap-4 sm:grid-cols-2">

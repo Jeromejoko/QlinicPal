@@ -382,7 +382,7 @@ function LogoSection({ clinic, onChanged }: { clinic: ClinicProfile; onChanged: 
         </div>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-3">
-            <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line-strong bg-surface px-4 text-[15px] font-semibold hover:bg-canvas ${busy ? "pointer-events-none text-muted" : ""}`}>
+            <label className={`inline-flex min-h-11 cursor-pointer items-center rounded-[10px] border-2 border-line-strong bg-surface px-4 text-[15px] font-semibold hover:bg-canvas ${busy ? "pointer-events-none text-muted" : ""}`}>
               {busy ? t("common.loading") : clinic.logoPath ? t("settings.replaceLogo") : t("settings.uploadLogo")}
               <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
                 disabled={busy} onChange={(e) => choose(e.target.files?.[0])} />

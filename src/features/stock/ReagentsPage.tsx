@@ -154,7 +154,7 @@ function Shortfalls({ rows }: { rows: Shortfall[] }) {
     <section className="flex flex-col gap-2" aria-label={t("reagents.shortfalls")}>
       <h2 className="text-lg font-bold">{t("reagents.shortfalls")}</h2>
       <p className="text-sm text-muted">{t("reagents.shortfallsIntro")}</p>
-      <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+      <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
         <table className="w-full text-left text-[15px]" data-testid="shortfalls">
           <thead>
             <tr className="border-b border-line text-sm text-muted">

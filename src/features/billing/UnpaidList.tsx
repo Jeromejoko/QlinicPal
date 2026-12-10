@@ -1,3 +1,4 @@
+import { buttonClass } from "@/components/ui/styles";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -81,7 +82,7 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                       <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{money(r.dueMinor, r.currency)}</td>
                       <td className="py-2.5 text-right">
                         <Link to={`/billing/visits/${r.visitId}`}
-                          className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold hover:bg-canvas"
+                          className={buttonClass("secondary", "sm")}
                           aria-label={`${t("unpaid.collect")} ${r.invoiceNumber}`}>
                           {t("unpaid.collect")}
                         </Link>

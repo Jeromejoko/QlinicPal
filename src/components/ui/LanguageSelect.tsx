@@ -9,7 +9,7 @@ export function LanguageSelect() {
       <select
         value={locale}
         onChange={(event) => setLocale(event.target.value as Locale)}
-        className="min-h-10 rounded-lg border border-line-strong bg-surface px-2.5 text-ink"
+        className="min-h-10 rounded-[10px] border-2 border-line-strong bg-surface px-2.5 text-ink"
       >
         <option value="fr">Français</option>
         <option value="en">English</option>

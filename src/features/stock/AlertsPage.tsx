@@ -42,7 +42,7 @@ export function AlertsPage() {
         <p className="text-sm text-muted">{t("alerts.lowIntro")}</p>
         {data && data.low.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("alerts.noLow")}</p>}
         {data && data.low.length > 0 && (
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
             <table className="w-full text-left text-[15px]" data-testid="low-stock">
               <thead>
                 <tr className="border-b border-line text-sm text-muted">
@@ -84,7 +84,7 @@ export function AlertsPage() {
         </div>
         {data && data.expiring.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("alerts.noExpiry")}</p>}
         {data && data.expiring.length > 0 && (
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
             <table className="w-full text-left text-[15px]" data-testid="expiring">
               <thead>
                 <tr className="border-b border-line text-sm text-muted">

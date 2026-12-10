@@ -23,7 +23,7 @@ export function VisitLabOrders({ organizationId, visitId, timezone, refreshKey }
   if (error) return <p className="text-sm text-danger">{t(error)}</p>;
   if (!orders || orders.length === 0) return null;
   return (
-    <section aria-labelledby="visit-lab-title" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
+    <section aria-labelledby="visit-lab-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4"
       data-testid="visit-lab-orders">
       <h2 id="visit-lab-title" className="font-bold">{t("labOrder.sentTitle")}</h2>
       {orders.map((o) => (

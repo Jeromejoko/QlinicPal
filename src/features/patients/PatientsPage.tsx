@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
@@ -120,13 +121,13 @@ export function PatientsPage() {
         <div className="flex flex-wrap items-center gap-3">
           {canMerge && (
             <Link to="/patients/duplicates"
-              className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4.5 text-[15px] font-semibold hover:bg-canvas">
+              className={buttonClass("secondary", "md")}>
               {t("duplicates.link")}
             </Link>
           )}
           {canCreate && (
             <Link to="/patients/new"
-              className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+              className={buttonClass("primary", "md")}>
               {t("patients.register")}
             </Link>
           )}

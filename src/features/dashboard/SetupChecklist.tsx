@@ -43,7 +43,7 @@ export function SetupChecklist({ organizationId }: { organizationId: string }) {
   };
 
   return (
-    <section aria-labelledby="setup-title" data-testid="setup-checklist" className="rounded-xl border border-line bg-surface p-5">
+    <section aria-labelledby="setup-title" data-testid="setup-checklist" className="rounded-card border-2 border-ink bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="setup-title" className="text-lg font-bold">{t("setup.title")}</h2>
@@ -70,7 +70,7 @@ export function SetupChecklist({ organizationId }: { organizationId: string }) {
             </li>
           ) : (
             <li key={s.key}>
-              <Link to={s.to} className="flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 hover:border-brand">
+              <Link to={s.to} className="flex min-h-11 items-center gap-3 rounded-[10px] border-2 border-line px-3 hover:border-brand">
                 <span aria-hidden className="size-6 rounded-full border-2 border-line-strong" />
                 <span className="font-semibold">{label}</span>
                 <span aria-hidden className="ml-auto text-muted">→</span>

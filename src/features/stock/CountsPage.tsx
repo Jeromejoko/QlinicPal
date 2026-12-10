@@ -246,7 +246,7 @@ function Past({ counts }: { counts: StockCount[] }) {
   return (
     <section className="flex flex-col gap-2" aria-label={t("stockCount.past")}>
       <h2 className="text-lg font-bold">{t("stockCount.past")}</h2>
-      <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+      <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
         <table className="w-full text-left text-[15px]" data-testid="past-counts">
           <thead>
             <tr className="border-b border-line text-sm text-muted">

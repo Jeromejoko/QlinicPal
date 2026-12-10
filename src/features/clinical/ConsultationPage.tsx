@@ -3,6 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { TextAreaField, TextField } from "@/components/ui/Field";
 import { patientAge, patientName } from "@/features/patients/format";
@@ -327,7 +328,7 @@ function NoteView({ organizationId, note, visitId, timezone, onChange }: {
         <nav className="flex flex-wrap gap-2" aria-label={t("notes.print")}>
           {printLinks(t, latest.content).map(([label, path]) => (
             <Link key={path} to={`/visits/${visitId}/notes/${note.id}/${path}`}
-              className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas">
+              className={buttonClass("secondary", "sm")}>
               {label}
             </Link>
           ))}

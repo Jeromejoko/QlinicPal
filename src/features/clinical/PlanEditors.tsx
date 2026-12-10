@@ -37,7 +37,7 @@ export function DiagnosesEditor({ value, onChange }: { value: Diagnosis[]; onCha
               <span className="font-mono text-sm">{d.code ?? t("notes.dx.noCode")}</span>
               <span className="min-w-40 flex-1 font-semibold">{d.label}</span>
               <select aria-label={t("notes.dx.certaintyOf", { label: d.label })} value={d.certainty}
-                className="min-h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm"
+                className="min-h-9 rounded-[10px] border-2 border-line-strong bg-surface px-2 text-sm"
                 onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, certainty: e.target.value as Certainty } : x)))}>
                 <option value="provisional">{t("notes.dx.provisional")}</option>
                 <option value="confirmed">{t("notes.dx.confirmed")}</option>
@@ -295,7 +295,7 @@ export function RequestsEditor({ value, onChange, labTests = [] }: {
               </div>
               <input aria-label={t("notes.exam.noteFor", { test: r.test })} placeholder={t("notes.exam.notePlaceholder")} maxLength={300}
                 value={r.note ?? ""} onChange={(e) => patch(i, { note: e.target.value || null })}
-                className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm" />
+                className="min-h-9 rounded-[10px] border-2 border-line-strong bg-surface px-3 text-sm" />
             </li>
           ))}
         </ul>

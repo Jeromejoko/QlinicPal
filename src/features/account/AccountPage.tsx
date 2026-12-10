@@ -18,7 +18,7 @@ export function AccountPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <h1 className="text-[26px] font-bold">{t("account.title")}</h1>
-      <section className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5">
+      <section className="flex flex-col gap-1 rounded-card border-2 border-ink bg-surface p-5">
         {name && <p className="text-[17px] font-semibold">{name}</p>}
         <p className="text-muted">{session?.user.email}</p>
       </section>
@@ -61,7 +61,7 @@ function AuthenticatorSection() {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5" aria-labelledby="authenticator-title">
+    <section className="flex flex-col gap-4 rounded-card border-2 border-ink bg-surface p-5" aria-labelledby="authenticator-title">
       <div>
         <h2 id="authenticator-title" className="text-[18px] font-bold">{t("account.authenticator")}</h2>
         <p className="text-sm text-muted">{t("account.authenticatorIntro")}</p>

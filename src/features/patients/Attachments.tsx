@@ -183,7 +183,7 @@ function AddForm({ organizationId, patientId, onAdded, onCancel }: {
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4 rounded-lg border border-line p-4" noValidate>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-semibold">{t("attachments.file")}</span>
-        <label className="inline-flex min-h-11 cursor-pointer items-center self-start rounded-lg border border-line-strong bg-surface px-4 text-[15px] font-semibold hover:bg-canvas">
+        <label className="inline-flex min-h-11 cursor-pointer items-center self-start rounded-[10px] border-2 border-line-strong bg-surface px-4 text-[15px] font-semibold hover:bg-canvas">
           {file ? file.name : t("attachments.chooseFile")}
           <input type="file" accept={DOCUMENT_ACCEPT} className="sr-only" data-testid="attachment-file"
             onChange={(e) => choose(e.target.files?.[0])} />

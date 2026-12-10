@@ -5,9 +5,13 @@ test("sign-in page loads in French and switches to English", async ({ page }) =>
   await mockSupabase(page, freshState());
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
-  await page.getByLabel("Langue").selectOption("en");
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bon retour parmi nous." })).toBeVisible();
+  const languages = page.getByRole("group", { name: "Langue" });
+  await expect(languages.getByRole("button", { name: "Français" })).toHaveAttribute("aria-pressed", "true");
+  await languages.getByRole("button", { name: "English" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back." })).toBeVisible();
+  await expect(page.getByText("Sign in to your clinic workspace.")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Language" }).getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("wrong password shows a clear message", async ({ page }) => {

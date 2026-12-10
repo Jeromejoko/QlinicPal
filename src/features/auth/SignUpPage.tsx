@@ -61,14 +61,14 @@ export function SignUpPage() {
   }
 
   return (
-    <AuthLayout title={t("auth.signUpTitle")}>
+    <AuthLayout title={t("auth.signUpTitle")} intro={t("auth.signUpIntro")}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         {error && <Alert>{t(error)}</Alert>}
-        <TextField label={t("auth.fullName")} autoComplete="name" required value={fullName}
+        <TextField label={t("auth.fullName")} autoComplete="name" required value={fullName} placeholder={t("auth.fullNamePlaceholder")}
           onChange={(e) => setFullName(e.target.value)} />
-        <TextField label={t("auth.email")} type="email" autoComplete="email" required value={email}
+        <TextField label={t("auth.email")} type="email" autoComplete="email" required value={email} placeholder={t("auth.emailPlaceholder")}
           onChange={(e) => setEmail(e.target.value)} />
-        <PasswordField label={t("auth.password")} autoComplete="new-password" required minLength={8}
+        <PasswordField label={t("auth.password")} autoComplete="new-password" required minLength={8} placeholder={t("auth.newPasswordPlaceholder")}
           hint={t("auth.passwordHint")} value={password} onChange={(e) => setPassword(e.target.value)} />
         <PasswordField label={t("auth.confirmPassword")} autoComplete="new-password" required
           value={confirm} onChange={(e) => setConfirm(e.target.value)} />

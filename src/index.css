@@ -1,20 +1,25 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/plus-jakarta-sans";
 
-/* Design direction A, "Calme clinique" (docs/05-Design-System.md). Use these tokens, not raw hex values. */
+/*
+ * Design direction B, "Clear navy" (ADR 0005, docs/05-Design-System.md). Use these tokens, not raw hex values.
+ * Contrast on white: ink 18:1, brand 11.5:1, muted 6.5:1, line-strong 3.5:1 (input borders). `accent` is for shapes
+ * only (button edge, progress bars): at 3.2:1 it is too light for text.
+ */
 @theme {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
 
-  --color-canvas: #f6f8f9;      /* page background */
+  --color-canvas: #fbfdfe;      /* page background */
   --color-surface: #ffffff;     /* cards, menu, tables */
-  --color-line: #e2e8f0;        /* borders */
-  --color-line-soft: #f1f5f9;   /* row dividers */
-  --color-line-strong: #cbd5e1; /* input and secondary button borders */
-  --color-ink: #0f172a;         /* main text */
-  --color-muted: #475569;       /* secondary text (7.5:1 on white) */
-  --color-brand: #0f766e;       /* primary actions, logo */
-  --color-brand-hover: #115e59;
-  --color-brand-soft: #e6f4f2;  /* selected menu item, role chips */
+  --color-line: #d7dfe8;        /* borders */
+  --color-line-soft: #eaf1f8;   /* row dividers */
+  --color-line-strong: #7d8aa1; /* input and secondary button borders */
+  --color-ink: #0c142d;         /* main text, card outlines, primary buttons */
+  --color-muted: #515e75;       /* secondary text (6.5:1 on white) */
+  --color-brand: #072c99;       /* links, selected items, logo */
+  --color-brand-hover: #051f70;
+  --color-brand-soft: #e8eefc;  /* selected menu item, role chips */
+  --color-accent: #0095f9;      /* shapes only: button edge, progress bars */
   --color-success-soft: #dcfce7;
   --color-success: #166534;
   --color-danger-soft: #fef2f2;
@@ -22,6 +27,8 @@
   /* Chart series, in this fixed order (validated for colour-blind readers; dataviz skill). Text never wears them. */
   --color-chart-1: #257de0;
   --color-chart-2: #f47230;
+
+  --radius-card: 20px;
 }
 
 html {
@@ -33,6 +40,12 @@ body {
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+/* Titles are set tight, as in the approved prototype. */
+h1,
+h2 {
+  letter-spacing: -0.02em;
 }
 
 /*

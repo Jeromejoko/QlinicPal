@@ -38,7 +38,7 @@ export function ValuationPage() {
           {([[t("valuation.total"), money(data.totalMinor, data.currency)],
             [t("valuation.expired"), money(data.expiredMinor, data.currency)],
             [t("valuation.uncosted"), String(data.uncostedItems)]] as const).map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-line bg-surface p-4">
+            <div key={label} className="rounded-card border-2 border-ink bg-surface p-4">
               <dt className="text-sm text-muted">{label}</dt>
               <dd className="text-xl font-semibold">{value}</dd>
             </div>
@@ -47,7 +47,7 @@ export function ValuationPage() {
       )}
       {data && data.items.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("valuation.empty")}</p>}
       {data && data.items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
           <table className="w-full text-left text-[15px]" data-testid="valuation">
             <thead>
               <tr className="border-b border-line text-sm text-muted">
@@ -78,7 +78,7 @@ export function ValuationPage() {
       {data && data.categories.length > 1 && (
         <section className="flex flex-col gap-2" aria-label={t("valuation.byCategory")}>
           <h2 className="text-lg font-bold">{t("valuation.byCategory")}</h2>
-          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
             <table className="w-full text-left text-[15px]" data-testid="valuation-categories">
               <tbody>
                 {data.categories.map((c) => (

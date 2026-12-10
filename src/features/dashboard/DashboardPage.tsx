@@ -173,7 +173,7 @@ function Section({ title, tiles, testId }: { title: string; tiles: Tile[]; testI
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid={testId}>
         {tiles.map((tile) => (
           <li key={tile.label}>
-            <Link to={tile.to} className="flex h-full flex-col rounded-xl border border-line bg-surface p-4 hover:border-brand">
+            <Link to={tile.to} className="flex h-full flex-col rounded-card border-2 border-ink bg-surface p-4 hover:border-brand">
               <span className="text-sm text-muted">{tile.label}</span>
               <span className={`mt-auto pt-1 text-xl font-semibold ${tile.alert ? "text-danger" : ""}`}>{tile.value}</span>
             </Link>

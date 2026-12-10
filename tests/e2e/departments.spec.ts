@@ -17,7 +17,7 @@ test("an owner sets up departments: suggestion, own name, rename, archive and re
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("link", { name: "Départements et spécialités" }).click();
 
-  const departments = page.locator("div.rounded-xl").filter({ has: page.getByRole("heading", { name: "Départements" }) });
+  const departments = page.locator("div.rounded-card").filter({ has: page.getByRole("heading", { name: "Départements" }) });
   await expect(departments).toContainText("Aucun département pour l'instant.");
 
   // One click on a suggestion, then a name of the clinic's own.
@@ -52,7 +52,7 @@ test("an owner adds a specialty and gives it to a doctor from the Staff page", a
   const state = freshState();
   await signIn(page, state);
   await page.goto("/settings/departments");
-  const specialties = page.locator("div.rounded-xl").filter({ has: page.getByRole("heading", { name: "Spécialités" }) });
+  const specialties = page.locator("div.rounded-card").filter({ has: page.getByRole("heading", { name: "Spécialités" }) });
   await specialties.getByRole("button", { name: "+ Pédiatrie" }).click();
   await expect(specialties.getByRole("listitem").filter({ hasText: "Pédiatrie" })).toBeVisible();
 

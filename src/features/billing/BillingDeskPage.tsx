@@ -1,3 +1,4 @@
+import { buttonClass } from "@/components/ui/styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -169,7 +170,7 @@ export function BillingDeskPage() {
                       <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{v.dueMinor > 0 ? money(v.dueMinor, v.currency) : "—"}</td>
                       <td className="py-2.5 text-right">
                         <Link to={`/billing/visits/${v.visitId}`}
-                          className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold hover:bg-canvas"
+                          className={buttonClass("secondary", "sm")}
                           aria-label={`${t("desk.open")} ${patientName(v.patient)}`}>
                           {t("desk.open")}
                         </Link>

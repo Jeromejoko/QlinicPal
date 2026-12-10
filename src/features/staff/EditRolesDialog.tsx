@@ -76,7 +76,7 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
       ref={dialog}
       onClose={onClose}
       aria-labelledby="edit-roles-title"
-      className="m-auto w-[min(92vw,28rem)] rounded-xl border border-line bg-surface p-0 text-ink backdrop:bg-ink/40"
+      className="m-auto w-[min(92vw,28rem)] rounded-card border-2 border-ink bg-surface p-0 text-ink backdrop:bg-ink/40"
     >
       <div className="flex flex-col gap-4 p-6">
         <div>

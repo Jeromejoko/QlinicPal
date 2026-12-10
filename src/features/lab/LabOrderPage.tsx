@@ -67,7 +67,7 @@ export function LabOrderPage() {
         {critical && <Alert>{t("labResult.criticalAlert")}</Alert>}
 
         {requested.length > 0 && (
-          <section aria-labelledby="collect-title" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <section aria-labelledby="collect-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
             <h2 id="collect-title" className="text-lg font-bold">{t("labSample.toCollect")}</h2>
             {canCollect
               ? <CollectForm organizationId={organizationId} order={order} items={requested} onSaved={setOrder} />
@@ -76,7 +76,7 @@ export function LabOrderPage() {
         )}
 
         {order.specimens.length > 0 && (
-          <section aria-labelledby="samples-title" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <section aria-labelledby="samples-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="samples-title" className="text-lg font-bold">{t("labSample.title")}</h2>
               {live.length > 0 && <Button variant="secondary" size="sm" onClick={() => window.print()}>{t("labSample.printLabels")}</Button>}
@@ -243,7 +243,7 @@ function ResultBlock({ organizationId, item, result, canEnter, canValidate, seco
   }
 
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" aria-label={item.testName} data-testid="lab-result">
+    <article className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4" aria-label={item.testName} data-testid="lab-result">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold">
           {item.testName}

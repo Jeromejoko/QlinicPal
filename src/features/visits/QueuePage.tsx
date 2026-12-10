@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { SelectField } from "@/components/ui/Field";
 import { siteToday } from "@/features/appointments/api";
@@ -94,7 +95,7 @@ export function QueuePage() {
             </div>
           )}
           {has("visit.checkin") && (
-            <Link to="/patients" className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4.5 text-[15px] font-semibold text-white hover:bg-brand-hover">
+            <Link to="/patients" className={buttonClass("primary", "md")}>
               {t("queue.newArrival")}
             </Link>
           )}
@@ -258,13 +259,13 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
           {canEnd && <Button size="sm" disabled={busy} onClick={() => setEnding(true)}>{t("queue.close")}</Button>}
           {entry.status === "in_care" && doctorStep && has("visit.close_clinical") && has("clinical.write") && (
             <Link to={`/visits/${entry.id}/notes?start=consultation`}
-              className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3 text-[13px] font-semibold text-white hover:bg-brand-hover">
+              className={buttonClass("primary", "sm")}>
               {t("queue.consultation")}
             </Link>
           )}
           {has("triage.record") && has("patient.read") && (
             <Link to={`/patients/${entry.patient.id}#vitals`}
-              className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-canvas">
+              className={buttonClass("secondary", "sm")}>
               {t("queue.vitals")}
             </Link>
           )}

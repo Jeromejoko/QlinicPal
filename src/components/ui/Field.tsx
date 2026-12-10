@@ -1,7 +1,8 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
+// Direction B (ADR 0005): rounded fields with a 2px border that turns navy on focus.
 const control =
-  "min-h-11 w-full rounded-lg border bg-surface px-3 text-[15px] text-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand";
+  "min-h-11 w-full rounded-[10px] border-2 bg-surface px-4 text-[15px] text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand";
 
 interface FieldProps {
   label: string;

@@ -162,7 +162,7 @@ function History({ rows }: { rows: Adjustment[] }) {
   const { t } = useI18n();
   const when = useWhen();
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+    <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
       <table className="w-full text-left text-[15px]" data-testid="adjustments">
         <thead>
           <tr className="border-b border-line text-sm text-muted">

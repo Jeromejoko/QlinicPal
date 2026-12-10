@@ -19,7 +19,7 @@ export function PasswordField({ label, hint, error, ...props }:
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className={`min-h-11 w-full rounded-lg border bg-surface py-0 pr-24 pl-3 text-[15px] text-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand ${error ? "border-danger" : "border-line-strong"}`}
+          className={`min-h-11 w-full rounded-[10px] border-2 bg-surface py-0 pr-24 pl-4 text-[15px] text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand ${error ? "border-danger" : "border-line-strong"}`}
           {...props}
         />
         <button type="button" onClick={() => setVisible((v) => !v)} aria-pressed={visible} aria-controls={id}

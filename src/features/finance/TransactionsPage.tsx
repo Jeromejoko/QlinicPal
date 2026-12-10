@@ -67,14 +67,14 @@ export function TransactionsPage() {
         <>
           <dl className="grid gap-3 sm:grid-cols-4" data-testid="journal-summary">
             {summary.map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-line bg-surface p-4">
+              <div key={label} className="rounded-card border-2 border-ink bg-surface p-4">
                 <dt className="text-sm text-muted">{t(label)}</dt>
                 <dd className="text-xl font-semibold">{m(value)}</dd>
               </div>
             ))}
           </dl>
           {methods.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+            <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
               <table className="w-full text-left text-[15px]" data-testid="journal-methods">
                 <thead>
                   <tr className="border-b border-line text-sm text-muted">
@@ -98,7 +98,7 @@ export function TransactionsPage() {
             </div>
           )}
           {data.entries.length === 0 ? <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("journal.none")}</p> : (
-            <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+            <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
               <table className="w-full text-left text-[15px]" data-testid="journal-entries">
                 <thead>
                   <tr className="border-b border-line text-sm text-muted">

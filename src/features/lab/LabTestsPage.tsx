@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
@@ -61,7 +62,7 @@ export function LabTestsPage() {
         {canManage && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setShowStarter(!showStarter)}>{t("lab.tests.fromStarter")}</Button>
-            <Link to="/lab/tests/new" className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 font-semibold text-white hover:bg-brand-hover">
+            <Link to="/lab/tests/new" className={buttonClass("primary", "md")}>
               {t("lab.tests.add")}
             </Link>
           </div>

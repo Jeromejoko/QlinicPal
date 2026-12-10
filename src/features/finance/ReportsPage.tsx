@@ -110,7 +110,7 @@ function Tiles({ items, testId }: { items: [string, string][]; testId: string })
   return (
     <dl className={`grid gap-3 sm:grid-cols-3 ${COLUMNS[items.length] ?? ""}`} data-testid={testId}>
       {items.map(([label, value]) => (
-        <div key={label} className="rounded-xl border border-line bg-surface p-4">
+        <div key={label} className="rounded-card border-2 border-ink bg-surface p-4">
           <dt className="text-sm text-muted">{label}</dt>
           <dd className="text-xl font-semibold">{value}</dd>
         </div>
@@ -121,7 +121,7 @@ function Tiles({ items, testId }: { items: [string, string][]; testId: string })
 
 function Table({ head, children, testId, right = [] }: { head: string[]; children: ReactNode; testId: string; right?: number[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+    <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
       <table className="w-full text-left text-[15px]" data-testid={testId}>
         <thead>
           <tr className="border-b border-line text-sm text-muted">

@@ -106,7 +106,7 @@ test("an owner sets what registration requires, and the form follows", async ({ 
   await page.getByRole("button", { name: "Se connecter" }).click();
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
 
-  const section = page.locator("div.rounded-xl").filter({ has: page.getByRole("heading", { name: "Enregistrement des patients" }) });
+  const section = page.locator("div.rounded-card").filter({ has: page.getByRole("heading", { name: "Enregistrement des patients" }) });
   await section.getByLabel("La date de naissance ou l'âge est obligatoire").check();
   await section.getByLabel("Passeport").uncheck();
   await section.getByRole("button", { name: "Enregistrer" }).click();

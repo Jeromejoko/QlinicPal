@@ -79,7 +79,7 @@ export function LabRevenuePage() {
       {error && <Alert>{t(error)}</Alert>}
       {data && data.tests.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("labRevenue.none")}</p>}
       {data && data.tests.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
           <table className="w-full text-left text-[15px]" data-testid="lab-revenue">
             <thead>
               <tr className="border-b border-line text-sm text-muted">

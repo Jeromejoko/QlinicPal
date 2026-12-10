@@ -290,7 +290,7 @@ function ParameterCard({ index, p, disabled, onChange, onNameBlur, onRemove }: {
                   {p.ranges.map((r, j) => (
                     <tr key={j}>
                       <td className="px-1 py-1">
-                        <select aria-label={t("lab.range.sexOf", { n: j + 1 })} value={r.sex} className="min-h-10 rounded-lg border border-line-strong bg-surface px-2"
+                        <select aria-label={t("lab.range.sexOf", { n: j + 1 })} value={r.sex} className="min-h-10 rounded-[10px] border-2 border-line-strong bg-surface px-2"
                           onChange={(e) => setRange(j, { sex: e.target.value as RangeSex })}>
                           {RANGE_SEXES.map((s) => <option key={s} value={s}>{t(`lab.sex.${s}`)}</option>)}
                         </select>
@@ -298,7 +298,7 @@ function ParameterCard({ index, p, disabled, onChange, onNameBlur, onRemove }: {
                       {(["fromYears", "toYears", "low", "high", "criticalLow", "criticalHigh"] as const).map((f) => (
                         <td key={f} className="px-1 py-1">
                           <input aria-label={t(`lab.range.${f}Of`, { n: j + 1 })} inputMode="decimal" value={r[f]} maxLength={12}
-                            className="min-h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 tabular-nums"
+                            className="min-h-10 w-20 rounded-[10px] border-2 border-line-strong bg-surface px-2 tabular-nums"
                             onChange={(e) => setRange(j, { [f]: e.target.value })} />
                         </td>
                       ))}

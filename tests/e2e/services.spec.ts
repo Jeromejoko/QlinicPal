@@ -22,7 +22,7 @@ const seedService = (state: MockState, name: string, amount: number, category = 
 test("an owner adds services with prices; they are grouped by category", async ({ page }) => {
   const state = freshState();
   await signIn(page, state, OWNER);
-  await page.getByRole("link", { name: "Facturation", exact: true }).click();
+  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByText("Aucun service pour l'instant.")).toBeVisible();
 
@@ -111,7 +111,7 @@ test("a cashier sees services and prices but cannot change them", async ({ page 
   const state = freshState();
   seedService(state, "Consultation générale", 5000);
   await signIn(page, state, ["invoice.read", "invoice.create", "payment.record"]);
-  await page.getByRole("link", { name: "Facturation", exact: true }).click();
+  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visites du jour" })).toBeVisible();
   await page.getByRole("link", { name: "Services et tarifs" }).click();
   await expect(page.getByText("Seuls le propriétaire ou un administrateur peuvent les modifier.")).toBeVisible();
@@ -124,7 +124,7 @@ test("a cashier sees services and prices but cannot change them", async ({ page 
 test("staff without billing permissions see no billing menu and are sent away from the page", async ({ page }) => {
   const state = freshState();
   await signIn(page, state, ["patient.read", "patient.create"]);
-  await expect(page.getByRole("link", { name: "Facturation", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Facturation et caisse", exact: true })).toHaveCount(0);
   await page.goto("/billing/services");
   await expect(page).toHaveURL(/\/dashboard$/);
 });

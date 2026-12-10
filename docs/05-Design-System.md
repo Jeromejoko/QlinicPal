@@ -52,5 +52,12 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   All are at least 44px tall, or 36px for actions inside table rows, with the row providing the larger tap area.
 
 ### Layout
-- Side menu on the left (220–260px) and content on the right. On a phone, the menu stacks above the content.
-- Modules that aren't built yet stay visible in the menu but are greyed out and marked "Coming soon", so staff can see what's planned.
+- Side menu on the left (240px, 2px navy edge) and content on the right. On a phone, the menu is one swipeable row above the content.
+- The top of the menu shows the clinic: its logo (or the QlinicPal "Q") and its name.
+- The menu follows a patient's journey in four groups: **Clinical flow** (Dashboard, Appointments, Visits & queue,
+  Patients, Chronic follow-up), **Ancillary care** (Laboratory, Stock & pharmacy), **Financials** (Billing & cashier,
+  Finance & expenses) and **Management** (Reports, Staff, Settings). Each person sees only the items their role allows;
+  a group with nothing to show is hidden. The selected item is navy with white text.
+- Icons: `lucide-react`, 16px, next to the label, never instead of it (decorative, hidden from screen readers).
+- The header holds a quick patient search (for people who may read patients; not on the patient list itself, which has
+  its own), the language, the person's name (My account) and Sign out.

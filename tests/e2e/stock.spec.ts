@@ -35,7 +35,7 @@ test("the storekeeper sets up an item and a location", async ({ page }) => {
   state.permissions = STORE;
   state.stockSetup = baseSetup();
   await signIn(page, state);
-  await page.getByRole("link", { name: "Stock", exact: true }).click();
+  await page.getByRole("link", { name: "Stock et pharmacie", exact: true }).click();
   await expect(page.getByText("Aucun article pour l'instant.")).toBeVisible();
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
 

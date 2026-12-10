@@ -29,7 +29,7 @@ test("an owner changes the clinic's name, language and currency", async ({ page 
     name: "update_clinic_profile",
     body: { p_organization_id: ORG_ID, p_row_version: 1, p_name: "Clinique Espoir Bonapriso", p_default_locale: "en-CM", p_default_currency: "XOF" },
   });
-  await expect(page.getByRole("banner")).toContainText("Clinique Espoir Bonapriso");
+  await expect(page.getByTestId("shell-clinic")).toHaveText("Clinique Espoir Bonapriso");
   await expect(page.getByLabel("Clinic name")).toHaveValue("Clinique Espoir Bonapriso");
 });
 

@@ -1,9 +1,12 @@
-import { Suspense } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Suspense, useState, type FormEvent } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import {
+  CalendarDays, ChartColumn, FlaskConical, HeartPulse, LayoutDashboard, Package, ReceiptText, Search, Settings, Stethoscope,
+  UserCog, Users, Wallet, type LucideIcon,
+} from "lucide-react";
 import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
 import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
-import { Logo } from "@/components/ui/Logo";
 import { useLogoUrl } from "@/features/settings/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
@@ -11,22 +14,62 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { useOnline } from "@/lib/use-online";
 
-/** Menu in roadmap order. Items without a path are shown greyed out until their epic is built. */
-/** An item with permissions is shown to people who have at least one of them. */
-const MENU: { key: TranslationKey; path?: string; permissions?: string[] }[] = [
-  { key: "nav.dashboard", path: "/dashboard" },
-  { key: "nav.patients", path: "/patients", permissions: ["patient.read", "patient.create"] },
-  { key: "nav.visits", path: "/visits", permissions: ["queue.manage", "visit.assign"] },
-  { key: "nav.chronic", path: "/chronic", permissions: ["clinical.write"] },
-  { key: "nav.appointments", path: "/appointments", permissions: ["appointment.manage", "visit.assign"] },
-  { key: "nav.billing", path: "/billing", permissions: ["invoice.read", "service.catalog.manage", "price.manage"] },
-  { key: "nav.lab", path: "/lab", permissions: ["lab.catalog.manage", "lab.worklist.read", "lab.request"] },
-  { key: "nav.finance", path: "/finance", permissions: ["cash_session.open", "cash_session.reconcile", "finance.reports.read", "expense.create", "expense.approve", "data.export"] },
-  { key: "nav.stock", path: "/stock", permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
-  { key: "nav.reports", path: "/reports", permissions: ["reports.operational.read", "finance.reports.read"] },
-  { key: "nav.staff", path: "/staff" },
-  { key: "nav.settings", path: "/settings", permissions: ["clinic.settings.manage"] },
+type Item = { key: TranslationKey; path: string; icon: LucideIcon; permissions?: string[] };
+
+/**
+ * The menu in the order of a patient's journey, in four groups (ADR 0005, from the approved prototype).
+ * An item with permissions is shown to people who have at least one of them; a group with nothing to show is hidden.
+ * The server still checks every action: hiding a menu item is for clarity, not for security.
+ */
+const MENU: { key: TranslationKey; items: Item[] }[] = [
+  { key: "menu.group.clinical", items: [
+    { key: "nav.dashboard", path: "/dashboard", icon: LayoutDashboard },
+    { key: "nav.appointments", path: "/appointments", icon: CalendarDays, permissions: ["appointment.manage", "visit.assign"] },
+    { key: "menu.visits", path: "/visits", icon: Stethoscope, permissions: ["queue.manage", "visit.assign"] },
+    { key: "nav.patients", path: "/patients", icon: Users, permissions: ["patient.read", "patient.create"] },
+    { key: "nav.chronic", path: "/chronic", icon: HeartPulse, permissions: ["clinical.write"] },
+  ] },
+  { key: "menu.group.ancillary", items: [
+    { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.catalog.manage", "lab.worklist.read", "lab.request"] },
+    { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
+  ] },
+  { key: "menu.group.financials", items: [
+    { key: "menu.billing", path: "/billing", icon: ReceiptText, permissions: ["invoice.read", "service.catalog.manage", "price.manage"] },
+    { key: "menu.finance", path: "/finance", icon: Wallet,
+      permissions: ["cash_session.open", "cash_session.reconcile", "finance.reports.read", "expense.create", "expense.approve", "data.export"] },
+  ] },
+  { key: "menu.group.management", items: [
+    { key: "nav.reports", path: "/reports", icon: ChartColumn, permissions: ["reports.operational.read", "finance.reports.read"] },
+    { key: "nav.staff", path: "/staff", icon: UserCog },
+    { key: "nav.settings", path: "/settings", icon: Settings, permissions: ["clinic.settings.manage"] },
+  ] },
 ];
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 text-[15px] font-semibold md:whitespace-normal ${
+    isActive ? "bg-ink text-white" : "text-ink/85 hover:bg-brand-soft"
+  }`;
+
+/** Search patients from any screen; opens the patient list with the search filled in. Not shown on that list itself. */
+function PatientSearch() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [text, setText] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const q = text.trim();
+    void navigate(q ? `/patients?q=${encodeURIComponent(q)}` : "/patients");
+    setText("");
+  };
+  return (
+    <form role="search" onSubmit={submit} className="relative hidden w-full max-w-sm md:block">
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+      <input type="search" value={text} onChange={(e) => setText(e.target.value)} aria-label={t("shell.patientSearch")}
+        placeholder={t("shell.patientSearchPlaceholder")}
+        className="min-h-10 w-full rounded-full border-2 border-line bg-canvas pr-4 pl-10 text-sm text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand" />
+    </form>
+  );
+}
 
 export function AppShell() {
   const { t } = useI18n();
@@ -36,53 +79,42 @@ export function AppShell() {
   const online = useOnline();
   const { pathname } = useLocation();
   const fullName = (session?.user.user_metadata?.full_name as string | undefined) || session?.user.email;
-
+  const allowed = (item: Item) => !item.permissions || item.permissions.some((p) => clinic?.permissions.has(p));
+  const groups = MENU.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0);
+  const canSearch = (clinic?.permissions.has("patient.read") ?? false) && pathname !== "/patients";
   return (
     <div className="flex min-h-screen flex-wrap">
       <nav
         aria-label={t("app.name")}
-        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 pt-4 md:w-60 md:border-r md:border-b-0 md:py-6 print:hidden"
+        className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 pt-4 md:sticky md:top-0 md:h-screen md:w-60 md:overflow-y-auto md:border-r-2 md:border-b-0 md:border-ink md:py-5 print:hidden"
       >
-        <div className="px-2 pb-2 md:pb-5">
-          <Logo />
-        </div>
-        {/* Phone: one swipeable row of the built modules. Desktop: the full menu, unbuilt modules greyed out. */}
-        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:overflow-visible md:px-0 md:pb-0">
-          {MENU.filter((item) => !item.permissions || item.permissions.some((p) => clinic?.permissions.has(p))).map((item) =>
-            item.path ? (
-              <NavLink
-                key={item.key}
-                to={item.path}
-                className={({ isActive }) =>
-                  `flex min-h-11 shrink-0 items-center rounded-lg px-3 text-[15px] ${
-                    isActive ? "bg-brand-soft font-semibold text-brand-hover" : "text-ink hover:bg-canvas"
-                  }`
-                }
-              >
-                {t(item.key)}
-              </NavLink>
-            ) : (
-              <span
-                key={item.key}
-                aria-disabled="true"
-                className="hidden min-h-11 items-center justify-between rounded-lg px-3 text-[15px] text-muted/70 md:flex"
-              >
-                {t(item.key)}
-                <span className="text-[12px]">{t("common.comingSoon")}</span>
-              </span>
-            ),
-          )}
+        {/* The clinic first: its logo (or the QlinicPal mark) and its name. */}
+        <Link to="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2.5 px-2 pb-2 md:pb-4">
+          {logoUrl ? <img src={logoUrl} alt="" className="size-8 shrink-0 rounded object-contain" />
+            : <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-base font-bold text-white">Q</span>}
+          <span className="truncate text-lg font-extrabold tracking-tight text-ink" data-testid="shell-clinic">{clinic?.name ?? t("app.name")}</span>
+        </Link>
+        {/* Phone: one swipeable row of every item. Desktop: the groups, one under the other. */}
+        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:gap-5 md:overflow-visible md:px-0 md:pb-0">
+          {groups.map((group) => (
+            <div key={group.key} role="group" aria-label={t(group.key)} className="contents md:flex md:flex-col md:gap-0.5">
+              <p aria-hidden="true" className="hidden px-3 pb-1 text-xs font-bold tracking-wider text-muted uppercase md:block">{t(group.key)}</p>
+              {group.items.map((item) => (
+                <NavLink key={item.key} to={item.path} className={linkClass}>
+                  <item.icon aria-hidden className="size-4 shrink-0" />
+                  {t(item.key)}
+                </NavLink>
+              ))}
+            </div>
+          ))}
         </div>
       </nav>
       <div className="min-w-0 flex-[999_1_560px]">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 md:px-8 print:hidden">
-          <div className="flex items-center gap-2.5 text-sm text-muted">
-            {logoUrl && <img src={logoUrl} alt="" className="size-8 rounded object-contain" />}
-            {clinic?.name}
-          </div>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-surface px-4 py-3 md:px-8 print:hidden">
+          <div className="flex min-w-0 flex-1 items-center">{canSearch && <PatientSearch />}</div>
           <div className="flex flex-wrap items-center gap-3">
             <LanguageSelect />
-            <Link to="/account" className="text-sm font-medium text-ink underline-offset-2 hover:underline" title={t("account.title")}>
+            <Link to="/account" className="text-sm font-semibold text-ink underline-offset-2 hover:underline" title={t("account.title")}>
               {fullName}
             </Link>
             <Button variant="secondary" size="sm" onClick={() => void signOut()}>

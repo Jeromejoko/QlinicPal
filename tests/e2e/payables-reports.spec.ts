@@ -35,7 +35,7 @@ test("a supplier is added, a bill recorded, and an approved bill paid in two par
   state.suppliers = [{ id: "sup-1", name: "Pharma Distribution SARL", phone: null, note: null, archived: false, row_version: 1 }];
   state.supplierBills = [bill("bil-9", "approved")];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Finances", exact: true }).click();
+  await page.getByRole("link", { name: "Finances et dépenses", exact: true }).click();
   await page.getByRole("link", { name: "Fournisseurs" }).click();
   await expect(page.getByRole("link", { name: "Rapports" })).toHaveCount(0);
 

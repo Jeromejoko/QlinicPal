@@ -64,14 +64,14 @@ export function SetupChecklist({ organizationId }: { organizationId: string }) {
           const label = t(`setup.task.${s.key}`);
           return progress.done[s.key] ? (
             <li key={s.key} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-muted">
-              <span aria-hidden className="grid size-6 place-items-center rounded-full bg-success-soft text-success">✓</span>
+              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-success-soft text-success">✓</span>
               <span className="line-through">{label}</span>
               <span className="sr-only">{t("setup.done")}</span>
             </li>
           ) : (
             <li key={s.key}>
               <Link to={s.to} className="flex min-h-11 items-center gap-3 rounded-[10px] border-2 border-line px-3 hover:border-brand">
-                <span aria-hidden className="size-6 rounded-full border-2 border-line-strong" />
+                <span aria-hidden className="size-6 shrink-0 rounded-full border-2 border-line-strong" />
                 <span className="font-semibold">{label}</span>
                 <span aria-hidden className="ml-auto text-muted">→</span>
               </Link>

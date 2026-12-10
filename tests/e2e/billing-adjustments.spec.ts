@@ -105,7 +105,7 @@ test("the owner approves on the 'To approve' list; their own requests wait for s
   request(state, "void");
   request(state, "void", { invoice_id: "inv-2", requested_by: USER.id, requested_by_name: "Aline Mbarga", reason: "Erreur de patient" });
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation", exact: true }).click();
+  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
   await page.getByRole("button", { name: "À approuver" }).click();
   const rows = page.getByTestId("approval");
   await expect(rows).toHaveCount(2);
@@ -212,7 +212,7 @@ test("a nurse given the discount approver role approves discounts, not cancellat
   request(state, "discount", { amount_minor: 1500, reason: "Indigent, accord du médecin chef" });
   request(state, "void", { invoice_id: "inv-2" });
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation", exact: true }).click();
+  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
   await page.getByRole("button", { name: "À approuver" }).click();
   const rows = page.getByTestId("approval");
   await expect(rows).toHaveCount(2);
@@ -237,7 +237,7 @@ test("a staff member given the refund approver role approves the owner's cancell
   request(state, "discount", { amount_minor: 1500 });
   request(state, "void", { invoice_id: "inv-2", requested_by_name: "Owner Synthia" });
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation", exact: true }).click();
+  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
   await page.getByRole("button", { name: "À approuver" }).click();
   const rows = page.getByTestId("approval");
   await expect(rows).toHaveCount(2);

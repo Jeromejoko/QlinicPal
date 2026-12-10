@@ -56,7 +56,7 @@ test("the Unpaid tab lists every invoice still owed, oldest first", async ({ pag
   issued(state, "v-1", daysAgo(16));
   issued(state, "v-3", daysAgo(0), 5000);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation", exact: true }).click();
+  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
   await page.getByRole("button", { name: "Impayés" }).click();
   await expect(page.getByRole("heading", { name: "Factures encore dues" })).toBeVisible();
   const rows = page.getByTestId("unpaid-invoice");

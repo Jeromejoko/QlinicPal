@@ -83,3 +83,43 @@ test("the owner sees the clinic's activity, money and what waits for a decision"
   await approvals.getByRole("link", { name: /Dépenses/ }).click();
   await expect(page).toHaveURL(/\/finance\/expenses$/);
 });
+
+test("01.02: the owner sees what is left to set up, follows a step, and can hide the list", async ({ page }) => {
+  const state = as(OWNER);
+  state.setup = { done: ["prices"] };
+  state.facility.phone = "+237 600 000 000";
+  await signIn(page, state);
+  const list = page.getByTestId("setup-checklist");
+  await expect(list.getByRole("heading", { name: "Configurez votre clinique" })).toBeVisible();
+  // Phone set + prices marked + the mock's team: 3 done.
+  await expect(list).toContainText("3 sur 7 terminées");
+  await expect(list.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
+  // Done steps are ticked, not links; open steps open their page.
+  await expect(list.getByRole("link", { name: /Fixer le prix/ })).toHaveCount(0);
+  await list.getByRole("link", { name: /Définir les horaires des médecins/ }).click();
+  await expect(page).toHaveURL(/\/appointments\?view=hours$/);
+
+  await page.getByRole("link", { name: "Tableau de bord" }).first().click();
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Masquer cette liste" }).click();
+  await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
+  expect(state.rpcCalls.filter((c) => c.name === "dismiss_setup_checklist")).toHaveLength(1);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
+});
+
+test("01.02: the setup list is hidden once everything is done", async ({ page }) => {
+  const state = as(OWNER);
+  state.setup = { done: ["clinic_details", "departments", "prices", "team", "opening_hours", "first_patient", "first_visit"] };
+  const answered = page.waitForResponse((r) => r.url().endsWith("/rpc/setup_progress"));
+  await signIn(page, state);
+  await answered;
+  await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
+});
+
+test("01.02: the setup list is never shown to roles that cannot manage the clinic", async ({ page }) => {
+  await signIn(page, as(RECEPTION, { reception: { waiting_triage: 0, waiting_doctor: 0, urgent_waiting: 0, in_care: 0, new_patients: 0,
+    appointments: { to_come: 0, late: 0, arrived: 0, no_show: 0, cancelled: 0 } } }));
+  await expect(page.getByTestId("dash-reception")).toBeVisible();
+  await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
+});

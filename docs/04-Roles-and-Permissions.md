@@ -321,6 +321,13 @@ giving it to another role never shows medical content to someone who cannot read
 first and the printout is in the record's access list (audit `patient.record_export`, reason and counts only).
 Billing is not in it (TD-179). **Tests:** `tests/db/patient-record-export.test.ts`, `tests/e2e/record-print.spec.ts`.
 
+### 5w. Setup checklist (01.02)
+The "Set up your clinic" list on the dashboard is for people with `clinic.settings.manage` (Owner, Clinic
+administrator). `setup_progress` answers yes/no per task only (no names, counts or medical content), from the clinic's
+own data. `dismiss_setup_checklist` hides it for the whole clinic and is audited (`clinic.setup_checklist_dismissed`).
+Other roles and other clinics get `PERMISSION_DENIED`. **Tests:** `tests/db/setup-checklist.test.ts`,
+`tests/e2e/dashboard.spec.ts`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

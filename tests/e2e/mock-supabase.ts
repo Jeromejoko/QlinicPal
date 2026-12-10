@@ -151,6 +151,8 @@ export interface MockState {
   takenSlugs?: string[];
   /** Authenticator apps set up for the user (01.05). */
   factors?: { id: string; status: "verified" | "unverified" }[];
+  /** Setup checklist (01.02): tasks the test marks done, beyond those read from the mock's own data; hidden date. */
+  setup?: { done?: string[]; dismissed_at?: string | null };
   /** dashboard_summary figures (09.01-09.05); sections still follow the permissions. */
   dashboard?: Record<string, Record<string, unknown>>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
@@ -333,6 +335,26 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const name = path.replace("/rest/v1/rpc/", "");
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
+      if (name === "setup_progress" || name === "dismiss_setup_checklist") {
+        if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        state.setup ??= {};
+        if (name === "dismiss_setup_checklist") {
+          state.rpcCalls.push({ name, body });
+          state.setup.dismissed_at ??= new Date().toISOString();
+          return json(route, { dismissed_at: state.setup.dismissed_at });
+        }
+        const marked = state.setup.done ?? [];
+        const tasks = {
+          clinic_details: Boolean(state.org.logo_path || state.facility.address || state.facility.phone),
+          departments: state.departments.some((d) => !d.archived_at),
+          team: state.members.filter((m) => m.status === "active" || m.status === "invited").length > 1,
+          prices: false, opening_hours: false, first_patient: false, first_visit: false,
+        } as Record<string, boolean>;
+        for (const k of marked) tasks[k] = true;
+        return json(route, { dismissed_at: state.setup.dismissed_at ?? null, tasks });
+      }
       if (name === "record_report_export") {
         state.rpcCalls.push({ name, body });
         if (!(state.permissions ?? []).includes("data.export")) {

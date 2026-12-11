@@ -46,7 +46,7 @@ export function DepartmentsPage() {
     void refresh();
   }, [refresh]);
 
-  if (clinic && !clinic.permissions.has("clinic.settings.manage")) return <Navigate to="/dashboard" replace />;
+  if (clinic && !clinic.permissions.has("clinic.settings.manage")) return <Navigate to="/today" replace />;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">

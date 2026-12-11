@@ -24,7 +24,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("the lab adds the thick blood smear from the starter list, changes a range and links its price", async ({ page }) => {
@@ -32,7 +32,7 @@ test("the lab adds the thick blood smear from the starter list, changes a range 
   seed(state, LAB);
   await signIn(page, state);
   await openAdmin(page);
-  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Examens de laboratoire" }).click();
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();
   await expect(page.getByText("Aucun examen pour l'instant.")).toBeVisible();
@@ -129,7 +129,7 @@ test("a doctor sees the catalogue read-only", async ({ page }) => {
   // No Laboratory menu (no worklist); Settings opens on the catalogue, read-only.
   await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
   await openAdmin(page);
-  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Examens de laboratoire"]);
   await expect(page.getByText("Seuls le laboratoire, le propriétaire et l'administrateur les modifient.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ajouter depuis la liste de départ" })).toHaveCount(0);
@@ -147,5 +147,5 @@ test("reception has no laboratory menu", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
   await page.goto("/settings/lab-tests");
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 });

@@ -28,7 +28,7 @@ type Item = {
  * hiding a menu item is for clarity, not for security.
  */
 const MAIN: Item[] = [
-  { key: "nav.today", path: "/dashboard", icon: LayoutDashboard },
+  { key: "nav.today", path: "/today", icon: LayoutDashboard },
   { key: "nav.appointments", path: "/appointments", icon: CalendarDays, permissions: ["appointment.manage", "visit.assign"] },
   { key: "menu.visits", path: "/visits", icon: Stethoscope, permissions: ["queue.manage", "visit.assign"] },
   // Chronic follow-up is a tab of Patients.
@@ -99,7 +99,7 @@ export function AppShell() {
         className="flex w-full flex-col gap-1 border-b border-line bg-surface px-4 pt-4 md:sticky md:top-0 md:h-screen md:w-60 md:overflow-y-auto md:border-r-2 md:border-b-0 md:border-ink md:py-5 print:hidden"
       >
         {/* The clinic first: its logo (or the QlinicPal mark) and its name. */}
-        <Link to="/dashboard" className="flex min-h-11 min-w-0 items-center gap-2.5 px-2 pb-2 md:pb-4">
+        <Link to="/today" className="flex min-h-11 min-w-0 items-center gap-2.5 px-2 pb-2 md:pb-4">
           {logoUrl ? <img src={logoUrl} alt="" className="size-8 shrink-0 rounded object-contain" />
             : <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-base font-bold text-white">Q</span>}
           <span className="truncate text-lg font-extrabold tracking-tight text-ink" data-testid="shell-clinic">{clinic?.name ?? t("app.name")}</span>

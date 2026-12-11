@@ -60,7 +60,7 @@ export function PharmacyPage() {
     void refresh();
   }, [refresh]);
 
-  if (clinic && !allowed) return <Navigate to="/dashboard" replace />;
+  if (clinic && !allowed) return <Navigate to="/today" replace />;
   const term = search.trim().toLowerCase();
   const shown = (rows ?? []).filter((r) => !r.item.archived || r.quantity > 0).filter((r) => !term
     || r.item.name.toLowerCase().includes(term) || (r.item.code ?? "").toLowerCase().includes(term));

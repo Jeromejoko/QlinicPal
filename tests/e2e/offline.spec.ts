@@ -10,7 +10,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("losing the connection is said at once, and a screen that cannot be downloaded offers a reload", async ({ page, context }) => {
@@ -21,7 +21,7 @@ test("losing the connection is said at once, and a screen that cannot be downloa
   await context.setOffline(true);
   await expect(banner).toBeVisible();
   // The Patients screen was never opened, so it must be downloaded now, which fails.
-  await page.getByRole("link", { name: "Patients", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Cet écran n'a pas pu être téléchargé." })).toBeVisible();
   // The menu still works.
   await expect(page.getByRole("link", { name: "Aujourd'hui", exact: true })).toBeVisible();
@@ -35,7 +35,7 @@ test("losing the connection is said at once, and a screen that cannot be downloa
 test("when the answer is lost, the person is told it may not be saved, and pressing again sends the same request", async ({ page }) => {
   const state = freshState();
   await signIn(page, state);
-  await page.getByRole("link", { name: "Patients", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
   await page.getByRole("link", { name: "Enregistrer un patient" }).click();
   await page.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
   await page.getByLabel("Prénoms").fill("Hélène Synthia");

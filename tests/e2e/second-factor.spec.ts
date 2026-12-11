@@ -14,7 +14,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByRole("button", { name: "Se connecter" }).click();
 }
 
-const dashboard = (page: Page) => expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+const dashboard = (page: Page) => expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 
 test("by default the owner signs in with a password only: no authenticator app is asked for", async ({ page }) => {
   const state = freshState();
@@ -41,7 +41,7 @@ test("in a clinic that requires it, the owner sets up an authenticator app at th
   await page.getByLabel("Code à 6 chiffres").fill("000000");
   await confirm.click();
   await expect(page.getByRole("alert")).toContainText("Ce code n'est pas bon");
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toHaveCount(0);
 
   await page.getByLabel("Code à 6 chiffres").fill(TOTP_CODE);
   await confirm.click();

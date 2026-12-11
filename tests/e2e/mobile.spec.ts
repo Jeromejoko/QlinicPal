@@ -25,7 +25,7 @@ for (const [name, size] of SIZES) {
     await page.getByLabel("Adresse e-mail").fill("aline@example.test");
     await page.getByLabel("Mot de passe").fill("correct-horse");
     await page.getByRole("button", { name: "Se connecter" }).click();
-    await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 
     const problems: string[] = [];
     for (const route of ROUTES) {

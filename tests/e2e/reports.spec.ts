@@ -13,7 +13,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -48,7 +48,7 @@ test("the owner reads patient volume, consultations, revenue and stock for a cho
   const state = owner();
   await signIn(page, state);
   await openAdmin(page);
-  await page.getByRole("link", { name: "Rapports", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rapports", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rapports" })).toBeVisible();
 
   // Patient volume, this month by default.
@@ -94,7 +94,7 @@ test("the owner exports a report to Excel and prints another; each export is rec
     window.print = () => { (window as unknown as { printed: number }).printed += 1; }; });
   await signIn(page, state);
   await openAdmin(page);
-  await page.getByRole("link", { name: "Rapports", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rapports", exact: true }).click();
   await page.getByRole("button", { name: "Recettes" }).click();
   await expect(page.getByTestId("revenue-totals")).toContainText("42 000 FCFA");
 
@@ -131,7 +131,7 @@ test("the lab sees only the laboratory report", async ({ page }) => {
     abnormal: 4, turnaround_minutes: 60 }], sections: [{ section: "parasitology", requested: 12, validated: 11 }] } };
   await signIn(page, state);
   await openAdmin(page);
-  await page.getByRole("link", { name: "Rapports", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rapports", exact: true }).click();
   await expect(page.getByTestId("lab-totals")).toContainText("Demandés20");
   await expect(page.getByTestId("lab-totals")).toContainText("Délai moyen de validation95 min");
   await expect(page.getByTestId("lab-tests")).toContainText("Goutte épaisseParasitologie12114060 min");
@@ -149,5 +149,5 @@ test("people without reports have no Reports menu", async ({ page }) => {
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Rapports", exact: true })).toHaveCount(0);
   await page.goto("/reports");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/today$/);
 });

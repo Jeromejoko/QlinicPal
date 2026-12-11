@@ -48,7 +48,7 @@ export function ChronicDuePage() {
     return () => { live = false; };
   }, [organizationId, siteId, within, requestKey]);
 
-  if (clinic && !allowed) return <Navigate to="/dashboard" replace />;
+  if (clinic && !allowed) return <Navigate to="/today" replace />;
   const list = rows?.key === requestKey ? rows.list : null;
   const failed = error && (error.key === "" || error.key === requestKey) ? error.message : null;
 

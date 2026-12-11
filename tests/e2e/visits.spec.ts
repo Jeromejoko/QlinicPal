@@ -20,7 +20,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("reception checks a patient in from the record and sees them in the waiting room", async ({ page }) => {
@@ -86,7 +86,7 @@ test("the nurse calls, sends to the doctor; a patient who left is removed with a
       checked_in_at: now, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null },
   ];
   await signIn(page, state);
-  await page.getByRole("link", { name: "File d'attente", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "File d'attente", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Salle d'attente" })).toBeVisible();
 
   const nurseColumn = page.getByRole("region", { name: /Attente infirmier/ });
@@ -128,7 +128,7 @@ test("people without visit access do not see the waiting room", async ({ page })
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "File d'attente", exact: true })).toHaveCount(0);
   await page.goto("/visits");
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 });
 
 test("after registering, reception can check the new patient in straight away", async ({ page }) => {

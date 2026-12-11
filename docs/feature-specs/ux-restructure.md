@@ -93,3 +93,33 @@ tests; old addresses redirect; every string is in English and French; each PR ha
 - **Acceptance:** `navigation.spec.ts` (the eight items and their order, Admin closed then open and kept open on its
   pages, the Patients tabs, `/chronic`, a receptionist's menu), `chronic.spec.ts` (the list from the Patients tab).
 
+## PR 6 — Today replaces the dashboard
+- **Address:** `/today` (menu "Today / Aujourd'hui"); `/dashboard` and every old landing redirect there.
+- **Role** (`dashboard/role.ts`, first that fits): manager (`clinic.settings.manage`) · doctor (`clinical.write`) · lab
+  (`lab.worklist.read`) · cashier (`invoice.read` with payment or a register) · reception (queue, check-in or
+  registration) · stock (movements or purchasing) · member.
+- **Three actions** (the first is the main button; those the person may not use are left out):
+  | Role | Actions |
+  |---|---|
+  | Reception | Check a patient in · Register a patient · Book appointment |
+  | Doctor | Open the queue · Find a patient · Chronic follow-up |
+  | Lab | Open the worklist · Lab tests · Lab reagents |
+  | Cashier | My cash register · Invoices & balances · Record an expense |
+  | Stock | In and out · Pharmacy · Orders |
+  | Manager | Revenue · Reports · Staff |
+- **At most four numbers**, from `dashboard_summary` (counts only), each a link: reception — waiting for triage, for a
+  doctor, urgent, appointments to come; doctor — waiting for a doctor, my unsigned notes, lab results ready, **chronic
+  patients due** (decision 2: `list_chronic_due` for today, audited with the count only, as the Chronic tab); lab —
+  waiting for a sample, a result, validation, urgent; manager — visits today, new patients today, received today (with
+  finance reports; else lab tests today), items below minimum (with stock; else no-shows this month); stock — below
+  minimum, expiring.
+- **The role's live list** (eight rows, "See all"): reception — the waiting room; doctor — waiting for a doctor or being
+  seen; lab — open requests (order number, patient, number of tests; never the clinical information); cashier — today's
+  visits not yet paid. The list uses the chosen site, else the first.
+- **Needs your decision:** only the kinds with something waiting, with the total; closed (`<details>`) until opened.
+- **Kept:** the setup checklist for owners (01.02), the site choice. The detailed tiles (month figures, money) live in
+  Finance → Revenue and Reports.
+- **Not changed:** no database change; the same server functions and checks.
+- **Acceptance:** `dashboard.spec.ts` (reception, doctor with the chronic number, lab, owner with the closed decisions,
+  `/dashboard` redirect, setup checklist).
+

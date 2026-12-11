@@ -39,14 +39,14 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("the lab takes samples, prints labels, enters a critical result, corrects it and rejects a sample", async ({ page }) => {
   const state = freshState();
   seed(state);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Laboratoire", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Laboratoire", exact: true }).click();
   await page.getByRole("link", { name: "KIN-LAB-2026-000001" }).click();
   await expect(page.getByRole("heading", { name: "KIN-LAB-2026-000001" })).toBeVisible();
   await expect(page.getByText("NGO TESTA Hélène")).toBeVisible();

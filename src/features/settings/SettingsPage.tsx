@@ -49,7 +49,7 @@ export function SettingsPage() {
   }, [refresh]);
 
   if (clinic && !clinic.permissions.has("clinic.settings.manage")) {
-    return <Navigate to={settingsHome(clinic.permissions) ?? "/dashboard"} replace />;
+    return <Navigate to={settingsHome(clinic.permissions) ?? "/today"} replace />;
   }
 
   /** After a save: reload the forms; on a conflict, explain that someone else saved first. */

@@ -31,7 +31,7 @@ export function AlertsPage() {
     return () => { live = false; };
   }, [organizationId, allowed, days]);
 
-  if (clinic && !allowed) return <Navigate to="/dashboard" replace />;
+  if (clinic && !allowed) return <Navigate to="/today" replace />;
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>

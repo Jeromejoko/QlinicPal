@@ -55,7 +55,7 @@ export function MovementsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- later lists load on "Show"
   }, [organizationId, allowed]);
 
-  if (clinic && !allowed) return <Navigate to="/dashboard" replace />;
+  if (clinic && !allowed) return <Navigate to="/today" replace />;
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>

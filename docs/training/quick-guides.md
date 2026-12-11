@@ -92,7 +92,7 @@ are under **Administration**, at the bottom of the menu.
 ## Propriétaire / Owner
 1. **Personnel** : invitez chaque personne avec son rôle ; suspendez un compte dès qu'une personne part.
    / Invite each person with their role; suspend an account as soon as someone leaves.
-2. **Tableau de bord** : les approbations en attente (remises, remboursements, dépenses, ajustements).
+2. **Aujourd'hui → À décider** (ouvrez la section) : les approbations en attente (remises, remboursements, dépenses, ajustements).
    / Pending approvals (discounts, refunds, expenses, adjustments).
 3. **Finances → Caisse → Caisses** : rapprochez chaque caisse fermée ; vous ne pouvez pas rapprocher une caisse que vous
    avez tenue vous-même. / Reconcile each closed register; you cannot reconcile a register you ran yourself.

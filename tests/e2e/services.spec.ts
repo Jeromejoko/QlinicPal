@@ -13,7 +13,7 @@ async function signIn(page: Page, state: MockState, permissions: string[]) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 const seedService = (state: MockState, name: string, amount: number, category = "consultation", code: string | null = null) =>
@@ -25,7 +25,7 @@ test("an owner adds services with prices; they are grouped by category", async (
   await signIn(page, state, OWNER);
   // The price list is in Settings (UX restructure PR 2).
   await openAdmin(page);
-  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Services et tarifs" }).click();
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByText("Aucun service pour l'instant.")).toBeVisible();
@@ -117,7 +117,7 @@ test("a cashier sees services and prices but cannot change them", async ({ page 
   const state = freshState();
   seedService(state, "Consultation générale", 5000);
   await signIn(page, state, ["invoice.read", "invoice.create", "payment.record"]);
-  await page.getByRole("link", { name: "Finances", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Finances", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visites du jour" })).toBeVisible();
   await page.getByRole("link", { name: "Liste des tarifs" }).click();
   await expect(page).toHaveURL(/\/settings\/services$/);
@@ -134,5 +134,5 @@ test("staff without billing permissions see no billing menu and are sent away fr
   await expect(page.getByRole("link", { name: "Finances", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
   await page.goto("/settings/services");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/today$/);
 });

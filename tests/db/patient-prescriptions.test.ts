@@ -54,7 +54,7 @@ describe("a patient's prescriptions (UX restructure PR 7)", () => {
     let n1 = await start(c.doctor.user, c.org, v1);
     n1 = await sign(c.doctor.user, c.org, n1, { ...NOTE, prescriptions: [AMOX] });
     n1 = await amend(c.doctor.user, c.org, n1, "Paracétamol ajouté");
-    n1 = await sign(c.doctor.user, c.org, n1, { ...n1.draft, prescriptions: [AMOX, PARA] });
+    await sign(c.doctor.user, c.org, n1, { ...n1.draft, prescriptions: [AMOX, PARA] });
     await close(c.doctor.user, c.org, v1);
     // Visit 2: signed without medicines, and a nursing note: not listed.
     const v2 = await checkIn(c.reception.user, c.org, c.facility, c.patient);

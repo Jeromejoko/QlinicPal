@@ -26,7 +26,9 @@ are under **Administration**, at the bottom of the menu.
    estimated age is fine when the date of birth is unknown.
    **Messages au patient** : lisez le texte au patient, puis notez sa réponse (WhatsApp, sans WhatsApp, ou non) ;
    modifiable ensuite dans le dossier. / **Patient messages**: read the text to the patient, then record the answer
-   (WhatsApp, no WhatsApp, or no); it can be changed later on the patient file.
+   (WhatsApp, no WhatsApp, or no); it can be changed later on the patient file. Sous **Rappels**, le dossier montre
+   les rappels prévus pour ses rendez-vous et suivis. / Under **Reminders**, the file shows the reminders planned for
+   the patient's appointments and follow-ups.
 3. **Rendez-vous** : réservez un créneau libre ; à l'arrivée, enregistrez l'arrivée depuis le rendez-vous.
    / Book a free slot; on arrival, check the patient in from the appointment.
 4. Sans rendez-vous : **Visites → Nouvelle arrivée** ou depuis la fiche patient, **Enregistrer l'arrivée** ; priorité

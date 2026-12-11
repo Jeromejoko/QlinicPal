@@ -126,3 +126,43 @@ test("a clinic with its own WhatsApp number: the consent text and settings name 
   await page.goto("/settings");
   await expect(page.getByTestId("sender-section")).toContainText("Clinique Espoir Akwa (votre propre numéro WhatsApp)");
 });
+
+test("the patient file lists the planned reminders, the call list and why one was cancelled", async ({ page }) => {
+  const state = freshState();
+  state.permissions = ["patient.read", "patient.update"];
+  state.patients = [{ ...patient }];
+  const row = (id: string, type: string, channel: string, status: string, target: string, scheduled: string, reason: string | null = null) =>
+    ({ id, type, channel, sender: channel === "whatsapp" ? "platform" : null, status, target_at: target, scheduled_at: scheduled,
+       sent_at: null, cancelled_at: reason ? scheduled : null, cancel_reason: reason, timezone: "Africa/Douala", sent_by: null });
+  state.notifications = { "p-1": [
+    row("n-3", "follow_up_recall", "call", "scheduled", "2027-04-20T23:00:00Z", "2027-04-13T08:00:00Z"),
+    row("n-2", "appointment_day_before", "whatsapp", "scheduled", "2027-03-13T08:00:00Z", "2027-03-12T17:00:00Z"),
+    row("n-1", "appointment_hour_before", "whatsapp", "cancelled", "2027-03-11T08:00:00Z", "2027-03-11T07:00:00Z", "appointment_moved"),
+  ] };
+  await signIn(page, state);
+  await page.goto("/patients/p-1");
+
+  const list = page.getByTestId("patient-reminders");
+  await expect(list.getByRole("heading", { name: "Rappels" })).toBeVisible();
+  const items = list.getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText("Rappel de suivi");
+  await expect(items.nth(0)).toContainText("Appeler le patient");
+  await expect(items.nth(0)).toContainText("Prévu");
+  await expect(items.nth(1)).toContainText("Rappel la veille");
+  await expect(items.nth(1)).toContainText("WhatsApp");
+  await expect(items.nth(1)).toContainText("18:00"); // clinic time
+  await expect(items.nth(2)).toContainText("Rappel 1 heure avant");
+  await expect(items.nth(2)).toContainText("Annulé");
+  await expect(items.nth(2)).toContainText("rendez-vous déplacé");
+  expect(state.rpcCalls.some((c) => c.name === "list_patient_notifications")).toBe(false); // read-only, not recorded
+});
+
+test("a patient with nothing planned shows an empty reminders list", async ({ page }) => {
+  const state = freshState();
+  state.permissions = ["patient.read"];
+  state.patients = [{ ...patient }];
+  await signIn(page, state);
+  await page.goto("/patients/p-1");
+  await expect(page.getByTestId("patient-reminders")).toContainText("Aucun rappel prévu.");
+});

@@ -143,7 +143,8 @@ and things the roadmap does not cover.
 | TD-197 | Medicine sold at the counter leaves the stock as "used for care", the same reason as prescriptions, and hand-over always takes the batch that expires first (no batch choice) | Stock → Consommation and Rapports → Stock do not separate sales from care | `hand_over_counter_sale`, `stock_consumption`, `report_inventory` | 🟢 |
 | TD-198 | At registration the patient is saved first and the message consent in a second step: if that step fails, the patient is registered without it | The confirmation says so and the receptionist sets it on the patient file | `RegistrationForm`, `set_patient_message_consent` | 🟢 |
 | TD-199 | Own WhatsApp senders are set by hand with the service key (runbook), not by Meta Embedded Signup | A clinic cannot set up its own number by itself: it writes to hello@qlinicpal.com from Settings | `set_message_sender`, `docs/runbooks/own-whatsapp-sender.md` | 🟢 |
-| TD-200 | Consent is recorded and the settings saved, but nothing is scheduled or sent yet, and saying no or "no WhatsApp" has nothing to cancel yet | Reminders start with 11.03 parts 2 to 4 (scheduling, "Send on WhatsApp", automatic sending) | `notifications` (part 2) | 🟡 |
+| TD-200 | Reminders are planned (and cancelled) but nothing is sent yet; a planned reminder whose time passed only reads as "expired" | Sending starts with 11.03 parts 3 and 4 ("Send on WhatsApp", automatic sending) | `notifications` | 🟡 |
+| TD-201 | The French language file is at 39.0 of its 40 kB size budget | The next screens' French text will exceed it: split the language files by area, loaded with their screens | `src/lib/i18n/fr.ts`, `scripts/check-size.mjs` | 🟡 |
 
 ## Security and reliability
 

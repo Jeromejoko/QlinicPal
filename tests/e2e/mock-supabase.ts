@@ -41,6 +41,8 @@ export interface MockState {
     messages: Record<string, unknown> }>>;
   /** 11.03: the clinic's WhatsApp sender (platform unless set). */
   sender?: { kind: "platform" | "own"; display_name: string | null; own_status: string | null };
+  /** 11.03 part 2: planned reminders per patient id, as list_patient_notifications returns them. */
+  notifications?: Record<string, Record<string, unknown>[]>;
   /** Visits of the clinic's single site (03.05-03.10). */
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
@@ -363,6 +365,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       // Read-only: not kept in rpcCalls.
       if (name === "get_message_sender") return json(route, state.sender ?? { kind: "platform", display_name: null, own_status: null });
+      if (name === "list_patient_notifications") return json(route, state.notifications?.[String(body.p_patient_id)] ?? []);
       if (name === "setup_progress" || name === "dismiss_setup_checklist") {
         if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {
           return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);

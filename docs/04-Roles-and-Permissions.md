@@ -376,6 +376,12 @@ can, whatever their role, and the sender table is out of the browser's reach. Au
 consent decision is also kept in the permanent `patient_message_consents` table (decision D10).
 **Tests:** `tests/db/message-consent.test.ts`, `tests/e2e/patient-messages.spec.ts`.
 
+**Planned reminders (11.03 part 2).** Reminders are planned, moved and cancelled by the database itself, in the same
+transaction as the booking, consent or settings change that causes them: no role can write the `notifications` table
+and nobody can delete a row (a reminder is cancelled with a reason). Reading a patient's reminders needs `patient.read`
+(`list_patient_notifications`; type, times, channel and status only, never message text). Lab technicians, who only have
+the limited patient view, do not see them. **Tests:** `tests/db/message-scheduling.test.ts`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

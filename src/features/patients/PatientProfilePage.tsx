@@ -19,6 +19,7 @@ import { patientAge, patientName } from "./format";
 import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
 import { ConsentSummary, MessageConsentEditor } from "./MessageConsent";
+import { PatientReminders } from "./PatientReminders";
 import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
 import { bookUrl, canSeeAppointments } from "@/features/appointments/api";
@@ -413,7 +414,12 @@ export function PatientProfilePage() {
                 <MessageConsentEditor organizationId={organizationId} record={record} onSaved={saved} onConflict={conflict}
                   onCancel={() => setEditing(null)} fallbackLanguage={clinic?.defaultLocale === "en-CM" ? "en" : "fr"} />
               ) : (
-                <ConsentSummary consent={record.messages} timeZone={timeZone} />
+                <div className="flex flex-col gap-4">
+                  <ConsentSummary consent={record.messages} timeZone={timeZone} />
+                  {organizationId && canRead && (
+                    <PatientReminders organizationId={organizationId} patientId={patientId} version={record.rowVersion} />
+                  )}
+                </div>
               )}
             </Section>
 

@@ -30,14 +30,14 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("reception sets a doctor's working hours and a day off", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Rendez-vous", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rendez-vous", exact: true }).click();
   await expect(page.getByText("Aucune heure de travail n'est encore définie sur ce site")).toBeVisible();
   await page.getByRole("button", { name: "Définir les heures de travail" }).click();
   await page.getByLabel("Infirmier ou médecin").selectOption("m-doctor");
@@ -148,7 +148,7 @@ test("a booked patient arrives: the visit goes to the waiting room, assigned to 
   withHours(state);
   appointment(state, new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString());
   await signIn(page, state);
-  await page.getByRole("link", { name: "Rendez-vous", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rendez-vous", exact: true }).click();
   await page.getByTestId("calendar-appointment").click();
   const panel = page.getByTestId("appointment-panel");
   await expect(panel).toContainText("Note : Vient avec sa mère");
@@ -186,7 +186,7 @@ test("a cashier has no appointments menu and is sent away", async ({ page }) => 
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Rendez-vous", exact: true })).toHaveCount(0);
   await page.goto("/appointments");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/today$/);
 });
 
 test("UX plan PR 1: 'Prendre rendez-vous' is one click away on the dashboard, in Appointments and in the patient file", async ({ page }) => {
@@ -208,7 +208,7 @@ test("UX plan PR 1: 'Prendre rendez-vous' is one click away on the dashboard, in
   expect(state.rpcCalls.find((c) => c.name === "book_appointment")!.body).toMatchObject({ p_patient_id: "p-2", p_starts_at: at(day(3), "11:00") });
 
   // Appointments has the same button at the top.
-  await page.getByRole("link", { name: "Rendez-vous", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rendez-vous", exact: true }).click();
   await page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" }).click();
   await expect(page).toHaveURL(/\/appointments\/book$/);
 

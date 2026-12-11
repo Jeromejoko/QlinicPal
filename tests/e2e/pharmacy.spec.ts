@@ -14,7 +14,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 const location = (id: string, name: string, kind: string) => ({ id, facility_id: "f-1", site_name: "Clinique Espoir", name, kind,
@@ -38,7 +38,7 @@ test("a nurse gives medicine out to a patient from the pharmacy; the batch that 
     { lot_id: "lot-4", location_id: "loc-1", item_id: "item-1", batch_number: "STORE", expiry_date: LATER, quantity: 50 },
   ];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Pharmacie", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Pharmacie", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Pharmacie", level: 1 })).toBeVisible();
   // Only the pharmacy's stock, and only what has not expired can be given out.
   const row = page.getByTestId("pharmacy-stock").getByRole("row", { name: /Paracétamol/ });
@@ -87,7 +87,7 @@ test("staff without stock see no Pharmacy", async ({ page }) => {
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Pharmacie", exact: true })).toHaveCount(0);
   await page.goto("/pharmacy");
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 });
 
 test("Stock shows On hand, Orders and Counts; the rest is under More, which names the page you are on", async ({ page }) => {
@@ -96,7 +96,7 @@ test("Stock shows On hand, Orders and Counts; the rest is under More, which name
   state.permissions = STORE;
   state.stockSetup = setup([location("loc-1", "Magasin central", "store")]);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Stock", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Stock", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Stock" });
   await expect(tabs.getByRole("link")).toHaveText(["En stock", "Commandes", "Inventaires"]);
   await tabs.getByRole("button", { name: "Plus" }).click();

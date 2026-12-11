@@ -14,7 +14,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 const expense = (id: string, status: string, mine: boolean, extra: Record<string, unknown> = {}) => ({
@@ -31,7 +31,7 @@ test("the cashier records an expense, then pays an approved one in cash", async 
   state.expenseCategories = CATEGORIES.map((c) => ({ ...c }));
   state.expenses = [expense("ex-9", "approved", true, { decided_by_name: "Odile Owner", decided_at: new Date().toISOString() })];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Finances", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("link", { name: "Dépenses et factures" }).click();
   await expect(page.getByRole("link", { name: "Dépenses", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Gérer les catégories" })).toHaveCount(0);

@@ -46,7 +46,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("the doctor follows a patient for high blood pressure; the card shows targets, due date, trends and past diagnoses", async ({ page }) => {
@@ -122,7 +122,7 @@ test("a nurse sees the follow-up but cannot change it, and calls back overdue pa
   await expect(page.getByTestId("trends")).toContainText("Aucune tension, glycémie ou poids enregistré");
 
   // Chronic follow-up is a tab of Patients (UX restructure PR 5).
-  await page.getByRole("link", { name: "Patients", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
   await page.getByRole("navigation", { name: "Patients" }).getByRole("link", { name: "Suivi chronique" }).click();
   await expect(page).toHaveURL(/\/patients\/chronic$/);
   await expect(page.getByRole("heading", { name: "Suivi des maladies chroniques" })).toBeVisible();
@@ -133,7 +133,8 @@ test("a nurse sees the follow-up but cannot change it, and calls back overdue pa
   await expect(jean).toContainText("Diabète");
   await expect(jean).toContainText("En retard");
   await expect(jean.getByRole("link", { name: "+237 677 00 00 02" })).toHaveAttribute("href", "tel:+237 677 00 00 02");
-  expect(state.rpcCalls.find((c) => c.name === "list_chronic_due")!.body).toMatchObject({ p_within_days: 14 });
+  // Today asked first for the count due today (0 days); the list asks for 14.
+  expect(state.rpcCalls.filter((c) => c.name === "list_chronic_due").at(-1)!.body).toMatchObject({ p_within_days: 14 });
 
   await page.getByLabel("Afficher").selectOption({ label: "En retard et attendus aujourd'hui" });
   await expect(list.getByRole("row")).toHaveCount(2);
@@ -147,5 +148,5 @@ test("roles without clinical access do not see the chronic follow-up list", asyn
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Suivi chronique", exact: true })).toHaveCount(0);
   await page.goto("/chronic");
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 });

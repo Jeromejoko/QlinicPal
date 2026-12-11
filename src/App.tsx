@@ -73,7 +73,7 @@ const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatie
 const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
-const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const TodayPage = lazy(() => import("@/features/dashboard/TodayPage").then((m) => ({ default: m.TodayPage })));
 const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
 const OperationalReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 
@@ -97,7 +97,8 @@ export default function App() {
               <Route path="/create-clinic" element={<CreateClinicPage />} />
               <Route element={<WithClinic />}>
                 <Route element={<AppShell />}>
-                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route path="/today" element={<TodayPage />} />
+                  <Route path="/dashboard" element={<Navigate to="/today" replace />} />
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
                   <Route path="/patients/new" element={<RegisterPatientPage />} />
@@ -157,7 +158,7 @@ export default function App() {
                 </Route>
               </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/today" replace />} />
           </Routes>
         </Suspense>
       </ClinicProvider>
@@ -168,7 +169,7 @@ export default function App() {
 function SignedOutOnly() {
   const { session, loading } = useAuth();
   if (loading) return <FullPageLoading />;
-  return session ? <Navigate to="/dashboard" replace /> : <Outlet />;
+  return session ? <Navigate to="/today" replace /> : <Outlet />;
 }
 
 function SignedInOnly() {

@@ -5,7 +5,7 @@ import { financeHome } from "./sections";
 export function FinanceIndex() {
   const { clinic } = useClinic();
   if (!clinic) return null;
-  return <Navigate to={financeHome(clinic.permissions) ?? "/dashboard"} replace />;
+  return <Navigate to={financeHome(clinic.permissions) ?? "/today"} replace />;
 }
 
 /** The lab test catalogue moved to Settings (UX restructure PR 3): /lab/tests/… → /settings/lab-tests/…. */

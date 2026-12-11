@@ -13,7 +13,7 @@ test("an unexpected server answer is reported without names, emails or numbers",
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await openAdmin(page);
-  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
 
   state.failNextSettings = 'value "Clinique Ngono" for aline@example.test 677123456 is not allowed';

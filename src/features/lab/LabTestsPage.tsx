@@ -44,7 +44,7 @@ export function LabTestsPage() {
     void refresh();
   }, [refresh]);
 
-  if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/dashboard" replace />;
+  if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/today" replace />;
   const query = fold(filter.trim());
   const active = (tests ?? []).filter((x) => !x.archived && (!query || fold(`${x.name} ${x.code ?? ""}`).includes(query)));
   const archived = (tests ?? []).filter((x) => x.archived);

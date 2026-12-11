@@ -60,7 +60,7 @@ export function ReportsPage() {
     return () => { live = false; };
   }, [organizationId, kind, siteId, from, to, problem]);
 
-  if (clinic && allowed.length === 0) return <Navigate to="/dashboard" replace />;
+  if (clinic && allowed.length === 0) return <Navigate to="/today" replace />;
   const shown = data && data.kind === kind ? data : null;
   const canExport = clinic?.permissions.has("data.export") ?? false;
   const siteName = sites.find((s) => s.id === siteId)?.name ?? t("dash.allSites");

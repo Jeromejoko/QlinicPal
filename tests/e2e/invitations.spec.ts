@@ -14,9 +14,9 @@ test("an owner invites a staff member by email, then cancels another invitation"
   state.hasClinic = true;
   await mockSupabase(page, state);
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
   await openAdmin(page);
-  await page.getByRole("link", { name: "Personnel", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Personnel", exact: true }).click();
 
   await page.getByRole("button", { name: "Ajouter un membre" }).click();
   const dialog = page.getByRole("dialog", { name: "Inviter un membre du personnel" });
@@ -76,7 +76,7 @@ test("an invited person accepts an invitation and lands in the clinic", async ({
   await expect(card).toContainText("Infirmier");
   await card.getByRole("button", { name: "Accepter" }).click();
 
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
   expect(state.rpcCalls.at(-1)).toMatchObject({ name: "respond_to_invitation", body: { p_membership_id: "m-inv", p_accept: true } });
 });
 

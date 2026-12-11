@@ -27,7 +27,7 @@ test("the reset link lets the person choose a new password", async ({ page }) =>
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 
   await page.goto("/reset-password");
   await expect(page.getByRole("heading", { name: "Choisissez un nouveau mot de passe" })).toBeVisible();
@@ -41,7 +41,7 @@ test("the reset link lets the person choose a new password", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Mot de passe modifié" })).toBeVisible();
   expect(state.passwordSet).toBe("a-new-long-password");
   await page.getByRole("button", { name: "Continuer" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 });
 
 test("an expired reset link asks for a new one", async ({ page }) => {

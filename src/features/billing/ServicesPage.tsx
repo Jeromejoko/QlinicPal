@@ -48,7 +48,7 @@ export function ServicesPage() {
     void refresh();
   }, [refresh]);
 
-  if (clinic && !canSee) return <Navigate to="/dashboard" replace />;
+  if (clinic && !canSee) return <Navigate to="/today" replace />;
   const price = (s: { amountMinor: number | null; currency: CurrencyCode | null }) =>
     s.amountMinor === null ? "—" : format(money(s.amountMinor, s.currency ?? currency), numberLocale(locale));
   const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

@@ -76,14 +76,14 @@ test("people land on the dashboard; on a phone the menu is one compact row", asy
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByRole("button", { name: "Administration" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Aujourd'hui", exact: true })).toHaveAttribute("aria-current", "page");
 
   // On a phone the menu is one compact row, so the page itself starts on the first screen.
   await page.setViewportSize({ width: 390, height: 844 });
-  const heading = await page.getByRole("heading", { name: "Tableau de bord" }).boundingBox();
+  const heading = await page.getByRole("heading", { name: "Aujourd'hui", level: 1 }).boundingBox();
   expect(heading && heading.y + heading.height).toBeLessThan(844);
 });
 

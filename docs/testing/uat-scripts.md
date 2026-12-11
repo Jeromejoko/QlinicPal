@@ -79,7 +79,7 @@ Amounts in XAF. / Montants en XAF.
 | # | Who | Do / Faire | Expected / Attendu |
 |---|---|---|---|
 | 6.1 | Cashier | On the lab bill (2 000), ask for a 500 discount, reason *Patient en difficulté*. | Above the limit (10 %): it waits for approval; the cashier cannot approve it. / Au-dessus du seuil : en attente d'approbation ; le caissier ne peut pas l'approuver. |
-| 6.2 | Owner | **Tableau de bord**: the approval tile shows 1. Approve it. | The bill is now 1 500. / La facture passe à 1 500. |
+| 6.2 | Owner | **Aujourd'hui → À décider**: open it; discounts show 1. Approve it. | The bill is now 1 500. / La facture passe à 1 500. |
 | 6.3 | Cashier | Issue it; she pays 1 500 by MTN MoMo, reference MP2612070042. | Receipt with the reference. Due 0. / Reçu avec la référence. Reste 0. |
 
 ## 7. Refund, end of visit, medicine / Remboursement, fin de visite, médicament
@@ -113,7 +113,7 @@ Amounts in XAF. / Montants en XAF.
 | 9.4 | **Finances → Recettes → Transactions** | 4 entries: 2 payments, 1 refund, 1 expense. / 4 écritures : 2 paiements, 1 remboursement, 1 dépense. |
 | 9.5 | **Rapports → Stock** | Artéméther-luméfantrine: received 100, used 1, end 99, value received 150 000. |
 | 9.6 | **Rapports → Consultations** | 1 consultation; diagnosis B54 *Paludisme*, 1 time, with no patient name. / 1 consultation ; B54, 1 fois, sans nom de patient. |
-| 9.7 | **Tableau de bord** | 1 visit, 1 patient, 1 lab test today. / 1 visite, 1 patient, 1 examen aujourd'hui. |
+| 9.7 | **Aujourd'hui** | 1 visit, 1 new patient, received 5 500 today. / 1 visite, 1 nouveau patient, 5 500 encaissés aujourd'hui. |
 | 9.8 | **Rapports**: export one report to Excel and print one to PDF. | The figures in the files match the screen. / Les chiffres des fichiers correspondent à l'écran. |
 
 ## 10. After the test / Après le test

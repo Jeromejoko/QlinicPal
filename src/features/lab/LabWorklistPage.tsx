@@ -64,7 +64,7 @@ export function LabWorklistPage() {
 
   // Laboratory is the worklist only (UX restructure PR 3); the catalogue keepers go to Settings → Lab tests.
   if (clinic && !allowed) {
-    return <Navigate to={clinic.permissions.has("lab.catalog.manage") ? "/settings/lab-tests" : "/dashboard"} replace />;
+    return <Navigate to={clinic.permissions.has("lab.catalog.manage") ? "/settings/lab-tests" : "/today"} replace />;
   }
 
   return (

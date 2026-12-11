@@ -54,7 +54,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("the lab validates a result, prints the report and corrects a validated result with a reason", async ({ page }) => {
@@ -136,7 +136,7 @@ test("the owner sees lab revenue and turns on the second-technician setting", as
   await signIn(page, state);
   // Lab revenue is in Finance → Revenue (UX restructure PR 3); the owner has no worklist, so no Laboratory menu.
   await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
-  await page.getByRole("link", { name: "Finances", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("navigation", { name: "Finances" }).getByRole("link", { name: "Recettes" }).click();
   await page.getByRole("link", { name: "Recettes du laboratoire" }).click();
   await expect(page).toHaveURL(/\/finance\/lab-revenue$/);

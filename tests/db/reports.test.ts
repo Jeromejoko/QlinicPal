@@ -134,7 +134,7 @@ describe("reports (09.06-09.13)", () => {
     const rev = await report(c.owner, "revenue", c.org);
     expect(rev).toMatchObject({ currency: "XAF", totals: { invoices: 1, billed_minor: 10000, discounts_minor: 0, paid_minor: 0 } });
     expect(rev.by_service).toEqual([{ name: "Consultation générale", category: "consultation", quantity: 2, amount_minor: 10000 }]);
-    expect(rev.by_department).toEqual([{ name: null, amount_minor: 10000, invoices: 1 }]);
+    expect(rev.by_department).toEqual([{ name: null, counter: false, amount_minor: 10000, invoices: 1 }]);
 
     const [category] = await call<{ id: string; name: string }[]>(c.owner, "select public.list_expense_categories($1) as r", [c.org]);
     const spend = (amount: number) => call<{ id: string; row_version: number }>(c.cashier.user,

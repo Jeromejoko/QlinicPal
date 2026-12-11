@@ -79,7 +79,7 @@ export interface MockState {
   labResults: Record<string, { version: number; values: Record<string, unknown>[]; flag: string | null; comment: string | null;
     entered_at: string; entered_by_name: string; correction_reason?: string | null }[]>;
   /** Invoices of visits (04.03-04.08). */
-  invoices: { id: string; visit_id: string; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
+  invoices: { id: string; visit_id: string | null; kind?: "visit" | "counter"; buyer_name?: string | null; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
     refunded_minor?: number; voided_at?: string | null; void_reason?: string | null;
     items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
@@ -131,6 +131,14 @@ export interface MockState {
   stockLots?: { lot_id: string; location_id: string; item_id: string; batch_number: string | null; expiry_date: string | null;
     quantity: number }[];
   stockMovements?: Record<string, unknown>[];
+  /** 11.01: prescriptions as get_prescription_dispensing returns them, and what was given out (list_dispensations). */
+  pharmacyRx?: Record<string, unknown>[];
+  dispensations?: Record<string, unknown>[];
+  batchRecipients?: Record<string, unknown>[];
+  /** 11.01 part 2: counter sales (their bill is in invoices, kind "counter"). */
+  counterSales?: { sale_id: string; invoice_id: string; location_id: string; created_at: string; handed_over_at: string | null;
+    lines: { line_id: string; index: number; item_id: string; item_name: string; unit: string; quantity: number; unit_price_minor: number;
+      returned: number; batches: Record<string, unknown>[] }[] }[];
   /** Group 19: adjustments, counts, reagents per lab test (test id → reagents) and lab shortfalls. */
   stockAdjustments?: Record<string, unknown>[];
   stockCounts?: Record<string, unknown>[];
@@ -788,6 +796,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           documents: state.documents.filter((d) => d.patient_id === p.id && !d.removed).map(docJson),
         });
       }
+      if (["list_pharmacy_queue", "get_prescription_dispensing", "dispense_prescription", "return_dispensed", "list_dispensations",
+        "list_batch_recipients", "link_item_service"].includes(name)) return pharmacyRpc(route, state, name, body);
+      if (["create_counter_sale", "list_counter_sales", "hand_over_counter_sale", "cancel_counter_sale", "list_counter_bills",
+        "get_counter_bill"].includes(name)) return counterRpc(route, state, name, body);
       if (["list_stock_setup", "save_stock_category", "save_inventory_item", "save_stock_location", "receive_stock", "issue_stock",
         "stock_on_hand", "list_stock_movements", "transfer_stock", "list_lab_test_reagents", "set_lab_test_reagents",
         "request_stock_adjustment", "decide_stock_adjustment", "cancel_stock_adjustment", "list_stock_adjustments",
@@ -968,6 +980,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const rows = state.invoices.filter((i) => ["issued", "partially_paid"].includes(i.status))
           .sort((a, b) => String(a.issued_at).localeCompare(String(b.issued_at)));
         return json(route, rows.map((i) => {
+          if (i.kind === "counter") {
+            return { invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: null,
+              ticket_date: null, ticket_number: null, facility_id: state.facility.id, facility_name: state.facility.name, patient_id: null,
+              patient_number: null, family_name: null, given_names: null, total_minor: i.total_minor, paid_minor: i.paid_minor,
+              due_minor: i.total_minor - i.paid_minor, currency: state.org.default_currency, invoice_kind: "counter", buyer_name: i.buyer_name ?? null };
+          }
           const v = state.visits.find((x) => x.id === i.visit_id)!;
           const p = state.patients.find((x) => x.id === v.patient_id)!;
           return { invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: v.id,
@@ -1043,12 +1061,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "get_receipt") {
         const r = state.receipts.find((x) => x.id === body.p_receipt_id)!;
         const inv = state.invoices.find((i) => i.id === r.invoice_id)!;
-        const v = state.visits.find((x) => x.id === inv.visit_id)!;
-        const p = state.patients.find((x) => x.id === v.patient_id)!;
-        return json(route, { id: r.id, receipt_number: r.receipt_number, currency: state.org.default_currency, total_minor: r.total_minor,
+        const v = state.visits.find((x) => x.id === inv.visit_id);
+        const p = v ? state.patients.find((x) => x.id === v.patient_id)! : null;
+        return json(route, { counter_sale: inv.kind === "counter", buyer_name: inv.buyer_name ?? null, id: r.id, receipt_number: r.receipt_number, currency: state.org.default_currency, total_minor: r.total_minor,
           received_at: r.received_at, received_by: "Aline Mbarga", reversed_at: r.reversed_at ?? null, clinic: { name: state.org.name, logo_path: null },
           site: { name: state.facility.name, address: state.facility.address, phone: state.facility.phone, timezone: state.facility.timezone },
-          patient: { patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names },
+          patient: p ? { patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names } : null,
           parts: r.parts, invoices: [{ ...r.invoice_after, paid_now_minor: r.total_minor }] });
       }
       if (name === "apply_discount") {
@@ -1973,6 +1991,101 @@ function payablesRpc(route: Route, state: MockState, name: string, body: Record<
   return answer ? json(route, answer) : fail("NOT_FOUND");
 }
 
+/** 11.01: dispensing against a prescription, returns, batch recall and prices, over the mock's stock. */
+function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
+  const json = (r: Route, data: unknown, status = 200) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+  const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+  const perms = state.permissions ?? [];
+  const setup = (state.stockSetup ??= { categories: [], items: [], locations: [], departments: [], suppliers: [] });
+  const lots = (state.stockLots ??= []);
+  const all = (state.pharmacyRx ??= []);
+  const given = (state.dispensations ??= []);
+  const today = new Date().toISOString().slice(0, 10);
+  type Line = { index: number; medicine: string; state: string; given: Record<string, unknown>[] };
+  const rxState = (rx: Record<string, unknown>) => {
+    const lines = rx.lines as Line[];
+    rx.state = lines.every((l) => l.state === "done" || l.state === "closed") ? "done"
+      : lines.some((l) => l.state !== "open") ? "partial" : "open";
+    return rx;
+  };
+  if (name === "link_item_service") {
+    if (!perms.includes("procurement.manage") && !perms.includes("clinic.settings.manage")) return fail("PERMISSION_DENIED");
+    const it = setup.items.find((i) => i.id === body.p_item_id)!;
+    const svc = state.services.find((x) => x.id === body.p_service_id);
+    Object.assign(it, { service_id: svc?.id ?? null, service_name: svc?.name ?? null, price_minor: svc?.prices[0]?.amount_minor ?? null,
+      currency: svc ? state.org.default_currency : null });
+    return json(route, it);
+  }
+  if (name === "list_batch_recipients") {
+    if (!perms.includes("pharmacy.dispense") && !perms.includes("clinic.settings.manage")) return fail("PERMISSION_DENIED");
+    return json(route, { lot_id: body.p_lot_id, recipients: state.batchRecipients ?? [] });
+  }
+  if (!perms.includes("pharmacy.dispense")) return fail("PERMISSION_DENIED");
+  if (name === "list_pharmacy_queue") return json(route, all.map(rxState).filter((r) => r.state !== "done"));
+  if (name === "list_dispensations") return json(route, given);
+  const rx = all.find((r) => r.note_id === body.p_note_id);
+  if (name === "get_prescription_dispensing") return rx ? json(route, rxState(rx)) : fail("NOT_FOUND");
+  if (name === "dispense_prescription") {
+    if (!rx) return fail("NOT_FOUND");
+    const lines = rx.lines as Line[];
+    const decisions = body.p_lines as { index: number; outcome: string; item_id?: string; quantity?: number; lot_id?: string }[];
+    const record: Record<string, unknown>[] = [];
+    for (const d of decisions) {
+      const line = lines[d.index]!;
+      if (line.state === "done" || line.state === "closed") return fail("ALREADY_DISPENSED");
+      const entry: Record<string, unknown> = { line_id: `dl-${given.length + 1}-${d.index}`, outcome: d.outcome, item_id: null, item_name: null,
+        unit: null, quantity: null, returned: 0, unit_price_minor: null, currency: null, invoice_status: null,
+        dispensed_at: new Date().toISOString(), dispensed_by_name: "Aline Mbarga", batches: [] };
+      if (d.outcome === "full" || d.outcome === "partial") {
+        const it = setup.items.find((i) => i.id === d.item_id) as Record<string, unknown>;
+        const price = it.price_minor as number | null | undefined;
+        if (price != null && !Number.isInteger(d.quantity)) return fail("WHOLE_UNITS");
+        const usable = lots.filter((l) => l.location_id === body.p_location_id && l.item_id === d.item_id && l.quantity > 0
+          && !(l.expiry_date && l.expiry_date < today) && (!d.lot_id || l.lot_id === d.lot_id))
+          .sort((a, b) => (a.expiry_date ?? "9999").localeCompare(b.expiry_date ?? "9999"));
+        let left = Number(d.quantity);
+        if (usable.reduce((a, l) => a + l.quantity, 0) < left) return fail("INSUFFICIENT_STOCK");
+        const batches: Record<string, unknown>[] = [];
+        for (const l of usable) {
+          const take = Math.min(left, l.quantity);
+          l.quantity -= take;
+          left -= take;
+          batches.push({ lot_id: l.lot_id, batch_number: l.batch_number, expiry_date: l.expiry_date, quantity: take });
+          if (left === 0) break;
+        }
+        Object.assign(entry, { item_id: d.item_id, item_name: it.name, unit: it.unit, quantity: d.quantity, batches,
+          unit_price_minor: price ?? null, currency: price != null ? state.org.default_currency : null,
+          invoice_status: price != null ? "draft" : null });
+      }
+      line.given.push(entry);
+      line.state = d.outcome === "full" ? "done" : d.outcome === "partial" ? "partial" : "closed";
+      record.push({ ...entry, index: d.index, medicine: line.medicine });
+    }
+    given.unshift({ dispensation_id: `disp-${given.length + 1}`, note_id: rx.note_id, dispensed_at: new Date().toISOString(),
+      timezone: state.facility.timezone, dispensed_by_name: "Aline Mbarga", location_name: "Pharmacie", patient: rx.patient, note: null,
+      lines: record });
+    return json(route, rxState(rx));
+  }
+  if (name === "return_dispensed") {
+    const owner = all.find((r) => (r.lines as Line[]).some((l) => l.given.some((g) => g.line_id === body.p_line_id)));
+    if (!owner) return fail("NOT_FOUND");
+    const g = (owner.lines as Line[]).flatMap((l) => l.given).find((x) => x.line_id === body.p_line_id)!;
+    const q = Number(body.p_quantity);
+    if (q > Number(g.quantity) - Number(g.returned)) return fail("RETURN_TOO_MUCH");
+    g.returned = Number(g.returned) + q;
+    if (body.p_restock) {
+      const b = (g.batches as { lot_id: string }[])[0];
+      const lot = lots.find((l) => l.lot_id === b?.lot_id);
+      if (lot) lot.quantity += q;
+    }
+    const amount = g.unit_price_minor == null ? 0 : Number(g.unit_price_minor) * q;
+    return json(route, { ...rxState(owner), credited_minor: g.invoice_status === "draft" ? amount : 0,
+      refund_due_minor: g.invoice_status !== "draft" ? amount : 0 });
+  }
+  return fail("NOT_FOUND");
+}
+
 function stockRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
   const json = (r: Route, data: unknown, status = 200) =>
     r.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
@@ -2318,4 +2431,100 @@ function dashboardSummary(state: MockState) {
   for (const [k, keys] of rule) if (has(...keys)) approvals[k] = d.approvals?.[k] ?? 0;
   out.approvals = approvals;
   return out;
+}
+
+/** 11.01 part 2: counter sales. The pharmacy sells (pharmacy.dispense); the cashier takes the money as for any bill. */
+function counterRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
+  const json = (r: Route, data: unknown, status = 200) =>
+    r.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+  const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
+  const perms = state.permissions ?? [];
+  const setup = (state.stockSetup ??= { categories: [], items: [], locations: [], departments: [], suppliers: [] });
+  const lots = (state.stockLots ??= []);
+  const sales = (state.counterSales ??= []);
+  const today = new Date().toISOString().slice(0, 10);
+  const stateOf = (sale: (typeof sales)[number]) => {
+    const inv = state.invoices.find((i) => i.id === sale.invoice_id)!;
+    return inv.status === "void" ? "cancelled" : sale.handed_over_at ? "handed_over" : inv.status === "paid" ? "paid" : "to_pay";
+  };
+  const saleJson = (sale: (typeof sales)[number]) => {
+    const inv = state.invoices.find((i) => i.id === sale.invoice_id)!;
+    return { sale_id: sale.sale_id, invoice_id: inv.id, invoice_number: inv.invoice_number, invoice_status: inv.status, state: stateOf(sale),
+      currency: state.org.default_currency, total_minor: inv.total_minor, paid_minor: inv.paid_minor, refunded_minor: 0,
+      void_reason: inv.void_reason ?? null, buyer_name: inv.buyer_name ?? null, buyer_phone: null, location_name: "Pharmacie",
+      timezone: state.facility.timezone, created_at: sale.created_at, created_by_name: "Aline Mbarga", handed_over_at: sale.handed_over_at,
+      handed_over_by_name: sale.handed_over_at ? "Aline Mbarga" : null,
+      lines: sale.lines.map((l) => ({ ...l, line_total_minor: l.unit_price_minor * l.quantity, refund_due_minor: 0 })) };
+  };
+  if (name === "list_counter_bills" || name === "get_counter_bill") {
+    if (!perms.includes("invoice.read")) return fail("PERMISSION_DENIED");
+    if (name === "get_counter_bill") {
+      const inv = state.invoices.find((i) => i.id === body.p_invoice_id && i.kind === "counter");
+      const sale = sales.find((x) => x.invoice_id === inv?.id);
+      if (!inv || !sale) return fail("NOT_FOUND");
+      return json(route, { invoice: invoiceJson(state, inv), state: stateOf(sale), facility_name: state.facility.name,
+        timezone: state.facility.timezone, receipts: state.receipts.filter((r) => r.invoice_id === inv.id)
+          .map((r) => ({ id: r.id, receipt_number: r.receipt_number, total_minor: r.total_minor, received_at: r.received_at, reversed: false })) });
+    }
+    return json(route, sales.map((sale) => {
+      const inv = state.invoices.find((i) => i.id === sale.invoice_id)!;
+      return { invoice_id: inv.id, invoice_number: inv.invoice_number, status: inv.status, state: stateOf(sale), issued_at: inv.issued_at,
+        timezone: state.facility.timezone, buyer_name: inv.buyer_name ?? null, currency: state.org.default_currency,
+        total_minor: inv.total_minor, paid_minor: inv.paid_minor, due_minor: inv.status === "void" ? 0 : inv.total_minor - inv.paid_minor,
+        items: sale.lines.length };
+    }));
+  }
+  if (!perms.includes("pharmacy.dispense")) return fail("PERMISSION_DENIED");
+  if (name === "list_counter_sales") return json(route, [...sales].reverse().map(saleJson));
+  if (name === "create_counter_sale") {
+    const wanted = body.p_lines as { item_id: string; quantity: number }[];
+    const lines: (typeof sales)[number]["lines"] = [];
+    for (const [index, w] of wanted.entries()) {
+      const it = setup.items.find((i) => i.id === w.item_id) as Record<string, unknown> | undefined;
+      if (!it) return fail("ITEM_UNAVAILABLE");
+      if (it.price_minor == null) return fail("NO_PRICE");
+      if (!Number.isInteger(w.quantity)) return fail("WHOLE_UNITS");
+      const usable = lots.filter((l) => l.location_id === body.p_location_id && l.item_id === w.item_id && l.quantity > 0
+        && !(l.expiry_date && l.expiry_date < today)).reduce((a, l) => a + l.quantity, 0);
+      if (usable < w.quantity) return fail("INSUFFICIENT_STOCK");
+      lines.push({ line_id: `csl-${sales.length + 1}-${index}`, index, item_id: w.item_id, item_name: String(it.name), unit: String(it.unit),
+        quantity: w.quantity, unit_price_minor: Number(it.price_minor), returned: 0, batches: [] });
+    }
+    const total = lines.reduce((a, l) => a + l.unit_price_minor * l.quantity, 0);
+    const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: null, kind: "counter" as const, buyer_name: (body.p_buyer_name as string | null) ?? null,
+      invoice_number: `${state.facility.code}-INV-2026-${String(state.invoices.filter((i) => i.invoice_number).length + 1).padStart(6, "0")}`,
+      status: "issued", total_minor: total, paid_minor: 0, created_at: new Date().toISOString(), issued_at: new Date().toISOString(),
+      row_version: 1, items: lines.map((l) => ({ id: `it-${l.line_id}`, service_id: `svc-${l.item_id}`, description: l.item_name,
+        unit_price_minor: l.unit_price_minor, quantity: l.quantity, line_total_minor: l.unit_price_minor * l.quantity })) };
+    state.invoices.push(inv);
+    const sale = { sale_id: `sale-${sales.length + 1}`, invoice_id: inv.id, location_id: String(body.p_location_id),
+      created_at: new Date().toISOString(), handed_over_at: null, lines };
+    sales.push(sale);
+    return json(route, saleJson(sale));
+  }
+  const sale = sales.find((x) => x.sale_id === body.p_sale_id);
+  if (!sale) return fail("NOT_FOUND");
+  if (name === "hand_over_counter_sale") {
+    const st = stateOf(sale);
+    if (st === "handed_over") return fail("ALREADY_HANDED_OVER");
+    if (st !== "paid") return fail("NOT_PAID");
+    for (const l of sale.lines) {
+      let left = l.quantity;
+      for (const lot of lots.filter((x) => x.location_id === sale.location_id && x.item_id === l.item_id && x.quantity > 0)
+        .sort((a, b) => (a.expiry_date ?? "9999").localeCompare(b.expiry_date ?? "9999"))) {
+        const take = Math.min(left, lot.quantity);
+        lot.quantity -= take;
+        left -= take;
+        l.batches.push({ lot_id: lot.lot_id, batch_number: lot.batch_number, expiry_date: lot.expiry_date, quantity: take });
+        if (left === 0) break;
+      }
+    }
+    sale.handed_over_at = new Date().toISOString();
+    return json(route, saleJson(sale));
+  }
+  // cancel_counter_sale
+  const inv = state.invoices.find((i) => i.id === sale.invoice_id)!;
+  if (inv.status !== "issued" || inv.paid_minor > 0) return fail("NOT_CANCELLABLE");
+  Object.assign(inv, { status: "void", voided_at: new Date().toISOString(), void_reason: String(body.p_reason) });
+  return json(route, saleJson(sale));
 }

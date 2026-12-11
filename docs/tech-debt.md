@@ -10,7 +10,7 @@ and things the roadmap does not cover.
 - Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
 - A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
 - Review this list at the end of each epic and pick the 🔴 items into the next work.
-- Next free ID: **TD-190** (IDs are never reused).
+- Next free ID: **TD-198** (IDs are never reused).
 
 ## Product gaps in built features
 
@@ -133,8 +133,14 @@ and things the roadmap does not cover.
 | TD-180 | The drug-family list for the allergy warning (TD-083 done) is a starter list written by the developers, not yet reviewed by a pharmacist or doctor; brands and families beyond it (e.g. anticonvulsants, iodinated contrast) are not known | A medicine of an unlisted family or brand gets no family warning; a listed cross-reaction may warn more than a clinician would | `src/features/clinical/drug-families.ts` | 🟠 (review before go-live) |
 | TD-185 | A hidden setup checklist cannot be shown again, and its tasks are fixed (no "skip this one" per task) | An owner who hid it by mistake loses the guide; a clinic with no appointments still sees "working hours" open | `organizations.setup_checklist_dismissed_at`, `SETUP_TASKS` | 🟢 |
 | TD-186 | Direction B (ADR 0005) is applied through the shared components and the common card, field and button styles; some one-off controls (choice chips, time slots, date picks) still have 1px borders | Small visual differences between screens | `RegisterPatientPage`, `Pickers`, `EndVisitForm`, `AppointmentsPage` | 🟢 |
-| TD-188 | Pharmacy "Give out to a patient" is the stock-out with the reason "used for care": it is not linked to the patient, the visit or a prescription (only a free note), and has no partial dispensing or returns | Pharmacy stock is right, but who received a medicine is not recorded in the patient's file | `PharmacyPage`; dispensing 11.01 (spec and migration) | 🟡 |
 | TD-189 | Today's activity feed shows arrivals, calls and lab requests only; payments and validated results are missing, and "Done" visits show only to people who see billing | The lists Today already loads carry no time for payments or validations, and closed visits leave the queue | `today-model.ts` `recentActivity`, `todaysPatients` | 🟢 |
+| TD-191 | The pharmacy picks the stock item for each prescribed medicine by hand (prescriptions are free text, TD-082), does not see the patient's allergies, and prints no dispensing label | A wrong item can be chosen; the allergy check relies on the doctor's warning at signing | `DispenseForm`, `rx_dispensing_json` | 🟠 |
+| TD-192 | A return on an issued bill only shows the refund due: the cashier asks for the refund by hand; and stock reports count dispensed medicine as used even when it comes back | The refund may be forgotten; "used" in Stock → Consommation and Rapports → Stock is a little high when medicine is brought back | `return_dispensed`, `stock_consumption`, `report_inventory` | 🟢 |
+| TD-193 | Dispensing follows the latest signed version and matches lines by their position: if an amendment reorders or replaces medicines, what was given stays on the old position | After an amendment, a line may show "Given" for a medicine that changed | `private.rx_line_state` | 🟢 |
+| TD-194 | No "prescription only" rule for counter sales (decision S4): any priced medicine can be sold without a prescription; the pharmacy keeper decides | A prescription-only medicine (e.g. an antibiotic) can be sold over the counter; a flag on items could block or warn | `create_counter_sale`, `inventory_items` | 🟡 |
+| TD-195 | A counter bill is issued at once, so no discount can be given on it (discounts apply to drafts only); a refund after medicine is brought back is asked for by the cashier by hand | A buyer cannot be given a reduction; the refund due shown at the pharmacy may be forgotten | `create_counter_sale`, `return_counter_sale` | 🟢 |
+| TD-196 | Counter-sale stock is not reserved between the sale and the hand-over, and a payment reversed after hand-over does not bring the stock back | Stock may be short at hand-over (nothing moves; the cashier refunds); a reversed payment leaves medicine handed over unpaid | `hand_over_counter_sale`, `decide_adjustment` | 🟢 |
+| TD-197 | Medicine sold at the counter leaves the stock as "used for care", the same reason as prescriptions, and hand-over always takes the batch that expires first (no batch choice) | Stock → Consommation and Rapports → Stock do not separate sales from care | `hand_over_counter_sale`, `stock_consumption`, `report_inventory` | 🟢 |
 
 ## Security and reliability
 

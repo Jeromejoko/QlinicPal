@@ -38,9 +38,20 @@ are under **Administration**, at the bottom of the menu.
    / A mistake in vital signs: strike them with a reason, then enter the right ones (nothing is erased).
 3. **Patients → Suivi chronique** : patients suivis (hypertension, diabète…) et ceux à revoir. / Patients followed for chronic
    conditions, and those due.
-4. **Pharmacie → Donner** : enregistrez ce qui est donné à un patient (le lot qui périme en premier part en premier).
-   Pour un service : **Stock → Plus → Entrées et sorties → Sortie de stock**.
-   / **Pharmacy → Give out**: record what is given to a patient. For a department: Stock → More → In and out → Stock out.
+4. **Pharmacie → À donner** : ouvrez l'ordonnance du patient et, pour chaque médicament, choisissez l'article, la quantité,
+   « Tout donner » ou « Donner une partie », ou « Non disponible ». Le lot qui périme en premier part en premier ; un
+   médicament avec un prix s'ajoute à la facture. Un médicament rapporté : **Pharmacie → Donnés → Ouvrir → Reprendre**.
+   Sans ordonnance : **Pharmacie → Stock → Donner**. Pour un service : **Stock → Plus → Entrées et sorties → Sortie de stock**.
+   / **Pharmacy → To give out**: open the patient's prescription and, for each medicine, choose the item, the quantity,
+   "Give all" or "Give part now", or "Not available". The batch that expires first goes first; a medicine with a price is
+   added to the bill. Medicine brought back: Pharmacy → Given out → Open → Take back. Without a prescription: Pharmacy →
+   Stock → Give out. For a department: Stock → More → In and out → Stock out.
+5. **Vente au comptoir (sans ordonnance)** : **Pharmacie → Vendre**, choisissez les médicaments et les quantités (nom et
+   téléphone de l'acheteur facultatifs), **Créer la facture**. L'acheteur paie à la caisse (**Finances → Factures → Ventes
+   au comptoir**). Une fois payée : **Pharmacie → Ventes → Remettre**. Non payée le jour même : **Annuler la vente**.
+   / **Counter sale (no prescription)**: Pharmacy → Sell, choose the medicines and quantities (buyer's name and phone
+   optional), Create the bill. The buyer pays at the cashier (Finance → Invoices → Counter sales). Once paid: Pharmacy →
+   Sales → Hand over. Unpaid on the same day: Cancel the sale.
 
 ## Médecin / Doctor
 1. **Visites** : appelez le patient (une consultation non payée ne peut pas être appelée, sauf urgence).

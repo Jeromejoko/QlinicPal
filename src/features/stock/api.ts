@@ -17,6 +17,8 @@ export interface StockCategory { id: string; name: string; archived: boolean; ro
 export interface Item {
   id: string; name: string; code: string | null; unit: string; categoryId: string; categoryName: string; tracksBatches: boolean;
   minLevel: number; archived: boolean; rowVersion: number;
+  /** 11.01: the selling price, from the billing service the item is linked to (none when not sold). */
+  serviceId: string | null; serviceName: string | null; priceMinor: number | null; currency: CurrencyCode | null;
 }
 export interface Location {
   id: string; facilityId: string; siteName: string; name: string; kind: LocationKind; departmentId: string | null;
@@ -29,13 +31,15 @@ export interface Setup {
 
 type CategoryJson = { id: string; name: string; archived: boolean; row_version: number };
 type ItemJson = { id: string; name: string; code: string | null; unit: string; category_id: string; category_name: string;
-  tracks_batches: boolean; min_level: number | string; archived: boolean; row_version: number };
+  tracks_batches: boolean; min_level: number | string; archived: boolean; row_version: number; service_id?: string | null;
+  service_name?: string | null; price_minor?: number | string | null; currency?: CurrencyCode | null };
 export type LocationJson = { id: string; facility_id: string; site_name: string; name: string; kind: LocationKind; department_id: string | null;
   department_name: string | null; archived: boolean; row_version: number };
 const toCategory = (c: CategoryJson): StockCategory => ({ id: c.id, name: c.name, archived: c.archived, rowVersion: c.row_version });
 const toItem = (i: ItemJson): Item => ({ id: i.id, name: i.name, code: i.code, unit: i.unit, categoryId: i.category_id,
   categoryName: i.category_name, tracksBatches: i.tracks_batches, minLevel: Number(i.min_level), archived: i.archived,
-  rowVersion: i.row_version });
+  rowVersion: i.row_version, serviceId: i.service_id ?? null, serviceName: i.service_name ?? null,
+  priceMinor: i.price_minor === null || i.price_minor === undefined ? null : Number(i.price_minor), currency: i.currency ?? null });
 export const toLocation = (l: LocationJson): Location => ({ id: l.id, facilityId: l.facility_id, siteName: l.site_name, name: l.name,
   kind: l.kind, departmentId: l.department_id, departmentName: l.department_name, archived: l.archived, rowVersion: l.row_version });
 
@@ -99,10 +103,11 @@ export const stockOnHand = (organizationId: string, facilityId: string | null, l
     .then((r): OnHand[] => r.items.map((x) => ({ item: toItem(x.item), quantity: Number(x.quantity),
       lots: x.lots.map((l) => ({ ...toLot(l), locationId: l.location_id, locationName: l.location_name, siteName: l.site_name })) })));
 
-export type MovementReason = OutReason | "receipt" | "transfer" | "lab_test" | "expired" | "damaged" | "lost" | "correction" | "count";
+export type MovementReason = OutReason | "receipt" | "transfer" | "lab_test" | "expired" | "damaged" | "lost" | "correction" | "count"
+  | "patient_return";
 export interface Movement {
   id: string; groupId: string; occurredAt: string; timezone: string; siteName: string;
-  kind: "in" | "out" | "transfer" | "adjustment" | "count"; reason: MovementReason; quantity: number; itemId: string; itemName: string; unit: string; locationName: string;
+  kind: "in" | "out" | "transfer" | "adjustment" | "count" | "return"; reason: MovementReason; quantity: number; itemId: string; itemName: string; unit: string; locationName: string;
   batchNumber: string | null; expiryDate: string | null; departmentName: string | null; supplierName: string | null;
   unitCostMinor: number | null; currency: CurrencyCode | null; reference: string | null; note: string | null; byName: string | null;
 }

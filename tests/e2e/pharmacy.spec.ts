@@ -110,3 +110,215 @@ test("Stock shows On hand, Orders and Counts; the rest is under More, which name
   await expect(tabs.getByRole("button", { name: "Plus · Mouvements" })).toBeVisible();
   await expect(tabs.getByRole("listitem")).toHaveCount(0);
 });
+
+// 11.01: dispensing against a prescription. Synthetic patient, prescription and batches only.
+const KEEPER = [...STORE, "pharmacy.dispense"];
+const PATIENT = { patient_id: "p-9", patient_number: "KIN-000123", family_name: "Zeta", given_names: "Synthia", sex: "female",
+  date_of_birth: "1990-05-01", dob_is_estimated: false };
+const rx = () => ({ note_id: "n-9", visit_id: "v-9", version: 1, amended: false, signed_at: new Date().toISOString(),
+  doctor_name: "Dr Daniel", timezone: "Africa/Douala", ticket_number: 7, state: "open", patient: PATIENT,
+  lines: [
+    { index: 0, medicine: "Amoxicilline", strength: "500 mg", form: "capsule", dose: "1 gélule", route: "oral",
+      frequency: "3 fois par jour", duration_days: 7 as number | null, quantity: "21" as string | null, instructions: null, state: "open",
+      given: [] as Record<string, unknown>[] },
+    { index: 1, medicine: "Paracétamol", strength: "500 mg", form: "tablet", dose: "1 comprimé", route: "oral",
+      frequency: "si fièvre", duration_days: null, quantity: null, instructions: null, state: "open", given: [] }] });
+const pharmacySetup = () => {
+  const s = setup([location("loc-2", "Pharmacie", "pharmacy")]);
+  (s.items as Record<string, unknown>[]).push({ id: "item-2", name: "Amoxicilline 500 mg gélule", code: null, unit: "gélule", category_id: "scat-1",
+    category_name: "Médicaments", tracks_batches: true, min_level: 0, archived: false, row_version: 1,
+    service_id: "svc-1", service_name: "Amoxicilline 500 mg", price_minor: 150, currency: "XAF" });
+  return s;
+};
+
+test("the pharmacy keeper gives out a prescription, part now and the rest later, first to expire first", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = KEEPER;
+  state.stockSetup = pharmacySetup();
+  state.stockLots = [
+    { lot_id: "lot-a", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-LATE", expiry_date: LATER, quantity: 30 },
+    { lot_id: "lot-b", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-SOON", expiry_date: SOON, quantity: 10 },
+    { lot_id: "lot-c", location_id: "loc-2", item_id: "item-1", batch_number: "PAR-1", expiry_date: LATER, quantity: 20 },
+  ];
+  state.pharmacyRx = [rx()];
+  await signIn(page, state);
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Pharmacie", exact: true }).click();
+  const tabs = page.getByRole("navigation", { name: "Rubriques de la pharmacie" });
+  await expect(tabs.getByRole("link")).toHaveText(["À donner", "Vendre", "Ventes", "Donnés", "Stock"]);
+  const card = page.getByTestId("pharmacy-rx");
+  await expect(card).toContainText("ZETA Synthia");
+  await expect(card).toContainText("KIN-000123");
+  await expect(card).toContainText("Amoxicilline · À donner");
+
+  await card.getByRole("button", { name: "Servir l'ordonnance de ZETA Synthia" }).click();
+  const form = page.getByRole("form", { name: "Servir l'ordonnance de ZETA Synthia" });
+  // Nothing chosen yet.
+  await form.getByRole("button", { name: "Valider" }).click();
+  await expect(form.getByRole("alert")).toContainText("Choisissez quoi faire pour au moins un médicament.");
+
+  // Amoxicillin: 15 now (the batch that expires first goes first; priced, so billed). Paracetamol: later.
+  await form.getByLabel("Que faire · Amoxicilline").selectOption({ label: "Tout donner" });
+  await form.getByLabel("Article en stock · Amoxicilline").selectOption("item-2");
+  await expect(form).toContainText("ajouté à la facture");
+  await form.getByLabel("Quantité (gélule) · Amoxicilline").fill("15");
+  await form.getByRole("button", { name: "Valider" }).click();
+  await expect(page.getByText("Enregistré. Le stock et la facture sont à jour.")).toBeVisible();
+  expect(state.rpcCalls.find((c) => c.name === "dispense_prescription")!.body).toMatchObject({
+    p_note_id: "n-9", p_location_id: "loc-2", p_lines: [{ index: 0, outcome: "full", item_id: "item-2", quantity: 15 }] });
+  const history = page.getByTestId("pharmacy-given");
+  await expect(history).toContainText("Lots : AMX-SOON (10), AMX-LATE (5)");
+  await expect(history).toContainText("Sur la facture, pas encore payé");
+
+  // Paracetamol is not available today: the prescription leaves the list.
+  await page.getByRole("form").getByLabel("Que faire · Paracétamol").selectOption({ label: "Non disponible" });
+  await page.getByRole("form").getByRole("button", { name: "Valider" }).click();
+  await expect(page.getByTestId("pharmacy-given")).toContainText("Non disponible");
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
+  await expect(page.getByText("Aucune ordonnance en attente sur ce site.")).toBeVisible();
+});
+
+test("medicine brought back goes back on the shelf and is taken off the draft bill", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = KEEPER;
+  state.stockSetup = pharmacySetup();
+  state.stockLots = [{ lot_id: "lot-a", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-LATE", expiry_date: LATER, quantity: 20 }];
+  const done = rx();
+  done.lines[0]!.state = "done";
+  done.lines[0]!.given.push({ line_id: "dl-1", outcome: "full", item_id: "item-2",
+    item_name: "Amoxicilline 500 mg gélule", unit: "gélule", quantity: 10, returned: 0, unit_price_minor: 150, currency: "XAF",
+    invoice_status: "draft", dispensed_at: new Date().toISOString(), dispensed_by_name: "Pierre Pharmacie",
+    batches: [{ lot_id: "lot-a", batch_number: "AMX-LATE", expiry_date: LATER, quantity: 10 }] });
+  done.lines[1]!.state = "closed";
+  state.pharmacyRx = [done];
+  state.dispensations = [{ dispensation_id: "disp-1", note_id: "n-9", dispensed_at: new Date().toISOString(), timezone: "Africa/Douala",
+    dispensed_by_name: "Pierre Pharmacie", location_name: "Pharmacie", patient: PATIENT, note: null,
+    lines: [{ line_id: "dl-1", index: 0, medicine: "Amoxicilline", outcome: "full", item_name: "Amoxicilline 500 mg gélule",
+      unit: "gélule", quantity: 10, returned: 0 }] }];
+  await signIn(page, state);
+  await page.goto("/pharmacy?tab=given");
+  const day = page.getByTestId("pharmacy-dispensation");
+  await expect(day).toContainText("10 gélule Amoxicilline 500 mg gélule");
+  await day.getByRole("button", { name: "Ouvrir l'ordonnance de ZETA Synthia" }).click();
+
+  await page.getByRole("button", { name: "Reprendre Amoxicilline 500 mg gélule" }).click();
+  const back = page.getByRole("form", { name: "Reprendre Amoxicilline 500 mg gélule" });
+  await back.getByLabel("Quantité rapportée (gélule)").fill("11");
+  await back.getByLabel("Pourquoi il est rapporté").fill("Traitement arrêté");
+  await back.getByRole("button", { name: "Reprendre" }).click();
+  await expect(back.getByRole("alert")).toContainText("C'est plus que ce qui a été donné");
+  await back.getByLabel("Quantité rapportée (gélule)").fill("3");
+  await back.getByRole("button", { name: "Reprendre" }).click();
+  await expect(page.getByText(/Repris\. Retiré de la facture : 450/)).toBeVisible();
+  expect(state.rpcCalls.find((c) => c.name === "return_dispensed")!.body).toMatchObject({
+    p_line_id: "dl-1", p_quantity: 3, p_restock: true, p_reason: "Traitement arrêté" });
+  expect(state.stockLots!.find((l) => l.lot_id === "lot-a")!.quantity).toBe(23);
+  await expect(page.getByTestId("pharmacy-given")).toContainText("3 gélule rapporté(s)");
+});
+
+test("the owner sets a medicine's selling price and finds who received a batch", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.read", "clinic.settings.manage"];
+  state.stockSetup = setup([location("loc-2", "Pharmacie", "pharmacy")]);
+  state.services = [{ id: "svc-2", name: "Paracétamol boîte", code: null, category: "medication", archived: false, row_version: 1,
+    prices: [{ amount_minor: 500, valid_from: "2026-01-01", set_by: "Aline Mbarga" }] }] as typeof state.services;
+  state.stockLots = [{ lot_id: "lot-c", location_id: "loc-2", item_id: "item-1", batch_number: "PAR-1", expiry_date: LATER, quantity: 20 }];
+  state.batchRecipients = [{ patient: PATIENT, dispensed_at: new Date().toISOString(), quantity: 2, line_id: "dl-1", note_id: "n-9" }];
+  await signIn(page, state);
+  await page.goto("/pharmacy");
+  // Without pharmacy.dispense, only the stock: no tabs.
+  await expect(page.getByRole("navigation", { name: "Rubriques de la pharmacie" })).toHaveCount(0);
+  await page.getByLabel("Prix de vente de Paracétamol 500 mg").selectOption("svc-2");
+  await expect(page.getByTestId("pharmacy-stock").getByRole("row", { name: /Paracétamol/ })).toContainText("500");
+  expect(state.rpcCalls.find((c) => c.name === "link_item_service")!.body).toMatchObject({ p_item_id: "item-1", p_service_id: "svc-2" });
+
+  await page.getByRole("button", { name: "Qui l'a reçu · Paracétamol 500 mg" }).click();
+  await page.getByTestId("pharmacy-recall").getByRole("button", { name: /PAR-1/ }).click();
+  await expect(page.getByTestId("pharmacy-recall")).toContainText("Qui a reçu le lot PAR-1");
+  await expect(page.getByTestId("pharmacy-recall")).toContainText("ZETA Synthia");
+});
+
+test("11.01 part 2: the pharmacy sells without a prescription; the cashier takes the money; then the pharmacy hands over", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.read", "pharmacy.dispense"];
+  state.stockSetup = pharmacySetup();
+  state.stockLots = [
+    { lot_id: "lot-l", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-LATE", expiry_date: LATER, quantity: 30 },
+    { lot_id: "lot-s", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-SOON", expiry_date: SOON, quantity: 4 },
+    // No price: not offered for sale.
+    { lot_id: "lot-p", location_id: "loc-2", item_id: "item-1", batch_number: "PAR-1", expiry_date: LATER, quantity: 9 },
+  ];
+  await signIn(page, state);
+  await page.goto("/pharmacy?tab=sell");
+  const form = page.getByRole("form", { name: "Nouvelle vente au comptoir" });
+  const medicine = form.getByLabel("Médicament");
+  await expect(medicine.locator("option")).toHaveCount(2);
+  await medicine.selectOption("item-2");
+  await form.getByLabel("Quantité (gélule)").fill("50");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(form.getByRole("alert")).toContainText("Pas assez de stock");
+  expect(state.rpcCalls.some((c) => c.name === "create_counter_sale")).toBe(false);
+
+  await form.getByLabel("Quantité (gélule)").fill("6");
+  await expect(page.getByTestId("sale-total")).toContainText("900");
+  await form.getByLabel("Nom de l'acheteur (facultatif)").fill("Client Passant");
+  await form.getByLabel("Téléphone de l'acheteur (facultatif)").fill("690 00 00 01");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(page.getByTestId("sale-created")).toContainText("Envoyez l'acheteur à la caisse");
+  expect(state.rpcCalls.find((c) => c.name === "create_counter_sale")!.body).toMatchObject({
+    p_location_id: "loc-2", p_lines: [{ item_id: "item-2", quantity: 6 }], p_buyer_name: "Client Passant", p_buyer_phone: "+237690000001" });
+  // Nothing has left the shelf before payment.
+  expect(state.stockLots!.find((l) => l.lot_id === "lot-s")!.quantity).toBe(4);
+
+  await page.goto("/pharmacy?tab=sales");
+  const sale = page.getByTestId("counter-sale");
+  await expect(sale).toContainText("À payer");
+  await expect(sale).toContainText("En attente du paiement");
+  await expect(sale.getByRole("button", { name: "Remettre" })).toHaveCount(0);
+
+  // The cashier: Finance → Counter sales → open → take the payment → receipt without a patient.
+  state.permissions = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
+  await page.goto("/finance/invoices?view=counter");
+  const row = page.getByTestId("counter-bill");
+  await expect(row).toContainText("Client Passant");
+  await expect(page.getByTestId("counter-summary")).toContainText("1 à payer");
+  await row.getByRole("link", { name: /Ouvrir/ }).click();
+  await expect(page.getByRole("heading", { name: "Vente au comptoir", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByTestId("receipt-counter")).toContainText("Vente au comptoir");
+  await expect(page.getByTestId("receipt-counter")).toContainText("Client Passant");
+
+  // Back at the pharmacy: hand over, first to expire first.
+  state.permissions = ["stock.read", "pharmacy.dispense"];
+  await page.goto("/pharmacy?tab=sales");
+  await page.getByTestId("counter-sale").getByRole("button", { name: "Remettre" }).click();
+  await expect(page.getByTestId("counter-sale")).toContainText("Remise par");
+  await expect(page.getByTestId("counter-sale")).toContainText("AMX-SOON (4), AMX-LATE (2)");
+  expect(state.stockLots!.find((l) => l.lot_id === "lot-l")!.quantity).toBe(28);
+});
+
+test("11.01 part 2: an unpaid counter sale is cancelled the same day with a reason", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.read", "pharmacy.dispense"];
+  state.stockSetup = pharmacySetup();
+  state.stockLots = [{ lot_id: "lot-l", location_id: "loc-2", item_id: "item-2", batch_number: "AMX", expiry_date: LATER, quantity: 30 }];
+  await signIn(page, state);
+  await page.goto("/pharmacy?tab=sell");
+  const form = page.getByRole("form", { name: "Nouvelle vente au comptoir" });
+  await form.getByLabel("Médicament").selectOption("item-2");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(page.getByTestId("sale-created")).toBeVisible();
+  await page.getByRole("link", { name: "Ventes" }).click();
+  await page.getByRole("button", { name: "Annuler la vente" }).click();
+  const cancel = page.getByRole("form", { name: /Annuler la vente/ });
+  await cancel.getByRole("button", { name: "Annuler la vente" }).click();
+  await expect(page.getByTestId("counter-sale").getByRole("alert")).toContainText("raison");
+  await cancel.getByLabel("Pourquoi est-elle annulée ?").fill("Le client est parti");
+  await cancel.getByRole("button", { name: "Annuler la vente" }).click();
+  await expect(page.getByTestId("counter-sale")).toContainText("Annulée : Le client est parti");
+  await expect(page.getByRole("button", { name: "Annuler la vente" })).toHaveCount(0);
+});

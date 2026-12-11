@@ -54,6 +54,7 @@
   "nurse",
   "doctor"
  ],
+ "cancel_counter_sale": [],
  "cancel_expense": [
   "cashier"
  ],
@@ -106,6 +107,10 @@
  "confirm_no_known_allergies": [
   "nurse",
   "doctor"
+ ],
+ "create_counter_sale": [
+  "nurse",
+  "inventory_officer"
  ],
  "create_department": [
   "owner",
@@ -174,6 +179,10 @@
   "owner",
   "clinic_admin"
  ],
+ "dispense_prescription": [
+  "nurse",
+  "inventory_officer"
+ ],
  "end_chronic": [
   "doctor"
  ],
@@ -206,6 +215,7 @@
   "owner",
   "cashier"
  ],
+ "get_counter_bill": [],
  "get_day_calendar": [
   "owner",
   "receptionist",
@@ -241,6 +251,10 @@
   "nurse",
   "doctor"
  ],
+ "get_prescription_dispensing": [
+  "nurse",
+  "inventory_officer"
+ ],
  "get_receipt": [
   "owner",
   "cashier",
@@ -253,6 +267,7 @@
   "discount_approver",
   "refund_approver"
  ],
+ "hand_over_counter_sale": [],
  "invite_staff_member": [
   "owner",
   "clinic_admin"
@@ -268,11 +283,22 @@
  "lab_revenue": [
   "owner"
  ],
+ "link_item_service": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
  "list_adjustments": [
   "owner",
   "cashier",
   "discount_approver",
   "refund_approver"
+ ],
+ "list_batch_recipients": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "inventory_officer"
  ],
  "list_billing_visits": [
   "owner",
@@ -287,6 +313,20 @@
  "list_chronic_due": [
   "nurse",
   "doctor"
+ ],
+ "list_counter_bills": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_counter_sales": [
+  "nurse",
+  "inventory_officer"
+ ],
+ "list_dispensations": [
+  "nurse",
+  "inventory_officer"
  ],
  "list_expense_categories": [
   "owner",
@@ -362,6 +402,10 @@
   "cashier",
   "nurse",
   "doctor"
+ ],
+ "list_pharmacy_queue": [
+  "nurse",
+  "inventory_officer"
  ],
  "list_possible_duplicates": [
   "owner",
@@ -592,6 +636,8 @@
   "nurse",
   "doctor"
  ],
+ "return_counter_sale": [],
+ "return_dispensed": [],
  "save_expense_category": [
   "owner",
   "clinic_admin"

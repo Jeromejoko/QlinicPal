@@ -322,8 +322,8 @@ function RevenueView({ data }: { data: Revenue }) {
         </Table>
         <Table title={t("reports.byDepartment")} testId="revenue-departments" empty={data.byDepartment.length === 0} right={[1, 2]}
           head={[t("reports.department"), t("reports.invoices"), t("reports.amount")]}>
-          {data.byDepartment.map((d) => <Row key={d.name ?? ""} right={[1, 2]}
-            cells={[d.name ?? t("reports.noDepartment"), d.invoices, m(d.amountMinor)]} />)}
+          {data.byDepartment.map((d) => <Row key={d.counter ? "counter" : d.name ?? ""} right={[1, 2]}
+            cells={[d.counter ? t("counter.department") : d.name ?? t("reports.noDepartment"), d.invoices, m(d.amountMinor)]} />)}
         </Table>
       </div>
     </>

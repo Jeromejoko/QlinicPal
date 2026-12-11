@@ -32,8 +32,10 @@ const toAdjustment = (a: AdjustmentJson): Adjustment => ({
   decidedAt: a.decided_at, decisionNote: a.decision_note,
 });
 
+export type InvoiceKind = "visit" | "counter";
 export interface Invoice {
-  id: string; visitId: string; invoiceNumber: string | null; status: InvoiceStatus; currency: CurrencyCode;
+  /** A counter bill (11.01 part 2) has no visit and no patient; it may name the buyer. */
+  id: string; visitId: string | null; kind: InvoiceKind; buyerName: string | null; invoiceNumber: string | null; status: InvoiceStatus; currency: CurrencyCode;
   subtotalMinor: number; discountMinor: number; discountReason: string | null;
   totalMinor: number; paidMinor: number; dueMinor: number; refundedMinor: number; voidedAt: string | null; voidReason: string | null;
   createdAt: string; issuedAt: string | null; issuedBy: string | null;
@@ -41,7 +43,7 @@ export interface Invoice {
 }
 
 interface InvoiceJson {
-  id: string; visit_id: string; invoice_number: string | null; status: InvoiceStatus; currency: CurrencyCode;
+  id: string; visit_id: string | null; kind?: InvoiceKind; buyer_name?: string | null; invoice_number: string | null; status: InvoiceStatus; currency: CurrencyCode;
   subtotal_minor?: number; discount_minor?: number; discount_reason?: string | null; refunded_minor?: number;
   voided_at?: string | null; void_reason?: string | null; adjustments?: AdjustmentJson[];
   total_minor: number; paid_minor: number; due_minor: number; created_at: string; issued_at: string | null; issued_by: string | null;
@@ -50,7 +52,7 @@ interface InvoiceJson {
 }
 // Amounts arrive as JSON numbers; any realistic amount is far below 2^53.
 const toInvoice = (i: InvoiceJson): Invoice => ({
-  id: i.id, visitId: i.visit_id, invoiceNumber: i.invoice_number, status: i.status, currency: i.currency,
+  id: i.id, visitId: i.visit_id, kind: i.kind ?? "visit", buyerName: i.buyer_name ?? null, invoiceNumber: i.invoice_number, status: i.status, currency: i.currency,
   subtotalMinor: Number(i.subtotal_minor ?? i.total_minor), discountMinor: Number(i.discount_minor ?? 0),
   discountReason: i.discount_reason ?? null, refundedMinor: Number(i.refunded_minor ?? 0), voidedAt: i.voided_at ?? null,
   voidReason: i.void_reason ?? null, adjustments: (i.adjustments ?? []).map(toAdjustment),
@@ -161,7 +163,10 @@ export interface Receipt {
   reversedAt: string | null;
   clinic: { name: string; logoPath: string | null };
   site: { name: string; address: string | null; phone: string | null; timezone: string };
-  patient: { patientNumber: string; familyName: string; givenNames: string };
+  /** Null on a counter sale's receipt, which may name the buyer instead. */
+  patient: { patientNumber: string; familyName: string; givenNames: string } | null;
+  counterSale: boolean;
+  buyerName: string | null;
   parts: { method: PaymentMethod; provider: MobileProvider | null; reference: string | null; amountMinor: number }[];
   invoices: (Invoice & { paidNowMinor: number })[];
 }
@@ -173,14 +178,16 @@ export async function getReceipt(organizationId: string, receiptId: string): Pro
     id: string; receipt_number: string; currency: CurrencyCode; total_minor: number; received_at: string; received_by: string | null;
     reversed_at?: string | null;
     clinic: { name: string; logo_path: string | null }; site: { name: string; address: string | null; phone: string | null; timezone: string };
-    patient: { patient_number: string; family_name: string; given_names: string };
+    patient: { patient_number: string; family_name: string; given_names: string } | null;
+    counter_sale?: boolean; buyer_name?: string | null;
     parts: { method: PaymentMethod; provider: MobileProvider | null; reference: string | null; amount_minor: number }[];
     invoices: (InvoiceJson & { paid_now_minor: number })[];
   };
   return {
     id: r.id, receiptNumber: r.receipt_number, currency: r.currency, totalMinor: Number(r.total_minor), receivedAt: r.received_at,
     receivedBy: r.received_by, reversedAt: r.reversed_at ?? null, clinic: { name: r.clinic.name, logoPath: r.clinic.logo_path }, site: r.site,
-    patient: { patientNumber: r.patient.patient_number, familyName: r.patient.family_name, givenNames: r.patient.given_names },
+    patient: r.patient ? { patientNumber: r.patient.patient_number, familyName: r.patient.family_name, givenNames: r.patient.given_names } : null,
+    counterSale: !!r.counter_sale, buyerName: r.buyer_name ?? null,
     parts: r.parts.map((p) => ({ method: p.method, provider: p.provider, reference: p.reference, amountMinor: Number(p.amount_minor) })),
     invoices: r.invoices.map((i) => ({ ...toInvoice(i), paidNowMinor: Number(i.paid_now_minor) })),
   };
@@ -200,9 +207,10 @@ export async function updateBillingSettings(organizationId: string, rowVersion: 
 export const UNPAID_LIMIT = 500;
 
 export interface UnpaidInvoice {
-  invoiceId: string; invoiceNumber: string; status: InvoiceStatus; issuedAt: string; visitId: string; ticketDate: string;
-  ticketNumber: number; facilityId: string; facilityName: string;
-  patient: { id: string; patientNumber: string; familyName: string; givenNames: string };
+  invoiceId: string; invoiceNumber: string; status: InvoiceStatus; issuedAt: string; kind: InvoiceKind; buyerName: string | null;
+  /** Null on a counter bill. */
+  visitId: string | null; ticketDate: string | null; ticketNumber: number | null; facilityId: string; facilityName: string;
+  patient: { id: string; patientNumber: string; familyName: string; givenNames: string } | null;
   totalMinor: number; paidMinor: number; dueMinor: number; currency: CurrencyCode;
 }
 
@@ -210,11 +218,14 @@ export interface UnpaidInvoice {
 export async function listUnpaidInvoices(organizationId: string, facilityId: string | null = null): Promise<UnpaidInvoice[]> {
   const { data, error } = await getSupabase().rpc("list_unpaid_invoices", { p_organization_id: organizationId, p_facility_id: facilityId });
   if (error) throw error;
-  return ((data ?? []) as Record<string, string | number>[]).map((r) => ({
+  return ((data ?? []) as Record<string, string | number | null>[]).map((r) => ({
     invoiceId: String(r.invoice_id), invoiceNumber: String(r.invoice_number), status: r.status as InvoiceStatus,
-    issuedAt: String(r.issued_at), visitId: String(r.visit_id), ticketDate: String(r.ticket_date), ticketNumber: Number(r.ticket_number),
+    issuedAt: String(r.issued_at), kind: (r.invoice_kind ?? "visit") as InvoiceKind, buyerName: r.buyer_name == null ? null : String(r.buyer_name),
+    visitId: r.visit_id == null ? null : String(r.visit_id), ticketDate: r.ticket_date == null ? null : String(r.ticket_date),
+    ticketNumber: r.ticket_number == null ? null : Number(r.ticket_number),
     facilityId: String(r.facility_id), facilityName: String(r.facility_name),
-    patient: { id: String(r.patient_id), patientNumber: String(r.patient_number), familyName: String(r.family_name), givenNames: String(r.given_names) },
+    patient: r.patient_id == null ? null
+      : { id: String(r.patient_id), patientNumber: String(r.patient_number), familyName: String(r.family_name), givenNames: String(r.given_names) },
     totalMinor: Number(r.total_minor), paidMinor: Number(r.paid_minor), dueMinor: Number(r.due_minor), currency: r.currency as CurrencyCode,
   }));
 }
@@ -309,20 +320,23 @@ export async function decideAdjustment(organizationId: string, adjustmentId: str
 }
 
 export interface PendingAdjustment {
-  adjustment: Adjustment; invoiceNumber: string | null; invoiceStatus: InvoiceStatus; visitId: string; facilityName: string;
-  patient: { id: string; patientNumber: string; familyName: string; givenNames: string }; currency: CurrencyCode; canDecide: boolean;
+  adjustment: Adjustment; invoiceId: string; invoiceNumber: string | null; invoiceStatus: InvoiceStatus; visitId: string | null;
+  facilityName: string; kind: InvoiceKind; buyerName: string | null;
+  /** Null on a counter bill. */
+  patient: { id: string; patientNumber: string; familyName: string; givenNames: string } | null; currency: CurrencyCode; canDecide: boolean;
 }
 
 /** Requests waiting for a second person, oldest first. */
 export async function listPendingAdjustments(organizationId: string): Promise<PendingAdjustment[]> {
   const { data, error } = await getSupabase().rpc("list_adjustments", { p_organization_id: organizationId, p_status: "pending" });
   if (error) throw error;
-  return ((data ?? []) as { adjustment: AdjustmentJson; invoice_number: string | null; invoice_status: InvoiceStatus; visit_id: string;
-    facility_name: string; patient_id: string; patient_number: string; family_name: string; given_names: string; currency: CurrencyCode;
-    can_decide: boolean }[]).map((r) => ({
-    adjustment: toAdjustment(r.adjustment), invoiceNumber: r.invoice_number, invoiceStatus: r.invoice_status, visitId: r.visit_id,
-    facilityName: r.facility_name,
-    patient: { id: r.patient_id, patientNumber: r.patient_number, familyName: r.family_name, givenNames: r.given_names },
+  return ((data ?? []) as { adjustment: AdjustmentJson; invoice_number: string | null; invoice_status: InvoiceStatus; visit_id: string | null;
+    facility_name: string; patient_id: string | null; patient_number: string; family_name: string; given_names: string; currency: CurrencyCode;
+    can_decide: boolean; invoice_kind?: InvoiceKind; buyer_name?: string | null }[]).map((r) => ({
+    adjustment: toAdjustment(r.adjustment), invoiceId: r.adjustment.invoice_id, invoiceNumber: r.invoice_number,
+    invoiceStatus: r.invoice_status, visitId: r.visit_id, facilityName: r.facility_name, kind: r.invoice_kind ?? "visit",
+    buyerName: r.buyer_name ?? null,
+    patient: r.patient_id == null ? null : { id: r.patient_id, patientNumber: r.patient_number, familyName: r.family_name, givenNames: r.given_names },
     currency: r.currency, canDecide: r.can_decide,
   }));
 }
@@ -335,4 +349,44 @@ export async function updateDiscountSettings(organizationId: string, rowVersion:
     p_idempotency_key: idempotencyKey,
   });
   if (error) throw error;
+}
+
+/** Where a counter sale stands (11.01 part 2). */
+export type CounterSaleState = "to_pay" | "paid" | "handed_over" | "cancelled" | "refunded";
+
+export interface CounterBillRow {
+  invoiceId: string; invoiceNumber: string; status: InvoiceStatus; state: CounterSaleState; issuedAt: string; timezone: string;
+  buyerName: string | null; currency: CurrencyCode; totalMinor: number; paidMinor: number; dueMinor: number; items: number;
+}
+
+/** The cashier's counter sales at one site: those of a day and every one still unpaid. */
+export async function listCounterBills(organizationId: string, facilityId: string, date?: string): Promise<CounterBillRow[]> {
+  const { data, error } = await getSupabase().rpc("list_counter_bills", {
+    p_organization_id: organizationId, p_facility_id: facilityId, ...(date ? { p_date: date } : {}),
+  });
+  if (error) throw error;
+  return ((data ?? []) as Record<string, string | number | null>[]).map((r) => ({
+    invoiceId: String(r.invoice_id), invoiceNumber: String(r.invoice_number), status: r.status as InvoiceStatus,
+    state: r.state as CounterSaleState, issuedAt: String(r.issued_at), timezone: String(r.timezone),
+    buyerName: r.buyer_name == null ? null : String(r.buyer_name), currency: r.currency as CurrencyCode,
+    totalMinor: Number(r.total_minor), paidMinor: Number(r.paid_minor), dueMinor: Number(r.due_minor), items: Number(r.items),
+  }));
+}
+
+export interface CounterBill {
+  invoice: Invoice; state: CounterSaleState; facilityName: string; timezone: string;
+  receipts: { id: string; receiptNumber: string; totalMinor: number; receivedAt: string; reversed: boolean }[];
+}
+
+/** One counter bill for the cashier. */
+export async function getCounterBill(organizationId: string, invoiceId: string): Promise<CounterBill> {
+  const { data, error } = await getSupabase().rpc("get_counter_bill", { p_organization_id: organizationId, p_invoice_id: invoiceId });
+  if (error) throw error;
+  const r = data as { invoice: InvoiceJson; state: CounterSaleState; facility_name: string; timezone: string;
+    receipts: { id: string; receipt_number: string; total_minor: number; received_at: string; reversed?: boolean }[] };
+  return {
+    invoice: toInvoice(r.invoice), state: r.state, facilityName: r.facility_name, timezone: r.timezone,
+    receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, totalMinor: Number(x.total_minor),
+      receivedAt: x.received_at, reversed: !!x.reversed })),
+  };
 }

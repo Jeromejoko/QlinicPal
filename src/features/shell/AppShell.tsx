@@ -35,8 +35,8 @@ const MAIN: Item[] = [
   { key: "nav.patients", path: "/patients", icon: Users, permissions: ["patient.read", "patient.create"] },
   // The worklist only; the test catalogue is in Settings and lab revenue in Finance (PR 3).
   { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.worklist.read"] },
-  // Stock at the pharmacy and "Give out to a patient" (PR 4); Stock is the inventory.
-  { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, permissions: ["stock.read", "stock.movement.post"] },
+  // Prescriptions to give out (11.01) and the stock at the pharmacy (PR 4); Stock is the inventory.
+  { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, permissions: ["stock.read", "stock.movement.post", "pharmacy.dispense"] },
   { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
   // Billing, Cashier, Finance and Expenses (PR 2): shown when one of its parts is open to the person.
   { key: "menu.finance", path: "/finance", icon: Wallet, show: (p) => financeHome(p) !== null },

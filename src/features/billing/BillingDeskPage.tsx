@@ -15,6 +15,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { canViewBilling, listBillingVisits, type DeskVisit } from "./billing-api";
 import { ApprovalsList } from "./ApprovalsList";
 import { UnpaidList } from "./UnpaidList";
+import { CounterBillsList } from "./CounterBillsList";
 import { FinanceTabs } from "@/features/finance/FinanceTabs";
 import { STATE_TONE, useMoney } from "./format";
 
@@ -36,7 +37,7 @@ export function BillingDeskPage() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [onlyDue, setOnlyDue] = useState(false);
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "unpaid" ? "unpaid" : params.get("view") === "approvals" ? "approvals" : "day";
+  const view = (["unpaid", "approvals", "counter"] as const).find((v) => v === params.get("view")) ?? "day";
   const date = params.get("date") ?? "";
   const latest = useRef(0);
 
@@ -97,6 +98,9 @@ export function BillingDeskPage() {
         <button type="button" className={tabClass(view === "unpaid")} aria-pressed={view === "unpaid"} onClick={() => setParam("view", "unpaid")}>
           {t("desk.viewUnpaid")}
         </button>
+        <button type="button" className={tabClass(view === "counter")} aria-pressed={view === "counter"} onClick={() => setParam("view", "counter")}>
+          {t("desk.viewCounter")}
+        </button>
         <button type="button" className={tabClass(view === "approvals")} aria-pressed={view === "approvals"}
           onClick={() => setParam("view", "approvals")}>
           {t("desk.viewApprovals")}
@@ -104,6 +108,7 @@ export function BillingDeskPage() {
       </div>
       {view === "unpaid" && organizationId && <UnpaidList organizationId={organizationId} />}
       {view === "approvals" && organizationId && <ApprovalsList organizationId={organizationId} />}
+      {view === "counter" && organizationId && siteId && <CounterBillsList organizationId={organizationId} siteId={siteId} />}
       {view === "day" && (<>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>

@@ -59,10 +59,17 @@ export function ReceiptPage() {
           <p className="font-mono font-semibold" data-testid="receipt-number">{receipt.receiptNumber}</p>
           <p>{dateTime.format(new Date(receipt.receivedAt))}</p>
         </div>
-        <p>
-          {t("receipt.patient")} <span className="font-semibold">{patientName(receipt.patient)}</span>{" "}
-          <span className="font-mono">({receipt.patient.patientNumber})</span>
-        </p>
+        {receipt.patient ? (
+          <p>
+            {t("receipt.patient")} <span className="font-semibold">{patientName(receipt.patient)}</span>{" "}
+            <span className="font-mono">({receipt.patient.patientNumber})</span>
+          </p>
+        ) : (
+          <p data-testid="receipt-counter">
+            <span className="font-semibold">{t("counter.receiptLine")}</span>
+            {receipt.buyerName && <> · {t("counter.buyerShown", { name: receipt.buyerName })}</>}
+          </p>
+        )}
         {receipt.invoices.map((invoice) => (
           <section key={invoice.id} className="flex flex-col gap-1">
             <p className="font-semibold">{t("receipt.invoice", { number: invoice.invoiceNumber ?? "" })}</p>

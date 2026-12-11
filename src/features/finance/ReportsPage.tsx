@@ -151,7 +151,7 @@ function ReceivablesView({ data }: { data: Receivables }) {
           {data.invoices.map((i) => (
             <tr key={i.id} className="border-b border-line-soft">
               <th scope="row" className={`${td} font-mono text-sm font-normal`}>{i.invoiceNumber}</th>
-              <td className={`${td} font-mono text-sm`}>{i.patientNumber}</td>
+              <td className={`${td} font-mono text-sm`}>{i.patientNumber ?? <span className="font-sans">{t("counter.sale")}</span>}</td>
               <td className={td}>{i.siteName}</td>
               <td className={`${td} whitespace-nowrap`}>{when(i.issuedAt, i.timezone)}</td>
               <td className={num}>{m(i.totalMinor)}</td>

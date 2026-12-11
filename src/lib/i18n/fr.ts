@@ -2619,6 +2619,5 @@ export const fr: Record<TranslationKey, string> = {
   "settings.senderStatus.active": "Votre propre numéro « {name} » est actif.",
   "settings.senderStatus.suspended": "Votre propre numéro « {name} » est en pause : les messages utilisent le numéro QlinicPal en attendant.",
   "settings.senderContact": "Nous contacter pour la mise en place",
-  "settings.senderContactNoEmail": "Pour la mise en place, contactez l'équipe QlinicPal qui a installé votre clinique.",
   "settings.senderMailSubject": "Numéro WhatsApp propre pour {clinic}",
 };

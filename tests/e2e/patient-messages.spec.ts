@@ -106,10 +106,11 @@ test("an owner chooses the reminders and the evening time, and sees the sender",
   await expect(form.getByLabel("Heure du rappel de la veille")).toHaveValue("19:30");
   await expect(form.getByRole("checkbox", { name: /Rappel 1 heure avant/ })).not.toBeChecked();
 
-  // The QlinicPal number by default; no support address set here, so the team is named instead of a link.
+  // The QlinicPal number by default; "Contact us" writes to QlinicPal with the clinic's name in the subject.
   const sender = page.getByTestId("sender-section");
   await expect(sender).toContainText("QlinicPal pour Clinique Espoir");
-  await expect(sender).toContainText("contactez l'équipe QlinicPal");
+  await expect(sender.getByRole("link", { name: "Nous contacter pour la mise en place" })).toHaveAttribute("href",
+    `mailto:hello@qlinicpal.com?subject=${encodeURIComponent("Numéro WhatsApp propre pour Clinique Espoir")}`);
 });
 
 test("a clinic with its own WhatsApp number: the consent text and settings name the clinic only", async ({ page }) => {

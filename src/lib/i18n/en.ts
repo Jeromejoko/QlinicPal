@@ -2617,7 +2617,6 @@ export const en = {
   "settings.senderStatus.active": "Your own number \"{name}\" is active.",
   "settings.senderStatus.suspended": "Your own number \"{name}\" is paused: messages use the QlinicPal number meanwhile.",
   "settings.senderContact": "Contact us to set it up",
-  "settings.senderContactNoEmail": "To set it up, contact the QlinicPal team that set up your clinic.",
   "settings.senderMailSubject": "Own WhatsApp number for {clinic}",
 } as const;
 

@@ -60,7 +60,7 @@ export async function getMessageSender(organizationId: string): Promise<MessageS
 }
 
 /**
- * The address the premium "Contact us" button writes to. Not set yet (TD-199): until it is, Settings say to contact the
- * QlinicPal team. A plain constant, not a VITE_ setting: only the Supabase URL and anon key may reach the browser.
+ * The address the premium "Contact us" button writes to. A plain constant, not a VITE_ setting: only the Supabase URL
+ * and anon key may reach the browser.
  */
-export const SUPPORT_EMAIL: string | null = null;
+export const SUPPORT_EMAIL = "hello@qlinicpal.com";

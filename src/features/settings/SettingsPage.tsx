@@ -393,15 +393,11 @@ function SenderSection({ clinic }: { clinic: ClinicProfile }) {
           </dl>
         )}
         {sender && !own && (
-          SUPPORT_EMAIL ? (
-            <div>
-              <a href={`mailto:${SUPPORT_EMAIL}?subject=${subject}`} className={buttonClass("secondary", "md")}>
-                {t("settings.senderContact")}
-              </a>
-            </div>
-          ) : (
-            <p className="text-sm text-muted">{t("settings.senderContactNoEmail")}</p>
-          )
+          <div>
+            <a href={`mailto:${SUPPORT_EMAIL}?subject=${subject}`} className={buttonClass("secondary", "md")}>
+              {t("settings.senderContact")}
+            </a>
+          </div>
         )}
       </div>
     </Section>

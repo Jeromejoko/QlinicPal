@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { loadSites, type Site } from "@/features/visits/api";
@@ -13,7 +14,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import {
-  addDays, canSeeAppointments, getDayCalendar, listSchedules, siteTime, siteToday,
+  addDays, bookUrl, canSeeAppointments, getDayCalendar, listSchedules, siteTime, siteToday,
   type CalendarAppointment, type CalendarColumn, type ClinicianSchedule, type DayCalendar,
 } from "./api";
 import { AppointmentPanel, BookForm } from "./AppointmentPanel";
@@ -102,6 +103,8 @@ export function AppointmentsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-[26px] font-bold">{t("calendar.title")}</h1>
+        <div className="flex flex-wrap items-end gap-3">
+        {canManage && <Link to={bookUrl()} className={buttonClass()}>{t("book.button")}</Link>}
         {sites && sites.length > 1 && (
           <div className="w-64">
             <SelectField label={t("checkin.site")} value={siteId}
@@ -110,6 +113,7 @@ export function AppointmentsPage() {
             </SelectField>
           </div>
         )}
+        </div>
       </div>
       <div className="flex flex-wrap gap-1 border-b border-line">
         {(["day", "followups", "hours"] as const).map((v) => (

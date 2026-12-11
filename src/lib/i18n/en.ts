@@ -413,6 +413,7 @@ export const en = {
   "calendar.outside": "Outside working hours: move it",
   "calendar.bookAt": "Book {time} with {name}",
   "calendar.free": "Free",
+  "book.button": "Book appointment",
   "book.title": "Book an appointment",
   "book.findPatient": "Find the patient",
   "book.findPatientHint": "Name, patient number or phone",

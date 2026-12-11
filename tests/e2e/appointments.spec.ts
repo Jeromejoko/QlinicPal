@@ -188,3 +188,45 @@ test("a cashier has no appointments menu and is sent away", async ({ page }) => 
   await page.goto("/appointments");
   await expect(page).toHaveURL(/\/dashboard$/);
 });
+
+test("UX plan PR 1: 'Prendre rendez-vous' is one click away on the dashboard, in Appointments and in the patient file", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  withHours(state);
+  await signIn(page, state);
+  // Dashboard → booking page, the patient is chosen there.
+  await page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" }).click();
+  await expect(page).toHaveURL(/\/appointments\/book$/);
+  const form = page.getByRole("form", { name: "Prendre rendez-vous" });
+  await form.getByLabel("Trouver le patient").fill("Mballa");
+  await form.getByRole("button", { name: "Rechercher" }).click();
+  await form.getByRole("button", { name: /MBALLA Paul/ }).click();
+  await form.getByLabel("Jour").fill(day(3));
+  await form.getByRole("button", { name: "11:00" }).click();
+  await form.getByRole("button", { name: "Réserver" }).click();
+  await expect(page.getByTestId("calendar-appointment")).toContainText("MBALLA Paul");
+  expect(state.rpcCalls.find((c) => c.name === "book_appointment")!.body).toMatchObject({ p_patient_id: "p-2", p_starts_at: at(day(3), "11:00") });
+
+  // Appointments has the same button at the top.
+  await page.getByRole("link", { name: "Rendez-vous", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" }).click();
+  await expect(page).toHaveURL(/\/appointments\/book$/);
+
+  // The patient file: the patient is already chosen.
+  await page.goto("/patients/p-1");
+  await page.getByTestId("patient-actions").getByRole("link", { name: "Prendre rendez-vous" }).click();
+  await expect(page.getByRole("form", { name: "Prendre rendez-vous" })).toContainText("NGO TESTA Hélène");
+});
+
+test("UX plan PR 1: people who may not book see no 'Prendre rendez-vous' button", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["patient.read", "visit.assign", "clinical.write"]);
+  await signIn(page, state);
+  await expect(page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" })).toHaveCount(0);
+  await page.goto("/patients/p-1");
+  await expect(page.getByRole("heading", { name: /NGO TESTA/ })).toBeVisible();
+  await expect(page.getByTestId("patient-actions")).toHaveCount(0);
+  await page.goto("/appointments");
+  await expect(page.getByRole("heading", { name: "Rendez-vous" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" })).toHaveCount(0);
+});

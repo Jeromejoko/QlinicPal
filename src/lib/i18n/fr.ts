@@ -415,6 +415,7 @@ export const fr: Record<TranslationKey, string> = {
   "calendar.outside": "Hors des heures de travail : à déplacer",
   "calendar.bookAt": "Réserver {time} avec {name}",
   "calendar.free": "Libre",
+  "book.button": "Prendre rendez-vous",
   "book.title": "Prendre rendez-vous",
   "book.findPatient": "Trouver le patient",
   "book.findPatientHint": "Nom, numéro de patient ou téléphone",

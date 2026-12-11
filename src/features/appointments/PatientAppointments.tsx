@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { listPatientAppointments, siteToday, type PatientAppointment } from "./api";
+import { listPatientAppointments, siteToday, type PatientAppointment, bookUrl } from "./api";
 import { STATUS_TONE } from "./format";
 
 /** The patient's appointments, from a month ago on, with a link to book another (03.03). */
@@ -21,7 +21,7 @@ export function PatientAppointments({ organizationId, patient, canBook }: {
   }, [organizationId, patient.id]);
 
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
-  const book = `/appointments/book?${new URLSearchParams({ patient: patient.id, name: patient.name, number: patient.patientNumber })}`;
+  const book = bookUrl(patient);
   return (
     <Card className="flex flex-col gap-3 p-5" data-testid="patient-appointments">
       <div className="flex flex-wrap items-center justify-between gap-3">

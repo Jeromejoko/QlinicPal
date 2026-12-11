@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-r
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -19,7 +20,7 @@ import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
 import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
-import { canSeeAppointments } from "@/features/appointments/api";
+import { bookUrl, canSeeAppointments } from "@/features/appointments/api";
 import { PatientAppointments } from "@/features/appointments/PatientAppointments";
 import { VisitHistory } from "@/features/visits/VisitHistory";
 import { canReadClinical } from "@/features/clinical/api";
@@ -210,6 +211,14 @@ export function PatientProfilePage() {
                 </Link>
               )}
             </p>
+            {/* Actions on this patient. More come with the patient file tabs (UX plan PR 7). */}
+            {record.status === "active" && clinic?.permissions.has("appointment.manage") && (
+              <div className="flex flex-wrap gap-3 pt-1" data-testid="patient-actions">
+                <Link to={bookUrl({ id: record.id, name: patientName(record), patientNumber: record.patientNumber })} className={buttonClass()}>
+                  {t("book.button")}
+                </Link>
+              </div>
+            )}
           </div>
 
           {notice && (

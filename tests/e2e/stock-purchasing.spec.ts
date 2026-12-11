@@ -79,6 +79,8 @@ test("the storekeeper adds a supplier, orders, and receives the order in two del
   await second.getByLabel("Coût unitaire").fill("333");
   await expect(form.getByRole("status")).toHaveText(/Total : 25\s833\sFCFA/);
   await form.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+  // Wait for the call: the click returns before the request is sent.
+  await expect.poll(() => state.rpcCalls.some((c) => c.name === "save_purchase_order")).toBe(true);
   expect(state.rpcCalls.find((c) => c.name === "save_purchase_order")!.body).toMatchObject({ p_facility_id: "f-1",
     p_lines: [{ item_id: "item-1", quantity: 10, unit_cost_minor: 2500 }, { item_id: "item-2", quantity: 2.5, unit_cost_minor: 333 }] });
 
@@ -99,6 +101,8 @@ test("the storekeeper adds a supplier, orders, and receives the order in two del
   await delivery.getByRole("button", { name: "Enregistrer la livraison" }).click();
   await expect(order).toContainText("Reçue en partie");
   await expect(order.getByRole("list", { name: "Livraisons" })).toContainText("ESP-GRN-2026-000001");
+  // Wait for the call: the click returns before the request is sent.
+  await expect.poll(() => state.rpcCalls.some((c) => c.name === "receive_purchase_order")).toBe(true);
   expect(state.rpcCalls.find((c) => c.name === "receive_purchase_order")!.body).toMatchObject({ p_location_id: "loc-1",
     p_reference: "BL-88", p_lines: [{ quantity: 4, batch_number: "amx-1", unit_cost_minor: 2500 }, { quantity: 2.5 }] });
 

@@ -97,6 +97,7 @@ jobs:
       - name: Deploy server functions
         run: npx supabase functions deploy invite-staff --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
       # TD-183: the sign-in emails come from supabase/templates/, never from edits in the dashboard.
+      # TD-187: skipped with a notice on a project without custom SMTP (Supabase refuses the change there).
       - name: Update sign-in email templates
         run: node scripts/email-templates.mjs push
       - name: Show migrations after the run

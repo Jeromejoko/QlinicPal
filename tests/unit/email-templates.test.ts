@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { authConfig, differences, run } from "../../scripts/email-templates.mjs";
+import { authConfig, differences, hasCustomSmtp, run } from "../../scripts/email-templates.mjs";
 
 /* TD-007: the Supabase Auth email templates (supabase/templates/, docs/runbooks/email-templates.md). */
 const dir = new URL("../../supabase/templates/", import.meta.url);
@@ -60,8 +60,17 @@ describe("putting the templates into Supabase (TD-183)", () => {
     expect(config.mailer_templates_reauthentication_content).toContain("{{ .Token }}");
   });
 
+  it("skips the update on a project without custom SMTP, where Supabase refuses it (TD-187)", async () => {
+    const noSmtp = fake({ ...authConfig(), mailer_subjects_invite: "old", smtp_host: "" });
+    expect(await run("push", { ref: "abc", token: "t", fetchImpl: noSmtp.fetchImpl })).toEqual({ skipped: true, differ: ["invite"] });
+    expect(noSmtp.calls.map((c) => c.method)).toEqual(["GET"]);
+    expect(hasCustomSmtp({})).toBe(false);
+    expect(hasCustomSmtp({ smtp_host: "  " })).toBe(false);
+    expect(hasCustomSmtp({ smtp_host: "smtp.resend.com" })).toBe(true);
+  });
+
   it("updates only when the project differs, and check never changes anything", async () => {
-    const stale = fake({ ...authConfig(), mailer_subjects_invite: "You have been invited" });
+    const stale = fake({ ...authConfig(), mailer_subjects_invite: "You have been invited", smtp_host: "smtp.resend.com" });
     expect(await run("check", { ref: "abc", token: "t", fetchImpl: stale.fetchImpl })).toEqual({ differ: ["invite"] });
     expect(stale.calls.map((c) => c.method)).toEqual(["GET"]);
     expect(await run("push", { ref: "abc", token: "t", fetchImpl: stale.fetchImpl })).toEqual({ updated: ["invite"] });
@@ -70,7 +79,7 @@ describe("putting the templates into Supabase (TD-183)", () => {
     expect(patch.url).toBe("https://api.supabase.com/v1/projects/abc/config/auth");
     expect(patch.body).toEqual(authConfig());
 
-    const same = fake(authConfig());
+    const same = fake({ ...authConfig(), smtp_host: "smtp.resend.com" });
     expect(await run("push", { ref: "abc", token: "t", fetchImpl: same.fetchImpl })).toEqual({ updated: [] });
     expect(same.calls.map((c) => c.method)).toEqual(["GET"]);
   });

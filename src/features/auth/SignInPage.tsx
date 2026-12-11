@@ -32,13 +32,13 @@ export function SignInPage() {
   }
 
   return (
-    <AuthLayout title={t("auth.signInTitle")}>
+    <AuthLayout title={t("auth.signInTitle")} intro={t("auth.signInIntro")}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         {idle && !error && <Alert tone="info">{t("idle.signedOut")}</Alert>}
         {error && <Alert>{t(error)}</Alert>}
-        <TextField label={t("auth.email")} type="email" autoComplete="email" required value={email}
+        <TextField label={t("auth.email")} type="email" autoComplete="email" required value={email} placeholder={t("auth.emailPlaceholder")}
           onChange={(e) => setEmail(e.target.value)} />
-        <PasswordField label={t("auth.password")} autoComplete="current-password" required
+        <PasswordField label={t("auth.password")} autoComplete="current-password" required placeholder={t("auth.passwordPlaceholder")}
           value={password} onChange={(e) => setPassword(e.target.value)} />
         <Link to="/forgot-password" className="inline-flex min-h-11 items-center -mt-2 self-end text-sm font-semibold text-brand hover:text-brand-hover">
           {t("auth.forgotLink")}

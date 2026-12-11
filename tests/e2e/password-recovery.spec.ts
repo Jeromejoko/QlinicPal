@@ -15,7 +15,7 @@ test("a person who forgot their password asks for a reset link", async ({ page }
   expect(state.resetRequestedFor).toBe("grace@example.test");
   expect(state.resetRedirect).toMatch(/\/reset-password$/);
   await page.getByRole("link", { name: "Retour à la connexion" }).click();
-  await expect(page.getByRole("heading", { name: "Connexion" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bon retour parmi nous." })).toBeVisible();
 });
 
 test("the reset link lets the person choose a new password", async ({ page }) => {

@@ -20,6 +20,10 @@ Supabase Management API, and names the ones it changed. To compare a project wit
 ```bash
 SUPABASE_ACCESS_TOKEN=… SUPABASE_PROJECT_REF=… node scripts/email-templates.mjs check
 ```
+**Projects without custom SMTP** (today QlinicPal-Dev): Supabase refuses template changes there, so the step skips the
+update and shows the notice *Sign-in email templates skipped* on the run's summary instead of failing. That project's
+emails keep Supabase's default English text (TD-187). Turning custom SMTP on for it makes the next run update them.
+
 If the step ever fails, the emails can still be pasted by hand: **Authentication → Emails → Templates**, the subject in
 **Subject heading**, the whole file in **Message body**, **Save changes**.
 

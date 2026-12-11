@@ -5,6 +5,11 @@ import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 const KNOWN_CODES = [
   // Stock (08.01-08.07). First, so no shorter code inside them matches before.
   "ITEM_TAKEN",
+  // Pharmacy (11.01).
+  "ALREADY_DISPENSED",
+  "NOT_A_PHARMACY",
+  "WHOLE_UNITS",
+  "RETURN_TOO_MUCH",
   "LOCATION_TAKEN",
   "ITEM_UNAVAILABLE",
   "LOCATION_UNAVAILABLE",

@@ -93,6 +93,7 @@ Legend:
 | `stock.movement.post` (in, out, consumption) | | | | | ✓ | | ✓ | ✓ |
 | `stock.adjust` (wastage, count corrections) | | | | | | | | req |
 | `stock.adjust.approve` | ✓ | | | | | | | |
+| `pharmacy.dispense` (give out against a prescription, take back) | | | | | ✓ | | | ✓ |
 | `procurement.manage` (suppliers, POs, receiving) | | | | | | | | ✓ |
 | **Reports** | | | | | | | | |
 | `reports.operational.read` | ✓ | ✓ | lim | | | lim | lim | lim |
@@ -338,6 +339,19 @@ administrator). `setup_progress` answers yes/no per task only (no names, counts 
 own data. `dismiss_setup_checklist` hides it for the whole clinic and is audited (`clinic.setup_checklist_dismissed`).
 Other roles and other clinics get `PERMISSION_DENIED`. **Tests:** `tests/db/setup-checklist.test.ts`,
 `tests/e2e/dashboard.spec.ts`.
+
+### 5x. Pharmacy: dispensing, returns, batch recall (11.01)
+Giving out the medicines of a signed prescription, and taking medicine back, need `pharmacy.dispense` (inventory officer
+and nurse; decision A, December 2026): `list_pharmacy_queue`, `get_prescription_dispensing`, `list_dispensations`,
+`dispense_prescription`, `return_dispensed`. The person must belong to the site of the consultation, and give out from a
+location of kind pharmacy at that site. The pharmacy sees the patient's name, number, sex and age (as the lab) and the
+medicines of the latest signed version; never the diagnosis or the rest of the note. Batch recall
+(`list_batch_recipients`) needs `pharmacy.dispense` or `clinic.settings.manage` and is audited
+(`pharmacy.batch_recall`). A medicine's selling price (`link_item_service`) is set by the storekeeper or the owner
+(`procurement.manage`, `clinic.settings.manage`). Doctors, cashiers, reception and the lab get `PERMISSION_DENIED`;
+another clinic's prescription, item or batch reads as `NOT_FOUND`. Audit: `pharmacy.dispense`, `pharmacy.return` (on the
+patient, counts and amounts only), `stock.item_price`. Nurses and doctors see in the patient file whether each medicine
+was given. **Tests:** `tests/db/pharmacy-dispensing.test.ts`, `tests/e2e/pharmacy.spec.ts`.
 
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |

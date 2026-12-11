@@ -22,7 +22,8 @@ function seed(state: MockState, permissions: string[], open = false) {
   state.patientPrescriptions = { "p-1": [{ note_id: "n-1", visit_id: "v-0", version: 2, amended: true, signed_at: "2026-11-20T09:30:00Z",
     doctor_name: "Dr Daniel", facility_name: "Centre Espoir", timezone: "Africa/Douala", ticket_number: 4, ticket_date: "2026-11-20",
     medicines: [{ medicine: "Amoxicilline", strength: "500 mg", form: "capsule", dose: "1 gélule", route: "oral", frequency: "3 fois par jour",
-      duration_days: 7, quantity: "21", instructions: null }], review_in_days: null }] };
+      duration_days: 7, quantity: "21", instructions: null }], review_in_days: null,
+    dispensing: [{ state: "partial", given: 10 }] }] };
 }
 
 async function open(page: Page, state: MockState) {
@@ -54,6 +55,8 @@ test("a doctor: four tabs, and the actions open the patient's current visit", as
   const rx = page.getByTestId("patient-prescription");
   await expect(rx).toHaveCount(1);
   await expect(rx).toContainText("Amoxicilline 500 mg, gélule");
+  // 11.01: where the medicine stands at the pharmacy.
+  await expect(rx).toContainText("Donné en partie");
   await expect(rx).toContainText("Dr Daniel · Centre Espoir");
   await expect(rx).toContainText("Modifiée");
   await expect(rx.getByRole("link", { name: "Imprimer" })).toHaveAttribute("href", "/visits/v-0/notes/n-1/prescription");

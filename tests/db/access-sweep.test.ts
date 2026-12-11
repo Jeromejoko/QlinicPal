@@ -423,6 +423,8 @@ const NOTES: Record<string, string> = {
   get_counter_bill: "Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`.",
   get_message_sender: "Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`.",
   set_message_sender: "Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`.",
+  mark_message_sent: "Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`.",
+  undo_message_sent: "Needs a reminder marked today; the day has none. Reception, nurses and doctors: `message-sending.test.ts`.",
 };
 
 function matrixDoc(m: Record<string, Role[]>): string {

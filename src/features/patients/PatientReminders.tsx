@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { listPatientReminders, type Reminder, type ReminderStatus } from "./messages-api";
 
@@ -14,6 +14,7 @@ const TONE: Record<ReminderStatus, "success" | "neutral" | "danger" | "brand"> =
 /** 11.03: the reminders planned (and later sent) for the patient. `version` reloads the list after a consent change. */
 export function PatientReminders({ organizationId, patientId, version }: { organizationId: string; patientId: string; version: number }) {
   const { t, locale } = useI18n();
+  const textReady = useI18nArea("messages");
   const [reminders, setReminders] = useState<Reminder[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
@@ -29,6 +30,7 @@ export function PatientReminders({ organizationId, patientId, version }: { organ
     new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
       withTime ? { dateStyle: "medium", timeStyle: "short", timeZone } : { dateStyle: "medium", timeZone }).format(new Date(iso));
 
+  if (!textReady) return null;
   return (
     <div className="flex flex-col gap-2 border-t border-line-soft pt-3" data-testid="patient-reminders">
       <h3 className="text-[15px] font-semibold">{t("msg.reminders")}</h3>

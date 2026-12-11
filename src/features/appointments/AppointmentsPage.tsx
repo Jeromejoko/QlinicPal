@@ -19,6 +19,9 @@ import {
 } from "./api";
 import { AppointmentPanel, BookForm } from "./AppointmentPanel";
 import { STATUS_TONE } from "./format";
+import { listMessagesToSend } from "@/features/messages/api";
+import { RemindersToSendView } from "@/features/messages/RemindersToSendView";
+import { useI18nArea } from "@/lib/i18n/context";
 import { FollowUpsView } from "./FollowUpsView";
 import { HoursView } from "./HoursView";
 import type { ChosenPatient, ChosenSlot } from "./Pickers";
@@ -32,8 +35,12 @@ export function AppointmentsPage() {
   const canSee = canSeeAppointments(permissions);
   const canManage = permissions?.has("appointment.manage") ?? false;
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "hours" ? "hours" : params.get("view") === "followups" ? "followups" : "day";
+  const asked = params.get("view");
+  const view = asked === "hours" ? "hours" : asked === "followups" ? "followups" : asked === "reminders" && canManage ? "reminders" : "day";
   const [followUpCount, setFollowUpCount] = useState<number | null>(null);
+  // 11.03 part 3: the count on the reminders tab, for those who send them.
+  const [reminderCount, setReminderCount] = useState<number | null>(null);
+  const messagesText = useI18nArea("messages");
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");
   const site = sites?.find((s) => s.id === siteId);
@@ -61,6 +68,12 @@ export function AppointmentsPage() {
     listFollowUps(organizationId, siteId).then((list) => { if (live) setFollowUpCount(list.length); }, () => undefined);
     return () => { live = false; };
   }, [organizationId, siteId]);
+  useEffect(() => {
+    if (!organizationId || !siteId || !canManage) return;
+    let live = true;
+    listMessagesToSend(organizationId, siteId).then((r) => { if (live) setReminderCount(r.due.length); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, siteId, canManage]);
 
   const refresh = useCallback(async () => {
     if (!organizationId || !siteId || !date) return;
@@ -116,12 +129,15 @@ export function AppointmentsPage() {
         </div>
       </div>
       <div className="flex flex-wrap gap-1 border-b border-line">
-        {(["day", "followups", "hours"] as const).map((v) => (
+        {(canManage && messagesText ? ["day", "followups", "reminders", "hours"] as const : ["day", "followups", "hours"] as const).map((v) => (
           <button key={v} type="button" aria-current={view === v ? "page" : undefined} onClick={() => go({ view: v })}
             className={`-mb-px min-h-11 border-b-2 px-3 text-[15px] font-semibold ${view === v ? "border-brand text-brand-hover" : "border-transparent text-muted hover:text-ink"}`}>
-            {t(v === "day" ? "calendar.tabDay" : v === "hours" ? "calendar.tabHours" : "calendar.tabFollowUps")}
+            {t(v === "day" ? "calendar.tabDay" : v === "hours" ? "calendar.tabHours" : v === "reminders" ? "send.tab" : "calendar.tabFollowUps")}
             {v === "followups" && followUpCount !== null && followUpCount > 0 && (
               <span className="ml-1.5 rounded-full bg-line-soft px-2 py-0.5 text-[13px]">{followUpCount}</span>
+            )}
+            {v === "reminders" && reminderCount !== null && reminderCount > 0 && (
+              <span className="ml-1.5 rounded-full bg-line-soft px-2 py-0.5 text-[13px]">{reminderCount}</span>
             )}
           </button>
         ))}
@@ -131,6 +147,10 @@ export function AppointmentsPage() {
 
       {site && organizationId && view === "hours" && (
         <HoursView organizationId={organizationId} facilityId={site.id} timezone={site.timezone} canManage={canManage} />
+      )}
+
+      {site && organizationId && view === "reminders" && (
+        <RemindersToSendView organizationId={organizationId} facilityId={site.id} onCount={setReminderCount} />
       )}
 
       {site && organizationId && view === "followups" && (

@@ -31,6 +31,11 @@ are under **Administration**, at the bottom of the menu.
    the patient's appointments and follow-ups.
 3. **Rendez-vous** : réservez un créneau libre ; à l'arrivée, enregistrez l'arrivée depuis le rendez-vous.
    / Book a free slot; on arrival, check the patient in from the appointment.
+3b. **Rendez-vous → Rappels à envoyer** (plusieurs fois par jour) : **Envoyer sur WhatsApp** ouvre WhatsApp avec le
+   message écrit, envoyez-le ; pour les patients sans WhatsApp, appelez puis **Appelé** ou **Pas de réponse**. Si
+   WhatsApp a été fermé sans envoyer, **Annuler**. / **Appointments → Reminders to send** (several times a day):
+   **Send on WhatsApp** opens WhatsApp with the message written, send it; for patients without WhatsApp, call, then
+   **Called** or **No answer**. If WhatsApp was closed without sending, **Undo**.
 4. Sans rendez-vous : **Visites → Nouvelle arrivée** ou depuis la fiche patient, **Enregistrer l'arrivée** ; priorité
    *urgent* si besoin.
    / Walk-in: from the patient record, check in; priority *urgent* when needed.

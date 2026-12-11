@@ -142,6 +142,9 @@ Nothing is sent yet (11.03 parts 1 and 2): this checks that consent and settings
 | 9c.5 | Receptionist | Set the test patient back to **Oui, il accepte** (WhatsApp); book them an appointment in 3 days at 09:00; open the file. | **Rappels**: *Confirmation du rendez-vous* (now) and *Rappel la veille* (19:00 the day before) planned; no *Rappel 1 heure avant* (switched off in 9c.4). / Confirmation et rappel la veille (19:00) prévus ; pas de rappel 1 heure avant. |
 | 9c.6 | Receptionist | Move the appointment to the next day, then cancel it. | The old reminders show *Annulé · rendez-vous déplacé*, then *rendez-vous annulé*. / Les anciens rappels sont annulés avec la raison. |
 | 9c.7 | Doctor | End a visit of the test patient with **Suivi à prévoir → Dans 6 mois**. | The follow-up date is 6 months ahead; the file shows *Rappel de suivi* planned 7 days before at 09:00. / Rappel de suivi prévu 7 jours avant, à 09:00. |
+| 9c.8 | Receptionist | Book the test patient (WhatsApp, agrees) an appointment in 3 days. **Rendez-vous → Rappels à envoyer**. | *Confirmation du rendez-vous* is listed, with the message: *Bonjour, ici <clinique>. Le rendez-vous de <prénom> est fixé au …*; first name only, nothing medical. / Le message ne contient que le prénom, la date et l'heure. |
+| 9c.9 | Receptionist | Press **Envoyer sur WhatsApp** on a phone with the clinic's WhatsApp. | WhatsApp opens on the patient's number with the text written; send it. Back in QlinicPal it is under **Fait aujourd'hui · Envoyé par <vous>**; **Annuler** puts it back. / WhatsApp s'ouvre avec le texte ; Annuler le remet dans la liste. |
+| 9c.10 | Owner | **Paramètres → Journal d'envoi**. | Today: 1 WhatsApp sent; this month: 1 sent by staff; delivery rate *—*. / Aujourd'hui : 1 envoyé ; taux de réception « — ». |
 
 ## 10. After the test / Après le test
 

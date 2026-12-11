@@ -382,6 +382,14 @@ and nobody can delete a row (a reminder is cancelled with a reason). Reading a p
 (`list_patient_notifications`; type, times, channel and status only, never message text). Lab technicians, who only have
 the limited patient view, do not see them. **Tests:** `tests/db/message-scheduling.test.ts`.
 
+**Sending by hand and the sending log (11.03 part 3).** The reminders due at a site, with the patient's name, number
+and WhatsApp number, and marking them sent, called or not answered (`list_messages_to_send`, `mark_message_sent`), and
+undoing a mark the same day (`undo_message_sent`) need `appointment.manage` (reception, nurses, doctors) and access to
+that site. The sending log (`get_message_log`: counts and failure reasons, no patient names) needs
+`clinic.settings.manage` (owner, admin). The monthly count per clinic (`message_usage_summary`) is for QlinicPal staff
+with the service key only. Audit: `notification.sent`, `notification.undo` (type, channel, outcome; never a number or
+a message). **Tests:** `tests/db/message-sending.test.ts`, `tests/e2e/reminders-to-send.spec.ts`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

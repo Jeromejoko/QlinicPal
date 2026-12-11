@@ -230,6 +230,10 @@
   "doctor",
   "lab_technician"
  ],
+ "get_message_log": [
+  "owner",
+  "clinic_admin"
+ ],
  "get_message_sender": [
   "owner",
   "clinic_admin",
@@ -386,6 +390,11 @@
  "list_lab_worklist": [
   "lab_technician"
  ],
+ "list_messages_to_send": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "list_patient_access": [
   "owner",
   "clinic_admin"
@@ -531,6 +540,7 @@
   "doctor",
   "lab_technician"
  ],
+ "mark_message_sent": [],
  "mark_no_show": [
   "receptionist",
   "nurse",
@@ -824,6 +834,7 @@
   "lab_technician",
   "inventory_officer"
  ],
+ "undo_message_sent": [],
  "update_background_item": [
   "nurse",
   "doctor"

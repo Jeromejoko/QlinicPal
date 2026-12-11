@@ -96,7 +96,7 @@ export function LabTestPage() {
   if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/dashboard" replace />;
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <Link to="/lab/tests" className="inline-flex min-h-11 items-center self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>
+      <Link to="/settings/lab-tests" className="inline-flex min-h-11 items-center self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>
       {error && <Alert>{t(error)}</Alert>}
       {test === undefined && !error && <p className="text-muted">{t("common.loading")}</p>}
       {test !== undefined && organizationId && (
@@ -151,7 +151,7 @@ function TestForm({ organizationId, test, services, canManage, justSaved, onSave
       const result = test ? await updateLabTest(organizationId, test, d, archived, requestKey)
         : await createLabTest(organizationId, d, requestKey);
       setSaved(true);
-      if (test) onSaved(result); else void navigate(`/lab/tests/${result.id}`, { replace: true });
+      if (test) onSaved(result); else void navigate(`/settings/lab-tests/${result.id}`, { replace: true });
     } catch (caught) {
       setError(errorMessageKey(caught));
       setRequestKey(newIdempotencyKey());

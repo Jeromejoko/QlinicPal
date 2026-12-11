@@ -91,7 +91,7 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
    / Invite each person with their role; suspend an account as soon as someone leaves.
 2. **Tableau de bord** : les approbations en attente (remises, remboursements, dépenses, ajustements).
    / Pending approvals (discounts, refunds, expenses, adjustments).
-3. **Finances → Caisses** : rapprochez chaque caisse fermée ; vous ne pouvez pas rapprocher une caisse que vous
+3. **Finances → Caisse → Caisses** : rapprochez chaque caisse fermée ; vous ne pouvez pas rapprocher une caisse que vous
    avez tenue vous-même. / Reconcile each closed register; you cannot reconcile a register you ran yourself.
 4. **Rapports** : activité, recettes, impayés, laboratoire, stock ; export Excel ou PDF (enregistré dans le journal).
    / Activity, revenue, balances owed, lab, stock; Excel or PDF export (recorded in the audit log).

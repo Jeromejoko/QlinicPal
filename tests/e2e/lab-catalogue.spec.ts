@@ -30,8 +30,8 @@ test("the lab adds the thick blood smear from the starter list, changes a range 
   const state = freshState();
   seed(state, LAB);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Laboratoire", exact: true }).click();
-  await page.getByRole("link", { name: "Examens et prix" }).click();
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Examens de laboratoire" }).click();
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();
   await expect(page.getByText("Aucun examen pour l'instant.")).toBeVisible();
 
@@ -97,7 +97,9 @@ test("the owner creates a test by hand with a choice result", async ({ page }) =
   const state = freshState();
   seed(state, OWNER);
   await signIn(page, state);
+  // The old address still works.
   await page.goto("/lab/tests/new");
+  await expect(page).toHaveURL(/\/settings\/lab-tests\/new$/);
   await page.getByLabel("Nom de l'examen").fill("Test de grossesse");
   await page.getByLabel("Section").selectOption({ label: "Sérologie" });
   await page.getByLabel("Prélèvement").selectOption({ label: "Urines" });
@@ -122,7 +124,10 @@ test("a doctor sees the catalogue read-only", async ({ page }) => {
     service_id: "s-ge", archived: false, row_version: 1,
     parameters: [{ key: "result", name: "Résultat", kind: "choice", choices: ["Négatif", "Positif"], abnormal: ["Positif"] }] }];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Laboratoire", exact: true }).click();
+  // No Laboratory menu (no worklist); Settings opens on the catalogue, read-only.
+  await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Examens de laboratoire"]);
   await expect(page.getByText("Seuls le laboratoire, le propriétaire et l'administrateur les modifient.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ajouter depuis la liste de départ" })).toHaveCount(0);
   await expect(page.getByTestId("lab-test")).toContainText("2 000 FCFA");
@@ -137,6 +142,7 @@ test("reception has no laboratory menu", async ({ page }) => {
   seed(state, ["patient.read", "patient.create", "queue.manage"]);
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
-  await page.goto("/lab/tests");
+  await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
+  await page.goto("/settings/lab-tests");
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
 });

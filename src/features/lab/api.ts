@@ -1,6 +1,7 @@
 import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
 import { definitionJson } from "./lab-format";
+import { canSeeLabTests } from "@/features/finance/access";
 
 /** 06.01 / 06.02 / 06.09: the laboratory's tests, what each measures, units, reference ranges and price. */
 export const SECTIONS = ["haematology", "biochemistry", "parasitology", "microbiology", "serology", "urine_stool", "hormones", "other"] as const;
@@ -99,5 +100,4 @@ export async function updateLabTest(organizationId: string, current: LabTest, d:
 }
 
 /** Who sees the Laboratory menu. Every member may read the catalogue; the server checks every change. */
-export const canSeeLab = (p: Set<string> | undefined) =>
-  !!p && ["lab.catalog.manage", "lab.worklist.read", "lab.request"].some((k) => p.has(k));
+export const canSeeLab = canSeeLabTests;

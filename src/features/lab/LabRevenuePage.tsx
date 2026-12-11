@@ -9,7 +9,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money, type CurrencyCode } from "@/lib/money";
-import { LabTabs } from "./LabTabs";
+import { FinanceTabs } from "@/features/finance/FinanceTabs";
 import { labRevenue, type RevenueRow } from "./orders-api";
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -51,7 +51,7 @@ export function LabRevenuePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- later reports load on "Show"
   }, [organizationId, allowed]);
 
-  if (clinic && !allowed) return <Navigate to="/lab" replace />;
+  if (clinic && !allowed) return <Navigate to="/finance" replace />;
 
   const currency = (data?.currency ?? "XAF") as CurrencyCode;
   const cfa = (minor: number) => format(money(minor, currency), locale === "fr" ? "fr-CM" : "en-CM");
@@ -60,8 +60,8 @@ export function LabRevenuePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold">{t("lab.title")}</h1>
-      <LabTabs />
+      <h1 className="text-[26px] font-bold">{t("nav.finance")}</h1>
+      <FinanceTabs />
       <p className="text-muted">{t("labRevenue.intro")}</p>
       <form onSubmit={(e) => void load(e)} className="flex flex-wrap items-end gap-3" aria-label={t("labRevenue.period")}>
         <div className="w-44"><TextField type="date" label={t("labRevenue.from")} value={from} onChange={(e) => setFrom(e.target.value)} /></div>

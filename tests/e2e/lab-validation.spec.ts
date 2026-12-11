@@ -134,8 +134,12 @@ test("the owner sees lab revenue and turns on the second-technician setting", as
   const state = freshState();
   seed(state, OWNER);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Laboratoire", exact: true }).click();
-  await page.getByRole("link", { name: "Revenus" }).click();
+  // Lab revenue is in Finance → Revenue (UX restructure PR 3); the owner has no worklist, so no Laboratory menu.
+  await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
+  await page.getByRole("navigation", { name: "Finances" }).getByRole("link", { name: "Recettes" }).click();
+  await page.getByRole("link", { name: "Recettes du laboratoire" }).click();
+  await expect(page).toHaveURL(/\/finance\/lab-revenue$/);
   const table = page.getByTestId("lab-revenue");
   await expect(table.getByRole("row", { name: /NFS/ })).toContainText("3 000 FCFA");
   await expect(table.getByRole("row", { name: /Goutte épaisse/ })).toContainText("2 000 FCFA");

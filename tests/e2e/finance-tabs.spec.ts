@@ -37,7 +37,7 @@ test("Finance shows Cashier, Invoices & balances, Expenses & bills and Revenue, 
   await expect(page.getByRole("navigation", { name: "Dépenses et factures" }).getByRole("link")).toHaveText(["Dépenses", "Fournisseurs"]);
   await tabs.getByText("Recettes").click();
   await expect(page).toHaveURL(/\/finance\/reports$/);
-  await expect(page.getByRole("navigation", { name: "Recettes" }).getByRole("link")).toHaveText(["Rapports", "Transactions"]);
+  await expect(page.getByRole("navigation", { name: "Recettes" }).getByRole("link")).toHaveText(["Rapports", "Transactions", "Recettes du laboratoire"]);
   await expect(tabs.getByText("Recettes")).toHaveAttribute("aria-current", "page");
 
   await page.getByRole("combobox", { name: "Langue" }).selectOption("en");

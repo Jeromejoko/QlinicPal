@@ -25,9 +25,10 @@ export function financeSections(p: Set<string> | undefined): FinanceSection[] {
       ...(canUseExpenses(p) ? [{ to: "/finance/expenses", label: "expense.tab" as const },
         { to: "/finance/suppliers", label: "supplier.tab" as const }] : []),
     ] },
-    { key: "revenue", label: "finance.tabRevenue", prefixes: ["/finance/reports", "/finance/transactions"], pages: [
+    { key: "revenue", label: "finance.tabRevenue", prefixes: ["/finance/reports", "/finance/transactions", "/finance/lab-revenue"], pages: [
       ...(has("finance.reports.read") || has("data.export") ? [{ to: "/finance/reports", label: "report.tab" as const }] : []),
-      ...(has("finance.reports.read") ? [{ to: "/finance/transactions", label: "journal.tab" as const }] : []),
+      ...(has("finance.reports.read") ? [{ to: "/finance/transactions", label: "journal.tab" as const },
+        { to: "/finance/lab-revenue", label: "lab.tabRevenue" as const }] : []),
     ] },
   ];
   return sections.filter((s) => s.pages.length > 0);

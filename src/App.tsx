@@ -41,6 +41,7 @@ const LabOrderPage = lazy(() => import("@/features/lab/LabOrderPage").then((m) =
 const LabReportPage = lazy(() => import("@/features/lab/LabReportPage").then((m) => ({ default: m.LabReportPage })));
 const LabRevenuePage = lazy(() => import("@/features/lab/LabRevenuePage").then((m) => ({ default: m.LabRevenuePage })));
 const LabTestPage = lazy(() => import("@/features/lab/LabTestPage").then((m) => ({ default: m.LabTestPage })));
+const LabTestsRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.LabTestsRedirect })));
 const LabTestsPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabTestsPage })));
 const ChronicDuePage = lazy(() => import("@/features/clinical/ChronicDuePage").then((m) => ({ default: m.ChronicDuePage })));
 const AppointmentsPage = lazy(() => import("@/features/appointments/AppointmentsPage").then((m) => ({ default: m.AppointmentsPage })));
@@ -108,10 +109,8 @@ export default function App() {
                   <Route path="/lab" element={<LabWorklistPage />} />
                   <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
                   <Route path="/lab/orders/:orderId/report" element={<LabReportPage />} />
-                  <Route path="/lab/revenue" element={<LabRevenuePage />} />
-                  <Route path="/lab/tests" element={<LabTestsPage />} />
-                  <Route path="/lab/tests/new" element={<LabTestPage />} />
-                  <Route path="/lab/tests/:testId" element={<LabTestPage />} />
+                  <Route path="/lab/revenue" element={<Navigate to="/finance/lab-revenue" replace />} />
+                  <Route path="/lab/tests/*" element={<LabTestsRedirect />} />
                   <Route path="/visits/:visitId/notes" element={<ConsultationPage />} />
                   <Route path="/visits/:visitId/notes/:noteId/prescription" element={<PrescriptionPage />} />
                   <Route path="/visits/:visitId/notes/:noteId/print/:document" element={<DocumentPage />} />
@@ -120,6 +119,7 @@ export default function App() {
                   <Route path="/billing/*" element={<BillingRedirect />} />
                   <Route path="/finance" element={<FinanceIndex />} />
                   <Route path="/finance/invoices" element={<BillingDeskPage />} />
+                  <Route path="/finance/lab-revenue" element={<LabRevenuePage />} />
                   <Route path="/finance/invoices/visits/:visitId" element={<VisitBillingPage />} />
                   <Route path="/finance/invoices/receipts/:receiptId" element={<ReceiptPage />} />
                   <Route path="/finance/invoices/patients/:patientId" element={<PatientBillingPage />} />
@@ -148,6 +148,9 @@ export default function App() {
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/departments" element={<DepartmentsPage />} />
                   <Route path="/settings/services" element={<ServicesPage />} />
+                  <Route path="/settings/lab-tests" element={<LabTestsPage />} />
+                  <Route path="/settings/lab-tests/new" element={<LabTestPage />} />
+                  <Route path="/settings/lab-tests/:testId" element={<LabTestPage />} />
                 </Route>
               </Route>
             </Route>

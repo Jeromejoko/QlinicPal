@@ -29,7 +29,7 @@ test("the owner sees the menu in groups, in the order of a patient's journey, wi
   await expect(groups).toHaveCount(4);
   const linksOf = (name: string) => menu.getByRole("group", { name }).getByRole("link");
   await expect(linksOf("Parcours patient")).toHaveText(["Tableau de bord", "Rendez-vous", "Visites et file d'attente", "Patients", "Suivi chronique"]);
-  await expect(linksOf("Soins annexes")).toHaveText(["Laboratoire", "Stock et pharmacie"]);
+  await expect(linksOf("Soins annexes")).toHaveText(["Stock et pharmacie"]); // Laboratory is the lab's worklist
   await expect(linksOf("Finances")).toHaveText(["Finances"]);
   await expect(linksOf("Gestion")).toHaveText(["Rapports", "Personnel", "Paramètres"]);
   // The page you are on is marked.

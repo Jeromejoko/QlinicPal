@@ -52,3 +52,16 @@ tests; old addresses redirect; every string is in English and French; each PR ha
 - **Acceptance:** `tests/e2e/finance-tabs.spec.ts` (the four tabs and their pages for the owner, the old addresses, a
   cashier without a register); the billing, cash, expenses, payables, services and navigation tests use the new places.
 
+## PR 3 — Laboratory is the worklist only
+- **Laboratory** (`/lab`) is the worklist, its orders and reports. The menu item is shown to people with
+  `lab.worklist.read`; doctors read results in the visit and the patient file, as before.
+- **The test catalogue** moves to **Settings → Lab tests** (`/settings/lab-tests`, `/new`, `/:id`). Who may read and
+  change it is unchanged (`lab.catalog.manage` changes it; the lab and doctors read it). Settings is shown to everyone who
+  may read it (for doctors, with only this tab, read-only). Someone in the lab without the worklist is sent there.
+- **Lab revenue** moves to **Finance → Revenue → Lab revenue** (`/finance/lab-revenue`, `finance.reports.read`).
+- **Addresses:** `/lab/tests…` → `/settings/lab-tests…`, `/lab/revenue` → `/finance/lab-revenue` (redirects).
+- **Today:** the owner's lab counts (management) open Reports when they have no worklist.
+- **Not changed:** no database change; server checks, RLS and audit as before.
+- **Acceptance:** `lab-catalogue.spec.ts` (catalogue in Settings, the old address), `lab-orders.spec.ts` (worklist,
+  catalogue from Settings), `lab-validation.spec.ts` (lab revenue in Finance, no Laboratory menu for the owner).
+

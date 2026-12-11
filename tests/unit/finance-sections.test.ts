@@ -9,6 +9,8 @@ describe("Finance tabs (UX restructure PR 2)", () => {
     expect(keys(["invoice.read", "payment.record", "cash_session.open"])).toEqual(["cashier", "invoices"]);
     expect(keys(["expense.create"])).toEqual(["expenses"]);
     expect(keys(["data.export"])).toEqual(["revenue"]);
+    expect(financeSections(new Set(["finance.reports.read"])).find((s) => s.key === "revenue")?.pages.map((p) => p.to))
+      .toEqual(["/finance/reports", "/finance/transactions", "/finance/lab-revenue"]);
     expect(keys(["invoice.read", "invoice.void", "cash_session.reconcile", "finance.reports.read"]))
       .toEqual(["cashier", "invoices", "expenses", "revenue"]);
   });

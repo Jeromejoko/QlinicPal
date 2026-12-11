@@ -34,6 +34,8 @@ export function DashboardPage() {
   const canFinance = clinic?.permissions.has("finance.reports.read") ?? false;
   const canBook = clinic?.permissions.has("appointment.manage") ?? false;
   const canSetUp = clinic?.permissions.has("clinic.settings.manage") ?? false;
+  // Laboratory is the worklist only (UX restructure PR 3): owners without it read lab counts in Reports.
+  const labCounts = clinic?.permissions.has("lab.worklist.read") ? "/lab" : "/reports";
   const [sites, setSites] = useState<Site[]>([]);
   const [siteId, setSiteId] = useState("");
   const [data, setData] = useState<DashboardSummary | null>(null);
@@ -140,8 +142,8 @@ export function DashboardPage() {
           { label: t("dash.visitsMonth"), value: count(data.management.visitsMonth), to: "/visits" },
           { label: t("dash.patientsToday"), value: count(data.management.patientsToday), to: "/patients" },
           { label: t("dash.patientsMonth"), value: count(data.management.patientsMonth), to: "/patients" },
-          { label: t("dash.labTestsToday"), value: count(data.management.labTestsToday), to: "/lab" },
-          { label: t("dash.labTestsMonth"), value: count(data.management.labTestsMonth), to: "/lab" },
+          { label: t("dash.labTestsToday"), value: count(data.management.labTestsToday), to: labCounts },
+          { label: t("dash.labTestsMonth"), value: count(data.management.labTestsMonth), to: labCounts },
           { label: t("dash.appointmentsMonth"), value: count(data.management.appointmentsMonth), to: "/appointments" },
           { label: t("dash.noShowsMonth"), value: count(data.management.noShowsMonth), to: "/appointments" },
           ...(data.management.stock ? [

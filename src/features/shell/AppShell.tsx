@@ -7,7 +7,7 @@ import {
 import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
 import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
-import { canSeePrices } from "@/features/finance/access";
+import { settingsHome } from "@/features/finance/access";
 import { financeHome } from "@/features/finance/sections";
 import { useLogoUrl } from "@/features/settings/api";
 import { useAuth } from "@/lib/auth-context";
@@ -36,7 +36,8 @@ const MENU: { key: TranslationKey; items: Item[] }[] = [
     { key: "nav.chronic", path: "/chronic", icon: HeartPulse, permissions: ["clinical.write"] },
   ] },
   { key: "menu.group.ancillary", items: [
-    { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.catalog.manage", "lab.worklist.read", "lab.request"] },
+    // The worklist only; the test catalogue is in Settings and lab revenue in Finance (UX restructure PR 3).
+    { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.worklist.read"] },
     { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
   ] },
   { key: "menu.group.financials", items: [
@@ -46,8 +47,8 @@ const MENU: { key: TranslationKey; items: Item[] }[] = [
   { key: "menu.group.management", items: [
     { key: "nav.reports", path: "/reports", icon: ChartColumn, permissions: ["reports.operational.read", "finance.reports.read"] },
     { key: "nav.staff", path: "/staff", icon: UserCog },
-    // Billing staff open Settings for the service price list only.
-    { key: "nav.settings", path: "/settings", icon: Settings, show: (p) => !!p?.has("clinic.settings.manage") || canSeePrices(p) },
+    // Billing staff open Settings for the service price list only, the laboratory for its test catalogue.
+    { key: "nav.settings", path: "/settings", icon: Settings, show: (p) => settingsHome(p) !== null },
   ] },
 ];
 

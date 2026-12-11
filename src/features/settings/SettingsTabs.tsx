@@ -1,9 +1,10 @@
 import { NavLink } from "react-router";
-import { canSeePrices } from "@/features/finance/access";
+import { canSeeLabTests, canSeePrices } from "@/features/finance/access";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 
-/** The parts of Settings. The service price list (moved here from Billing) is also open, read-only, to billing staff. */
+/** The parts of Settings. The service price list and the lab test catalogue (moved here in UX restructure PRs 2 and 3) are also open to
+ * billing staff (prices, read-only) and the laboratory (tests). */
 export function SettingsTabs() {
   const { t } = useI18n();
   const { clinic } = useClinic();
@@ -12,6 +13,7 @@ export function SettingsTabs() {
     ...(manage ? [{ to: "/settings", label: t("settings.tabClinic") },
       { to: "/settings/departments", label: t("settings.tabDepartments") }] : []),
     ...(canSeePrices(clinic?.permissions) ? [{ to: "/settings/services", label: t("billing.tabServices") }] : []),
+    ...(canSeeLabTests(clinic?.permissions) ? [{ to: "/settings/lab-tests", label: t("lab.tabTests") }] : []),
   ];
   return (
     <nav aria-label={t("settings.title")} className="flex gap-1 overflow-x-auto border-b border-line">

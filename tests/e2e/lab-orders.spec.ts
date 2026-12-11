@@ -81,7 +81,6 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   await signIn(page, state);
   await page.getByRole("link", { name: "Laboratoire", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Laboratoire", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Liste de travail" })).toBeVisible();
   await expect(page.getByText("Aucune demande en cours sur ce site.")).toBeVisible();
 
   const waiting = page.getByTestId("lab-waiting");
@@ -111,7 +110,8 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
     p_visit_id: "v-2", p_source: "external", p_prescriber: "Dr Kamga, CMA Fictif", p_urgent: true, p_test_ids: ["lt-2"],
   });
 
-  // The catalogue is the other tab.
-  await page.getByRole("link", { name: "Examens et prix" }).click();
+  // The catalogue is in Settings (UX restructure PR 3).
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/lab-tests$/);
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();
 });

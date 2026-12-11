@@ -1,10 +1,15 @@
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import { format, money, type CurrencyCode } from "@/lib/money";
-import type { Adjustment, BillingState, Invoice, InvoiceStatus } from "./billing-api";
+import type { Adjustment, BillingState, CounterSaleState, Invoice, InvoiceStatus } from "./billing-api";
 
 export const STATE_TONE: Record<BillingState, "success" | "neutral" | "danger" | "brand"> = {
   not_billed: "neutral", draft: "neutral", to_pay: "danger", partly_paid: "brand", paid: "success",
+};
+
+/** 11.01 part 2: where a counter sale stands. */
+export const COUNTER_TONE: Record<CounterSaleState, "success" | "neutral" | "danger" | "brand"> = {
+  to_pay: "danger", paid: "brand", handed_over: "success", cancelled: "neutral", refunded: "neutral",
 };
 
 /** Formats whole minor units in the clinic's currency, in the screen's language: "5 000 FCFA". */

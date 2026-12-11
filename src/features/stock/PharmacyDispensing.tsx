@@ -12,11 +12,12 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
+import { formatPhone } from "@/lib/phone";
 import { parseQuantity, stockOnHand, type Location, type OnHand } from "./api";
 import { useDay, useQuantity } from "./helpers";
 import {
   dispensePrescription, getPrescriptionDispensing, listBatchRecipients, listDispensations, listPharmacyQueue, returnDispensed,
-  type Decision, type Dispensation, type LineState, type Recipient, type Rx, type RxGiven, type RxLine, type RxPatient,
+  type Decision, type Dispensation, type LineState, type Recipient, type Rx, type SaleRecipient, type RxGiven, type RxLine, type RxPatient,
 } from "./pharmacy-api";
 
 const STATE_TONE: Record<LineState, "brand" | "success" | "neutral" | "danger"> = {
@@ -470,7 +471,7 @@ export function RecallPanel({ organizationId, row, onClose }: { organizationId: 
   const qty = useQuantity();
   const day = useDay();
   const [lotId, setLotId] = useState<string | null>(null);
-  const [rows, setRows] = useState<Recipient[] | null>(null);
+  const [rows, setRows] = useState<{ patients: Recipient[]; sales: SaleRecipient[] } | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const lots = row.lots.filter((l) => l.batchNumber);
 
@@ -499,12 +500,22 @@ export function RecallPanel({ organizationId, row, onClose }: { organizationId: 
       {lot && rows && (
         <div>
           <p className="font-semibold">{t("pharmacy.recallTitle", { batch: lot.batchNumber ?? "—" })}</p>
-          {rows.length === 0 && <p className="text-muted">{t("pharmacy.recallEmpty")}</p>}
+          {rows.patients.length === 0 && rows.sales.length === 0 && <p className="text-muted">{t("pharmacy.recallEmpty")}</p>}
           <ul className="flex flex-col gap-1">
-            {rows.map((r, i) => (
+            {rows.patients.map((r, i) => (
               <li key={i}>
                 <PatientLine patient={r.patient} />
                 {" · "}{t("pharmacy.recallLine", { qty: qty(r.quantity, row.item.unit), when: day(r.dispensedAt.slice(0, 10)) })}
+              </li>
+            ))}
+            {rows.sales.map((r, i) => (
+              <li key={`sale-${i}`} data-testid="recall-sale">
+                <span className="font-semibold">{t("counter.sale")}</span>
+                <span className="text-sm text-muted">
+                  {" · "}<span className="font-mono">{r.invoiceNumber}</span>
+                  {" · "}{r.buyerName ?? t("counter.noBuyer")}{r.buyerPhone ? ` · ${formatPhone(r.buyerPhone)}` : ""}
+                </span>
+                {" · "}{t("pharmacy.recallLine", { qty: qty(r.quantity, row.item.unit), when: day(r.handedOverAt.slice(0, 10)) })}
               </li>
             ))}
           </ul>

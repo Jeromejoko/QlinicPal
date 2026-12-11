@@ -171,7 +171,7 @@ export function VisitBillingPage() {
   );
 }
 
-function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime, threshold, receipts, onChanged, onAdd, onRemove, onIssue,
+export function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime, threshold, receipts, onChanged, onAdd, onRemove, onIssue,
   onConflict }: {
   invoice: Invoice; services: Service[]; busy: boolean; canEdit: boolean; canPay: boolean; dateTime: Intl.DateTimeFormat;
   threshold: VisitBilling["discountThreshold"]; receipts: VisitBilling["receipts"]; onChanged: () => void;

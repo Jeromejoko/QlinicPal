@@ -116,6 +116,19 @@ Amounts in XAF. / Montants en XAF.
 | 9.7 | **Aujourd'hui** | 1 visit, 1 new patient, received 5 500 today. / 1 visite, 1 nouveau patient, 5 500 encaissés aujourd'hui. |
 | 9.8 | **Rapports**: export one report to Excel and print one to PDF. | The figures in the files match the screen. / Les chiffres des fichiers correspondent à l'écran. |
 
+## 9b. Counter sale, after section 9 (optional) / Vente au comptoir, après la section 9 (facultatif)
+
+Done after the end-of-day figures so they stay as above. Open a new register first (section 8 closed it).
+/ À faire après les chiffres de fin de journée pour qu'ils restent comme ci-dessus. Ouvrez d'abord une nouvelle caisse.
+
+| # | Who | Do / Faire | Expected / Attendu |
+|---|---|---|---|
+| 9b.1 | Owner | **Paramètres → Services et prix**: add *Artéméther-luméfantrine boîte*, medication, 2 500. Then **Pharmacie → Stock**: its selling price. | The price shows in the Stock tab. / Le prix s'affiche dans l'onglet Stock. |
+| 9b.2 | Storekeeper | **Pharmacie → Vendre**: *Artéméther-luméfantrine 20/120*, 1 box, buyer *Client Passant*, **Créer la facture**. Then **Pharmacie → Ventes**. | A bill number is shown; the sale is *À payer*; no **Remettre** button; still 99 boxes. / Un numéro de facture s'affiche ; la vente est « À payer » ; pas de bouton « Remettre » ; toujours 99 boîtes. |
+| 9b.3 | Cashier | **Finances → Factures → Ventes au comptoir**: open the sale, take 2 500 in cash. | The receipt says *Vente au comptoir* and *Client Passant*, no patient. / Le reçu indique « Vente au comptoir » et « Client Passant », sans patient. |
+| 9b.4 | Storekeeper | **Pharmacie → Ventes**: **Remettre**. | *Remise*; Pharmacie: 98 boxes. **Rapports → Recettes** by department shows *Comptoir de la pharmacie* 2 500. / « Remise » ; 98 boîtes ; Recettes : « Comptoir de la pharmacie » 2 500. |
+| 9b.5 | Storekeeper | Sell 1 more box, then **Annuler la vente**, reason *Client parti*. | *Annulée*; the cashier's list shows nothing to pay. / « Annulée » ; rien à payer côté caisse. |
+
 ## 10. After the test / Après le test
 
 - Send the list of differences to the product owner. / Envoyez la liste des écarts au responsable produit.

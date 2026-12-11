@@ -29,7 +29,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `cancel_adjustment` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `cancel_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `cancel_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `cancel_counter_sale` |  |  |  |  |  |  |  |  |  |  |  |
+| `cancel_counter_sale` |  |  |  |  |  |  |  |  |  |  | Needs a counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `cancel_expense` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `cancel_lab_item` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |
 | `cancel_stock_adjustment` |  |  |  |  |  |  |  |  |  |  | Only the person who asked; here that was the suspended colleague, so nobody may. |
@@ -70,7 +70,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `finance_statement` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
-| `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  |
+| `get_counter_bill` |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
 | `get_day_calendar` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
@@ -82,7 +82,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_prescription_dispensing` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `get_receipt` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `get_visit_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
-| `hand_over_counter_sale` |  |  |  |  |  |  |  |  |  |  |  |
+| `hand_over_counter_sale` |  |  |  |  |  |  |  |  |  |  | Needs a paid counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `invite_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `issue_invoice` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `issue_stock` |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
@@ -157,7 +157,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  | ✓ |  |  |
 | `request_stock_adjustment` |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `reschedule_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `return_counter_sale` |  |  |  |  |  |  |  |  |  |  |  |
+| `return_counter_sale` |  |  |  |  |  |  |  |  |  |  | Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |

@@ -14,6 +14,7 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { issueStock, loadSetup, parseQuantity, stockOnHand, type Location, type OnHand } from "./api";
 import { canSeeStock, useDay, useQuantity } from "./helpers";
 import { DispenseQueue, GivenOut, RecallPanel } from "./PharmacyDispensing";
+import { CounterSalesList, CounterSell } from "./CounterSales";
 import { linkItemService } from "./pharmacy-api";
 
 function useMoneyFormat() {
@@ -25,11 +26,11 @@ function useMoneyFormat() {
 /** What can be given out now: batches that have not expired. */
 const usable = (r: OnHand) => r.lots.filter((l) => !l.expired).reduce((a, l) => a + l.quantity, 0);
 
-const TABS = ["queue", "given", "stock"] as const;
+const TABS = ["queue", "sell", "sales", "given", "stock"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
- * Pharmacy: prescriptions to give out and what was given (11.01), and the stock at the pharmacy locations with "Give out
+ * Pharmacy: prescriptions to give out and what was given (11.01), counter sales without a prescription (11.01 part 2), and the stock at the pharmacy locations with "Give out
  * without a prescription", the stock-out "used for care" (UX restructure PR 4). The batch that expires first goes first.
  */
 export function PharmacyPage() {
@@ -90,6 +91,8 @@ export function PharmacyPage() {
         </nav>
       )}
       {organizationId && here && tab === "queue" && <DispenseQueue key={here.id} organizationId={organizationId} location={here} />}
+      {organizationId && here && tab === "sell" && <CounterSell key={here.id} organizationId={organizationId} location={here} />}
+      {organizationId && here && tab === "sales" && <CounterSalesList key={here.id} organizationId={organizationId} location={here} />}
       {organizationId && here && tab === "given" && <GivenOut key={here.id} organizationId={organizationId} location={here} />}
       {organizationId && here && tab === "stock" && <PharmacyStock key={here.id} organizationId={organizationId} locationId={here.id} />}
     </div>

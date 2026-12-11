@@ -96,7 +96,8 @@ function tables(data: Data, t: T, periodLabel: ExportContext["periodLabel"]): { 
           { title: t("reports.perCategory"), head: [t("reports.category"), amount],
             rows: r.byCategory.map((c) => [t(`services.category.${c.category}` as TranslationKey), m(c.amountMinor)]) },
           { title: t("reports.byDepartment"), head: [t("reports.department"), t("reports.invoices"), amount],
-            rows: r.byDepartment.map((d) => [d.name ?? t("reports.noDepartment"), d.invoices, m(d.amountMinor)]) },
+            rows: r.byDepartment.map((d) => [d.counter ? t("counter.department") : d.name ?? t("reports.noDepartment"), d.invoices,
+              m(d.amountMinor)]) },
         ],
       };
     }

@@ -145,7 +145,7 @@ test("the pharmacy keeper gives out a prescription, part now and the rest later,
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Pharmacie", exact: true }).click();
   const tabs = page.getByRole("navigation", { name: "Rubriques de la pharmacie" });
-  await expect(tabs.getByRole("link")).toHaveText(["À donner", "Donnés", "Stock"]);
+  await expect(tabs.getByRole("link")).toHaveText(["À donner", "Vendre", "Ventes", "Donnés", "Stock"]);
   const card = page.getByTestId("pharmacy-rx");
   await expect(card).toContainText("ZETA Synthia");
   await expect(card).toContainText("KIN-000123");
@@ -238,4 +238,87 @@ test("the owner sets a medicine's selling price and finds who received a batch",
   await page.getByTestId("pharmacy-recall").getByRole("button", { name: /PAR-1/ }).click();
   await expect(page.getByTestId("pharmacy-recall")).toContainText("Qui a reçu le lot PAR-1");
   await expect(page.getByTestId("pharmacy-recall")).toContainText("ZETA Synthia");
+});
+
+test("11.01 part 2: the pharmacy sells without a prescription; the cashier takes the money; then the pharmacy hands over", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.read", "pharmacy.dispense"];
+  state.stockSetup = pharmacySetup();
+  state.stockLots = [
+    { lot_id: "lot-l", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-LATE", expiry_date: LATER, quantity: 30 },
+    { lot_id: "lot-s", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-SOON", expiry_date: SOON, quantity: 4 },
+    // No price: not offered for sale.
+    { lot_id: "lot-p", location_id: "loc-2", item_id: "item-1", batch_number: "PAR-1", expiry_date: LATER, quantity: 9 },
+  ];
+  await signIn(page, state);
+  await page.goto("/pharmacy?tab=sell");
+  const form = page.getByRole("form", { name: "Nouvelle vente au comptoir" });
+  const medicine = form.getByLabel("Médicament");
+  await expect(medicine.locator("option")).toHaveCount(2);
+  await medicine.selectOption("item-2");
+  await form.getByLabel("Quantité (gélule)").fill("50");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(form.getByRole("alert")).toContainText("Pas assez de stock");
+  expect(state.rpcCalls.some((c) => c.name === "create_counter_sale")).toBe(false);
+
+  await form.getByLabel("Quantité (gélule)").fill("6");
+  await expect(page.getByTestId("sale-total")).toContainText("900");
+  await form.getByLabel("Nom de l'acheteur (facultatif)").fill("Client Passant");
+  await form.getByLabel("Téléphone de l'acheteur (facultatif)").fill("690 00 00 01");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(page.getByTestId("sale-created")).toContainText("Envoyez l'acheteur à la caisse");
+  expect(state.rpcCalls.find((c) => c.name === "create_counter_sale")!.body).toMatchObject({
+    p_location_id: "loc-2", p_lines: [{ item_id: "item-2", quantity: 6 }], p_buyer_name: "Client Passant", p_buyer_phone: "+237690000001" });
+  // Nothing has left the shelf before payment.
+  expect(state.stockLots!.find((l) => l.lot_id === "lot-s")!.quantity).toBe(4);
+
+  await page.goto("/pharmacy?tab=sales");
+  const sale = page.getByTestId("counter-sale");
+  await expect(sale).toContainText("À payer");
+  await expect(sale).toContainText("En attente du paiement");
+  await expect(sale.getByRole("button", { name: "Remettre" })).toHaveCount(0);
+
+  // The cashier: Finance → Counter sales → open → take the payment → receipt without a patient.
+  state.permissions = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
+  await page.goto("/finance/invoices?view=counter");
+  const row = page.getByTestId("counter-bill");
+  await expect(row).toContainText("Client Passant");
+  await expect(page.getByTestId("counter-summary")).toContainText("1 à payer");
+  await row.getByRole("link", { name: /Ouvrir/ }).click();
+  await expect(page.getByRole("heading", { name: "Vente au comptoir", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByTestId("receipt-counter")).toContainText("Vente au comptoir");
+  await expect(page.getByTestId("receipt-counter")).toContainText("Client Passant");
+
+  // Back at the pharmacy: hand over, first to expire first.
+  state.permissions = ["stock.read", "pharmacy.dispense"];
+  await page.goto("/pharmacy?tab=sales");
+  await page.getByTestId("counter-sale").getByRole("button", { name: "Remettre" }).click();
+  await expect(page.getByTestId("counter-sale")).toContainText("Remise par");
+  await expect(page.getByTestId("counter-sale")).toContainText("AMX-SOON (4), AMX-LATE (2)");
+  expect(state.stockLots!.find((l) => l.lot_id === "lot-l")!.quantity).toBe(28);
+});
+
+test("11.01 part 2: an unpaid counter sale is cancelled the same day with a reason", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.read", "pharmacy.dispense"];
+  state.stockSetup = pharmacySetup();
+  state.stockLots = [{ lot_id: "lot-l", location_id: "loc-2", item_id: "item-2", batch_number: "AMX", expiry_date: LATER, quantity: 30 }];
+  await signIn(page, state);
+  await page.goto("/pharmacy?tab=sell");
+  const form = page.getByRole("form", { name: "Nouvelle vente au comptoir" });
+  await form.getByLabel("Médicament").selectOption("item-2");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(page.getByTestId("sale-created")).toBeVisible();
+  await page.getByRole("link", { name: "Ventes" }).click();
+  await page.getByRole("button", { name: "Annuler la vente" }).click();
+  const cancel = page.getByRole("form", { name: /Annuler la vente/ });
+  await cancel.getByRole("button", { name: "Annuler la vente" }).click();
+  await expect(page.getByTestId("counter-sale").getByRole("alert")).toContainText("raison");
+  await cancel.getByLabel("Pourquoi est-elle annulée ?").fill("Le client est parti");
+  await cancel.getByRole("button", { name: "Annuler la vente" }).click();
+  await expect(page.getByTestId("counter-sale")).toContainText("Annulée : Le client est parti");
+  await expect(page.getByRole("button", { name: "Annuler la vente" })).toHaveCount(0);
 });

@@ -77,7 +77,8 @@ export const listBills = (organizationId: string, facilityId: string | null, fro
 const num = (v: unknown) => Number(v ?? 0);
 export interface Receivables {
   currency: CurrencyCode; totalMinor: number; count: number; buckets: Record<"d0_30" | "d31_60" | "d61_90" | "d90_plus", number>;
-  invoices: { id: string; invoiceNumber: string; patientNumber: string; issuedAt: string; siteName: string; timezone: string;
+  /** patientNumber is null on a counter sale (11.01 part 2). */
+  invoices: { id: string; invoiceNumber: string; patientNumber: string | null; issuedAt: string; siteName: string; timezone: string;
     totalMinor: number; paidMinor: number; dueMinor: number; days: number }[];
 }
 export const RECEIVABLE_BUCKETS = ["d0_30", "d31_60", "d61_90", "d90_plus"] as const;
@@ -87,7 +88,7 @@ const buckets = <K extends string>(keys: readonly K[], raw: Record<string, unkno
 
 export const accountsReceivable = (organizationId: string, facilityId: string | null) =>
   call<{ currency: CurrencyCode; total_minor: number; count: number; buckets: Record<string, number>;
-    invoices: { id: string; invoice_number: string; patient_number: string; issued_at: string; site_name: string; timezone: string;
+    invoices: { id: string; invoice_number: string; patient_number: string | null; issued_at: string; site_name: string; timezone: string;
       total_minor: number; paid_minor: number; due_minor: number; days: number }[] }>("accounts_receivable",
     { p_organization_id: organizationId, p_facility_id: facilityId })
     .then((r): Receivables => ({ currency: r.currency, totalMinor: num(r.total_minor), count: num(r.count),

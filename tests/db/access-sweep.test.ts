@@ -415,6 +415,10 @@ const NOTES: Record<string, string> = {
   dismiss_possible_duplicate: "Needs two similar patients; the day has one. Covered in `patient-documents-merge.test.ts`.",
   open_patient_document: "Needs an uploaded file; covered in `patient-documents-merge.test.ts`.",
   return_dispensed: "Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`.",
+  cancel_counter_sale: "Needs a counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`.",
+  hand_over_counter_sale: "Needs a paid counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`.",
+  return_counter_sale: "Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`.",
+  get_counter_bill: "Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`.",
 };
 
 function matrixDoc(m: Record<string, Role[]>): string {

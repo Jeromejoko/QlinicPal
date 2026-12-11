@@ -93,7 +93,7 @@ Legend:
 | `stock.movement.post` (in, out, consumption) | | | | | ✓ | | ✓ | ✓ |
 | `stock.adjust` (wastage, count corrections) | | | | | | | | req |
 | `stock.adjust.approve` | ✓ | | | | | | | |
-| `pharmacy.dispense` (give out against a prescription, take back) | | | | | ✓ | | | ✓ |
+| `pharmacy.dispense` (give out against a prescription, sell at the counter, hand over, take back) | | | | | ✓ | | | ✓ |
 | `procurement.manage` (suppliers, POs, receiving) | | | | | | | | ✓ |
 | **Reports** | | | | | | | | |
 | `reports.operational.read` | ✓ | ✓ | lim | | | lim | lim | lim |
@@ -352,6 +352,17 @@ medicines of the latest signed version; never the diagnosis or the rest of the n
 another clinic's prescription, item or batch reads as `NOT_FOUND`. Audit: `pharmacy.dispense`, `pharmacy.return` (on the
 patient, counts and amounts only), `stock.item_price`. Nurses and doctors see in the patient file whether each medicine
 was given. **Tests:** `tests/db/pharmacy-dispensing.test.ts`, `tests/e2e/pharmacy.spec.ts`.
+
+### 5y. Pharmacy counter sales (11.01 part 2)
+Selling medicine without a prescription, to a buyer who is not a registered patient, needs `pharmacy.dispense`
+(inventory officer and nurse): `create_counter_sale`, `list_counter_sales`, `hand_over_counter_sale`, `cancel_counter_sale`,
+`return_counter_sale`, at a pharmacy location of a site the person belongs to. The money is taken by the cashier, never by
+the pharmacy (decision S1, separation of duties): `record_payment` needs `payment.record` as for any bill, and the
+cashier's list and bill (`list_counter_bills`, `get_counter_bill`) need the billing view. The pharmacy hands over only a
+fully paid sale (S2), and may cancel an unpaid sale only on the day it was made, with a reason (S3); otherwise the usual
+cancel and refund requests with a second person apply. Another clinic's sale or bill reads as `NOT_FOUND`. Audit:
+`counter_sale.create`, `counter_sale.hand_over`, `counter_sale.cancel`, `counter_sale.return` (on the bill; counts and
+amounts only, no medicine or buyer names). **Tests:** `tests/db/counter-sales.test.ts`, `tests/e2e/pharmacy.spec.ts`.
 
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |

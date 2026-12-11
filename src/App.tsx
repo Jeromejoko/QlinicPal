@@ -57,6 +57,7 @@ const CreateClinicPage = lazy(() => import("@/features/onboarding/CreateClinicPa
 const DepartmentsPage = lazy(() => import("@/features/settings/DepartmentsPage").then((m) => ({ default: m.DepartmentsPage })));
 const BillingDeskPage = lazy(() => import("@/features/billing/BillingDeskPage").then((m) => ({ default: m.BillingDeskPage })));
 const PatientBillingPage = lazy(() => import("@/features/billing/PatientBillingPage").then((m) => ({ default: m.PatientBillingPage })));
+const CounterBillPage = lazy(() => import("@/features/billing/CounterBillPage").then((m) => ({ default: m.CounterBillPage })));
 const ReceiptPage = lazy(() => import("@/features/billing/ReceiptPage").then((m) => ({ default: m.ReceiptPage })));
 const ServicesPage = lazy(() => import("@/features/billing/ServicesPage").then((m) => ({ default: m.ServicesPage })));
 const VisitBillingPage = lazy(() => import("@/features/billing/VisitBillingPage").then((m) => ({ default: m.VisitBillingPage })));
@@ -125,6 +126,7 @@ export default function App() {
                   <Route path="/finance/lab-revenue" element={<LabRevenuePage />} />
                   <Route path="/finance/invoices/visits/:visitId" element={<VisitBillingPage />} />
                   <Route path="/finance/invoices/receipts/:receiptId" element={<ReceiptPage />} />
+                  <Route path="/finance/invoices/counter/:invoiceId" element={<CounterBillPage />} />
                   <Route path="/finance/invoices/patients/:patientId" element={<PatientBillingPage />} />
                   <Route path="/finance/cash" element={<CashRegisterPage />} />
                   <Route path="/finance/sessions" element={<CashSessionsPage />} />

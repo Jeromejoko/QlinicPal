@@ -55,7 +55,8 @@ export interface Revenue {
   totals: { invoices: number; billedMinor: number; discountsMinor: number; paidMinor: number };
   byService: { name: string; category: string; quantity: number; amountMinor: number }[];
   byCategory: { category: string; amountMinor: number }[];
-  byDepartment: { name: string | null; amountMinor: number; invoices: number }[];
+  /** counter: the pharmacy's counter sales (11.01 part 2), which have no department. */
+  byDepartment: { name: string | null; counter: boolean; amountMinor: number; invoices: number }[];
 }
 export interface Expenses {
   currency: CurrencyCode;
@@ -118,7 +119,7 @@ export const loadRevenue = (p: Period) => run("report_revenue", p).then((r): Rev
     byService: list(r.by_service).map((x) => ({ name: String(x.name), category: String(x.category), quantity: n(x.quantity),
       amountMinor: n(x.amount_minor) })),
     byCategory: list(r.by_category).map((x) => ({ category: String(x.category), amountMinor: n(x.amount_minor) })),
-    byDepartment: list(r.by_department).map((x) => ({ name: (x.name as string | null) ?? null, amountMinor: n(x.amount_minor),
+    byDepartment: list(r.by_department).map((x) => ({ name: (x.name as string | null) ?? null, counter: x.counter === true, amountMinor: n(x.amount_minor),
       invoices: n(x.invoices) })),
   };
 });

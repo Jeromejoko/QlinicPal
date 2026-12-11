@@ -67,12 +67,17 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                   return (
                     <tr key={r.invoiceId} className="border-t border-line-soft" data-testid="unpaid-invoice">
                       <td className="py-2.5 pr-3 text-sm">
-                        {dateFormat.format(new Date(`${r.ticketDate}T00:00:00Z`))}
+                        {r.ticketDate ? dateFormat.format(new Date(`${r.ticketDate}T00:00:00Z`)) : dateFormat.format(new Date(r.issuedAt))}
                         <span className="block text-muted">{days === 0 ? t("unpaid.today") : t("unpaid.daysAgo", { days })}</span>
                       </td>
                       <td className="py-2.5 pr-3">
-                        <Link to={`/finance/invoices/patients/${r.patient.id}`} className="font-semibold hover:underline">{patientName(r.patient)}</Link>
-                        <span className="block font-mono text-[13px] text-muted">{r.patient.patientNumber}</span>
+                        {r.patient ? (<>
+                          <Link to={`/finance/invoices/patients/${r.patient.id}`} className="font-semibold hover:underline">{patientName(r.patient)}</Link>
+                          <span className="block font-mono text-[13px] text-muted">{r.patient.patientNumber}</span>
+                        </>) : (<>
+                          <span className="font-semibold">{t("counter.sale")}</span>
+                          {r.buyerName && <span className="block text-[13px] text-muted">{r.buyerName}</span>}
+                        </>)}
                       </td>
                       <td className="py-2.5 pr-3">
                         <span className="font-mono text-sm">{r.invoiceNumber}</span>
@@ -81,7 +86,7 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                       {severalSites && <td className="py-2.5 pr-3 text-sm">{r.facilityName}</td>}
                       <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{money(r.dueMinor, r.currency)}</td>
                       <td className="py-2.5 text-right">
-                        <Link to={`/finance/invoices/visits/${r.visitId}`}
+                        <Link to={r.visitId ? `/finance/invoices/visits/${r.visitId}` : `/finance/invoices/counter/${r.invoiceId}`}
                           className={buttonClass("secondary", "sm")}
                           aria-label={`${t("unpaid.collect")} ${r.invoiceNumber}`}>
                           {t("unpaid.collect")}

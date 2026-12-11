@@ -21,7 +21,17 @@ export interface ClinicProfile {
   labSecondValidation: boolean;
   /** ADR 0004: people with sensitive permissions must use the authenticator app. */
   requireSecondFactor: boolean;
+  /** 11.03: which patient reminders the clinic sends, and when the evening reminder goes out ("HH:MM", clinic time). */
+  messages: MessageSettings;
   rowVersion: number;
+}
+
+export interface MessageSettings {
+  confirmation: boolean;
+  dayBefore: boolean;
+  hourBefore: boolean;
+  recall: boolean;
+  eveningTime: string;
 }
 
 export interface Facility {
@@ -40,7 +50,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   const [org, facilities] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, require_second_factor, row_version")
+      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, require_second_factor, message_confirmation, message_day_before, message_hour_before, message_recall, message_evening_time, row_version")
       .eq("id", organizationId)
       .single(),
     supabase
@@ -62,6 +72,11 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
       discountThresholdMinor: o.discount_threshold_minor == null ? null : Number(o.discount_threshold_minor),
       labSecondValidation: o.lab_second_validation ?? false,
       requireSecondFactor: o.require_second_factor ?? false,
+      messages: {
+        confirmation: o.message_confirmation ?? true, dayBefore: o.message_day_before ?? true,
+        hourBefore: o.message_hour_before ?? true, recall: o.message_recall ?? true,
+        eveningTime: String(o.message_evening_time ?? "18:00").slice(0, 5),
+      },
       rowVersion: o.row_version,
     },
     facilities: (facilities.data ?? []).map((f) => ({
@@ -187,3 +202,16 @@ export async function updateSecuritySettings(organizationId: string, rowVersion:
   });
   if (error) throw error;
 }
+
+/** 11.03: which reminders the clinic sends, and the evening reminder time (12:00 to 20:30, on the hour or half hour). */
+export async function updateMessageSettings(organizationId: string, rowVersion: number, m: MessageSettings, idempotencyKey: string) {
+  const { error } = await getSupabase().rpc("update_message_settings", {
+    p_organization_id: organizationId, p_row_version: rowVersion, p_confirmation: m.confirmation, p_day_before: m.dayBefore,
+    p_hour_before: m.hourBefore, p_recall: m.recall, p_evening_time: m.eveningTime, p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+}
+
+/** The evening reminder times offered: every half hour from 12:00 to 20:30 (quiet hours start at 21:00). */
+export const EVENING_TIMES = Array.from({ length: 18 }, (_, i) =>
+  `${String(12 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);

@@ -364,6 +364,18 @@ cancel and refund requests with a second person apply. Another clinic's sale or 
 `counter_sale.create`, `counter_sale.hand_over`, `counter_sale.cancel`, `counter_sale.return` (on the bill; counts and
 amounts only, no medicine or buyer names). **Tests:** `tests/db/counter-sales.test.ts`, `tests/e2e/pharmacy.spec.ts`.
 
+### 5z. Patient messages: consent, settings, sender (11.03 part 1)
+Recording whether a patient agrees to receive appointment reminders (WhatsApp, no WhatsApp so the clinic calls, or no),
+the WhatsApp number (Cameroon mobile only) and the language needs `patient.update`, like the other patient details
+(`set_patient_message_consent`); the consent history needs `patient.read` (`list_patient_message_consents`). Which
+reminders the clinic sends and the evening reminder time need `clinic.settings.manage` (`update_message_settings`).
+Every member may see whose name the messages carry (`get_message_sender`: kind and display name, never ids or keys).
+Only QlinicPal staff, with the service key, set a clinic's own WhatsApp sender (`set_message_sender`); nobody signed in
+can, whatever their role, and the sender table is out of the browser's reach. Audit: `patient.update` (section
+`messages`, changed field names only, never the number), `clinic.message_settings`, `clinic.message_sender`. Every
+consent decision is also kept in the permanent `patient_message_consents` table (decision D10).
+**Tests:** `tests/db/message-consent.test.ts`, `tests/e2e/patient-messages.spec.ts`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

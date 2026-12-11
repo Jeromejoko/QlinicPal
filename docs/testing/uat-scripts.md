@@ -129,6 +129,17 @@ Done after the end-of-day figures so they stay as above. Open a new register fir
 | 9b.4 | Storekeeper | **Pharmacie → Ventes**: **Remettre**. | *Remise*; Pharmacie: 98 boxes. **Rapports → Recettes** by department shows *Comptoir de la pharmacie* 2 500. / « Remise » ; 98 boîtes ; Recettes : « Comptoir de la pharmacie » 2 500. |
 | 9b.5 | Storekeeper | Sell 1 more box, then **Annuler la vente**, reason *Client parti*. | *Annulée*; the cashier's list shows nothing to pay. / « Annulée » ; rien à payer côté caisse. |
 
+## 9c. Patient messages (optional) / Messages au patient (facultatif)
+
+Nothing is sent yet (11.03 part 1): this checks that consent and settings are recorded. / Rien n'est encore envoyé.
+
+| # | Who | Do / Faire | Expected / Attendu |
+|---|---|---|---|
+| 9c.1 | Receptionist | **Patients → Nouveau**: a test patient, phone *699 00 00 07*; under **Messages au patient**, read the text, choose **Oui, il accepte**. | The WhatsApp number is filled in from the phone; the text names the clinic and QlinicPal. / Le numéro WhatsApp reprend le téléphone ; le texte nomme la clinique et QlinicPal. |
+| 9c.2 | Receptionist | Change the WhatsApp number to *222 00 00 00* and save. | Refused: a Cameroon mobile is needed. With *677 00 00 07*, the patient is registered. / Refusé ; avec 677…, le patient est enregistré. |
+| 9c.3 | Receptionist | Open the file: **Messages au patient → Modifier**, **Non**, save. | *Ne veut pas de messages*; the owner sees the change in the access log. / « Ne veut pas de messages » ; visible dans l'historique d'accès. |
+| 9c.4 | Owner | **Paramètres → Messages aux patients**: untick *Rappel 1 heure avant*, evening time 19:00, save. | Saved; **Votre propre nom WhatsApp** shows *QlinicPal pour <clinique>*. / Enregistré ; l'expéditeur est « QlinicPal pour <clinique> ». |
+
 ## 10. After the test / Après le test
 
 - Send the list of differences to the product owner. / Envoyez la liste des écarts au responsable produit.

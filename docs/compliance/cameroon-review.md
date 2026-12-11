@@ -45,6 +45,9 @@ document.
 7. Must a data breach be reported to the Authority or to patients, and within what delay?
 8. Does Kintsugi need a data protection officer?
 9. Does the receipt or invoice need any legal mentions (tax number, statement for medical services)?
+10. Appointment reminders on WhatsApp (11.03): the patient's first name, the clinic's name and the appointment date and
+    time pass through Meta's servers outside Cameroon. Is the patient's recorded consent (text version kept, see
+    `patient_message_consents`) enough, or is a transfer authorisation also needed? Is the consent text adequate?
 
 ## 4. Sign-off
 | | Name | Date | Decision |

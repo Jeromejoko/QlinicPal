@@ -13,10 +13,15 @@ import { ageInYears } from "@/lib/age";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  findSimilarPatients, loadRegistrationSetup, registerPatient, SEXES, updatePatient,
+  findSimilarPatients, loadRegistrationSetup, registerPatient, setMessageConsent, SEXES, updatePatient,
   type IdentifierType, type NewPatient, type PatientRecord, type RegistrationSetup, type Sex, type SimilarPatient,
 } from "./api";
 import { patientAge, patientName } from "./format";
+import { ConsentFields } from "./MessageConsent";
+import { emptyDraft, readDraft, useMessageSender, type ConsentDraft } from "./consent-draft";
+
+/** messagesFailed: the patient was registered, but saving the message consent failed (set it on the file). */
+type Registered = { number: string; name: string; id: string; messagesFailed?: boolean };
 
 type Field = "familyName" | "givenNames" | "sex" | "birth" | "phonePrimary" | "phoneSecondary" | "identifiers";
 
@@ -26,7 +31,7 @@ export function RegisterPatientPage() {
   const { clinic } = useClinic();
   const [setup, setSetup] = useState<RegistrationSetup | null>(null);
   const [loadError, setLoadError] = useState<TranslationKey | null>(null);
-  const [done, setDone] = useState<{ number: string; name: string; id: string } | null>(null);
+  const [done, setDone] = useState<Registered | null>(null);
   const [formKey, setFormKey] = useState(0);
   const organizationId = clinic?.organizationId;
 
@@ -45,6 +50,7 @@ export function RegisterPatientPage() {
           <p className="mt-3 text-sm font-semibold text-muted">{t("register.numberLabel")}</p>
           <p className="mt-1 font-mono text-4xl font-bold tracking-wide" data-testid="patient-number">{done.number}</p>
           <p className="mt-4 text-sm text-muted">{t("register.numberHint")}</p>
+          {done.messagesFailed && <div className="mt-4 text-left"><Alert>{t("msg.registerFailed")}</Alert></div>}
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             {clinic?.permissions.has("patient.read") && clinic.permissions.has("visit.checkin") && (
               <Link to={`/patients/${done.id}?checkin=1`}
@@ -90,7 +96,7 @@ export function RegisterPatientPage() {
  */
 export function RegistrationForm({ organizationId, setup, canSearch, onDone, editing, onSaved, onConflict, cancel }: {
   organizationId: string; setup: RegistrationSetup; canSearch: boolean;
-  onDone?: (r: { id: string; number: string; name: string }) => void;
+  onDone?: (r: Registered) => void;
   editing?: PatientRecord;
   onSaved?: (record: PatientRecord) => void;
   /** Someone else saved the record first: the page reloads it and says so. */
@@ -98,7 +104,14 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
   cancel?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const { clinic } = useClinic();
   const init = editing;
+  // 11.03: asked at registration only; on an existing record it has its own section.
+  const sender = useMessageSender();
+  const clinicLanguage = clinic?.defaultLocale === "en-CM" ? "en" : "fr";
+  const [consent, setConsent] = useState<ConsentDraft>(() => emptyDraft(clinicLanguage));
+  const [consentError, setConsentError] = useState<TranslationKey | null>(null);
+  const [consentKey] = useState(newIdempotencyKey);
   const [facilityId, setFacilityId] = useState(setup.sites[0]?.id ?? "");
   const [familyName, setFamilyName] = useState(init?.familyName ?? "");
   const [givenNames, setGivenNames] = useState(init?.givenNames ?? "");
@@ -147,8 +160,10 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
     if (phoneSecondary.trim() && !phone2) found.phoneSecondary = "error.INVALID_PHONE";
     const ids = identifiers.map((i) => ({ ...i, value: i.value.trim() })).filter((i) => i.value);
     if (ids.some((i) => i.value.length < 2)) found.identifiers = "error.INVALID_IDENTIFIER";
+    const consentCheck = editing ? null : readDraft(consent).error;
+    setConsentError(consentCheck);
     setErrors(found);
-    if (Object.keys(found).length > 0) return null;
+    if (Object.keys(found).length > 0 || consentCheck) return null;
     if (phone1) setPhonePrimary(formatPhone(phone1));
     if (phone2) setPhoneSecondary(formatPhone(phone2));
     return {
@@ -187,7 +202,19 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
         }
       }
       const result = await registerPatient(organizationId, patient, requestKey);
-      onDone?.({ id: result.patient_id, number: result.patient_number, name: `${patient.familyName.trim().toLocaleUpperCase("fr")} ${patient.givenNames.trim()}` });
+      // Then the message consent, if asked: a new record is at version 1. If this step fails, the patient is still
+      // registered and the confirmation says to set it on the file.
+      const choice = readDraft(consent).choice;
+      let messagesFailed = false;
+      if (choice) {
+        try {
+          await setMessageConsent(organizationId, result.patient_id, 1, choice, consentKey);
+        } catch {
+          messagesFailed = true;
+        }
+      }
+      onDone?.({ id: result.patient_id, number: result.patient_number, messagesFailed,
+        name: `${patient.familyName.trim().toLocaleUpperCase("fr")} ${patient.givenNames.trim()}` });
     } catch (caught) {
       const code = errorMessageKey(caught);
       if (editing && code === "error.CONFLICT" && onConflict) {
@@ -300,6 +327,18 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
             )}
           </div>
         </Section>
+      )}
+
+      {!editing && (
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-lg font-bold">{t("msg.title")}</h2>
+          <p className="mt-1 text-sm text-muted">{t("msg.registerIntro")}</p>
+          <div className="mt-4">
+            <ConsentFields draft={consent} error={consentError} sender={sender} allowNotAsked defaultPhone={phonePrimary}
+              onChange={(next) => setConsent(next.answer === "yes" && consent.answer !== "yes" && preferredLanguage
+                ? { ...next, language: preferredLanguage } : next)} />
+          </div>
+        </Card>
       )}
 
       {!editing && setup.sites.length > 1 && (

@@ -89,7 +89,7 @@ Amounts in XAF. / Montants en XAF.
 | 7.1 | Cashier | On the consultation, ask for a 1 000 cash refund, reason *Consultation de contrôle offerte*. | Waits for approval. / En attente d'approbation. |
 | 7.2 | Owner | Approve it. | 1 000 leaves the register. / 1 000 sortent de la caisse. |
 | 7.3 | Doctor | End the visit: outcome home, follow-up in 14 days with Dr Daniel, note *Contrôle goutte épaisse*. | The visit is closed; the follow-up is in the list. / Visite clôturée ; le suivi est listé. |
-| 7.4 | Nurse | **Pharmacie → Donner**: give 1 box to the patient. | Pharmacie: 99 boxes. / Pharmacie : 99 boîtes. |
+| 7.4 | Nurse | **Pharmacie → À donner**: open the patient's prescription, *Artéméther-luméfantrine*: **Tout donner**, item *Artéméther-luméfantrine 20/120*, 1 box, **Valider**. | Pharmacie: 99 boxes; the prescription leaves the list; in the patient file, Ordonnances shows *Donné*. / Pharmacie : 99 boîtes ; l'ordonnance quitte la liste ; dans le dossier, Ordonnances indique « Donné ». |
 
 ## 8. Expense and closing the register / Dépense et clôture de caisse
 

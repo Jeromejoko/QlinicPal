@@ -174,6 +174,10 @@
   "owner",
   "clinic_admin"
  ],
+ "dispense_prescription": [
+  "nurse",
+  "inventory_officer"
+ ],
  "end_chronic": [
   "doctor"
  ],
@@ -241,6 +245,10 @@
   "nurse",
   "doctor"
  ],
+ "get_prescription_dispensing": [
+  "nurse",
+  "inventory_officer"
+ ],
  "get_receipt": [
   "owner",
   "cashier",
@@ -268,11 +276,22 @@
  "lab_revenue": [
   "owner"
  ],
+ "link_item_service": [
+  "owner",
+  "clinic_admin",
+  "inventory_officer"
+ ],
  "list_adjustments": [
   "owner",
   "cashier",
   "discount_approver",
   "refund_approver"
+ ],
+ "list_batch_recipients": [
+  "owner",
+  "clinic_admin",
+  "nurse",
+  "inventory_officer"
  ],
  "list_billing_visits": [
   "owner",
@@ -287,6 +306,10 @@
  "list_chronic_due": [
   "nurse",
   "doctor"
+ ],
+ "list_dispensations": [
+  "nurse",
+  "inventory_officer"
  ],
  "list_expense_categories": [
   "owner",
@@ -362,6 +385,10 @@
   "cashier",
   "nurse",
   "doctor"
+ ],
+ "list_pharmacy_queue": [
+  "nurse",
+  "inventory_officer"
  ],
  "list_possible_duplicates": [
   "owner",
@@ -592,6 +619,7 @@
   "nurse",
   "doctor"
  ],
+ "return_dispensed": [],
  "save_expense_category": [
   "owner",
   "clinic_admin"

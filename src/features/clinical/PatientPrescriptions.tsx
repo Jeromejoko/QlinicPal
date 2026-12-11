@@ -58,9 +58,19 @@ export function PatientPrescriptions({ organizationId, patientId, onOpened }: {
                 </span>
               </div>
               <ol className="flex flex-col gap-2 pl-1">
-                {r.medicines.map((m, i) => (
-                  <li key={i} className="flex flex-col text-[15px]"><MedicineLine t={t} item={m} /></li>
-                ))}
+                {r.medicines.map((m, i) => {
+                  const state = r.dispensing[i]?.state ?? "open";
+                  return (
+                    <li key={i} className="flex flex-col text-[15px]">
+                      <MedicineLine t={t} item={m} />
+                      {state !== "open" && (
+                        <span><Badge tone={state === "done" ? "success" : state === "partial" ? "brand" : "neutral"}>
+                          {t(`pharmacy.state.${state}`)}
+                        </Badge></span>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             </li>
           ))}

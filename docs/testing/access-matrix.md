@@ -58,6 +58,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `decide_supplier_bill` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `dismiss_possible_duplicate` |  |  |  |  |  |  |  |  |  |  | Needs two similar patients; the day has one. Covered in `patient-documents-merge.test.ts`. |
 | `dismiss_setup_checklist` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `dispense_prescription` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `end_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `end_purchase_order` |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -75,16 +76,20 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_patient_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `get_patient_clinical` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `get_prescription` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `get_prescription_dispensing` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `get_receipt` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `get_visit_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `invite_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `issue_invoice` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `issue_stock` |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
 | `lab_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `link_item_service` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 | `list_adjustments` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
+| `list_batch_recipients` | ✓ | ✓ |  |  | ✓ |  |  | ✓ |  |  |  |
 | `list_billing_visits` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `list_cash_sessions` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `list_chronic_due` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `list_dispensations` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `list_expense_categories` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `list_expenses` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `list_follow_ups` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
@@ -98,6 +103,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_lab_results` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_visits` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `list_pharmacy_queue` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `list_possible_duplicates` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_purchase_orders` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 | `list_queue` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
@@ -145,6 +151,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  | ✓ |  |  |
 | `request_stock_adjustment` |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `reschedule_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `return_dispensed` |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 | `save_note_draft` |  |  |  |  |  | ✓ |  |  |  |  |  |

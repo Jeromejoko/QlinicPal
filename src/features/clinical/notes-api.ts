@@ -195,6 +195,8 @@ export interface PatientPrescription {
   noteId: string; visitId: string; version: number; amended: boolean; signedAt: string; doctorName: string | null;
   facilityName: string; timezone: string; ticketNumber: number; ticketDate: string; medicines: PrescriptionItem[];
   reviewInDays: number | null;
+  /** 11.01: where each medicine stands at the pharmacy, in the same order as the medicines. */
+  dispensing: { state: "open" | "partial" | "done" | "closed"; given: number }[];
 }
 
 /** Nurses and doctors; opening the list is written to the record's access list (count only). */
@@ -204,8 +206,9 @@ export async function listPatientPrescriptions(organizationId: string, patientId
   return ((data ?? []) as {
     note_id: string; visit_id: string; version: number; amended: boolean; signed_at: string; doctor_name: string | null;
     facility_name: string; timezone: string; ticket_number: number; ticket_date: string; medicines: PrescriptionItem[] | null;
-    review_in_days: number | null;
+    review_in_days: number | null; dispensing?: { state: "open" | "partial" | "done" | "closed"; given: number | string }[] | null;
   }[]).map((r) => ({ noteId: r.note_id, visitId: r.visit_id, version: r.version, amended: r.amended, signedAt: r.signed_at,
     doctorName: r.doctor_name, facilityName: r.facility_name, timezone: r.timezone, ticketNumber: r.ticket_number,
-    ticketDate: r.ticket_date, medicines: r.medicines ?? [], reviewInDays: r.review_in_days }));
+    ticketDate: r.ticket_date, medicines: r.medicines ?? [], reviewInDays: r.review_in_days,
+    dispensing: (r.dispensing ?? []).map((d) => ({ state: d.state, given: Number(d.given) })) }));
 }

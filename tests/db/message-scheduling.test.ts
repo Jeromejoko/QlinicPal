@@ -209,6 +209,17 @@ describe("appointment reminders follow the booking (11.03)", () => {
       { type: "appointment_day_before", channel: "whatsapp", sender: "platform", at: at(await day(2), "19:30") }]);
     expect(await cancelled("appointment_id", appt.id)).toEqual([["appointment_hour_before", "settings_changed"]]);
 
+    // A reminder already due but not sent yet stays when the rules run again, and keeps its time; switched off, it goes.
+    await asSuperuser("update notifications set scheduled_at = now() - interval '5 minutes' where appointment_id = $1 and status = 'scheduled' and type = 'appointment_day_before'",
+      [appt.id]);
+    const due = (await rows("appointment_id", appt.id)).find((r) => r.status === "scheduled" && r.type === "appointment_day_before")!;
+    await settings(c.owner, c.org, [true, true, false, true, "18:00"]);
+    const still = (await rows("appointment_id", appt.id)).find((r) => r.status === "scheduled" && r.type === "appointment_day_before")!;
+    expect(iso(still.scheduled_at)).toBe(iso(due.scheduled_at));
+    await settings(c.owner, c.org, [true, false, false, true, "18:00"]);
+    expect((await planned("appointment_id", appt.id)).map((r) => r.type)).toEqual(["appointment_confirmation"]);
+    await settings(c.owner, c.org, [true, true, false, true, "19:30"]);
+
     // Confirmation off: a new booking gets none.
     await settings(c.owner, c.org, [false, true, false, true, "19:30"]);
     const next = await bookA(c, at(await day(5), "09:00"));
@@ -275,6 +286,12 @@ describe("follow-up recalls (11.03 rule 5)", () => {
       [booked.appointment.id]).then((r) => r.rows[0]!);
     await cancel(c.reception.user, c.org, appt);
     expect((await planned("follow_up_id", f.id)).map((r) => r.type)).toEqual(["follow_up_recall"]);
+
+    // A recall already due stays as it is when the rules run again (they would now plan it for tomorrow).
+    await asSuperuser("update notifications set scheduled_at = now() - interval '1 hour' where follow_up_id = $1 and status = 'scheduled'", [f.id]);
+    const dueAt = (await planned("follow_up_id", f.id))[0]!.at;
+    await settings(c.owner, c.org, [true, true, true, true, "19:00"]);
+    expect((await planned("follow_up_id", f.id)).map((r) => r.at)).toEqual([dueAt]);
 
     await asUser(c.reception.user, "select public.close_follow_up($1, $2, $3, 'not_needed', $4)",
       [c.org, f.id, (await current(f.id)).row_version, key()]);

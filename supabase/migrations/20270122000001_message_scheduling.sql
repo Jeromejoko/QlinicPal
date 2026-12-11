@@ -147,6 +147,7 @@ declare
   v_row public.notifications;
   v_plan record;
   v_reason text;
+  v_match boolean;
 begin
   select * into v_a from public.appointments a where a.id = p_appointment_id;
   if not found then return; end if;
@@ -176,8 +177,18 @@ begin
     select * into v_plan from pg_temp.message_plan m
       where m.type = v_row.type and not m.taken and v_row.channel = v_channel and v_row.patient_id = v_a.patient_id
         and v_row.target_at = v_a.starts_at;
-    if found then
+    v_match := found;
+    if v_match then
       update pg_temp.message_plan m set taken = true where m.type = v_row.type;
+    end if;
+    if v_channel is not null and v_row.channel = v_channel and v_row.patient_id = v_a.patient_id
+       and v_row.target_at = v_a.starts_at and v_row.scheduled_at <= now() and v_row.expires_at > now()
+       and (case v_row.type when 'appointment_confirmation' then v_o.message_confirmation
+                            when 'appointment_day_before' then v_o.message_day_before
+                            else v_o.message_hour_before end) then
+      -- Already due and not sent yet: still wanted, kept as it is (the rules may no longer plan it: its moment passed).
+      null;
+    elsif v_match then
       -- Still wanted. The confirmation keeps its time; the others follow the rules (e.g. a new evening time).
       if v_row.type <> 'appointment_confirmation' and v_row.scheduled_at is distinct from v_plan.scheduled_at then
         update public.notifications n set scheduled_at = v_plan.scheduled_at, expires_at = v_plan.expires_at, updated_at = now()
@@ -227,6 +238,7 @@ declare
   v_reason text;
   v_kept boolean := false;
   v_booked boolean;
+  v_planned boolean := false;
 begin
   select * into v_f from public.follow_ups f where f.id = p_follow_up_id;
   if not found then return; end if;
@@ -240,7 +252,7 @@ begin
      and v_p.status = 'active' and v_p.message_consent = 'yes' then
     v_channel := case v_p.message_channel when 'whatsapp' then 'whatsapp' else 'call' end;
     select * into v_plan from private.recall_message_plan(v_f.due_on, now(), v_tz);
-    if not found then v_channel := null; end if;
+    v_planned := found;
   end if;
   if v_channel = 'whatsapp' then
     v_sender := case private.pick_sender(v_f.organization_id)->>'kind' when 'own' then 'clinic' else 'platform' end;
@@ -249,7 +261,11 @@ begin
   for v_row in
     select * from public.notifications n where n.follow_up_id = p_follow_up_id and n.status = 'scheduled' for update
   loop
-    if v_channel is not null and v_row.channel = v_channel and v_row.patient_id = v_f.patient_id and v_row.target_at = v_target then
+    if v_channel is not null and v_row.channel = v_channel and v_row.patient_id = v_f.patient_id and v_row.target_at = v_target
+       and v_row.scheduled_at <= now() and v_row.expires_at > now() then
+      -- Already due and not sent yet: kept as it is (the rules would now plan it for tomorrow, or not at all).
+      v_kept := true;
+    elsif v_planned and v_row.channel = v_channel and v_row.patient_id = v_f.patient_id and v_row.target_at = v_target then
       v_kept := true;
       if v_row.scheduled_at is distinct from v_plan.scheduled_at then
         update public.notifications n set scheduled_at = v_plan.scheduled_at, expires_at = v_plan.expires_at, updated_at = now()
@@ -270,7 +286,7 @@ begin
     end if;
   end loop;
 
-  if v_channel is not null and not v_kept and not exists (select 1 from public.notifications n
+  if v_planned and not v_kept and not exists (select 1 from public.notifications n
       where n.follow_up_id = p_follow_up_id and n.target_at = v_target and n.status not in ('scheduled', 'cancelled')) then
     insert into public.notifications (organization_id, facility_id, patient_id, type, follow_up_id, target_at, channel,
         sender, scheduled_at, expires_at)

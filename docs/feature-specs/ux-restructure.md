@@ -123,3 +123,39 @@ tests; old addresses redirect; every string is in English and French; each PR ha
 - **Acceptance:** `dashboard.spec.ts` (reception, doctor with the chronic number, lab, owner with the closed decisions,
   `/dashboard` redirect, setup checklist).
 
+
+## Today layout — greeting, numbers with yesterday, today's patients, activity, bell
+Approved by the product owner (layout reference: a tablet clinic dashboard; only its layout was taken, with our colours,
+components, FCFA and both languages). Replaces the PR 6 layout; PR 6's addresses, site choice and setup checklist stay.
+- **Greeting banner:** "Today", "Good morning/afternoon/evening, {first name}" (hour at the site), the date and the site;
+  the bell and **one** main action on the right.
+- **Role** (`dashboard/role.ts`): manager (`clinic.settings.manage`) · doctor (`visit.close_clinical`: only doctors end a
+  consultation) · **nurse** (`triage.record`; nurses also write nursing notes, so `clinical.write` no longer decides) · lab
+  · cashier · reception · stock · member. No permission or database change.
+
+  | Role | Main action | Numbers, in order (zeros left out, first four kept) | List | Bell |
+  |---|---|---|---|---|
+  | Owner/admin | View reports | Visits today ▲▼ · Received today (FCFA, finance readers) ▲▼ · New patients ▲▼ · Lab tests ▲▼ · Items below minimum | Today's patients | Approvals |
+  | Reception | Check a patient in | Appointments today ▲▼ (whole day) · Checked in today ▲▼ · Waiting now · No-shows ▲▼ | Today's patients | Urgent patients waiting |
+  | Doctor | Call next patient | Waiting for a doctor · With me now · Lab results ready · Notes to sign | Waiting for a doctor or in consultation | Notes to sign, chronic patients due |
+  | Nurse | Record vitals | Waiting for vitals · Waiting for a doctor · Urgent waiting · Vitals done today ▲▼ | Today's patients | Urgent patients waiting |
+  | Lab | Open the worklist | Samples to collect · Results to enter · Results to validate · Validated today ▲▼ | Lab requests (To collect, In progress, To validate, Done) | Urgent lab requests |
+  | Cashier | Open cashier | Visits to pay · Received by me today ▲▼ · Payments today ▲▼ · Done and paid | Today's visits, to pay first | Cash sessions to reconcile (if allowed) |
+- **▲▼ vs yesterday:** new read-only function `today_trends(org, facility)` (migration `20270117000001`, needs human
+  review). For each figure: today so far, and yesterday **up to the same local time** (appointments: whole days). Each
+  figure only for the roles that already see it on `dashboard_summary` or record it (vitals: `triage.record`). Money
+  (receipts, before any later reversal): the whole site's only with `finance.reports.read`; otherwise only receipts the
+  person took (`payment.record`), shown as "Received by me today". Counts and sums only, no names. "Right now" figures
+  (waiting, with me, to validate) have no comparison.
+- **Today's patients** (eight rows, urgent first then by time, done last; "View full schedule" → Appointments when the
+  person may see it, else the role's list): one row per visit with one chip — **Expected** (booked appointment, its time),
+  **Waiting**, **In consultation**, **At lab** (an open lab request; only for people who see the lab worklist), **To pay**
+  (unpaid before the doctor, or a balance due), **Done** (closed and paid; only for people who see billing). Built from
+  `list_queue`, `get_day_calendar`, `list_lab_worklist` and `list_billing_visits`, each only with its own permission.
+- **Recent activity** (ten, newest first): arrivals, calls into consultation and lab requests of today, made from the
+  lists already loaded; nothing new is read (TD-189: payments and validated results have no time in those lists).
+- **Book appointment** (UX plan PR 1): a secondary button beside "View full schedule" for people who may book.
+- **Bell:** the total of what waits (decisions, and the role's urgent items above); hidden at 0; the list opens on click.
+- **Acceptance:** `dashboard.spec.ts` (reception, doctor, nurse, lab, cashier, owner, setup checklist), unit tests
+  `today-model.test.ts` and `today-role.test.ts`, database test `today-trends.test.ts` (same-time comparison, money
+  scope, isolation), access sweep row `today_trends`.

@@ -405,6 +405,7 @@ const ROLE_LABEL: Record<Role, string> = { owner: "Owner", clinic_admin: "Admin"
 const NOTES: Record<string, string> = {
   close_visit: "Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`.",
   dashboard_summary: "Every member, by design: each sees only the tiles of their own role (`dashboard.test.ts`).",
+  today_trends: "Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`).",
   list_services: "Every member: prices are shown wherever a service is chosen.",
   list_service_prices: "Every member: prices are shown wherever a service is chosen.",
   list_lab_tests: "Every member: the test list is shown wherever a test is requested.",

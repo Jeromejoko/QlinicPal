@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// UX restructure PR 6: Today, per role (09.01-09.05). Counts and the role's own list only, synthetic data only.
+// UX restructure PR 6 and Today layout: Today, per role (09.01-09.05). Synthetic data only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage", "invoice.read"];
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "stock.read"];
 const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "finance.reports.read", "stock.read",
@@ -25,9 +25,9 @@ function as(permissions: string[], dashboard: MockState["dashboard"] = {}) {
 }
 
 const patients = (state: MockState) => {
-  state.patients = ["MBALLA FICTIF", "NGO FICTIVE"].map((family, i) => ({
-    id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family, given_names: i ? "Hélène" : "Paul",
-    sex: i ? "female" : "male", date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null,
+  state.patients = ["MBALLA FICTIF", "NGO FICTIVE", "ESSOMBA FICTIF"].map((family, i) => ({
+    id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family, given_names: ["Paul", "Hélène", "Marc"][i]!,
+    sex: i === 1 ? "female" : "male", date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null,
     created_at: new Date(2026, 0, i + 1).toISOString(), status: "active", ids: [],
   }));
   const now = new Date().toISOString();
@@ -41,78 +41,122 @@ const patients = (state: MockState) => {
   ];
 };
 
-test("reception lands on Today: three actions, four numbers and the waiting room", async ({ page }) => {
+test("reception: one main action, numbers with yesterday's comparison, today's patients, activity and the bell", async ({ page }) => {
   const state = as(RECEPTION, { reception: { waiting_triage: 2, waiting_doctor: 3, urgent_waiting: 1, in_care: 1, new_patients: 4,
     appointments: { to_come: 5, late: 1, arrived: 2, no_show: 0, cancelled: 0 } } });
+  state.trends = { appointments: { today: 5, yesterday: 3 }, visits: { today: 4, yesterday: 4 }, no_shows: { today: 0, yesterday: 1 } };
   patients(state);
+  state.appointments.push({ id: "a-1", patient_id: "p-3", membership_id: "m-doctor", starts_at: new Date().toISOString(),
+    ends_at: new Date(Date.now() + 15 * 60_000).toISOString(), appointment_type: "consultation", note: null, status: "booked",
+    cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 });
   await signIn(page, state);
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("group", { name: "Actions rapides" }).getByRole("link"))
-    .toHaveText(["Enregistrer une arrivée", "Enregistrer un patient", "Prendre rendez-vous"]);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Aline");
+  await expect(page.getByRole("main").getByRole("link", { name: "Enregistrer une arrivée" })).toBeVisible();
+  // No-shows are 0 today, so that card is left out.
   const numbers = page.getByTestId("today-numbers").getByRole("listitem");
-  await expect(numbers).toHaveCount(4);
-  await expect(numbers).toHaveText(["En attente du tri2", "En attente du médecin3", "Urgents en attente1", "Rendez-vous à venir5"]);
-  const list = page.getByRole("region", { name: "En attente maintenant" });
-  await expect(list.getByRole("listitem")).toHaveCount(2);
-  // Urgent first, as in the queue.
-  await expect(list.getByRole("listitem").nth(0)).toContainText("2 · NGO FICTIVE HélèneUrgent");
-  await expect(list.getByRole("listitem").nth(1)).toContainText("1 · MBALLA FICTIF Paul");
-  // Nothing waits for this role's decision, so the section is not there.
-  await expect(page.getByTestId("today-decisions")).toHaveCount(0);
-  await page.getByTestId("today-numbers").getByRole("link", { name: /Rendez-vous à venir/ }).click();
-  await expect(page).toHaveURL(/\/appointments$/);
+  await expect(numbers).toHaveText(["Rendez-vous aujourd'hui5▲ 2 par rapport à hier", "Arrivés aujourd'hui4Comme hier",
+    "En attente maintenant5"]);
+  const list = page.getByRole("region", { name: "Patients du jour" });
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  // Urgent first, then by time; the appointment still to come says so.
+  await expect(list.getByRole("listitem").nth(0)).toContainText("2 · NGO FICTIVE HélèneEn attenteUrgent");
+  await expect(list.getByRole("listitem").nth(1)).toContainText("1 · MBALLA FICTIF PaulEn attente");
+  await expect(list.getByRole("listitem").nth(2)).toContainText("ESSOMBA FICTIF MarcAttendu");
+  await expect(list.getByRole("link", { name: "Voir tout le planning" })).toHaveAttribute("href", "/appointments");
+  await expect(page.getByTestId("today-activity").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByTestId("today-activity")).toContainText("MBALLA FICTIF Paul est arrivé(e)");
+  // The bell counts what waits; opening it lists it.
+  const bell = page.getByTestId("today-bell");
+  await bell.getByRole("button", { name: "Notifications : 1" }).click();
+  await bell.getByRole("link", { name: /Patients urgents en attente/ }).click();
+  await expect(page).toHaveURL(/\/visits$/);
   // The old address still lands on Today.
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/today$/);
 });
 
-test("a doctor sees who waits for a doctor and how many chronic patients are due", async ({ page }) => {
-  const state = as(["patient.read", "clinical.read", "clinical.write", "visit.assign", "queue.manage"],
+test("a doctor: call the next patient, four numbers, only who waits for a doctor, notes in the bell", async ({ page }) => {
+  const state = as(["patient.read", "clinical.read", "clinical.write", "visit.assign", "queue.manage", "visit.close_clinical"],
     { clinical: { my_in_care: 1, waiting_doctor: 1, my_unsigned_notes: 2, my_lab_open: 0, my_lab_ready: 3 } });
   patients(state);
   await signIn(page, state);
-  await expect(page.getByRole("group", { name: "Actions rapides" }).getByRole("link"))
-    .toHaveText(["Ouvrir la file d'attente", "Chercher un patient", "Suivi chronique"]);
+  await expect(page.getByRole("main").getByRole("link", { name: "Appeler le patient suivant" })).toBeVisible();
   await expect(page.getByTestId("today-numbers").getByRole("listitem"))
-    .toHaveText(["En attente du médecin1", "Mes notes non signées2", /Résultats/, "Suivis chroniques à revoir0"]);
-  // Only the visit waiting for a doctor.
-  const list = page.getByRole("region", { name: "En attente d'un médecin ou en consultation" });
+    .toHaveText(["En attente du médecin1", "Avec moi maintenant1", /Résultats/, "Notes à signer2"]);
+  // Nothing to compare with yesterday for "right now" figures.
+  await expect(page.getByTestId("today-trend")).toHaveCount(0);
+  const list = page.getByRole("region", { name: "Patients du jour" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list).toContainText("2 · NGO FICTIVE Hélène");
+  await expect(page.getByTestId("today-bell").getByRole("button")).toHaveAccessibleName("Notifications : 2");
   expect(state.rpcCalls.find((c) => c.name === "list_chronic_due")!.body).toMatchObject({ p_within_days: 0 });
 });
 
-test("the lab sees its four steps", async ({ page }) => {
-  await signIn(page, as(LAB, { lab: { waiting_sample: 4, waiting_result: 2, waiting_validation: 1, urgent_open: 1,
-    validated_today: 6, turnaround_minutes: 52 } }));
+test("a nurse: record vitals, who waits for vitals, and vitals done against yesterday", async ({ page }) => {
+  const state = as(["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "triage.record",
+    "clinical.read", "clinical.write", "appointment.manage"],
+  { reception: { waiting_triage: 2, waiting_doctor: 0, urgent_waiting: 0, in_care: 0, new_patients: 0,
+    appointments: { to_come: 0, late: 0, arrived: 0, no_show: 0, cancelled: 0 } } });
+  state.trends = { vitals: { today: 6, yesterday: 9 } };
+  patients(state);
+  await signIn(page, state);
+  await expect(page.getByRole("main").getByRole("link", { name: "Prendre les constantes" })).toBeVisible();
+  await expect(page.getByTestId("today-numbers").getByRole("listitem"))
+    .toHaveText(["En attente des constantes2", "Constantes prises aujourd'hui6▼ 3 par rapport à hier"]);
+  await expect(page.getByRole("region", { name: "Patients du jour" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByTestId("today-bell")).toHaveCount(0);
+});
+
+test("the lab: its steps, its requests, and urgent requests in the bell", async ({ page }) => {
+  const state = as(LAB, { lab: { waiting_sample: 4, waiting_result: 2, waiting_validation: 1, urgent_open: 1,
+    validated_today: 6, turnaround_minutes: 52 } });
+  state.trends = { lab_validated: { today: 6, yesterday: 4 } };
+  await signIn(page, state);
+  await expect(page.getByRole("main").getByRole("link", { name: "Ouvrir la liste de travail" })).toBeVisible();
   const numbers = page.getByTestId("today-numbers");
-  await expect(numbers.getByRole("listitem")).toHaveText(["En attente de prélèvement4", "En attente de résultat2",
-    "En attente de validation1", "Examens urgents en cours1"]);
-  await expect(page.getByRole("region", { name: "Demandes d'examens en cours" })).toContainText("Aucune demande en cours sur ce site.");
-  await numbers.getByRole("link", { name: /En attente de résultat/ }).click();
+  await expect(numbers.getByRole("listitem")).toHaveText(["Prélèvements à faire4", "Résultats à saisir2", "Résultats à valider1",
+    "Validés aujourd'hui6▲ 2 par rapport à hier"]);
+  await expect(page.getByRole("region", { name: "Demandes d'examens" })).toContainText("Aucune demande en cours sur ce site.");
+  await expect(page.getByTestId("today-bell").getByRole("button")).toHaveAccessibleName("Notifications : 1");
+  await numbers.getByRole("link", { name: /Résultats à saisir/ }).click();
   await expect(page).toHaveURL(/\/lab$/);
 });
 
-test("the owner sees four numbers, and what waits for a decision stays closed until opened", async ({ page }) => {
+test("a cashier: open the cashier, what they received against yesterday, and visits with where they are", async ({ page }) => {
+  const state = as(["patient.read", "invoice.read", "invoice.create", "payment.record", "cash_session.open"]);
+  state.trends = { received: { today: 85000, yesterday: 60000 }, payments: { today: 3, yesterday: 3 } };
+  patients(state);
+  await signIn(page, state);
+  await expect(page.getByRole("main").getByRole("link", { name: "Ouvrir la caisse" })).toHaveAttribute("href", "/finance/cash");
+  await expect(page.getByTestId("today-numbers").getByRole("listitem"))
+    .toHaveText(["Encaissé par moi aujourd'hui85 000 FCFA▲ 25 000 FCFA par rapport à hier", "Paiements aujourd'hui3Comme hier"]);
+  const list = page.getByRole("region", { name: "Patients du jour" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByRole("link", { name: "Tout voir" })).toHaveAttribute("href", "/finance/invoices");
+  expect(state.rpcCalls.some((c) => c.name === "list_queue")).toBe(false);
+});
+
+test("the owner: figures with yesterday's, zeros left out, and decisions in the bell", async ({ page }) => {
   const state = as(OWNER, {
-    management: { visits_today: 12, visits_month: 240, patients_today: 3, patients_month: 51, lab_tests_today: 9,
+    management: { visits_today: 12, visits_month: 240, patients_today: 3, patients_month: 51, lab_tests_today: 0,
       stock: { low: 2, expiring: 1 } },
     approvals: { expenses: 2, billing: 1 },
   });
-  state.reports = {
-    finance_statement: { currency: "XAF", received_minor: 85000, reversed_minor: 0, refunded_minor: 5000, net_revenue_minor: 80000,
-      expenses: [], expenses_minor: 15000, result_minor: 65000, billed: [], discounts_minor: 0 },
-  };
+  state.trends = { visits: { today: 12, yesterday: 10 }, received: { today: 85000, yesterday: 90000 },
+    new_patients: { today: 3, yesterday: 0 } };
   await signIn(page, state);
-  await expect(page.getByTestId("today-numbers").getByRole("listitem")).toHaveText(["Visites aujourd'hui12",
-    "Nouveaux patients aujourd'hui3", "Encaissé aujourd'hui85 000 FCFA", "Articles sous le minimum2"]);
-  const decisions = page.getByTestId("today-decisions");
-  await expect(decisions).toContainText("À décider 3");
-  // Closed: the kinds are hidden until opened; kinds with nothing waiting are not listed.
-  await expect(decisions.getByRole("link", { name: /Dépenses/ })).toBeHidden();
-  await decisions.getByText("À décider").click();
-  await expect(decisions.getByRole("link")).toHaveText(["Remises, annulations et remboursements1", "Dépenses2"]);
-  await decisions.getByRole("link", { name: /Dépenses/ }).click();
+  await expect(page.getByRole("main").getByRole("link", { name: "Voir les rapports" })).toBeVisible();
+  // Lab tests are 0 today, so low stock moves up.
+  await expect(page.getByTestId("today-numbers").getByRole("listitem")).toHaveText(["Visites aujourd'hui12▲ 2 par rapport à hier",
+    "Encaissé aujourd'hui85 000 FCFA▼ 5 000 FCFA par rapport à hier", "Nouveaux patients aujourd'hui3▲ 3 par rapport à hier",
+    "Articles sous le minimum2"]);
+  const bell = page.getByTestId("today-bell");
+  // Closed until opened; kinds with nothing waiting are not listed.
+  await expect(bell.getByRole("link")).toHaveCount(0);
+  await bell.getByRole("button", { name: "Notifications : 3" }).click();
+  await expect(bell.getByRole("link")).toHaveText(["Remises, annulations et remboursements1", "Dépenses2"]);
+  await bell.getByRole("link", { name: /Dépenses/ }).click();
   await expect(page).toHaveURL(/\/finance\/expenses$/);
 });
 
@@ -152,6 +196,8 @@ test("01.02: the setup list is hidden once everything is done", async ({ page })
 test("01.02: the setup list is never shown to roles that cannot manage the clinic", async ({ page }) => {
   await signIn(page, as(RECEPTION, { reception: { waiting_triage: 0, waiting_doctor: 0, urgent_waiting: 0, in_care: 0, new_patients: 0,
     appointments: { to_come: 0, late: 0, arrived: 0, no_show: 0, cancelled: 0 } } }));
-  await expect(page.getByTestId("today-numbers")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Patients du jour" })).toBeVisible();
+  // Every figure is 0, so no number card is shown.
+  await expect(page.getByTestId("today-numbers")).toHaveCount(0);
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
 });

@@ -59,6 +59,12 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   **· Finance** (Cashier · Invoices & balances · Expenses & bills · Revenue), then an **Admin** group (Staff, Reports,
   Settings), closed unless you are on one of its pages. Each person sees only the items their role allows. The selected
   item is navy with white text.
+- **Today** (landing page): a greeting banner on the soft brand colour (2px navy edge) with the bell and one primary
+  button; up to four number cards (2px navy edge, the comparison with yesterday in small muted text, ▲/▼ plus words, never
+  colour alone); then "Today's patients" (two thirds) beside "Recent activity" (one third), stacked on a phone. Status
+  chips use `Badge`: neutral for Expected and Waiting, brand for In consultation and At lab, danger for To pay, success
+  for Done. The bell is the one icon shown without a visible word (as people expect a bell); its button is named
+  "Notifications: {n}" for screen readers, and its count is white on danger red.
 - Icons: `lucide-react`, 16px, next to the label, never instead of it (decorative, hidden from screen readers).
 - The header holds a quick patient search (for people who may read patients; not on the patient list itself, which has
   its own), the language, the person's name (My account) and Sign out.

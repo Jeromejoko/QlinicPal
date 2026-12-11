@@ -722,6 +722,18 @@
  "strike_vital_signs": [
   "nurse"
  ],
+ "today_trends": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
  "transaction_register": [
   "owner"
  ],

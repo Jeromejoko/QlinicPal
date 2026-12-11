@@ -50,8 +50,11 @@ are under **Administration**, at the bottom of the menu.
 3. **Signez** : la note ne peut plus être modifiée ; les demandes partent au labo et à la caisse. Pour corriger :
    **amendement** avec un motif. / **Sign**: the note can no longer change; requests go to the lab and the cash desk.
    To correct: an **amendment** with a reason.
-4. Résultats : visibles seulement une fois validés par le labo ; les valeurs anormales sont signalées.
-   / Results show only once validated by the lab; abnormal values are flagged.
+4. Résultats : visibles seulement une fois validés par le labo ; les valeurs anormales sont signalées. Sur la fiche du
+   patient, onglets **Laboratoire** et **Ordonnances** pour l'historique ; boutons **Demander un examen** et
+   **Prescrire** pour la visite en cours. / Results show only once validated by the lab; abnormal values are flagged.
+   On the patient's page, the **Lab** and **Prescriptions** tabs hold the history; **Order lab test** and **Prescribe**
+   open the current visit.
 5. Terminez la visite : issue, suivi éventuel (date, médecin). / End the visit: outcome, and a follow-up if needed.
 6. Un patient demande son dossier : sur sa fiche, **Imprimer le dossier complet**, choisissez le motif, imprimez, et
    faites signer la case « Reçu par ». / A patient asks for their record: on their page, **Print the whole record**,

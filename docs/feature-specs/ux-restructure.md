@@ -13,7 +13,7 @@ tests; old addresses redirect; every string is in English and French; each PR ha
 | 4 | Stock: On hand · Orders · Counts + More. New Pharmacy page: stock at pharmacy locations and "Give out to a patient" (existing stock-out) | None |
 | 5 | Menu: Today · Appointments · Queue · Patients · Laboratory · Pharmacy · Stock · Finance, role-filtered, plus a collapsed Admin group (Staff, Reports, Settings). Chronic follow-up becomes a tab in Patients | None |
 | 6 | Today replaces Dashboard: 3 role actions, at most 4 numbers, the role's live list, "Needs your decision" (only when items wait, collapsed by default) | None |
-| 7 | Patient file tabs Overview · Visits · Lab · Prescriptions · Billing, actions Book appointment · Order lab test · Prescribe · Bill | One read-only function listing a patient's prescriptions (clinical roles, logged in the record's access list); human review |
+| 7 | Patient file tabs Overview · Visits · Lab · Prescriptions · Billing, actions Book appointment · Order lab test · Prescribe · Bill (done) | One read-only function listing a patient's prescriptions (clinical roles, logged in the record's access list); human review |
 
 ## Decisions (product owner, all approved)
 1. Pharmacy now = pharmacy stock + give out to a patient. Dispensing against a prescription (partial, returns) is 11.01, later, with its own spec and migration.
@@ -159,3 +159,29 @@ components, FCFA and both languages). Replaces the PR 6 layout; PR 6's addresses
 - **Acceptance:** `dashboard.spec.ts` (reception, doctor, nurse, lab, cashier, owner, setup checklist), unit tests
   `today-model.test.ts` and `today-role.test.ts`, database test `today-trends.test.ts` (same-time comparison, money
   scope, isolation), access sweep row `today_trends`.
+
+## PR 7 — Patient file tabs and actions
+- **Tabs** (`?tab=` in the address, so a tab can be linked and kept on reload; a tab the person may not see falls back to
+  Overview): **Overview** (clinical summary, appointments, identity, contact, documents, emergency contacts, insurance,
+  attachments, merge, access list) · **Visits** (visit history) · **Lab** (validated results, on demand as before; needs
+  `lab.result.read` with clinical read/write) · **Prescriptions** (nurses and doctors) · **Billing** (invoices, receipts
+  and what is owed; `invoice.read`). The old "Visits, prescriptions and results will appear here" placeholder and the
+  "Billing history" link in the header are gone (the tabs replace them).
+- **Actions** (only on an active record; each only with its permission; the first is the main button):
+  Book appointment (`appointment.manage`) · Order lab test (`lab.request`) · Prescribe (`prescription.create`) · Bill
+  (`invoice.create`). Order lab test and Prescribe open the current visit's notes; Bill opens the current visit's bill
+  (decision 4). With no open visit, Order lab test and Prescribe say "This patient has no open visit. Check the patient
+  in first." and open the check-in form for people who may check in. **Bill** without an open visit opens the Billing
+  tab instead, because a bill is often for a visit that has just ended.
+- **Prescriptions tab:** new read-only function `list_patient_prescriptions(org, patient)` (migration
+  `20270118000001`, needs human review): the latest signed version of each consultation with medicines, newest first,
+  at the sites the person may access; drafts and amendments in progress are never shown. Nurses and doctors only
+  (`clinical.read` + `clinical.write`, as a visit's notes). Loaded when the tab is opened; each opening is written to
+  the record's access list as "Opened the prescriptions" with the count only (no medicine names). Each prescription
+  links to its visit and to the printable prescription (05.09).
+- **Billing tab:** the same view as Finance → patient billing history (`PatientBillingSummary`), loaded when the tab is
+  opened and recorded like that page (`patient.billing_open`).
+- **Acceptance:** `patient-file.spec.ts` (doctor tabs, actions and prescriptions; no open visit; cashier Billing tab and
+  Bill; reception, and a hidden tab in the address), `followups.spec.ts` and `lab-validation.spec.ts` (through the
+  tabs), database test `patient-prescriptions.test.ts` (latest version only, no drafts, nurses and doctors only, access
+  list without medicine names, isolation), access sweep row `list_patient_prescriptions`.

@@ -189,3 +189,23 @@ export async function getNoteDocument(organizationId: string, noteId: string, do
     visit: { ticketNumber: visit.ticket_number, visitType: visit.visit_type, checkedInAt: visit.checked_in_at },
   };
 }
+
+/** UX restructure PR 7: one signed consultation's medicines, for the patient file (latest signed version). */
+export interface PatientPrescription {
+  noteId: string; visitId: string; version: number; amended: boolean; signedAt: string; doctorName: string | null;
+  facilityName: string; timezone: string; ticketNumber: number; ticketDate: string; medicines: PrescriptionItem[];
+  reviewInDays: number | null;
+}
+
+/** Nurses and doctors; opening the list is written to the record's access list (count only). */
+export async function listPatientPrescriptions(organizationId: string, patientId: string): Promise<PatientPrescription[]> {
+  const { data, error } = await getSupabase().rpc("list_patient_prescriptions", { p_organization_id: organizationId, p_patient_id: patientId });
+  if (error) throw error;
+  return ((data ?? []) as {
+    note_id: string; visit_id: string; version: number; amended: boolean; signed_at: string; doctor_name: string | null;
+    facility_name: string; timezone: string; ticket_number: number; ticket_date: string; medicines: PrescriptionItem[] | null;
+    review_in_days: number | null;
+  }[]).map((r) => ({ noteId: r.note_id, visitId: r.visit_id, version: r.version, amended: r.amended, signedAt: r.signed_at,
+    doctorName: r.doctor_name, facilityName: r.facility_name, timezone: r.timezone, ticketNumber: r.ticket_number,
+    ticketDate: r.ticket_date, medicines: r.medicines ?? [], reviewInDays: r.review_in_days }));
+}

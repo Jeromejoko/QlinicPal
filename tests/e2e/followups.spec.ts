@@ -123,6 +123,8 @@ test("the record shows past visits; the doctor reopens one ended by mistake", as
     appointment_id: null, close_reason: null, row_version: 1 });
   await signIn(page, state);
   await page.goto("/patients/p-1");
+  // UX restructure PR 7: past visits are in the Visits tab.
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Visites" }).click();
   const history = page.getByTestId("visit-history");
   await expect(history.getByTestId("past-visit")).toHaveCount(2);
   const latest = history.getByTestId("past-visit").first();

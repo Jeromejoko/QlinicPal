@@ -168,6 +168,11 @@ a consultation (doctor) records them. Adding medicines also needs `prescription.
 server on every save and signature. Nursing notes have no diagnoses or medicines. A signed prescription can be
 opened for printing by a nurse or doctor of the site; this is audited (`patient.prescription_print`), without the
 medicines.
+The patient file's Prescriptions tab (UX restructure PR 7, `list_patient_prescriptions`) lists the latest signed
+version of each of the patient's consultations with medicines, at the sites the person may access, for nurses and
+doctors (`clinical.read` + `clinical.write`); never drafts. Each opening is audited (`patient.prescriptions_open`, with
+the count only). The patient file's tabs and actions are shown by permission: Lab with `lab.result.read`, Billing with
+`invoice.read`; Order lab test with `lab.request`, Prescribe with `prescription.create`, Bill with `invoice.create`.
 
 ### 5f. Exam requests, referrals, certificates and documents (05.10-05.13)
 These are part of the consultation note. Exam requests need `lab.request`, a referral `referral.create`,

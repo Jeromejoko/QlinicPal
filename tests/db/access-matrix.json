@@ -352,6 +352,10 @@
   "nurse",
   "doctor"
  ],
+ "list_patient_prescriptions": [
+  "nurse",
+  "doctor"
+ ],
  "list_patient_visits": [
   "owner",
   "receptionist",

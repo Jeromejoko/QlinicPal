@@ -120,6 +120,9 @@ test("the doctor reads validated results on the consultation page and in the pat
   await expect(page.getByTestId("visit-lab-orders").getByTestId("lab-item").filter({ hasText: "Goutte épaisse" })).toContainText("Anormal");
 
   await page.goto("/patients/p-1");
+  // UX restructure PR 7: results are in the Lab tab.
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Laboratoire" }).click();
+  await expect(page).toHaveURL(/\?tab=lab$/);
   const record = page.getByTestId("patient-lab-results");
   await expect(record.getByRole("heading", { name: "Résultats de laboratoire" })).toBeVisible();
   expect(state.rpcCalls.some((c) => c.name === "list_patient_lab_results")).toBe(false); // only on demand

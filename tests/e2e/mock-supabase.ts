@@ -157,6 +157,8 @@ export interface MockState {
   dashboard?: Record<string, Record<string, unknown>>;
   /** today_trends figures ({ today, yesterday } per key); zeros unless set. */
   trends?: Record<string, { today: number; yesterday: number }>;
+  /** list_patient_prescriptions rows (raw server shape), per patient id. */
+  patientPrescriptions?: Record<string, unknown[]>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean; row_version: number };
@@ -338,6 +340,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
       if (name === "today_trends") return json(route, todayTrends(state));
+      if (name === "list_patient_prescriptions") {
+        const perms = state.permissions ?? [];
+        if (!(perms.includes("clinical.read") && perms.includes("clinical.write"))) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        return json(route, state.patientPrescriptions?.[String(body.p_patient_id)] ?? []);
+      }
       if (name === "setup_progress" || name === "dismiss_setup_checklist") {
         if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {
           return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);

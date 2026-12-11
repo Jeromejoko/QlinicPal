@@ -65,6 +65,9 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   chips use `Badge`: neutral for Expected and Waiting, brand for In consultation and At lab, danger for To pay, success
   for Done. The bell is the one icon shown without a visible word (as people expect a bell); its button is named
   "Notifications: {n}" for screen readers, and its count is white on danger red.
+- **Patient file** (UX restructure PR 7): the name, number and actions row (the first action is primary, the others
+  secondary), the open-visit banner, then underlined tabs (Overview · Visits · Lab · Prescriptions · Billing) like the
+  section tabs elsewhere; the chosen tab is in the address (`?tab=`).
 - Icons: `lucide-react`, 16px, next to the label, never instead of it (decorative, hidden from screen readers).
 - The header holds a quick patient search (for people who may read patients; not on the patient list itself, which has
   its own), the language, the person's name (My account) and Sign out.

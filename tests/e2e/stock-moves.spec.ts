@@ -168,5 +168,6 @@ test("the owner reads consumption per item and department", async ({ page }) => 
   const row = page.getByTestId("consumption").getByRole("row", { name: /Ocytocine 10 UI/ });
   await expect(row.getByRole("cell")).toHaveText(["3 ampoule", "2 ampoule", "—", "—", "—", "5 ampoule", "1 ampoulePérimé 1"]);
   await expect(page.getByTestId("consumption-departments")).toContainText("Maternité");
+  await page.getByRole("button", { name: /^Plus/ }).click();
   await expect(page.getByRole("link", { name: "Réactifs labo" })).toBeVisible();
 });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group A of billing: service catalogue (04.01) and prices (04.02).
 const OWNER = ["service.catalog.manage", "price.manage", "invoice.read", "clinic.settings.manage"];
@@ -22,7 +23,10 @@ const seedService = (state: MockState, name: string, amount: number, category = 
 test("an owner adds services with prices; they are grouped by category", async ({ page }) => {
   const state = freshState();
   await signIn(page, state, OWNER);
-  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
+  // The price list is in Settings (UX restructure PR 2).
+  await openAdmin(page);
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Services et tarifs" }).click();
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByText("Aucun service pour l'instant.")).toBeVisible();
 
@@ -68,7 +72,9 @@ test("an owner changes a price; the history shows old and new prices", async ({ 
   const state = freshState();
   seedService(state, "Consultation générale", 5000);
   await signIn(page, state, OWNER);
+  // The old address still works.
   await page.goto("/billing/services");
+  await expect(page).toHaveURL(/\/settings\/services$/);
   const row = page.getByTestId("service").filter({ hasText: "Consultation générale" });
   await row.getByRole("button", { name: "Changer le prix Consultation générale" }).click();
   await expect(row.getByText(/Actuellement 5\s000\sFCFA/)).toBeVisible();
@@ -88,7 +94,7 @@ test("an owner edits, archives and restores a service; a colleague's change is s
   const state = freshState();
   seedService(state, "Injection", 1000, "nursing");
   await signIn(page, state, OWNER);
-  await page.goto("/billing/services");
+  await page.goto("/settings/services");
   const row = page.getByTestId("service").filter({ hasText: "Injection" });
   await row.getByRole("button", { name: "Modifier Injection" }).click();
   await row.getByLabel("Nom").fill("Injection IM");
@@ -111,9 +117,10 @@ test("a cashier sees services and prices but cannot change them", async ({ page 
   const state = freshState();
   seedService(state, "Consultation générale", 5000);
   await signIn(page, state, ["invoice.read", "invoice.create", "payment.record"]);
-  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visites du jour" })).toBeVisible();
-  await page.getByRole("link", { name: "Services et tarifs" }).click();
+  await page.getByRole("link", { name: "Liste des tarifs" }).click();
+  await expect(page).toHaveURL(/\/settings\/services$/);
   await expect(page.getByText("Seuls le propriétaire ou un administrateur peuvent les modifier.")).toBeVisible();
   await expect(page.getByTestId("service-price")).toHaveText(/5\s000\sFCFA/);
   await expect(page.getByRole("heading", { name: "Ajouter un service" })).toHaveCount(0);
@@ -124,7 +131,8 @@ test("a cashier sees services and prices but cannot change them", async ({ page 
 test("staff without billing permissions see no billing menu and are sent away from the page", async ({ page }) => {
   const state = freshState();
   await signIn(page, state, ["patient.read", "patient.create"]);
-  await expect(page.getByRole("link", { name: "Facturation et caisse", exact: true })).toHaveCount(0);
-  await page.goto("/billing/services");
+  await expect(page.getByRole("link", { name: "Finances", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
+  await page.goto("/settings/services");
   await expect(page).toHaveURL(/\/dashboard$/);
 });

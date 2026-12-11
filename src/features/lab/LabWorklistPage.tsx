@@ -15,7 +15,6 @@ import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { listLabTests, type LabTest } from "./api";
 import { LabOrderCard } from "./LabOrderCard";
-import { LabTabs } from "./LabTabs";
 import { createLabOrder, listLabWorklist, type LabPatient, type WaitingVisit, type Worklist } from "./orders-api";
 
 const REFRESH_MS = 30_000;
@@ -63,12 +62,14 @@ export function LabWorklistPage() {
 
   const timezone = sites?.find((s) => s.id === siteId)?.timezone ?? "Africa/Douala";
 
-  if (clinic && !allowed) return <Navigate to="/lab/tests" replace />;
+  // Laboratory is the worklist only (UX restructure PR 3); the catalogue keepers go to Settings → Lab tests.
+  if (clinic && !allowed) {
+    return <Navigate to={clinic.permissions.has("lab.catalog.manage") ? "/settings/lab-tests" : "/dashboard"} replace />;
+  }
 
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-bold">{t("lab.title")}</h1>
-      <LabTabs />
       {sites && sites.length > 1 && (
         <div className="w-64">
           <SelectField label={t("checkin.site")} value={siteId}

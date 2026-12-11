@@ -1,18 +1,20 @@
 import { NavLink } from "react-router";
+import { canReadClinical } from "@/features/clinical/api";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
-import { canViewBilling } from "./billing-api";
 
-/** The parts of Billing. The desk is for cashiers and owners; prices are for everyone in billing. */
-export function BillingTabs() {
+/** The parts of Patients: the list, and chronic follow-up for clinicians (UX restructure PR 5, decision 2). */
+export function PatientsTabs() {
   const { t } = useI18n();
   const { clinic } = useClinic();
+  const p = clinic?.permissions;
   const tabs = [
-    ...(canViewBilling(clinic?.permissions) ? [{ to: "/billing", label: t("billing.tabDesk") }] : []),
-    { to: "/billing/services", label: t("billing.tabServices") },
+    ...(p?.has("patient.read") || p?.has("patient.create") ? [{ to: "/patients", label: t("patients.tabAll") }] : []),
+    ...(canReadClinical(p) ? [{ to: "/patients/chronic", label: t("nav.chronic") }] : []),
   ];
+  if (tabs.length < 2) return null;
   return (
-    <nav aria-label={t("nav.billing")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">
+    <nav aria-label={t("patients.title")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">
       {tabs.map((tab) => (
         <NavLink key={tab.to} to={tab.to} end
           className={({ isActive }) =>

@@ -42,7 +42,8 @@ test("everyone who sees stock reads what runs low and what expires", async ({ pa
       expiry_date: SOON, location_id: "loc-1", location_name: "Magasin central", site_name: "Clinique Espoir", quantity: 4, expired: false }],
   };
   await signIn(page, state);
-  await page.getByRole("link", { name: "Stock et pharmacie", exact: true }).click();
+  await page.getByRole("link", { name: "Stock", exact: true }).click();
+  await page.getByRole("button", { name: /^Plus/ }).click();
   await page.getByRole("link", { name: "Alertes" }).click();
   await expect(page.getByTestId("low-stock").getByRole("row", { name: /Amoxicilline/ }).getByRole("cell"))
     .toHaveText(["Clinique Espoir", "6 boîte", "20 boîte", "30 boîte"]);
@@ -116,6 +117,7 @@ test("the storekeeper adds a supplier, orders, and receives the order in two del
   await expect(order).not.toContainText("Reçue en partie");
   await order.getByRole("button", { name: "Ouvrir" }).click(); // a finished order folds closed
   await expect(order.getByTestId("order-lines").getByRole("row", { name: /Amoxicilline/ })).toContainText("10 boîte10 boîte");
+  await page.getByRole("button", { name: /^Plus/ }).click();
   await page.getByRole("link", { name: "Mouvements" }).click();
   await expect(page.getByTestId("movements").getByRole("row")).toHaveCount(4);
 });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 async function signIn(page: Page, state: MockState) {
   state.hasClinic = true;
@@ -14,6 +15,7 @@ async function signIn(page: Page, state: MockState) {
 test("an owner sets up departments: suggestion, own name, rename, archive and restore", async ({ page }) => {
   const state = freshState();
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("link", { name: "Départements et spécialités" }).click();
 
@@ -55,6 +57,8 @@ test("an owner adds a specialty and gives it to a doctor from the Staff page", a
   const specialties = page.locator("div.rounded-card").filter({ has: page.getByRole("heading", { name: "Spécialités" }) });
   await specialties.getByRole("button", { name: "+ Pédiatrie" }).click();
   await expect(specialties.getByRole("listitem").filter({ hasText: "Pédiatrie" })).toBeVisible();
+
+  await openAdmin(page);
 
   await page.getByRole("link", { name: "Personnel", exact: true }).click();
   const grace = page.getByRole("row", { name: /Grâce Fotso/ });

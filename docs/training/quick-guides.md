@@ -1,7 +1,9 @@
 # Guides rapides par rôle / Quick guides by role (10.12)
 
 Une page par rôle, à imprimer et garder au poste. / One page per role, to print and keep at the desk.
-Menus en français (la langue se change en haut de l'écran). / Menu names in French (change the language at the top).
+Menus en français (la langue se change en haut de l'écran). **Personnel**, **Rapports** et **Paramètres** sont sous
+**Administration**, en bas du menu. / Menu names in French (change the language at the top). Staff, Reports and Settings
+are under **Administration**, at the bottom of the menu.
 
 **Pour tous / For everyone**
 - Votre compte est personnel : ne le prêtez jamais. Déconnectez-vous en quittant un poste partagé.
@@ -34,10 +36,11 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
    / Call the patient, record vital signs, then send them to the doctor.
 2. Une erreur dans des constantes : barrez-les avec un motif, puis saisissez les bonnes (rien n'est effacé).
    / A mistake in vital signs: strike them with a reason, then enter the right ones (nothing is erased).
-3. **Suivi chronique** : patients suivis (hypertension, diabète…) et ceux à revoir. / Patients followed for chronic
+3. **Patients → Suivi chronique** : patients suivis (hypertension, diabète…) et ceux à revoir. / Patients followed for chronic
    conditions, and those due.
-4. **Stock → Entrées et sorties → Sortie de stock** : enregistrez ce qui est donné à un patient ou à un service.
-   / Record what is given to a patient or a department.
+4. **Pharmacie → Donner** : enregistrez ce qui est donné à un patient (le lot qui périme en premier part en premier).
+   Pour un service : **Stock → Plus → Entrées et sorties → Sortie de stock**.
+   / **Pharmacy → Give out**: record what is given to a patient. For a department: Stock → More → In and out → Stock out.
 
 ## Médecin / Doctor
 1. **Visites** : appelez le patient (une consultation non payée ne peut pas être appelée, sauf urgence).
@@ -64,26 +67,26 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
 4. Compte rendu imprimable depuis la demande. / The printable report is on the request.
 
 ## Caisse / Cashier
-1. **Finances → Ma caisse** : ouvrez la caisse avec le fonds de départ avant tout encaissement.
+1. **Finances → Caisse → Ma caisse** : ouvrez la caisse avec le fonds de départ avant tout encaissement.
    / Open the register with the starting float before taking any money.
-2. **Facturation** : ajoutez les services à la visite, émettez la facture, encaissez. Mobile money : saisissez
+2. **Finances → Factures et soldes** (Invoices & balances) : ajoutez les services à la visite, émettez la facture, encaissez. Mobile money : saisissez
    toujours la **référence** de la transaction. Imprimez le reçu. / Add the services to the visit, issue the bill, take
    the payment. Mobile money: always enter the transaction **reference**. Print the receipt.
 3. Remise ou remboursement : demandez-le avec un motif ; au-dessus du seuil, le propriétaire approuve.
    / Discount or refund: request it with a reason; above the limit, the owner approves.
-4. **Finances → Dépenses** : une dépense payée en espèces sort de votre caisse après approbation.
+4. **Finances → Dépenses et factures** (Expenses & bills) : une dépense payée en espèces sort de votre caisse après approbation.
    / A cash expense leaves your register once approved.
 5. Clôture : **comptez sans regarder le montant attendu**, saisissez le compté. L'écart est expliqué dans la note.
    / Closing: **count without looking at the expected amount**, enter what you counted. Explain any difference.
 
 ## Magasinier / Storekeeper
-1. **Stock → Catalogue** : catégories, articles (unité, seuil minimum, suivi par lot), emplacements.
+1. **Stock → Plus → Catalogue** : catégories, articles (unité, seuil minimum, suivi par lot), emplacements.
    / Categories, items (unit, minimum level, batch tracking), locations.
-2. **Stock → Entrées et sorties** : réception avec lot, date de péremption, coût et bon de livraison ; transferts entre
+2. **Stock → Plus → Entrées et sorties** : réception avec lot, date de péremption, coût et bon de livraison ; transferts entre
    emplacements. / Receive with batch, expiry date, cost and delivery note; transfers between locations.
 3. Écart constaté : **ajustement** avec motif (approuvé par le responsable), ou **inventaire** complet.
    / A difference: an **adjustment** with a reason (approved by the manager), or a full **count**.
-4. **Stock → Alertes** chaque matin : ruptures, seuils bas, péremptions proches. **Commandes** aux fournisseurs.
+4. **Stock → Plus → Alertes** chaque matin : ruptures, seuils bas, péremptions proches. **Commandes** aux fournisseurs.
    / Check alerts each morning: out of stock, low, expiring soon. **Orders** to suppliers.
 
 ## Propriétaire / Owner
@@ -91,12 +94,12 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
    / Invite each person with their role; suspend an account as soon as someone leaves.
 2. **Tableau de bord** : les approbations en attente (remises, remboursements, dépenses, ajustements).
    / Pending approvals (discounts, refunds, expenses, adjustments).
-3. **Finances → Caisses** : rapprochez chaque caisse fermée ; vous ne pouvez pas rapprocher une caisse que vous
+3. **Finances → Caisse → Caisses** : rapprochez chaque caisse fermée ; vous ne pouvez pas rapprocher une caisse que vous
    avez tenue vous-même. / Reconcile each closed register; you cannot reconcile a register you ran yourself.
 4. **Rapports** : activité, recettes, impayés, laboratoire, stock ; export Excel ou PDF (enregistré dans le journal).
    / Activity, revenue, balances owed, lab, stock; Excel or PDF export (recorded in the audit log).
 5. **Paramètres** : clinique, logo, site, enregistrement des patients, seuil des remises, moment du paiement,
-   laboratoire. Tarifs : **Facturation → Services et tarifs** ; horaires : **Rendez-vous**. / Clinic, logo, site, patient
-   registration, discount limit, when patients pay, laboratory. Prices: **Facturation → Services et tarifs**; hours: **Rendez-vous**.
+   laboratoire. Tarifs : **Paramètres → Services et tarifs** ; horaires : **Rendez-vous**. / Clinic, logo, site, patient
+   registration, discount limit, when patients pay, laboratory. Prices: **Settings → Services and prices**; hours: **Rendez-vous**.
 6. Panne : appliquez la procédure papier (`docs/runbooks/downtime.md`). Problème : signalez-le
    (`docs/runbooks/feedback-and-bugs.md`). / Outage: follow the paper procedure. Problem: report it.

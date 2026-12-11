@@ -36,10 +36,13 @@ const CashSessionPage = lazy(() => import("@/features/finance/CashSessionPage").
 const CashSessionsPage = lazy(() => import("@/features/finance/CashSessionsPage").then((m) => ({ default: m.CashSessionsPage })));
 const DiscrepanciesPage = lazy(() => import("@/features/finance/DiscrepanciesPage").then((m) => ({ default: m.DiscrepanciesPage })));
 const FinanceIndex = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.FinanceIndex })));
+const BillingRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.BillingRedirect })));
 const LabOrderPage = lazy(() => import("@/features/lab/LabOrderPage").then((m) => ({ default: m.LabOrderPage })));
 const LabReportPage = lazy(() => import("@/features/lab/LabReportPage").then((m) => ({ default: m.LabReportPage })));
 const LabRevenuePage = lazy(() => import("@/features/lab/LabRevenuePage").then((m) => ({ default: m.LabRevenuePage })));
 const LabTestPage = lazy(() => import("@/features/lab/LabTestPage").then((m) => ({ default: m.LabTestPage })));
+const PharmacyPage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.PharmacyPage })));
+const LabTestsRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.LabTestsRedirect })));
 const LabTestsPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabTestsPage })));
 const ChronicDuePage = lazy(() => import("@/features/clinical/ChronicDuePage").then((m) => ({ default: m.ChronicDuePage })));
 const AppointmentsPage = lazy(() => import("@/features/appointments/AppointmentsPage").then((m) => ({ default: m.AppointmentsPage })));
@@ -98,30 +101,30 @@ export default function App() {
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
                   <Route path="/patients/new" element={<RegisterPatientPage />} />
+                  <Route path="/patients/chronic" element={<ChronicDuePage />} />
                   <Route path="/patients/duplicates" element={<DuplicatesPage />} />
                   <Route path="/patients/merge" element={<MergePage />} />
                   <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                   <Route path="/patients/:patientId/print" element={<RecordPrintPage />} />
                   <Route path="/visits" element={<QueuePage />} />
-                  <Route path="/chronic" element={<ChronicDuePage />} />
+                  <Route path="/chronic" element={<Navigate to="/patients/chronic" replace />} />
                   <Route path="/lab" element={<LabWorklistPage />} />
                   <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
                   <Route path="/lab/orders/:orderId/report" element={<LabReportPage />} />
-                  <Route path="/lab/revenue" element={<LabRevenuePage />} />
-                  <Route path="/lab/tests" element={<LabTestsPage />} />
-                  <Route path="/lab/tests/new" element={<LabTestPage />} />
-                  <Route path="/lab/tests/:testId" element={<LabTestPage />} />
+                  <Route path="/lab/revenue" element={<Navigate to="/finance/lab-revenue" replace />} />
+                  <Route path="/lab/tests/*" element={<LabTestsRedirect />} />
                   <Route path="/visits/:visitId/notes" element={<ConsultationPage />} />
                   <Route path="/visits/:visitId/notes/:noteId/prescription" element={<PrescriptionPage />} />
                   <Route path="/visits/:visitId/notes/:noteId/print/:document" element={<DocumentPage />} />
                   <Route path="/appointments" element={<AppointmentsPage />} />
                   <Route path="/appointments/book" element={<BookPage />} />
-                  <Route path="/billing" element={<BillingDeskPage />} />
-                  <Route path="/billing/visits/:visitId" element={<VisitBillingPage />} />
-                  <Route path="/billing/receipts/:receiptId" element={<ReceiptPage />} />
-                  <Route path="/billing/patients/:patientId" element={<PatientBillingPage />} />
-                  <Route path="/billing/services" element={<ServicesPage />} />
+                  <Route path="/billing/*" element={<BillingRedirect />} />
                   <Route path="/finance" element={<FinanceIndex />} />
+                  <Route path="/finance/invoices" element={<BillingDeskPage />} />
+                  <Route path="/finance/lab-revenue" element={<LabRevenuePage />} />
+                  <Route path="/finance/invoices/visits/:visitId" element={<VisitBillingPage />} />
+                  <Route path="/finance/invoices/receipts/:receiptId" element={<ReceiptPage />} />
+                  <Route path="/finance/invoices/patients/:patientId" element={<PatientBillingPage />} />
                   <Route path="/finance/cash" element={<CashRegisterPage />} />
                   <Route path="/finance/sessions" element={<CashSessionsPage />} />
                   <Route path="/finance/sessions/:sessionId" element={<CashSessionPage />} />
@@ -131,6 +134,7 @@ export default function App() {
                   <Route path="/finance/transactions" element={<TransactionsPage />} />
                   <Route path="/finance/suppliers" element={<SuppliersPage />} />
                   <Route path="/finance/reports" element={<ReportsPage />} />
+                  <Route path="/pharmacy" element={<PharmacyPage />} />
                   <Route path="/stock" element={<StockPage />} />
                   <Route path="/stock/move" element={<MovePage />} />
                   <Route path="/stock/movements" element={<MovementsPage />} />
@@ -146,6 +150,10 @@ export default function App() {
                   <Route path="/staff" element={<StaffPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/departments" element={<DepartmentsPage />} />
+                  <Route path="/settings/services" element={<ServicesPage />} />
+                  <Route path="/settings/lab-tests" element={<LabTestsPage />} />
+                  <Route path="/settings/lab-tests/new" element={<LabTestPage />} />
+                  <Route path="/settings/lab-tests/:testId" element={<LabTestPage />} />
                 </Route>
               </Route>
             </Route>

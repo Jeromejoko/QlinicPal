@@ -30,3 +30,66 @@ tests; old addresses redirect; every string is in English and French; each PR ha
   `book_appointment` as before.
 - **Acceptance:** a receptionist books from each of the three places; a doctor without `appointment.manage` sees none of
   the buttons (`tests/e2e/appointments.spec.ts`).
+
+## PR 2 — Finance merges Billing, Cashier, Finance and Expenses
+- **Menu:** one **Finance / Finances** item in place of "Billing & cashier" and "Finance & expenses". It is shown when
+  one of the four tabs below is open to the person; a receptionist (only `invoice.read`) no longer sees it.
+- **Tabs** (`FinanceTabs`, rules in `finance/sections.ts`), each shown when one of its pages is allowed, with its pages
+  as a second row when it has several:
+  | Tab (EN / FR) | Pages | Who (unchanged rules) |
+  |---|---|---|
+  | Cashier / Caisse | My register · Registers · Discrepancies | `cash_session.open`; reconcile or finance reports |
+  | Invoices & balances / Factures et soldes | The billing desk (day, unpaid, to approve), visit bills, receipts, patient history | `invoice.read` with create, pay, void or discount approval |
+  | Expenses & bills / Dépenses et factures | Expenses · Suppliers (their bills) | create or approve expenses, or finance reports |
+  | Revenue / Recettes | Reports · Transactions (lab revenue joins in PR 3) | finance reports or export; transactions: finance reports |
+  `/finance` opens the first allowed tab.
+- **Addresses:** `/billing` → `/finance/invoices`, `/billing/visits|receipts|patients/…` →
+  `/finance/invoices/visits|receipts|patients/…`; the old addresses redirect, keeping the query (`?view=approvals`).
+- **Service prices** move to **Settings → Services and prices** (`/settings/services`, old `/billing/services`
+  redirects). Who may see and change them is unchanged: owner and admin change them; billing staff (`invoice.read`)
+  read them, so Settings is shown to them with this one tab, and Invoices & balances links to it ("Service price list").
+- **Not changed:** no database change; every server check, RLS policy and audit entry as before.
+- **Acceptance:** `tests/e2e/finance-tabs.spec.ts` (the four tabs and their pages for the owner, the old addresses, a
+  cashier without a register); the billing, cash, expenses, payables, services and navigation tests use the new places.
+
+## PR 3 — Laboratory is the worklist only
+- **Laboratory** (`/lab`) is the worklist, its orders and reports. The menu item is shown to people with
+  `lab.worklist.read`; doctors read results in the visit and the patient file, as before.
+- **The test catalogue** moves to **Settings → Lab tests** (`/settings/lab-tests`, `/new`, `/:id`). Who may read and
+  change it is unchanged (`lab.catalog.manage` changes it; the lab and doctors read it). Settings is shown to everyone who
+  may read it (for doctors, with only this tab, read-only). Someone in the lab without the worklist is sent there.
+- **Lab revenue** moves to **Finance → Revenue → Lab revenue** (`/finance/lab-revenue`, `finance.reports.read`).
+- **Addresses:** `/lab/tests…` → `/settings/lab-tests…`, `/lab/revenue` → `/finance/lab-revenue` (redirects).
+- **Today:** the owner's lab counts (management) open Reports when they have no worklist.
+- **Not changed:** no database change; server checks, RLS and audit as before.
+- **Acceptance:** `lab-catalogue.spec.ts` (catalogue in Settings, the old address), `lab-orders.spec.ts` (worklist,
+  catalogue from Settings), `lab-validation.spec.ts` (lab revenue in Finance, no Laboratory menu for the owner).
+
+## PR 4 — Stock tabs and the Pharmacy page
+- **Stock** (menu "Stock", was "Stock & pharmacy"): tabs **On hand · Orders · Counts**, the everyday ones, then **More**
+  with Alerts, In and out, Movements, Adjustments, Consumption, Lab reagents, Value and Catalogue. Each tab keeps its
+  permission rule; More names the page you are on ("More · Movements"), closes with Escape or a click outside.
+- **Pharmacy** (`/pharmacy`, menu item for `stock.read` or `stock.movement.post`): the stock at the locations of the
+  kind *Pharmacy* (a choice when there are several), what can be given out (expired batches do not count) and the next
+  expiry. **Give out** (`stock.movement.post`) asks for a quantity and an optional note (a ticket number, never medical
+  details) and calls the existing `issue_stock` with the reason `care` and no batch, so the server takes the batch that
+  expires first. With no pharmacy location, the page says to add one in the catalogue.
+- **Not in this PR:** dispensing against a prescription, partial dispensing and returns (11.01, decision 1); TD-188.
+- **Not changed:** no database change; `issue_stock` checks the permission and the quantity as before, and records the
+  movement in the stock ledger.
+- **Acceptance:** `tests/e2e/pharmacy.spec.ts` (give out with first-to-expire, too much refused before sending, no
+  pharmacy location, a reader cannot give out, staff without stock see no Pharmacy, the Stock tabs and More).
+
+## PR 5 — The menu: eight items and Admin
+- **Items, in this order, each shown by its existing rule:** Today (`/dashboard`; the page itself becomes Today in PR 6)
+  · Appointments · Queue (was "Visits & queue") · Patients · Laboratory · Pharmacy · Stock · Finance. No group headings.
+- **Admin** (FR "Administration"): a button at the bottom with Staff, Reports and Settings. Closed by default; open
+  while you are on one of its pages; a click opens or closes it until you move to another page. Hidden when none of
+  its items is allowed.
+- **Chronic follow-up** becomes a tab of Patients: **All patients · Chronic follow-up** (`/patients/chronic`, clinicians
+  with `clinical.read` and `clinical.write`, as the page already required). `/chronic` redirects. The doctors' number on
+  Today comes with PR 6 (decision 2).
+- **Not changed:** no database change; every page keeps its own check.
+- **Acceptance:** `navigation.spec.ts` (the eight items and their order, Admin closed then open and kept open on its
+  pages, the Patients tabs, `/chronic`, a receptionist's menu), `chronic.spec.ts` (the list from the Patients tab).
+

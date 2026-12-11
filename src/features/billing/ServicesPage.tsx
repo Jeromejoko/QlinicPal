@@ -12,9 +12,9 @@ import type { TranslationKey } from "@/lib/i18n";
 import { format, money, type CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { parseAmount } from "./amount";
-import { BillingTabs } from "./BillingTabs";
+import { SettingsTabs } from "@/features/settings/SettingsTabs";
 import {
-  SERVICE_CATEGORIES, createService, listServicePrices, listServices, setServicePrice, updateService,
+  SERVICE_CATEGORIES, canSeePrices, createService, listServicePrices, listServices, setServicePrice, updateService,
   type PriceChange, type Service, type ServiceCategory,
 } from "./services-api";
 
@@ -28,7 +28,7 @@ export function ServicesPage() {
   const currency = clinic?.defaultCurrency ?? "XAF";
   const canManage = clinic?.permissions.has("service.catalog.manage") ?? false;
   const canPrice = clinic?.permissions.has("price.manage") ?? false;
-  const canSee = canManage || canPrice || (clinic?.permissions.has("invoice.read") ?? false);
+  const canSee = canSeePrices(clinic?.permissions);
   const [services, setServices] = useState<Service[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [filter, setFilter] = useState("");
@@ -58,8 +58,8 @@ export function ServicesPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("nav.billing")}</h1>
-      <BillingTabs />
+      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
+      <SettingsTabs />
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-bold">{t("services.title")}</h2>
         <p className="text-muted">{t(canManage ? "services.intro" : "services.introReadOnly")}</p>

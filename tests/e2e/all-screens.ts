@@ -11,10 +11,10 @@ export const ALL = ["appointment.manage", "audit.read", "billing.adjustment.requ
   "stock.adjust.approve", "stock.adjust.request", "stock.movement.post", "stock.read", "triage.record", "visit.assign",
   "visit.checkin", "visit.close_clinical"];
 
-export const ROUTES = ["/dashboard", "/patients", "/patients/new", "/patients/duplicates", "/visits", "/chronic", "/lab",
-  "/lab/revenue", "/lab/tests", "/lab/tests/new", "/appointments", "/appointments/book", "/billing", "/billing/services",
+export const ROUTES = ["/dashboard", "/patients", "/patients/new", "/patients/duplicates", "/visits", "/patients/chronic", "/lab",
+  "/finance/lab-revenue", "/settings/lab-tests", "/settings/lab-tests/new", "/appointments", "/appointments/book", "/finance/invoices", "/settings/services",
   "/finance", "/finance/cash", "/finance/sessions", "/finance/discrepancies", "/finance/expenses",
-  "/finance/expenses/categories", "/finance/transactions", "/finance/suppliers", "/finance/reports", "/stock",
+  "/finance/expenses/categories", "/finance/transactions", "/finance/suppliers", "/finance/reports", "/pharmacy", "/stock",
   "/stock/move", "/stock/movements", "/stock/adjustments", "/stock/counts", "/stock/consumption", "/stock/reagents",
   "/stock/alerts", "/stock/orders", "/stock/value", "/stock/setup", "/reports", "/staff", "/settings",
   "/settings/departments"];

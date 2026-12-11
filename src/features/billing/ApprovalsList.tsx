@@ -70,7 +70,7 @@ export function ApprovalsList({ organizationId }: { organizationId: string }) {
                   <div>
                     <p className="text-[15px] font-bold">{describe(t, money, a, row)}</p>
                     <p className="text-sm">
-                      <Link to={`/billing/visits/${row.visitId}`} className="font-semibold hover:underline">{patientName(row.patient)}</Link>
+                      <Link to={`/finance/invoices/visits/${row.visitId}`} className="font-semibold hover:underline">{patientName(row.patient)}</Link>
                       {" · "}<span className="font-mono">{row.invoiceNumber ?? t("visitBilling.draftTitle")}</span>
                       {" · "}{row.facilityName}
                     </p>

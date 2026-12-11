@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
+export { canViewBilling } from "@/features/finance/access";
 
 /** 04.03-04.08, 04.12: invoices of a visit, payments and receipts. */
 export const PAYMENT_METHODS = ["cash", "mobile_money", "card", "bank_transfer"] as const;
@@ -8,12 +9,6 @@ export const MOBILE_PROVIDERS = ["mtn", "orange", "other"] as const;
 export type MobileProvider = (typeof MOBILE_PROVIDERS)[number];
 export type BillingState = "not_billed" | "draft" | "to_pay" | "partly_paid" | "paid";
 export type InvoiceStatus = "draft" | "issued" | "partially_paid" | "paid" | "void";
-
-/** The full billing view (cashier, owner). Reception's invoice.read only shows "paid / not paid" in the queue. */
-export const canViewBilling = (permissions: Set<string> | undefined) =>
-  !!permissions?.has("invoice.read") &&
-  (permissions.has("invoice.create") || permissions.has("payment.record") || permissions.has("invoice.void")
-    || permissions.has("discount.approve"));
 
 export interface InvoiceItem { id: string; serviceId: string; description: string; unitPriceMinor: number; quantity: number; lineTotalMinor: number }
 export type AdjustmentKind = "discount" | "void" | "refund" | "reversal";

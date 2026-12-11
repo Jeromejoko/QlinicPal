@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { freshState, mockSupabase } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 /* TD-016: an answer the app cannot explain is reported, cleaned. docs/feature-specs/td-016-error-monitoring.md */
 
@@ -11,6 +12,7 @@ test("an unexpected server answer is reported without names, emails or numbers",
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
 

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group 22: reports and date-range filters (09.06-09.13). Counts and amounts only, synthetic data only.
 const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "finance.reports.read", "stock.read"];
@@ -46,6 +47,7 @@ function owner() {
 test("the owner reads patient volume, consultations, revenue and stock for a chosen period", async ({ page }) => {
   const state = owner();
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Rapports", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rapports" })).toBeVisible();
 
@@ -91,6 +93,7 @@ test("the owner exports a report to Excel and prints another; each export is rec
   await page.addInitScript(() => { (window as unknown as { printed: number }).printed = 0;
     window.print = () => { (window as unknown as { printed: number }).printed += 1; }; });
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Rapports", exact: true }).click();
   await page.getByRole("button", { name: "Recettes" }).click();
   await expect(page.getByTestId("revenue-totals")).toContainText("42 000 FCFA");
@@ -127,6 +130,7 @@ test("the lab sees only the laboratory report", async ({ page }) => {
     turnaround_minutes: 95 }, tests: [{ name: "Goutte épaisse", section: "parasitology", requested: 12, validated: 11, cancelled: 0,
     abnormal: 4, turnaround_minutes: 60 }], sections: [{ section: "parasitology", requested: 12, validated: 11 }] } };
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Rapports", exact: true }).click();
   await expect(page.getByTestId("lab-totals")).toContainText("Demandés20");
   await expect(page.getByTestId("lab-totals")).toContainText("Délai moyen de validation95 min");

@@ -1,12 +1,9 @@
 import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
+export { canOverseeCash } from "@/features/finance/access";
 
 /** 07.05-07.08: cash registers (cash sessions). */
 export type SessionStatus = "open" | "closed" | "reconciled";
-
-/** The owner's view of registers (all cashiers). */
-export const canOverseeCash = (permissions: Set<string> | undefined) =>
-  !!permissions?.has("cash_session.reconcile") || !!permissions?.has("finance.reports.read");
 
 export interface CashSession {
   id: string; facilityId: string; siteName: string; timezone: string; cashierName: string; mine: boolean;

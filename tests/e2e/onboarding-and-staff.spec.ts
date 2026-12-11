@@ -78,8 +78,8 @@ test("people land on the dashboard; on a phone the menu is one compact row", asy
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("link", { name: "Personnel", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Tableau de bord", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Administration" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Aujourd'hui", exact: true })).toHaveAttribute("aria-current", "page");
 
   // On a phone the menu is one compact row, so the page itself starts on the first screen.
   await page.setViewportSize({ width: 390, height: 844 });

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, USER, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group D of billing: discounts and approval (04.10), cancelling, refunds and reversals (04.11). Synthetic patients only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print", "discount.apply", "billing.adjustment.request"];
@@ -64,7 +65,7 @@ test("a cashier gives a small discount at once; a bigger one waits for approval 
   state.visits = [visit("v-1", "p-1", 1)];
   draft(state, "v-1");
   await signIn(page, state);
-  await page.goto("/billing/visits/v-1");
+  await page.goto("/finance/invoices/visits/v-1");
   await page.getByRole("button", { name: "Ajouter une remise" }).click();
   const form = page.getByRole("form", { name: "Remise" });
   await expect(form).toContainText("jusqu'à 10 % vous-même");
@@ -105,7 +106,7 @@ test("the owner approves on the 'To approve' list; their own requests wait for s
   request(state, "void");
   request(state, "void", { invoice_id: "inv-2", requested_by: USER.id, requested_by_name: "Aline Mbarga", reason: "Erreur de patient" });
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("button", { name: "À approuver" }).click();
   const rows = page.getByTestId("approval");
   await expect(rows).toHaveCount(2);
@@ -121,7 +122,7 @@ test("the owner approves on the 'To approve' list; their own requests wait for s
   expect(state.rpcCalls.find((c) => c.name === "decide_adjustment")!.body).toMatchObject({ p_approve: true, p_note: "OK, doublon confirmé" });
   expect(state.invoices[0]!.status).toBe("void");
 
-  await page.goto("/billing/visits/v-1");
+  await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByText("Cette facture a été annulée. Motif : Facture faite en double")).toBeVisible();
   await expect(page.getByTestId("invoice-due")).toHaveText(/0\sFCFA/);
   await expect(page.getByTestId("adjustment-decided")).toContainText("Approuvée");
@@ -139,7 +140,7 @@ test("a cashier asks for a refund and a reversal; a reversed receipt is stamped"
     invoice_after: { id: "inv-1", visit_id: "v-1", invoice_number: "ESP-INV-2026-000001", status: "paid", total_minor: 5000, paid_minor: 5000,
       due_minor: 0, items: state.invoices[0]!.items } });
   await signIn(page, state);
-  await page.goto("/billing/visits/v-1");
+  await page.goto("/finance/invoices/visits/v-1");
   // Paid: it cannot be cancelled, only refunded or reversed.
   await expect(page.getByRole("button", { name: "Annuler la facture" })).toHaveCount(0);
   await page.getByRole("button", { name: "Rembourser" }).click();
@@ -181,6 +182,7 @@ test("an owner sets the discount limit", async ({ page }) => {
   const state = freshState();
   seed(state, [...OWNER, "staff.read"]);
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Remises : limite d'approbation" })).toBeVisible();
   const section = page.locator("form").filter({ has: page.getByLabel("Pourcentage de la facture") });
@@ -198,6 +200,7 @@ test("a clinic admin does not see the discount limit", async ({ page }) => {
   const state = freshState();
   seed(state, ["clinic.settings.manage", "staff.read", "service.catalog.manage", "price.manage"]);
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Remises : limite d'approbation" })).toHaveCount(0);
@@ -212,7 +215,7 @@ test("a nurse given the discount approver role approves discounts, not cancellat
   request(state, "discount", { amount_minor: 1500, reason: "Indigent, accord du médecin chef" });
   request(state, "void", { invoice_id: "inv-2" });
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("button", { name: "À approuver" }).click();
   const rows = page.getByTestId("approval");
   await expect(rows).toHaveCount(2);
@@ -222,8 +225,11 @@ test("a nurse given the discount approver role approves discounts, not cancellat
   await expect(page.getByText("Approuvé. Le changement est fait.")).toBeVisible();
   expect(state.invoices[0]!.discount_minor).toBe(1500);
   // No discount limit setting for them, and no buttons to take payments.
-  await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
-  await page.goto("/billing/visits/v-1");
+  // Settings shows only the service price list, read-only, to billing staff.
+  await openAdmin(page);
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/services$/);
+  await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByRole("button", { name: "Ajouter une remise" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Émettre la facture" })).toHaveCount(0);
 });
@@ -237,7 +243,7 @@ test("a staff member given the refund approver role approves the owner's cancell
   request(state, "discount", { amount_minor: 1500 });
   request(state, "void", { invoice_id: "inv-2", requested_by_name: "Owner Synthia" });
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("button", { name: "À approuver" }).click();
   const rows = page.getByTestId("approval");
   await expect(rows).toHaveCount(2);

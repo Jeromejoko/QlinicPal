@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group B of billing: invoices (04.03/04.04), payments (04.05-04.08), receipts (04.12) and D12. Synthetic patients only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
@@ -50,7 +51,7 @@ test("a cashier bills a visit, takes cash and MTN MoMo together, and prints the 
   seed(state, CASHIER);
   state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2)];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visites du jour" })).toBeVisible();
   await expect(page.getByTestId("desk-visit")).toHaveCount(2);
   await expect(page.getByTestId("desk-visit").first()).toContainText("Non facturé");
@@ -118,7 +119,7 @@ test("a cashier bills a visit, takes cash and MTN MoMo together, and prints the 
   await page.getByRole("link", { name: "Retour à la visite" }).click();
   await expect(page.getByRole("link", { name: "Voir / imprimer" })).toBeVisible();
   await expect(page.getByRole("form", { name: "Encaisser" })).toHaveCount(0);
-  await page.getByRole("main").getByRole("link", { name: "Caisse" }).first().click();
+  await page.getByRole("main").getByRole("link", { name: "Factures et soldes" }).first().click();
   await expect(page.getByTestId("desk-visit").first()).toContainText("Payé");
   await page.getByLabel("Seulement les visites non payées").check();
   await expect(page.getByTestId("desk-visit")).toHaveCount(1);
@@ -130,7 +131,7 @@ test("a partial payment leaves a balance; too much or a stale invoice is refused
   state.visits = [visit("v-1", "p-1", 1)];
   issued(state, "v-1");
   await signIn(page, state);
-  await page.goto("/billing/visits/v-1");
+  await page.goto("/finance/invoices/visits/v-1");
   const payment = page.getByRole("form", { name: "Encaisser" });
   await payment.getByLabel("Montant (XAF)").fill("6000");
   await payment.getByRole("button", { name: "Enregistrer le paiement" }).click();
@@ -178,6 +179,7 @@ test("an owner chooses when patients pay; with 'after the visit' nothing is held
   const state = freshState();
   seed(state, ["clinic.settings.manage", "staff.read"]);
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
   await expect(page.getByLabel("Avant de voir le médecin")).toBeChecked();
@@ -197,7 +199,7 @@ test("reception only sees whether a visit is paid, never the invoices", async ({
   await signIn(page, state);
   await page.goto("/visits");
   await expect(page.getByRole("region", { name: /Attente médecin/ })).toContainText("Non payé");
-  await page.goto("/billing/visits/v-1");
+  await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Caisse", exact: true })).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name.includes("invoice"))).toBe(false);

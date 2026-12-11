@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { canReadClinical, listChronicDue, type ChronicDue } from "./api";
 import { programmeName, useDates } from "./chronic-format";
+import { PatientsTabs } from "@/features/patients/PatientsTabs";
 
 const WINDOWS = [0, 7, 14, 30, 60];
 
@@ -53,8 +54,10 @@ export function ChronicDuePage() {
 
   return (
     <div className="flex flex-col gap-5">
+      <h1 className="text-[26px] font-bold">{t("patients.title")}</h1>
+      <PatientsTabs />
       <div>
-        <h1 className="text-2xl font-bold">{t("chronicDue.title")}</h1>
+        <h2 className="text-xl font-bold">{t("chronicDue.title")}</h2>
         <p className="text-muted">{t("chronicDue.intro")}</p>
       </div>
       <div className="flex flex-wrap gap-3">

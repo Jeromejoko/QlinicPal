@@ -18,6 +18,7 @@ import {
 import { IDENTIFIER_TYPES } from "@/features/patients/api";
 import { updateBillingSettings, updateDiscountSettings, type PaymentTiming } from "@/features/billing/billing-api";
 import { amountInput, parseAmount } from "@/features/billing/amount";
+import { settingsHome } from "@/features/finance/access";
 import type { CurrencyCode } from "@/lib/money";
 import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
 import { SettingsTabs } from "./SettingsTabs";
@@ -47,7 +48,9 @@ export function SettingsPage() {
     void refresh();
   }, [refresh]);
 
-  if (clinic && !clinic.permissions.has("clinic.settings.manage")) return <Navigate to="/dashboard" replace />;
+  if (clinic && !clinic.permissions.has("clinic.settings.manage")) {
+    return <Navigate to={settingsHome(clinic.permissions) ?? "/dashboard"} replace />;
+  }
 
   /** After a save: reload the forms; on a conflict, explain that someone else saved first. */
   const afterSave = (outcome: TranslationKey | null) => {

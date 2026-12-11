@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Prototype plan PR 2 (ADR 0005): the menu in four groups, the clinic at the top, and a patient search in the header.
+// UX restructure PR 5: eight menu items and a closed Admin group, the clinic at the top, and a patient search in the header.
 // Synthetic data only.
 async function signIn(page: Page, state: MockState) {
   await mockSupabase(page, state);
@@ -19,32 +19,50 @@ function as(permissions: string[]) {
   return state;
 }
 
-test("the owner sees the menu in groups, in the order of a patient's journey, with the clinic at the top", async ({ page }) => {
+test("the owner sees eight items in the order of a patient's day, then a closed Admin group", async ({ page }) => {
   await signIn(page, as(["clinic.settings.manage", "staff.manage", "patient.read", "patient.create", "queue.manage",
-    "appointment.manage", "invoice.read", "finance.reports.read", "stock.read", "lab.catalog.manage", "reports.operational.read",
-    "clinical.write"]));
+    "appointment.manage", "invoice.read", "invoice.void", "finance.reports.read", "stock.read", "lab.catalog.manage",
+    "lab.worklist.read", "reports.operational.read", "clinical.read", "clinical.write"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
   await expect(page.getByTestId("shell-clinic")).toHaveText("Clinique Espoir");
-  const groups = menu.getByRole("group");
-  await expect(groups).toHaveCount(4);
-  const linksOf = (name: string) => menu.getByRole("group", { name }).getByRole("link");
-  await expect(linksOf("Parcours patient")).toHaveText(["Tableau de bord", "Rendez-vous", "Visites et file d'attente", "Patients", "Suivi chronique"]);
-  await expect(linksOf("Soins annexes")).toHaveText(["Laboratoire", "Stock et pharmacie"]);
-  await expect(linksOf("Finances")).toHaveText(["Facturation et caisse", "Finances et dépenses"]);
-  await expect(linksOf("Gestion")).toHaveText(["Rapports", "Personnel", "Paramètres"]);
+  await expect(menu.getByRole("link")).toHaveText(["QClinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients",
+    "Laboratoire", "Pharmacie", "Stock", "Finances"]);
   // The page you are on is marked.
-  await expect(menu.getByRole("link", { name: "Tableau de bord" })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link", { name: "Aujourd'hui" })).toHaveAttribute("aria-current", "page");
+
+  // Admin opens on a click and shows Staff, Reports and Settings; it stays open on its pages.
+  const admin = menu.getByRole("button", { name: "Administration" });
+  await expect(admin).toHaveAttribute("aria-expanded", "false");
+  await admin.click();
+  await expect(menu.getByRole("group", { name: "Administration" }).getByRole("link")).toHaveText(["Personnel", "Rapports", "Paramètres"]);
+  await menu.getByRole("link", { name: "Paramètres" }).click();
+  await expect(admin).toHaveAttribute("aria-expanded", "true");
+  await menu.getByRole("link", { name: "Patients", exact: true }).click();
+  await expect(admin).toHaveAttribute("aria-expanded", "false");
+
+  // Chronic follow-up is a tab of Patients; the old address still works.
+  await expect(page.getByRole("navigation", { name: "Patients" }).getByRole("link")).toHaveText(["Tous les patients", "Suivi chronique"]);
+  await page.goto("/chronic");
+  await expect(page).toHaveURL(/\/patients\/chronic$/);
 
   await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
-  await expect(menu.getByRole("group", { name: "Clinical flow" }).getByRole("link", { name: "Visits & queue" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Queue" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Today" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Admin" })).toBeVisible();
 });
 
-test("a group with nothing for the role is not shown", async ({ page }) => {
+test("each role sees only its items", async ({ page }) => {
   await signIn(page, as(["patient.read", "patient.create", "queue.manage", "appointment.manage", "invoice.read"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
-  await expect(menu.getByRole("group", { name: "Soins annexes" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Paramètres" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Facturation et caisse" })).toBeVisible();
+  await expect(menu.getByRole("link")).toHaveText(["QClinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients"]);
+  // A receptionist has no finance work: no Finance; Settings opens on the service price list, read-only.
+  await menu.getByRole("button", { name: "Administration" }).click();
+  await menu.getByRole("link", { name: "Paramètres" }).click();
+  await expect(page).toHaveURL(/\/settings\/services$/);
+  await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Services et tarifs"]);
+  // No chronic follow-up tab without clinical access.
+  await menu.getByRole("link", { name: "Patients", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Patients" })).toHaveCount(0);
 });
 
 test("the header search opens the patient list with the search filled in, and is not repeated on that list", async ({ page }) => {

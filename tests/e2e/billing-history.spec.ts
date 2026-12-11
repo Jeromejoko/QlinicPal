@@ -56,7 +56,7 @@ test("the Unpaid tab lists every invoice still owed, oldest first", async ({ pag
   issued(state, "v-1", daysAgo(16));
   issued(state, "v-3", daysAgo(0), 5000);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Facturation et caisse", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("button", { name: "Impayés" }).click();
   await expect(page.getByRole("heading", { name: "Factures encore dues" })).toBeVisible();
   const rows = page.getByTestId("unpaid-invoice");
@@ -78,7 +78,7 @@ test("the billing desk shows an earlier day", async ({ page }) => {
   seed(state, CASHIER);
   state.visits = [visit("v-1", "p-1", 1, { ticket_date: "2026-11-20", status: "clinically_closed" })];
   await signIn(page, state);
-  await page.goto("/billing");
+  await page.goto("/finance/invoices");
   await expect(page.getByText("Aucun patient enregistré aujourd'hui sur ce site pour l'instant.")).toBeVisible();
   await page.getByLabel("Jour").fill("2026-11-20");
   await expect(page.getByTestId("desk-visit")).toHaveCount(1);
@@ -98,7 +98,7 @@ test("a visit says what the patient owes elsewhere; the billing history shows ev
       { method: "mobile_money", provider: "orange", reference: "OM-1", amount_minor: 2000 }], invoice_after: {} });
   issued(state, "v-2");
   await signIn(page, state);
-  await page.goto("/billing/visits/v-2");
+  await page.goto("/finance/invoices/visits/v-2");
   await expect(page.getByTestId("other-due")).toHaveText(/Ce patient doit aussi 2\s000\sFCFA sur d'autres visites\./);
   await page.getByRole("link", { name: "Historique de facturation" }).first().click();
 
@@ -121,7 +121,7 @@ test("the patient record links to the billing history only for billing staff", a
   await page.goto("/patients/p-1");
   await expect(page.getByTestId("profile-number")).toBeVisible();
   await expect(page.getByRole("link", { name: "Historique de facturation" })).toHaveCount(0);
-  await page.goto("/billing/patients/p-1");
+  await page.goto("/finance/invoices/patients/p-1");
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(state.rpcCalls.some((c) => c.name === "get_patient_billing")).toBe(false);
 });

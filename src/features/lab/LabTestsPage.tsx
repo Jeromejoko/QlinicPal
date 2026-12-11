@@ -13,7 +13,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { canSeeLab, createLabTest, listLabTests, SECTIONS, type LabTest } from "./api";
-import { LabTabs } from "./LabTabs";
+import { SettingsTabs } from "@/features/settings/SettingsTabs";
 import { LAB_STARTER, starterDefinition, type StarterTest } from "./lab-starter";
 
 const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -53,16 +53,17 @@ export function LabTestsPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <LabTabs />
+      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
+      <SettingsTabs />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{t("lab.tests.title")}</h1>
+          <h2 className="text-xl font-bold">{t("lab.tests.title")}</h2>
           <p className="text-muted">{t(canManage ? "lab.tests.intro" : "lab.tests.introReadOnly")}</p>
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setShowStarter(!showStarter)}>{t("lab.tests.fromStarter")}</Button>
-            <Link to="/lab/tests/new" className={buttonClass("primary", "md")}>
+            <Link to="/settings/lab-tests/new" className={buttonClass("primary", "md")}>
               {t("lab.tests.add")}
             </Link>
           </div>
@@ -93,7 +94,7 @@ export function LabTestsPage() {
                       <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3 first:border-t-0"
                         data-testid="lab-test">
                         <div>
-                          <Link to={`/lab/tests/${x.id}`} className="font-semibold text-brand-hover underline">{x.name}</Link>
+                          <Link to={`/settings/lab-tests/${x.id}`} className="font-semibold text-brand-hover underline">{x.name}</Link>
                           {x.code && <span className="font-mono text-sm text-muted"> {x.code}</span>}
                           <div className="text-sm text-muted">
                             {t(`lab.sample.${x.sampleType}`)} · {t("lab.tests.results", { count: x.parameters.length })}
@@ -115,7 +116,7 @@ export function LabTestsPage() {
                 <h2 id="archived-tests" className="text-lg font-bold">{t("lab.tests.archived")}</h2>
                 <ul className="flex flex-col gap-1">
                   {archived.map((x) => (
-                    <li key={x.id}><Link to={`/lab/tests/${x.id}`} className="text-muted underline">{x.name}</Link></li>
+                    <li key={x.id}><Link to={`/settings/lab-tests/${x.id}`} className="text-muted underline">{x.name}</Link></li>
                   ))}
                 </ul>
               </section>

@@ -43,9 +43,9 @@ Decision recorded: go / no-go, date, by whom.
 1. Owner signs up on production and creates **Kintsugi** with its real code (patient numbers `<code>-000001`).
 2. **Paramètres**: clinic details, logo, site and timezone (Africa/Douala), patient registration rules (D4, D5),
    discount limit (D8), when patients pay (D12), lab second validation (D9).
-3. **Facturation → Services et tarifs**: the real price list. Checked line by line by the manager.
-4. **Laboratoire → Examens et prix**: the real tests, with normal values and prices. Checked by the lab lead.
-5. **Stock → Catalogue**: categories, items, locations; then an **opening count** on the evening before go-live so
+3. **Paramètres → Services et tarifs**: the real price list. Checked line by line by the manager.
+4. **Paramètres → Examens de laboratoire**: the real tests, with normal values and prices. Checked by the lab lead.
+5. **Stock → Plus → Catalogue**: add a location of the kind *Pharmacie* for the Pharmacy page; categories, items, locations; then an **opening count** on the evening before go-live so
    that the stock on the screen matches the shelves.
 6. **Rendez-vous**: each doctor's working hours.
 7. **Personnel**: invite each person with their role; nobody gets the owner role except the owner. Decide whether to
@@ -74,8 +74,8 @@ launch (docs/01, pilot success measures).
 | Registration time | Timed by hand at reception on 10 patients | | |
 | Visits completed in the app | **Rapports → Fréquentation**: visits closed ÷ visits opened | | |
 | Payments with a receipt | **Rapports → Recettes** receipts ÷ patients billed | | |
-| Cash difference at closing | **Finances → Écarts** (registers with a difference) | | |
-| Lab time to result | **Laboratoire → Revenus**: average time to result; **Rapports → Laboratoire** | | |
+| Cash difference at closing | **Finances → Caisse → Écarts** (registers with a difference) | | |
+| Lab time to result | **Finances → Recettes → Recettes du laboratoire**: average time to result; **Rapports → Laboratoire** | | |
 | Stock differences | **Stock → Inventaires**: difference per count | | |
 | Staff using the app | **Personnel**: active accounts; problems reported per week | | |
 | Outages | Downtime incident log: number and total time | | |

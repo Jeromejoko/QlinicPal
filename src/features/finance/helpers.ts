@@ -3,15 +3,6 @@ import { loadSites, type Site } from "@/features/visits/api";
 import { useI18n } from "@/lib/i18n/context";
 import type { SessionStatus } from "./cash-api";
 
-/** /finance: the first part the person may use. */
-export function financeHome(permissions: Set<string> | undefined) {
-  if (permissions?.has("cash_session.open")) return "/finance/cash";
-  if (permissions?.has("cash_session.reconcile") || permissions?.has("finance.reports.read")) return "/finance/sessions";
-  if (permissions?.has("expense.create") || permissions?.has("expense.approve")) return "/finance/expenses";
-  if (permissions?.has("data.export")) return "/finance/reports";
-  return "/dashboard";
-}
-
 export const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 

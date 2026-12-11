@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
+export { canSeePrices } from "@/features/finance/access";
 
 /** 04.01 / 04.02: the clinic's billable services and their prices. */
 export const SERVICE_CATEGORIES = [

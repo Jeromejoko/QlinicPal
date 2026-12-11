@@ -58,7 +58,7 @@ export function VisitBillingPage() {
     listServices(organizationId).then(setServices, () => setServices([]));
   }, [organizationId, canCreate]);
 
-  if (clinic && !canViewBilling(permissions)) return <Navigate to="/billing/services" replace />;
+  if (clinic && !canViewBilling(permissions)) return <Navigate to="/settings/services" replace />;
 
   /** Runs one change; a conflict reloads the visit and explains why. */
   async function act(action: () => Promise<unknown>) {
@@ -83,7 +83,7 @@ export function VisitBillingPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <Link to="/billing" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
+      <Link to="/finance/invoices" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
       {error && <Alert>{t(error)}</Alert>}
       {notice && <Alert tone="info">{t(notice)}</Alert>}
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
@@ -105,7 +105,7 @@ export function VisitBillingPage() {
                 {data.visit.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
                 <Badge tone={STATE_TONE[data.billingState]}>{t(`billingState.${data.billingState}`)}</Badge>
               </div>
-              <Link to={`/billing/patients/${data.patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
+              <Link to={`/finance/invoices/patients/${data.patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                 {t("history.link")}
               </Link>
             </div>
@@ -115,7 +115,7 @@ export function VisitBillingPage() {
           {data.otherDueMinor > 0 && (
             <Alert tone="info">
               <span data-testid="other-due">{t("visitBilling.otherDue", { amount: money(data.otherDueMinor, data.currency) })}</span>{" "}
-              <Link to={`/billing/patients/${data.patient.id}`} className="font-semibold underline">{t("history.link")}</Link>
+              <Link to={`/finance/invoices/patients/${data.patient.id}`} className="font-semibold underline">{t("history.link")}</Link>
             </Alert>
           )}
 
@@ -156,7 +156,7 @@ export function VisitBillingPage() {
                     </span>
                     <span className="flex items-center gap-3">
                       <span className="font-semibold tabular-nums">{money(r.totalMinor, data.currency)}</span>
-                      <Link to={`/billing/receipts/${r.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
+                      <Link to={`/finance/invoices/receipts/${r.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                         {t("visitBilling.viewReceipt")}
                       </Link>
                     </span>
@@ -302,7 +302,7 @@ function AddLineForm({ services, busy, onAdd }: {
   }
 
   if (priced.length === 0) {
-    return <Alert tone="info">{t("visitBilling.noServices")} <Link to="/billing/services" className="font-semibold underline">{t("services.title")}</Link></Alert>;
+    return <Alert tone="info">{t("visitBilling.noServices")} <Link to="/settings/services" className="font-semibold underline">{t("services.title")}</Link></Alert>;
   }
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3 rounded-lg bg-canvas p-4">
@@ -363,7 +363,7 @@ function PaymentForm({ invoice, onConflict }: { invoice: Invoice; onConflict: ()
         method: p.method, amountMinor: amounts[i]!, provider: p.method === "mobile_money" ? (p.provider || null) : null,
         reference: p.method === "cash" ? "" : p.reference,
       })), requestKey);
-      navigate(`/billing/receipts/${result.receiptId}`);
+      navigate(`/finance/invoices/receipts/${result.receiptId}`);
     } catch (caught) {
       const key = errorMessageKey(caught);
       setBusy(false);

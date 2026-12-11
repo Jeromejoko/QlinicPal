@@ -35,9 +35,10 @@ test("a supplier is added, a bill recorded, and an approved bill paid in two par
   state.suppliers = [{ id: "sup-1", name: "Pharma Distribution SARL", phone: null, note: null, archived: false, row_version: 1 }];
   state.supplierBills = [bill("bil-9", "approved")];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Finances et dépenses", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
+  await page.getByRole("link", { name: "Dépenses et factures" }).click();
   await page.getByRole("link", { name: "Fournisseurs" }).click();
-  await expect(page.getByRole("link", { name: "Rapports" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Recettes" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Fournisseurs (1)" }).click();
   const list = page.getByRole("region", { name: "Fournisseurs" });
@@ -124,7 +125,8 @@ test("the owner reads receivables, payables, the statement and the cash flow, th
     rows: [["ESP-EXP-2026-000001", "Loyer; décembre", 1500, "paid"], ["ESP-EXP-2026-000002", "=CMD()", 300, "pending"]] };
   await signIn(page, state);
   await page.goto("/finance");
-  await page.getByRole("navigation", { name: "Finances" }).getByRole("link", { name: "Rapports" }).click();
+  await page.getByRole("navigation", { name: "Finances" }).getByRole("link", { name: "Recettes" }).click();
+  await page.getByRole("navigation", { name: "Recettes" }).getByRole("link", { name: "Rapports" }).click();
 
   const ar = page.getByTestId("receivables-summary");
   await expect(ar).toContainText("Total dû (2 factures)6 000 FCFA");

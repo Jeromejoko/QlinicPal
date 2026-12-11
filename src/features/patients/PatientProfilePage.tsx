@@ -206,7 +206,7 @@ export function PatientProfilePage() {
                 </Link>
               )}
               {canViewBilling(clinic?.permissions) && (
-                <Link to={`/billing/patients/${record.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
+                <Link to={`/finance/invoices/patients/${record.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
                   {t("history.link")}
                 </Link>
               )}

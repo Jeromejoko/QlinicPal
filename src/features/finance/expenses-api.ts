@@ -1,12 +1,10 @@
 import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
+export { canUseExpenses } from "@/features/finance/access";
 
 /** 07.01-07.04: expense categories, expenses and their approval, the transaction register. */
 export type ExpenseStatus = "pending" | "approved" | "rejected" | "cancelled" | "paid";
 export type Method = "cash" | "mobile_money" | "card" | "bank_transfer";
-export const canUseExpenses = (p: Set<string> | undefined) =>
-  !!p && (p.has("expense.create") || p.has("expense.approve") || p.has("finance.reports.read"));
-
 export interface Category { id: string; name: string; archived: boolean; rowVersion: number }
 export interface Expense {
   id: string; expenseNumber: string; facilityId: string; siteName: string; timezone: string; categoryId: string; categoryName: string;

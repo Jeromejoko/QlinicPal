@@ -121,7 +121,10 @@ test("a nurse sees the follow-up but cannot change it, and calls back overdue pa
   await expect(chronic.getByRole("button", { name: "Modifier" })).toHaveCount(0);
   await expect(page.getByTestId("trends")).toContainText("Aucune tension, glycémie ou poids enregistré");
 
-  await page.getByRole("link", { name: "Suivi chronique", exact: true }).click();
+  // Chronic follow-up is a tab of Patients (UX restructure PR 5).
+  await page.getByRole("link", { name: "Patients", exact: true }).click();
+  await page.getByRole("navigation", { name: "Patients" }).getByRole("link", { name: "Suivi chronique" }).click();
+  await expect(page).toHaveURL(/\/patients\/chronic$/);
   await expect(page.getByRole("heading", { name: "Suivi des maladies chroniques" })).toBeVisible();
   const list = page.getByTestId("chronic-due");
   await expect(list.getByRole("row")).toHaveCount(2);

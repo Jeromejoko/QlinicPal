@@ -155,6 +155,8 @@ export interface MockState {
   setup?: { done?: string[]; dismissed_at?: string | null };
   /** dashboard_summary figures (09.01-09.05); sections still follow the permissions. */
   dashboard?: Record<string, Record<string, unknown>>;
+  /** today_trends figures ({ today, yesterday } per key); zeros unless set. */
+  trends?: Record<string, { today: number; yesterday: number }>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean; row_version: number };
@@ -335,6 +337,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const name = path.replace("/rest/v1/rpc/", "");
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
+      if (name === "today_trends") return json(route, todayTrends(state));
       if (name === "setup_progress" || name === "dismiss_setup_checklist") {
         if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {
           return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
@@ -2255,6 +2258,26 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
     return json(route, orderView(bump(o, { status: done ? "received" : "partially_received" })));
   }
   return json(route, { movements: moves.filter((m) => !body.p_item_id || m.item_id === body.p_item_id) });
+}
+
+/** The mock trends: the same figures the server gives for these permissions, zeros unless the test sets them. */
+function todayTrends(state: MockState) {
+  const perms = state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"];
+  const has = (...keys: string[]) => keys.some((k) => perms.includes(k));
+  const tr = state.trends ?? {};
+  const pair = (k: string) => tr[k] ?? { today: 0, yesterday: 0 };
+  const out: Record<string, unknown> = {};
+  const manager = has("reports.operational.read") && has("clinic.settings.manage");
+  if (has("visit.checkin", "queue.manage", "appointment.manage") || manager) {
+    for (const k of ["visits", "new_patients", "appointments", "no_shows"]) out[k] = pair(k);
+  }
+  if (has("triage.record")) out.vitals = pair("vitals");
+  if (has("lab.worklist.read") || manager) for (const k of ["lab_tests", "lab_validated"]) out[k] = pair(k);
+  if (has("finance.reports.read", "payment.record")) {
+    Object.assign(out, { money_scope: has("finance.reports.read") ? "site" : "mine", currency: "XAF",
+      received: pair("received"), payments: pair("payments") });
+  }
+  return out;
 }
 
 /** The mock dashboard: the same sections the server gives for these permissions, zeros unless the test sets figures. */

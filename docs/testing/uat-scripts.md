@@ -79,7 +79,7 @@ Amounts in XAF. / Montants en XAF.
 | # | Who | Do / Faire | Expected / Attendu |
 |---|---|---|---|
 | 6.1 | Cashier | On the lab bill (2 000), ask for a 500 discount, reason *Patient en difficulté*. | Above the limit (10 %): it waits for approval; the cashier cannot approve it. / Au-dessus du seuil : en attente d'approbation ; le caissier ne peut pas l'approuver. |
-| 6.2 | Owner | **Aujourd'hui → À décider**: open it; discounts show 1. Approve it. | The bill is now 1 500. / La facture passe à 1 500. |
+| 6.2 | Owner | **Aujourd'hui → the bell** (count 1): open it; discounts show 1. Approve it. | The bill is now 1 500. / La facture passe à 1 500. |
 | 6.3 | Cashier | Issue it; she pays 1 500 by MTN MoMo, reference MP2612070042. | Receipt with the reference. Due 0. / Reçu avec la référence. Reste 0. |
 
 ## 7. Refund, end of visit, medicine / Remboursement, fin de visite, médicament

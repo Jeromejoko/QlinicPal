@@ -1,4 +1,5 @@
 import { call } from "@/features/stock/api";
+import type { CurrencyCode } from "@/lib/money";
 
 /** What dashboard_summary returns: only the sections the person may see (09.01-09.05). Counts only, no names. */
 export interface DashboardSummary {
@@ -52,6 +53,27 @@ export function toSummary(r: Raw): DashboardSummary {
 
 export const loadDashboard = (organizationId: string, facilityId: string | null) =>
   call<Raw>("dashboard_summary", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toSummary);
+
+/** Today layout: today's figure and yesterday's up to the same local time. Only the figures the person may see. */
+export interface Pair { today: number; yesterday: number }
+export interface TodayTrends {
+  visits?: Pair; newPatients?: Pair; appointments?: Pair; noShows?: Pair; vitals?: Pair; labTests?: Pair; labValidated?: Pair;
+  /** Money: the whole site's ("site", finance readers) or only what the person received ("mine"). */
+  money?: { scope: "site" | "mine"; currency: CurrencyCode; received: Pair; payments: Pair };
+}
+
+export function toTrends(r: Raw): TodayTrends {
+  const pair = (v: unknown): Pair | undefined => (v ? { today: n(obj(v).today), yesterday: n(obj(v).yesterday) } : undefined);
+  return {
+    visits: pair(r.visits), newPatients: pair(r.new_patients), appointments: pair(r.appointments), noShows: pair(r.no_shows),
+    vitals: pair(r.vitals), labTests: pair(r.lab_tests), labValidated: pair(r.lab_validated),
+    money: r.received ? { scope: r.money_scope === "site" ? "site" : "mine", currency: String(r.currency) as CurrencyCode,
+      received: pair(r.received)!, payments: pair(r.payments)! } : undefined,
+  };
+}
+
+export const loadTrends = (organizationId: string, facilityId: string | null) =>
+  call<Raw>("today_trends", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toTrends);
 
 /** 01.02 setup checklist: the tasks in the order they are shown, with the page where each one is done. */
 export const SETUP_TASKS = [

@@ -54,6 +54,7 @@
   "nurse",
   "doctor"
  ],
+ "cancel_counter_sale": [],
  "cancel_expense": [
   "cashier"
  ],
@@ -106,6 +107,10 @@
  "confirm_no_known_allergies": [
   "nurse",
   "doctor"
+ ],
+ "create_counter_sale": [
+  "nurse",
+  "inventory_officer"
  ],
  "create_department": [
   "owner",
@@ -210,6 +215,7 @@
   "owner",
   "cashier"
  ],
+ "get_counter_bill": [],
  "get_day_calendar": [
   "owner",
   "receptionist",
@@ -261,6 +267,7 @@
   "discount_approver",
   "refund_approver"
  ],
+ "hand_over_counter_sale": [],
  "invite_staff_member": [
   "owner",
   "clinic_admin"
@@ -306,6 +313,16 @@
  "list_chronic_due": [
   "nurse",
   "doctor"
+ ],
+ "list_counter_bills": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
+ "list_counter_sales": [
+  "nurse",
+  "inventory_officer"
  ],
  "list_dispensations": [
   "nurse",
@@ -619,6 +636,7 @@
   "nurse",
   "doctor"
  ],
+ "return_counter_sale": [],
  "return_dispensed": [],
  "save_expense_category": [
   "owner",

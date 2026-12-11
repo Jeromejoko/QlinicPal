@@ -29,6 +29,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `cancel_adjustment` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `cancel_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `cancel_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `cancel_counter_sale` |  |  |  |  |  |  |  |  |  |  |  |
 | `cancel_expense` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `cancel_lab_item` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |
 | `cancel_stock_adjustment` |  |  |  |  |  |  |  |  |  |  | Only the person who asked; here that was the suspended colleague, so nobody may. |
@@ -43,6 +44,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
 | `collect_lab_samples` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `confirm_no_known_allergies` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `create_counter_sale` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `create_department` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `create_expense` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `create_lab_order` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |
@@ -68,6 +70,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `finance_statement` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
+| `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  |
 | `get_day_calendar` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
@@ -79,6 +82,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_prescription_dispensing` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `get_receipt` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `get_visit_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
+| `hand_over_counter_sale` |  |  |  |  |  |  |  |  |  |  |  |
 | `invite_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `issue_invoice` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `issue_stock` |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
@@ -89,6 +93,8 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_billing_visits` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `list_cash_sessions` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `list_chronic_due` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `list_counter_bills` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
+| `list_counter_sales` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `list_dispensations` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `list_expense_categories` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `list_expenses` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
@@ -151,6 +157,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  | ✓ |  |  |
 | `request_stock_adjustment` |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `reschedule_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `return_counter_sale` |  |  |  |  |  |  |  |  |  |  |  |
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |

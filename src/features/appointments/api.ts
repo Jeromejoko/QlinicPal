@@ -1,6 +1,13 @@
 import { getSupabase } from "@/lib/supabase";
 import { toVisit, type Visit, type WaitingFor } from "@/features/visits/api";
 
+/** Where "Book appointment" goes: the booking page, with the patient already chosen when given (03.03). */
+export function bookUrl(patient?: { id: string; name: string; patientNumber: string }) {
+  return patient
+    ? `/appointments/book?${new URLSearchParams({ patient: patient.id, name: patient.name, number: patient.patientNumber })}`
+    : "/appointments/book";
+}
+
 export const APPOINTMENT_TYPES = ["consultation", "follow_up", "procedure"] as const;
 export type AppointmentType = (typeof APPOINTMENT_TYPES)[number];
 export type AppointmentStatus = "booked" | "checked_in" | "cancelled" | "no_show";

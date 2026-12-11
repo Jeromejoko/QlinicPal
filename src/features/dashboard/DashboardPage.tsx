@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
+import { buttonClass } from "@/components/ui/styles";
+import { bookUrl } from "@/features/appointments/api";
 import { SelectField } from "@/components/ui/Field";
 import { useMoney } from "@/features/billing/format";
 import { financeStatement, accountsPayable, accountsReceivable, type Payables, type Receivables, type Statement } from "@/features/finance/payables-api";
@@ -30,6 +32,7 @@ export function DashboardPage() {
   const money = useMoney();
   const organizationId = clinic?.organizationId;
   const canFinance = clinic?.permissions.has("finance.reports.read") ?? false;
+  const canBook = clinic?.permissions.has("appointment.manage") ?? false;
   const canSetUp = clinic?.permissions.has("clinic.settings.manage") ?? false;
   const [sites, setSites] = useState<Site[]>([]);
   const [siteId, setSiteId] = useState("");
@@ -72,6 +75,7 @@ export function DashboardPage() {
           <h1 className="text-[26px] font-bold">{t("nav.dashboard")}</h1>
           <p className="text-muted">{t("dash.intro")}</p>
         </div>
+        {canBook && <Link to={bookUrl()} className={buttonClass()}>{t("book.button")}</Link>}
         {sites.length > 1 && (
           <div className="w-60">
             <SelectField label={t("checkin.site")} value={siteId} onChange={(e) => setSiteId(e.target.value)}>

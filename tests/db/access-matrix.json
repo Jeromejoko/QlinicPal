@@ -411,6 +411,13 @@
   "nurse",
   "doctor"
  ],
+ "list_patient_notifications": [
+  "owner",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "list_patient_prescriptions": [
   "nurse",
   "doctor"

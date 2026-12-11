@@ -109,6 +109,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_documents` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_lab_results` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_message_consents` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `list_patient_notifications` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_visits` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_pharmacy_queue` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |

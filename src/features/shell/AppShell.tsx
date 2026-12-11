@@ -1,7 +1,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
-  CalendarDays, ChartColumn, FlaskConical, HeartPulse, LayoutDashboard, Package, Search, Settings, Stethoscope,
+  CalendarDays, ChartColumn, FlaskConical, HeartPulse, LayoutDashboard, Package, Pill, Search, Settings, Stethoscope,
   UserCog, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
@@ -38,6 +38,8 @@ const MENU: { key: TranslationKey; items: Item[] }[] = [
   { key: "menu.group.ancillary", items: [
     // The worklist only; the test catalogue is in Settings and lab revenue in Finance (UX restructure PR 3).
     { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.worklist.read"] },
+    // Pharmacy: stock at the pharmacy and "Give out to a patient" (UX restructure PR 4); Stock is the inventory.
+    { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, permissions: ["stock.read", "stock.movement.post"] },
     { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
   ] },
   { key: "menu.group.financials", items: [

@@ -32,7 +32,7 @@ Amounts in XAF. / Montants en XAF.
 | 0.2 | Owner | **Paramètres → Services et tarifs**: *Consultation générale* 5 000 (consultation); *Goutte épaisse* 2 000 (laboratoire). | Both prices are listed. / Les deux tarifs sont listés. |
 | 0.3 | Lab | **Paramètres → Examens de laboratoire → Nouveau**: *Goutte épaisse*, parasitology, blood; parameters *Résultat* (Négatif / Positif, abnormal: Positif) and *Densité parasitaire* (number, /µL); linked to the price *Goutte épaisse*. | The test shows its price, 2 000. / L'examen affiche son tarif, 2 000. |
 | 0.4 | Reception | **Rendez-vous**: set Dr Daniel's hours for today, 20-minute slots. / Horaires du Dr Daniel pour aujourd'hui, créneaux de 20 min. | Free slots appear. / Des créneaux libres apparaissent. |
-| 0.5 | Storekeeper | **Stock → Catalogue**: category *Antipaludiques*, item *Artéméther-luméfantrine 20/120* (boîte, minimum 5), location *Pharmacie*. Then **Stock → Entrées et sorties**: receive 100 boxes at 1 500, delivery note BL-2026-001. | **Stock**: 100 in Pharmacie. **Stock → Valeur**: 150 000. |
+| 0.5 | Storekeeper | **Stock → Plus → Catalogue**: category *Antipaludiques*, item *Artéméther-luméfantrine 20/120* (boîte, minimum 5), location *Pharmacie*. Then **Stock → Entrées et sorties**: receive 100 boxes at 1 500, delivery note BL-2026-001. | **Stock**: 100 in Pharmacie. **Stock → Valeur**: 150 000. |
 
 ## 1. Reception / Accueil
 
@@ -89,7 +89,7 @@ Amounts in XAF. / Montants en XAF.
 | 7.1 | Cashier | On the consultation, ask for a 1 000 cash refund, reason *Consultation de contrôle offerte*. | Waits for approval. / En attente d'approbation. |
 | 7.2 | Owner | Approve it. | 1 000 leaves the register. / 1 000 sortent de la caisse. |
 | 7.3 | Doctor | End the visit: outcome home, follow-up in 14 days with Dr Daniel, note *Contrôle goutte épaisse*. | The visit is closed; the follow-up is in the list. / Visite clôturée ; le suivi est listé. |
-| 7.4 | Nurse | **Stock → Entrées et sorties → Sortie de stock**: give 1 box from Pharmacie, reason care. | Pharmacie: 99 boxes. / Pharmacie : 99 boîtes. |
+| 7.4 | Nurse | **Pharmacie → Donner**: give 1 box to the patient. | Pharmacie: 99 boxes. / Pharmacie : 99 boîtes. |
 
 ## 8. Expense and closing the register / Dépense et clôture de caisse
 

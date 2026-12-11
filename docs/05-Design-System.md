@@ -55,7 +55,7 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 - Side menu on the left (240px, 2px navy edge) and content on the right. On a phone, the menu is one swipeable row above the content.
 - The top of the menu shows the clinic: its logo (or the QlinicPal "Q") and its name.
 - The menu follows a patient's journey in four groups: **Clinical flow** (Dashboard, Appointments, Visits & queue,
-  Patients, Chronic follow-up), **Ancillary care** (Laboratory, Stock & pharmacy), **Financials** (Finance: tabs Cashier · Invoices &
+  Patients, Chronic follow-up), **Ancillary care** (Laboratory, Pharmacy, Stock: tabs On hand · Orders · Counts + More), **Financials** (Finance: tabs Cashier · Invoices &
   balances · Expenses & bills · Revenue, with lab revenue) and **Management** (Reports, Staff, Settings). Each person sees only the items their role allows;
   a group with nothing to show is hidden. The selected item is navy with white text.
 - Icons: `lucide-react`, 16px, next to the label, never instead of it (decorative, hidden from screen readers).

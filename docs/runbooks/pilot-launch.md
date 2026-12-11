@@ -45,7 +45,7 @@ Decision recorded: go / no-go, date, by whom.
    discount limit (D8), when patients pay (D12), lab second validation (D9).
 3. **Paramètres → Services et tarifs**: the real price list. Checked line by line by the manager.
 4. **Paramètres → Examens de laboratoire**: the real tests, with normal values and prices. Checked by the lab lead.
-5. **Stock → Catalogue**: categories, items, locations; then an **opening count** on the evening before go-live so
+5. **Stock → Plus → Catalogue**: add a location of the kind *Pharmacie* for the Pharmacy page; categories, items, locations; then an **opening count** on the evening before go-live so
    that the stock on the screen matches the shelves.
 6. **Rendez-vous**: each doctor's working hours.
 7. **Personnel**: invite each person with their role; nobody gets the owner role except the owner. Decide whether to

@@ -41,6 +41,7 @@ const LabOrderPage = lazy(() => import("@/features/lab/LabOrderPage").then((m) =
 const LabReportPage = lazy(() => import("@/features/lab/LabReportPage").then((m) => ({ default: m.LabReportPage })));
 const LabRevenuePage = lazy(() => import("@/features/lab/LabRevenuePage").then((m) => ({ default: m.LabRevenuePage })));
 const LabTestPage = lazy(() => import("@/features/lab/LabTestPage").then((m) => ({ default: m.LabTestPage })));
+const PharmacyPage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.PharmacyPage })));
 const LabTestsRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.LabTestsRedirect })));
 const LabTestsPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabTestsPage })));
 const ChronicDuePage = lazy(() => import("@/features/clinical/ChronicDuePage").then((m) => ({ default: m.ChronicDuePage })));
@@ -132,6 +133,7 @@ export default function App() {
                   <Route path="/finance/transactions" element={<TransactionsPage />} />
                   <Route path="/finance/suppliers" element={<SuppliersPage />} />
                   <Route path="/finance/reports" element={<ReportsPage />} />
+                  <Route path="/pharmacy" element={<PharmacyPage />} />
                   <Route path="/stock" element={<StockPage />} />
                   <Route path="/stock/move" element={<MovePage />} />
                   <Route path="/stock/movements" element={<MovementsPage />} />

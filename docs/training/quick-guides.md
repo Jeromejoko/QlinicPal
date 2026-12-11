@@ -36,8 +36,9 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
    / A mistake in vital signs: strike them with a reason, then enter the right ones (nothing is erased).
 3. **Suivi chronique** : patients suivis (hypertension, diabète…) et ceux à revoir. / Patients followed for chronic
    conditions, and those due.
-4. **Stock → Entrées et sorties → Sortie de stock** : enregistrez ce qui est donné à un patient ou à un service.
-   / Record what is given to a patient or a department.
+4. **Pharmacie → Donner** : enregistrez ce qui est donné à un patient (le lot qui périme en premier part en premier).
+   Pour un service : **Stock → Plus → Entrées et sorties → Sortie de stock**.
+   / **Pharmacy → Give out**: record what is given to a patient. For a department: Stock → More → In and out → Stock out.
 
 ## Médecin / Doctor
 1. **Visites** : appelez le patient (une consultation non payée ne peut pas être appelée, sauf urgence).
@@ -77,13 +78,13 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
    / Closing: **count without looking at the expected amount**, enter what you counted. Explain any difference.
 
 ## Magasinier / Storekeeper
-1. **Stock → Catalogue** : catégories, articles (unité, seuil minimum, suivi par lot), emplacements.
+1. **Stock → Plus → Catalogue** : catégories, articles (unité, seuil minimum, suivi par lot), emplacements.
    / Categories, items (unit, minimum level, batch tracking), locations.
-2. **Stock → Entrées et sorties** : réception avec lot, date de péremption, coût et bon de livraison ; transferts entre
+2. **Stock → Plus → Entrées et sorties** : réception avec lot, date de péremption, coût et bon de livraison ; transferts entre
    emplacements. / Receive with batch, expiry date, cost and delivery note; transfers between locations.
 3. Écart constaté : **ajustement** avec motif (approuvé par le responsable), ou **inventaire** complet.
    / A difference: an **adjustment** with a reason (approved by the manager), or a full **count**.
-4. **Stock → Alertes** chaque matin : ruptures, seuils bas, péremptions proches. **Commandes** aux fournisseurs.
+4. **Stock → Plus → Alertes** chaque matin : ruptures, seuils bas, péremptions proches. **Commandes** aux fournisseurs.
    / Check alerts each morning: out of stock, low, expiring soon. **Orders** to suppliers.
 
 ## Propriétaire / Owner

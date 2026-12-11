@@ -35,8 +35,9 @@ test("the storekeeper sets up an item and a location", async ({ page }) => {
   state.permissions = STORE;
   state.stockSetup = baseSetup();
   await signIn(page, state);
-  await page.getByRole("link", { name: "Stock et pharmacie", exact: true }).click();
+  await page.getByRole("link", { name: "Stock", exact: true }).click();
   await expect(page.getByText("Aucun article pour l'instant.")).toBeVisible();
+  await page.getByRole("button", { name: /^Plus/ }).click();
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
 
   const items = page.getByRole("region", { name: "Articles" });
@@ -126,6 +127,7 @@ test("stock comes in with batches and goes out first-to-expire first", async ({ 
   const lots = page.getByRole("table", { name: "Lots Paracétamol 500 mg" });
   await expect(lots.getByRole("row", { name: /EXP-0/ })).toContainText("Périmé");
   await expect(lots.getByRole("row", { name: /LATE-2/ })).toContainText("25,5 boîte");
+  await page.getByRole("button", { name: /^Plus/ }).click();
   await page.getByRole("link", { name: "Mouvements" }).click();
   const ledger = page.getByTestId("movements");
   await expect(ledger.getByRole("row")).toHaveCount(5);
@@ -141,6 +143,7 @@ test("a nurse moves stock but does not see the catalogue", async ({ page }) => {
   state.stockSetup = { ...baseSetup(), items: [{ ...para }], locations: [{ ...store }] };
   await signIn(page, state);
   await page.goto("/stock");
+  await page.getByRole("button", { name: /^Plus/ }).click();
   await expect(page.getByRole("link", { name: "Entrées et sorties" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Catalogue", exact: true })).toHaveCount(0);
   await page.goto("/stock/setup");

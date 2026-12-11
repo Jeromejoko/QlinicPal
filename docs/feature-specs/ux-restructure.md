@@ -65,3 +65,18 @@ tests; old addresses redirect; every string is in English and French; each PR ha
 - **Acceptance:** `lab-catalogue.spec.ts` (catalogue in Settings, the old address), `lab-orders.spec.ts` (worklist,
   catalogue from Settings), `lab-validation.spec.ts` (lab revenue in Finance, no Laboratory menu for the owner).
 
+## PR 4 — Stock tabs and the Pharmacy page
+- **Stock** (menu "Stock", was "Stock & pharmacy"): tabs **On hand · Orders · Counts**, the everyday ones, then **More**
+  with Alerts, In and out, Movements, Adjustments, Consumption, Lab reagents, Value and Catalogue. Each tab keeps its
+  permission rule; More names the page you are on ("More · Movements"), closes with Escape or a click outside.
+- **Pharmacy** (`/pharmacy`, menu item for `stock.read` or `stock.movement.post`): the stock at the locations of the
+  kind *Pharmacy* (a choice when there are several), what can be given out (expired batches do not count) and the next
+  expiry. **Give out** (`stock.movement.post`) asks for a quantity and an optional note (a ticket number, never medical
+  details) and calls the existing `issue_stock` with the reason `care` and no batch, so the server takes the batch that
+  expires first. With no pharmacy location, the page says to add one in the catalogue.
+- **Not in this PR:** dispensing against a prescription, partial dispensing and returns (11.01, decision 1); TD-188.
+- **Not changed:** no database change; `issue_stock` checks the permission and the quantity as before, and records the
+  movement in the stock ledger.
+- **Acceptance:** `tests/e2e/pharmacy.spec.ts` (give out with first-to-expire, too much refused before sending, no
+  pharmacy location, a reader cannot give out, staff without stock see no Pharmacy, the Stock tabs and More).
+

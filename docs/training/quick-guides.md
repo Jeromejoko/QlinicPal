@@ -24,6 +24,9 @@ are under **Administration**, at the bottom of the menu.
 2. **Patients → Nouveau** : si l'écran propose des patients semblables, vérifiez avant de continuer. Âge estimé
    accepté si la date de naissance est inconnue. / If similar patients are suggested, check before going on. An
    estimated age is fine when the date of birth is unknown.
+   **Messages au patient** : lisez le texte au patient, puis notez sa réponse (WhatsApp, sans WhatsApp, ou non) ;
+   modifiable ensuite dans le dossier. / **Patient messages**: read the text to the patient, then record the answer
+   (WhatsApp, no WhatsApp, or no); it can be changed later on the patient file.
 3. **Rendez-vous** : réservez un créneau libre ; à l'arrivée, enregistrez l'arrivée depuis le rendez-vous.
    / Book a free slot; on arrival, check the patient in from the appointment.
 4. Sans rendez-vous : **Visites → Nouvelle arrivée** ou depuis la fiche patient, **Enregistrer l'arrivée** ; priorité
@@ -114,7 +117,7 @@ are under **Administration**, at the bottom of the menu.
 4. **Rapports** : activité, recettes, impayés, laboratoire, stock ; export Excel ou PDF (enregistré dans le journal).
    / Activity, revenue, balances owed, lab, stock; Excel or PDF export (recorded in the audit log).
 5. **Paramètres** : clinique, logo, site, enregistrement des patients, seuil des remises, moment du paiement,
-   laboratoire. Tarifs : **Paramètres → Services et tarifs** ; horaires : **Rendez-vous**. / Clinic, logo, site, patient
+   laboratoire, messages aux patients (rappels envoyés, heure du rappel de la veille). Tarifs : **Paramètres → Services et tarifs** ; horaires : **Rendez-vous**. / Clinic, logo, site, patient
    registration, discount limit, when patients pay, laboratory. Prices: **Settings → Services and prices**; hours: **Rendez-vous**.
 6. Panne : appliquez la procédure papier (`docs/runbooks/downtime.md`). Problème : signalez-le
    (`docs/runbooks/feedback-and-bugs.md`). / Outage: follow the paper procedure. Problem: report it.

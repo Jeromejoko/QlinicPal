@@ -36,7 +36,11 @@ export interface MockState {
   access: { occurred_at: string; actor_name: string; action: string; section?: string | null; fields?: string[] }[];
   /** Saved record details beyond the list columns, per patient id. */
   details: Record<string, Partial<{ row_version: number; city: string | null; address_text: string | null; occupation: string | null;
-    phone_secondary: string | null; emergency_contacts: unknown[]; insurance: unknown[] }>>;
+    phone_secondary: string | null; emergency_contacts: unknown[]; insurance: unknown[];
+    /** 11.03: the message consent, as the server returns it. */
+    messages: Record<string, unknown> }>>;
+  /** 11.03: the clinic's WhatsApp sender (platform unless set). */
+  sender?: { kind: "platform" | "own"; display_name: string | null; own_status: string | null };
   /** Visits of the clinic's single site (03.05-03.10). */
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
@@ -169,7 +173,9 @@ export interface MockState {
   patientPrescriptions?: Record<string, unknown[]>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
-    discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean; row_version: number };
+    discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
+    message_confirmation?: boolean; message_day_before?: boolean; message_hour_before?: boolean; message_recall?: boolean;
+    message_evening_time?: string; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null }[];
@@ -355,6 +361,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         return json(route, state.patientPrescriptions?.[String(body.p_patient_id)] ?? []);
       }
+      // Read-only: not kept in rpcCalls.
+      if (name === "get_message_sender") return json(route, state.sender ?? { kind: "platform", display_name: null, own_status: null });
       if (name === "setup_progress" || name === "dismiss_setup_checklist") {
         if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {
           return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
@@ -532,6 +540,34 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         d.row_version = version + 1;
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section, fields });
         return json(route, { row_version: d.row_version, changed_fields: fields, record: recordJson(state, p) });
+      }
+      if (name === "set_patient_message_consent") {
+        const p = state.patients.find((x) => x.id === body.p_patient_id)!;
+        const d = (state.details[p.id] ??= {});
+        const version = d.row_version ?? 1;
+        if (body.p_row_version !== version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        const yes = body.p_consent === "yes";
+        const channel = yes ? body.p_channel : null;
+        const phone = yes && channel === "whatsapp" ? body.p_whatsapp_phone as string | null : null;
+        if (yes && channel === "whatsapp" && !/^\+2376\d{8}$/.test(phone ?? "")) {
+          return json(route, { code: "P0001", message: "INVALID_PHONE", details: null, hint: null }, 400);
+        }
+        d.messages = { consent: body.p_consent, channel, whatsapp_phone: phone,
+          language: body.p_language ?? (d.messages?.language as string | undefined) ?? null,
+          recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", text_version: "v1" };
+        d.row_version = version + 1;
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update",
+          section: "messages", fields: ["message_consent"] });
+        return json(route, { row_version: d.row_version, changed_fields: ["message_consent"], record: recordJson(state, p) });
+      }
+      if (name === "update_message_settings") {
+        if (body.p_row_version !== state.org.row_version) {
+          return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        }
+        Object.assign(state.org, { message_confirmation: body.p_confirmation, message_day_before: body.p_day_before,
+          message_hour_before: body.p_hour_before, message_recall: body.p_recall, message_evening_time: `${String(body.p_evening_time)}:00` });
+        state.org.row_version += 1;
+        return json(route, { row_version: state.org.row_version });
       }
       if (name === "list_patient_access") return json(route, state.access);
       const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
@@ -1688,6 +1724,8 @@ function recordJson(state: MockState, p: MockState["patients"][number]) {
     registered_by: "Aline Mbarga", updated_by: d.row_version ? "Aline Mbarga" : null,
     identifiers: p.ids.map((x, i) => ({ id: `d-${i}`, ...x })),
     emergency_contacts: d.emergency_contacts ?? [], insurance: d.insurance ?? [],
+    messages: d.messages ?? { consent: null, channel: null, whatsapp_phone: null, language: null, recorded_at: null,
+      recorded_by: null, text_version: null },
   };
 }
 

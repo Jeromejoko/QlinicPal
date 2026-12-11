@@ -18,6 +18,7 @@ import {
 import { patientAge, patientName } from "./format";
 import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
+import { ConsentSummary, MessageConsentEditor } from "./MessageConsent";
 import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
 import { bookUrl, canSeeAppointments } from "@/features/appointments/api";
@@ -52,7 +53,7 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   );
 }
 
-type Editing = null | "details" | "contacts" | "insurance" | "checkin";
+type Editing = null | "details" | "contacts" | "insurance" | "messages" | "checkin";
 /** UX restructure PR 7: the parts of the patient file. */
 const TABS = ["overview", "visits", "lab", "prescriptions", "billing"] as const;
 type Tab = (typeof TABS)[number];
@@ -208,6 +209,7 @@ export function PatientProfilePage() {
     if (a.section === "merge") return t("profile.action.merge");
     if (a.section === "emergency_contacts") return t("profile.action.contacts");
     if (a.section === "insurance") return t("profile.action.insurance");
+    if (a.section === "messages") return t("profile.action.messages");
     if (a.fields.length) return t("profile.action.fields", { fields: a.fields.filter((f) => f !== "dob_is_estimated").map(fieldLabel).join(", ") });
     return t("profile.action.other");
   };
@@ -403,6 +405,15 @@ export function PatientProfilePage() {
                     </li>
                   ))}
                 </ol>
+              )}
+            </Section>
+
+            <Section title={t("msg.title")} action={editButton("messages")}>
+              {editing === "messages" && organizationId ? (
+                <MessageConsentEditor organizationId={organizationId} record={record} onSaved={saved} onConflict={conflict}
+                  onCancel={() => setEditing(null)} fallbackLanguage={clinic?.defaultLocale === "en-CM" ? "en" : "fr"} />
+              ) : (
+                <ConsentSummary consent={record.messages} timeZone={timeZone} />
               )}
             </Section>
 

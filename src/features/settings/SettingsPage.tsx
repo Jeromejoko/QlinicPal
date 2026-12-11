@@ -12,8 +12,8 @@ import { FACILITY_CODE_PATTERN } from "@/lib/slug";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
   loadSettings, LOGO_MAX_BYTES, LOGO_TYPES, removeLogo, replaceLogo, updateClinicProfile, updateFacility,
-  updateLabSettings, updatePatientSettings, updateSecuritySettings, useLogoUrl,
-  type ClinicProfile, type Facility,
+  updateLabSettings, updateMessageSettings, updatePatientSettings, updateSecuritySettings, useLogoUrl, EVENING_TIMES,
+  type ClinicProfile, type Facility, type MessageSettings,
 } from "./api";
 import { IDENTIFIER_TYPES } from "@/features/patients/api";
 import { updateBillingSettings, updateDiscountSettings, type PaymentTiming } from "@/features/billing/billing-api";
@@ -22,6 +22,8 @@ import { settingsHome } from "@/features/finance/access";
 import type { CurrencyCode } from "@/lib/money";
 import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
 import { SettingsTabs } from "./SettingsTabs";
+import { getMessageSender, SUPPORT_EMAIL, type MessageSender } from "@/features/patients/messages-api";
+import { buttonClass } from "@/components/ui/styles";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
 
@@ -75,6 +77,8 @@ export function SettingsPage() {
           <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <LabSettingsSection key={`lab-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <SecuritySection key={`security-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          <MessagesSection key={`messages-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          <SenderSection clinic={data.clinic} />
           {clinic?.permissions.has("discount.approve") && clinic.permissions.has("clinic.settings.manage") && (
             <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           )}
@@ -311,6 +315,95 @@ function SecuritySection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: 
           <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
         </div>
       </form>
+    </Section>
+  );
+}
+
+/** 11.03: which appointment reminders the clinic sends, and when the evening reminder goes out. */
+function MessagesSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const [m, setM] = useState<MessageSettings>(clinic.messages);
+  const { busy, error, run } = useSave(onSaved);
+  const types = ["confirmation", "dayBefore", "hourBefore", "recall"] as const;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void run((key) => updateMessageSettings(clinic.id, clinic.rowVersion, m, key));
+  }
+
+  return (
+    <Section title={t("settings.messagesTitle")} intro={t("settings.messagesIntro")}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        {error && <Alert>{t(error)}</Alert>}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-semibold">{t("settings.messagesTypes")}</legend>
+          {types.map((type) => (
+            <label key={type} className="flex items-start gap-3 rounded-lg px-2 py-1 text-[15px] hover:bg-canvas">
+              <input type="checkbox" className="mt-1 size-5 accent-brand" checked={m[type]}
+                onChange={(e) => setM((x) => ({ ...x, [type]: e.target.checked }))} />
+              <span>
+                <span className="block font-semibold">{t(`settings.messages.${type}`)}</span>
+                <span className="block text-sm text-muted">{t(`settings.messages.${type}Hint`)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="max-w-xs">
+          <SelectField label={t("settings.messagesEvening")} hint={t("settings.messagesEveningHint")} value={m.eveningTime}
+            disabled={!m.dayBefore} onChange={(e) => setM((x) => ({ ...x, eveningTime: e.target.value }))}>
+            {(EVENING_TIMES.includes(m.eveningTime) ? EVENING_TIMES : [m.eveningTime, ...EVENING_TIMES]).map((time) => (
+              <option key={time} value={time}>{time}</option>
+            ))}
+          </SelectField>
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+/** 11.03 premium: whose WhatsApp name the messages carry. Setting up an own number is done by QlinicPal for now. */
+function SenderSection({ clinic }: { clinic: ClinicProfile }) {
+  const { t } = useI18n();
+  const [sender, setSender] = useState<MessageSender | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  useEffect(() => {
+    getMessageSender(clinic.id).then(setSender, (caught: unknown) => setError(errorMessageKey(caught)));
+  }, [clinic.id]);
+  const own = sender?.kind === "own";
+  const subject = encodeURIComponent(t("settings.senderMailSubject", { clinic: clinic.name }));
+
+  return (
+    <Section title={t("settings.senderTitle")} intro={t("settings.senderIntro")}>
+      <div className="flex flex-col gap-4" data-testid="sender-section">
+        {error && <Alert>{t(error)}</Alert>}
+        {!sender && !error && <p className="text-muted">{t("common.loading")}</p>}
+        {sender && (
+          <dl>
+            <dt className="text-[13px] font-semibold text-muted">{t("settings.senderCurrent")}</dt>
+            <dd className="mt-0.5 text-[15px] font-semibold">
+              {own ? t("settings.senderOwn", { name: sender.displayName ?? clinic.name })
+                : t("settings.senderPlatform", { clinic: clinic.name })}
+            </dd>
+            {!own && sender.ownStatus && (
+              <dd className="mt-1 text-sm text-muted">{t(`settings.senderStatus.${sender.ownStatus}`, { name: sender.displayName ?? "" })}</dd>
+            )}
+          </dl>
+        )}
+        {sender && !own && (
+          SUPPORT_EMAIL ? (
+            <div>
+              <a href={`mailto:${SUPPORT_EMAIL}?subject=${subject}`} className={buttonClass("secondary", "md")}>
+                {t("settings.senderContact")}
+              </a>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">{t("settings.senderContactNoEmail")}</p>
+          )
+        )}
+      </div>
     </Section>
   );
 }

@@ -1,3 +1,4 @@
+import { toMessageConsent, type ConsentChoice, type MessageConsent, type MessageConsentJson } from "./messages-api";
 import { getSupabase } from "@/lib/supabase";
 import { toVisit, type Visit } from "@/features/visits/api";
 
@@ -192,6 +193,8 @@ export interface PatientRecord extends PatientSummary {
   identifiers: { id: string; type: IdentifierType; value: string }[];
   emergencyContacts: (EmergencyContact & { id: string })[];
   insurance: (InsurancePolicy & { id: string })[];
+  /** 11.03: whether the patient agreed to receive appointment reminders, and how. */
+  messages: MessageConsent;
   /** The visit under way (waiting or in care), if any. */
   activeVisit: (Visit & { facilityName: string }) | null;
 }
@@ -205,6 +208,7 @@ export interface RecordJson extends PatientRow {
   insurance?: { id: string; insurer_name: string; policy_number: string; policy_holder: string | null;
     coverage_percent: number | null; valid_until: string | null }[];
   active_visit?: (Parameters<typeof toVisit>[0] & { facility_name: string }) | null;
+  messages?: MessageConsentJson;
 }
 
 export const toRecord = (r: RecordJson): PatientRecord => ({
@@ -218,6 +222,7 @@ export const toRecord = (r: RecordJson): PatientRecord => ({
     coveragePercent: n.coverage_percent, validUntil: n.valid_until,
   })),
   activeVisit: r.active_visit ? { ...toVisit(r.active_visit), facilityName: r.active_visit.facility_name } : null,
+  messages: toMessageConsent(r.messages),
 });
 
 /** Open a patient's full record. The server logs every opening (decision D7). */
@@ -295,4 +300,21 @@ export async function listPatientAccess(organizationId: string, patientId: strin
   if (error) throw error;
   return ((data ?? []) as { occurred_at: string; actor_name: string; action: string; section: string | null; fields: string[] | null }[])
     .map((r) => ({ occurredAt: r.occurred_at, actorName: r.actor_name, action: r.action, section: r.section, fields: r.fields ?? [] }));
+}
+
+/** 11.03: record the patient's message consent. Refused with CONFLICT if someone saved the record first. */
+export async function setMessageConsent(organizationId: string, patientId: string, rowVersion: number, choice: ConsentChoice,
+  idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("set_patient_message_consent", {
+    p_organization_id: organizationId,
+    p_patient_id: patientId,
+    p_row_version: rowVersion,
+    p_consent: choice.consent,
+    p_channel: choice.channel,
+    p_whatsapp_phone: choice.whatsappPhone,
+    p_language: choice.language,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toRecord((data as { record: RecordJson }).record);
 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group 11: laboratory test catalogue, prices and reference ranges (06.01, 06.02, 06.09). No patient data.
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "lab.catalog.manage"];
@@ -30,6 +31,7 @@ test("the lab adds the thick blood smear from the starter list, changes a range 
   const state = freshState();
   seed(state, LAB);
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Examens de laboratoire" }).click();
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();
@@ -126,6 +128,7 @@ test("a doctor sees the catalogue read-only", async ({ page }) => {
   await signIn(page, state);
   // No Laboratory menu (no worklist); Settings opens on the catalogue, read-only.
   await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Examens de laboratoire"]);
   await expect(page.getByText("Seuls le laboratoire, le propriétaire et l'administrateur les modifient.")).toBeVisible();

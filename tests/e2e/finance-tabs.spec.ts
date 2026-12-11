@@ -21,7 +21,7 @@ test("Finance shows Cashier, Invoices & balances, Expenses & bills and Revenue, 
   await signIn(page, state);
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
   // One Finance item in the menu, no separate Billing.
-  await expect(menu.getByRole("group", { name: "Finances" }).getByRole("link")).toHaveText(["Finances"]);
+  await expect(menu.getByRole("link", { name: /^Finances|Facturation/ })).toHaveText(["Finances"]);
   await menu.getByRole("link", { name: "Finances", exact: true }).click();
   await expect(page).toHaveURL(/\/finance\/cash$/);
   const tabs = page.getByRole("navigation", { name: "Finances" }).getByRole("link");

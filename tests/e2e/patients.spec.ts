@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Synthetic patients only.
 async function signInAsReception(page: Page, state: MockState) {
@@ -104,6 +105,7 @@ test("an owner sets what registration requires, and the form follows", async ({ 
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
 
   const section = page.locator("div.rounded-card").filter({ has: page.getByRole("heading", { name: "Enregistrement des patients" }) });

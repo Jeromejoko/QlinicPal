@@ -80,3 +80,16 @@ tests; old addresses redirect; every string is in English and French; each PR ha
 - **Acceptance:** `tests/e2e/pharmacy.spec.ts` (give out with first-to-expire, too much refused before sending, no
   pharmacy location, a reader cannot give out, staff without stock see no Pharmacy, the Stock tabs and More).
 
+## PR 5 — The menu: eight items and Admin
+- **Items, in this order, each shown by its existing rule:** Today (`/dashboard`; the page itself becomes Today in PR 6)
+  · Appointments · Queue (was "Visits & queue") · Patients · Laboratory · Pharmacy · Stock · Finance. No group headings.
+- **Admin** (FR "Administration"): a button at the bottom with Staff, Reports and Settings. Closed by default; open
+  while you are on one of its pages; a click opens or closes it until you move to another page. Hidden when none of
+  its items is allowed.
+- **Chronic follow-up** becomes a tab of Patients: **All patients · Chronic follow-up** (`/patients/chronic`, clinicians
+  with `clinical.read` and `clinical.write`, as the page already required). `/chronic` redirects. The doctors' number on
+  Today comes with PR 6 (decision 2).
+- **Not changed:** no database change; every page keeps its own check.
+- **Acceptance:** `navigation.spec.ts` (the eight items and their order, Admin closed then open and kept open on its
+  pages, the Patients tabs, `/chronic`, a receptionist's menu), `chronic.spec.ts` (the list from the Patients tab).
+

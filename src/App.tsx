@@ -101,12 +101,13 @@ export default function App() {
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
                   <Route path="/patients/new" element={<RegisterPatientPage />} />
+                  <Route path="/patients/chronic" element={<ChronicDuePage />} />
                   <Route path="/patients/duplicates" element={<DuplicatesPage />} />
                   <Route path="/patients/merge" element={<MergePage />} />
                   <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                   <Route path="/patients/:patientId/print" element={<RecordPrintPage />} />
                   <Route path="/visits" element={<QueuePage />} />
-                  <Route path="/chronic" element={<ChronicDuePage />} />
+                  <Route path="/chronic" element={<Navigate to="/patients/chronic" replace />} />
                   <Route path="/lab" element={<LabWorklistPage />} />
                   <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
                   <Route path="/lab/orders/:orderId/report" element={<LabReportPage />} />

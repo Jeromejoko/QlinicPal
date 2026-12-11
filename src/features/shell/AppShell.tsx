@@ -1,8 +1,8 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
-  CalendarDays, ChartColumn, FlaskConical, HeartPulse, LayoutDashboard, Package, Pill, Search, Settings, Stethoscope,
-  UserCog, Users, Wallet, type LucideIcon,
+  CalendarDays, ChartColumn, ChevronDown, FlaskConical, LayoutDashboard, Package, Pill, Search, Settings, ShieldCheck,
+  Stethoscope, UserCog, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
 import { Button } from "@/components/ui/Button";
@@ -23,36 +23,31 @@ type Item = {
 };
 
 /**
- * The menu in the order of a patient's journey, in four groups (ADR 0005, from the approved prototype).
- * An item with permissions is shown to people who have at least one of them; a group with nothing to show is hidden.
- * The server still checks every action: hiding a menu item is for clarity, not for security.
+ * The menu (UX restructure PR 5): eight items in the order of a patient's day, then a collapsed Admin group.
+ * An item with permissions is shown to people who have at least one of them. The server still checks every action:
+ * hiding a menu item is for clarity, not for security.
  */
-const MENU: { key: TranslationKey; items: Item[] }[] = [
-  { key: "menu.group.clinical", items: [
-    { key: "nav.dashboard", path: "/dashboard", icon: LayoutDashboard },
-    { key: "nav.appointments", path: "/appointments", icon: CalendarDays, permissions: ["appointment.manage", "visit.assign"] },
-    { key: "menu.visits", path: "/visits", icon: Stethoscope, permissions: ["queue.manage", "visit.assign"] },
-    { key: "nav.patients", path: "/patients", icon: Users, permissions: ["patient.read", "patient.create"] },
-    { key: "nav.chronic", path: "/chronic", icon: HeartPulse, permissions: ["clinical.write"] },
-  ] },
-  { key: "menu.group.ancillary", items: [
-    // The worklist only; the test catalogue is in Settings and lab revenue in Finance (UX restructure PR 3).
-    { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.worklist.read"] },
-    // Pharmacy: stock at the pharmacy and "Give out to a patient" (UX restructure PR 4); Stock is the inventory.
-    { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, permissions: ["stock.read", "stock.movement.post"] },
-    { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
-  ] },
-  { key: "menu.group.financials", items: [
-    // Finance holds Billing, Cashier, Finance and Expenses (UX restructure PR 2): shown when one of its parts is open to the person.
-    { key: "menu.finance", path: "/finance", icon: Wallet, show: (p) => financeHome(p) !== null },
-  ] },
-  { key: "menu.group.management", items: [
-    { key: "nav.reports", path: "/reports", icon: ChartColumn, permissions: ["reports.operational.read", "finance.reports.read"] },
-    { key: "nav.staff", path: "/staff", icon: UserCog },
-    // Billing staff open Settings for the service price list only, the laboratory for its test catalogue.
-    { key: "nav.settings", path: "/settings", icon: Settings, show: (p) => settingsHome(p) !== null },
-  ] },
+const MAIN: Item[] = [
+  { key: "nav.today", path: "/dashboard", icon: LayoutDashboard },
+  { key: "nav.appointments", path: "/appointments", icon: CalendarDays, permissions: ["appointment.manage", "visit.assign"] },
+  { key: "menu.visits", path: "/visits", icon: Stethoscope, permissions: ["queue.manage", "visit.assign"] },
+  // Chronic follow-up is a tab of Patients.
+  { key: "nav.patients", path: "/patients", icon: Users, permissions: ["patient.read", "patient.create"] },
+  // The worklist only; the test catalogue is in Settings and lab revenue in Finance (PR 3).
+  { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.worklist.read"] },
+  // Stock at the pharmacy and "Give out to a patient" (PR 4); Stock is the inventory.
+  { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, permissions: ["stock.read", "stock.movement.post"] },
+  { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
+  // Billing, Cashier, Finance and Expenses (PR 2): shown when one of its parts is open to the person.
+  { key: "menu.finance", path: "/finance", icon: Wallet, show: (p) => financeHome(p) !== null },
 ];
+const ADMIN: Item[] = [
+  { key: "nav.staff", path: "/staff", icon: UserCog },
+  { key: "nav.reports", path: "/reports", icon: ChartColumn, permissions: ["reports.operational.read", "finance.reports.read"] },
+  // Billing staff open Settings for the service price list only, the laboratory and doctors for the test catalogue.
+  { key: "nav.settings", path: "/settings", icon: Settings, show: (p) => settingsHome(p) !== null },
+];
+const under = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 text-[15px] font-semibold md:whitespace-normal ${
@@ -90,7 +85,12 @@ export function AppShell() {
   const fullName = (session?.user.user_metadata?.full_name as string | undefined) || session?.user.email;
   const allowed = (item: Item) => item.show ? item.show(clinic?.permissions)
     : !item.permissions || item.permissions.some((p) => clinic?.permissions.has(p));
-  const groups = MENU.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0);
+  const main = MAIN.filter(allowed);
+  const admin = ADMIN.filter(allowed);
+  // Admin is closed, unless you are on one of its pages; a click opens or closes it until you move to another page.
+  const [toggled, setToggled] = useState<{ path: string; open: boolean } | null>(null);
+  const inAdmin = admin.some((item) => under(pathname, item.path));
+  const adminOpen = toggled?.path === pathname ? toggled.open : inAdmin;
   const canSearch = (clinic?.permissions.has("patient.read") ?? false) && pathname !== "/patients";
   return (
     <div className="flex min-h-screen flex-wrap">
@@ -104,19 +104,30 @@ export function AppShell() {
             : <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-base font-bold text-white">Q</span>}
           <span className="truncate text-lg font-extrabold tracking-tight text-ink" data-testid="shell-clinic">{clinic?.name ?? t("app.name")}</span>
         </Link>
-        {/* Phone: one swipeable row of every item. Desktop: the groups, one under the other. */}
-        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:gap-5 md:overflow-visible md:px-0 md:pb-0">
-          {groups.map((group) => (
-            <div key={group.key} role="group" aria-label={t(group.key)} className="contents md:flex md:flex-col md:gap-0.5">
-              <p aria-hidden="true" className="hidden px-3 pb-1 text-xs font-bold tracking-wider text-muted uppercase md:block">{t(group.key)}</p>
-              {group.items.map((item) => (
+        {/* Phone: one swipeable row of every item. Desktop: one column, Admin last. */}
+        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:pb-0">
+          {main.map((item) => (
+            <NavLink key={item.key} to={item.path} className={linkClass}>
+              <item.icon aria-hidden className="size-4 shrink-0" />
+              {t(item.key)}
+            </NavLink>
+          ))}
+          {admin.length > 0 && (
+            <div role="group" aria-label={t("menu.group.admin")} className="contents md:mt-4 md:flex md:flex-col md:gap-0.5">
+              <button type="button" aria-expanded={adminOpen} onClick={() => setToggled({ path: pathname, open: !adminOpen })}
+                className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-[15px] font-semibold whitespace-nowrap text-muted hover:bg-brand-soft">
+                <ShieldCheck aria-hidden className="size-4 shrink-0" />
+                {t("menu.group.admin")}
+                <ChevronDown aria-hidden className={`ml-auto size-4 shrink-0 transition-transform ${adminOpen ? "rotate-180" : ""}`} />
+              </button>
+              {adminOpen && admin.map((item) => (
                 <NavLink key={item.key} to={item.path} className={linkClass}>
                   <item.icon aria-hidden className="size-4 shrink-0" />
                   {t(item.key)}
                 </NavLink>
               ))}
             </div>
-          ))}
+          )}
         </div>
       </nav>
       <div className="min-w-0 flex-[999_1_560px]">

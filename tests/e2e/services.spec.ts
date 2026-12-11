@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group A of billing: service catalogue (04.01) and prices (04.02).
 const OWNER = ["service.catalog.manage", "price.manage", "invoice.read", "clinic.settings.manage"];
@@ -23,6 +24,7 @@ test("an owner adds services with prices; they are grouped by category", async (
   const state = freshState();
   await signIn(page, state, OWNER);
   // The price list is in Settings (UX restructure PR 2).
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Services et tarifs" }).click();
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();

@@ -54,10 +54,11 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 ### Layout
 - Side menu on the left (240px, 2px navy edge) and content on the right. On a phone, the menu is one swipeable row above the content.
 - The top of the menu shows the clinic: its logo (or the QlinicPal "Q") and its name.
-- The menu follows a patient's journey in four groups: **Clinical flow** (Dashboard, Appointments, Visits & queue,
-  Patients, Chronic follow-up), **Ancillary care** (Laboratory, Pharmacy, Stock: tabs On hand · Orders · Counts + More), **Financials** (Finance: tabs Cashier · Invoices &
-  balances · Expenses & bills · Revenue, with lab revenue) and **Management** (Reports, Staff, Settings). Each person sees only the items their role allows;
-  a group with nothing to show is hidden. The selected item is navy with white text.
+- The menu (UX restructure PR 5) has eight items in the order of a patient's day: **Today · Appointments · Queue ·
+  Patients** (tab Chronic follow-up) **· Laboratory** (worklist) **· Pharmacy · Stock** (On hand · Orders · Counts + More)
+  **· Finance** (Cashier · Invoices & balances · Expenses & bills · Revenue), then an **Admin** group (Staff, Reports,
+  Settings), closed unless you are on one of its pages. Each person sees only the items their role allows. The selected
+  item is navy with white text.
 - Icons: `lucide-react`, 16px, next to the label, never instead of it (decorative, hidden from screen readers).
 - The header holds a quick patient search (for people who may read patients; not on the patient list itself, which has
   its own), the language, the person's name (My account) and Sign out.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 async function signIn(page: Page) {
   await page.goto("/sign-in");
@@ -14,6 +15,7 @@ test("an owner invites a staff member by email, then cancels another invitation"
   await mockSupabase(page, state);
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await openAdmin(page);
   await page.getByRole("link", { name: "Personnel", exact: true }).click();
 
   await page.getByRole("button", { name: "Ajouter un membre" }).click();

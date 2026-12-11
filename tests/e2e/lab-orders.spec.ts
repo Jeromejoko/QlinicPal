@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group 12: lab requests from the consultation, walk-in and outside requests, the lab worklist (06.03-06.05). Synthetic data only.
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "lab.catalog.manage",
@@ -111,6 +112,7 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   });
 
   // The catalogue is in Settings (UX restructure PR 3).
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/lab-tests$/);
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();

@@ -1,7 +1,9 @@
 # Guides rapides par rôle / Quick guides by role (10.12)
 
 Une page par rôle, à imprimer et garder au poste. / One page per role, to print and keep at the desk.
-Menus en français (la langue se change en haut de l'écran). / Menu names in French (change the language at the top).
+Menus en français (la langue se change en haut de l'écran). **Personnel**, **Rapports** et **Paramètres** sont sous
+**Administration**, en bas du menu. / Menu names in French (change the language at the top). Staff, Reports and Settings
+are under **Administration**, at the bottom of the menu.
 
 **Pour tous / For everyone**
 - Votre compte est personnel : ne le prêtez jamais. Déconnectez-vous en quittant un poste partagé.
@@ -34,7 +36,7 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
    / Call the patient, record vital signs, then send them to the doctor.
 2. Une erreur dans des constantes : barrez-les avec un motif, puis saisissez les bonnes (rien n'est effacé).
    / A mistake in vital signs: strike them with a reason, then enter the right ones (nothing is erased).
-3. **Suivi chronique** : patients suivis (hypertension, diabète…) et ceux à revoir. / Patients followed for chronic
+3. **Patients → Suivi chronique** : patients suivis (hypertension, diabète…) et ceux à revoir. / Patients followed for chronic
    conditions, and those due.
 4. **Pharmacie → Donner** : enregistrez ce qui est donné à un patient (le lot qui périme en premier part en premier).
    Pour un service : **Stock → Plus → Entrées et sorties → Sortie de stock**.

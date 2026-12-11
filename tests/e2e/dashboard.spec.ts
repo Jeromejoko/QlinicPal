@@ -99,7 +99,7 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   await list.getByRole("link", { name: /Définir les horaires des médecins/ }).click();
   await expect(page).toHaveURL(/\/appointments\?view=hours$/);
 
-  await page.getByRole("link", { name: "Tableau de bord" }).first().click();
+  await page.getByRole("link", { name: "Aujourd'hui" }).first().click();
   await page.getByTestId("setup-checklist").getByRole("button", { name: "Masquer cette liste" }).click();
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "dismiss_setup_checklist")).toHaveLength(1);

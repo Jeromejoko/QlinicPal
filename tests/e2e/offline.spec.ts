@@ -24,7 +24,7 @@ test("losing the connection is said at once, and a screen that cannot be downloa
   await page.getByRole("link", { name: "Patients", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Cet écran n'a pas pu être téléchargé." })).toBeVisible();
   // The menu still works.
-  await expect(page.getByRole("link", { name: "Tableau de bord", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Aujourd'hui", exact: true })).toBeVisible();
 
   await context.setOffline(false);
   await expect(banner).toHaveCount(0);

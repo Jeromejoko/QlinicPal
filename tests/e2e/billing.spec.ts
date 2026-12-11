@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { openAdmin } from "./menu";
 
 // Group B of billing: invoices (04.03/04.04), payments (04.05-04.08), receipts (04.12) and D12. Synthetic patients only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
@@ -178,6 +179,7 @@ test("an owner chooses when patients pay; with 'after the visit' nothing is held
   const state = freshState();
   seed(state, ["clinic.settings.manage", "staff.read"]);
   await signIn(page, state);
+  await openAdmin(page);
   await page.getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
   await expect(page.getByLabel("Avant de voir le médecin")).toBeChecked();

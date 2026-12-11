@@ -16,6 +16,7 @@ import {
   AGE_GROUPS, SEXES, searchPatients, type AgeGroup, type PatientFilters, type PatientListItem, type Sex,
 } from "./api";
 import { patientAge, patientName } from "./format";
+import { PatientsTabs } from "./PatientsTabs";
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[]): T | null =>
   allowed.includes(value as T) ? (value as T) : null;
@@ -133,6 +134,7 @@ export function PatientsPage() {
           )}
         </div>
       </div>
+      <PatientsTabs />
       {!canRead && canCreate && <p className="text-muted">{t("patients.registerOnly")}</p>}
       {canRead && (
         <>

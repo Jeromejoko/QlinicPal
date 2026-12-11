@@ -31,8 +31,9 @@ test("the cashier records an expense, then pays an approved one in cash", async 
   state.expenseCategories = CATEGORIES.map((c) => ({ ...c }));
   state.expenses = [expense("ex-9", "approved", true, { decided_by_name: "Odile Owner", decided_at: new Date().toISOString() })];
   await signIn(page, state);
-  await page.getByRole("link", { name: "Finances et dépenses", exact: true }).click();
-  await page.getByRole("link", { name: "Dépenses", exact: true }).click();
+  await page.getByRole("link", { name: "Finances", exact: true }).click();
+  await page.getByRole("link", { name: "Dépenses et factures" }).click();
+  await expect(page.getByRole("link", { name: "Dépenses", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Gérer les catégories" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Nouvelle dépense" }).click();
@@ -129,6 +130,7 @@ test("the owner reads the transaction register with totals per method", async ({
     patient_revenue: { debit_minor: 0, credit_minor: 8000 }, expenses: { debit_minor: 2500, credit_minor: 0 } } };
   await signIn(page, state);
   await page.goto("/finance");
+  await page.getByRole("link", { name: "Recettes" }).click();
   await page.getByRole("link", { name: "Transactions" }).click();
   await expect(page.getByTestId("journal-summary")).toContainText("Reçu des patients8 000 FCFA");
   await expect(page.getByTestId("journal-summary")).toContainText("Dépenses payées2 500 FCFA");
@@ -148,6 +150,7 @@ test("a cashier does not see the transaction register", async ({ page }) => {
   state.permissions = CASHIER;
   await signIn(page, state);
   await page.goto("/finance/cash");
-  await expect(page.getByRole("link", { name: "Dépenses", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dépenses et factures" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Recettes" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Transactions" })).toHaveCount(0);
 });

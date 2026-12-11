@@ -64,14 +64,14 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
 4. Compte rendu imprimable depuis la demande. / The printable report is on the request.
 
 ## Caisse / Cashier
-1. **Finances → Ma caisse** : ouvrez la caisse avec le fonds de départ avant tout encaissement.
+1. **Finances → Caisse → Ma caisse** : ouvrez la caisse avec le fonds de départ avant tout encaissement.
    / Open the register with the starting float before taking any money.
-2. **Facturation** : ajoutez les services à la visite, émettez la facture, encaissez. Mobile money : saisissez
+2. **Finances → Factures et soldes** (Invoices & balances) : ajoutez les services à la visite, émettez la facture, encaissez. Mobile money : saisissez
    toujours la **référence** de la transaction. Imprimez le reçu. / Add the services to the visit, issue the bill, take
    the payment. Mobile money: always enter the transaction **reference**. Print the receipt.
 3. Remise ou remboursement : demandez-le avec un motif ; au-dessus du seuil, le propriétaire approuve.
    / Discount or refund: request it with a reason; above the limit, the owner approves.
-4. **Finances → Dépenses** : une dépense payée en espèces sort de votre caisse après approbation.
+4. **Finances → Dépenses et factures** (Expenses & bills) : une dépense payée en espèces sort de votre caisse après approbation.
    / A cash expense leaves your register once approved.
 5. Clôture : **comptez sans regarder le montant attendu**, saisissez le compté. L'écart est expliqué dans la note.
    / Closing: **count without looking at the expected amount**, enter what you counted. Explain any difference.
@@ -96,7 +96,7 @@ Menus en français (la langue se change en haut de l'écran). / Menu names in Fr
 4. **Rapports** : activité, recettes, impayés, laboratoire, stock ; export Excel ou PDF (enregistré dans le journal).
    / Activity, revenue, balances owed, lab, stock; Excel or PDF export (recorded in the audit log).
 5. **Paramètres** : clinique, logo, site, enregistrement des patients, seuil des remises, moment du paiement,
-   laboratoire. Tarifs : **Facturation → Services et tarifs** ; horaires : **Rendez-vous**. / Clinic, logo, site, patient
-   registration, discount limit, when patients pay, laboratory. Prices: **Facturation → Services et tarifs**; hours: **Rendez-vous**.
+   laboratoire. Tarifs : **Paramètres → Services et tarifs** ; horaires : **Rendez-vous**. / Clinic, logo, site, patient
+   registration, discount limit, when patients pay, laboratory. Prices: **Settings → Services and prices**; hours: **Rendez-vous**.
 6. Panne : appliquez la procédure papier (`docs/runbooks/downtime.md`). Problème : signalez-le
    (`docs/runbooks/feedback-and-bugs.md`). / Outage: follow the paper procedure. Problem: report it.

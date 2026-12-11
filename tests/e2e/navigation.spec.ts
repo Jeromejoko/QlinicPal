@@ -30,7 +30,7 @@ test("the owner sees the menu in groups, in the order of a patient's journey, wi
   const linksOf = (name: string) => menu.getByRole("group", { name }).getByRole("link");
   await expect(linksOf("Parcours patient")).toHaveText(["Tableau de bord", "Rendez-vous", "Visites et file d'attente", "Patients", "Suivi chronique"]);
   await expect(linksOf("Soins annexes")).toHaveText(["Laboratoire", "Stock et pharmacie"]);
-  await expect(linksOf("Finances")).toHaveText(["Facturation et caisse", "Finances et dépenses"]);
+  await expect(linksOf("Finances")).toHaveText(["Finances"]);
   await expect(linksOf("Gestion")).toHaveText(["Rapports", "Personnel", "Paramètres"]);
   // The page you are on is marked.
   await expect(menu.getByRole("link", { name: "Tableau de bord" })).toHaveAttribute("aria-current", "page");
@@ -43,8 +43,11 @@ test("a group with nothing for the role is not shown", async ({ page }) => {
   await signIn(page, as(["patient.read", "patient.create", "queue.manage", "appointment.manage", "invoice.read"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
   await expect(menu.getByRole("group", { name: "Soins annexes" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Paramètres" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Facturation et caisse" })).toBeVisible();
+  // A receptionist has no finance work: no Finance; Settings opens on the service price list, read-only.
+  await expect(menu.getByRole("group", { name: "Finances" })).toHaveCount(0);
+  await menu.getByRole("link", { name: "Paramètres" }).click();
+  await expect(page).toHaveURL(/\/settings\/services$/);
+  await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Services et tarifs"]);
 });
 
 test("the header search opens the patient list with the search filled in, and is not repeated on that list", async ({ page }) => {

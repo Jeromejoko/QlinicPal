@@ -30,3 +30,25 @@ tests; old addresses redirect; every string is in English and French; each PR ha
   `book_appointment` as before.
 - **Acceptance:** a receptionist books from each of the three places; a doctor without `appointment.manage` sees none of
   the buttons (`tests/e2e/appointments.spec.ts`).
+
+## PR 2 — Finance merges Billing, Cashier, Finance and Expenses
+- **Menu:** one **Finance / Finances** item in place of "Billing & cashier" and "Finance & expenses". It is shown when
+  one of the four tabs below is open to the person; a receptionist (only `invoice.read`) no longer sees it.
+- **Tabs** (`FinanceTabs`, rules in `finance/sections.ts`), each shown when one of its pages is allowed, with its pages
+  as a second row when it has several:
+  | Tab (EN / FR) | Pages | Who (unchanged rules) |
+  |---|---|---|
+  | Cashier / Caisse | My register · Registers · Discrepancies | `cash_session.open`; reconcile or finance reports |
+  | Invoices & balances / Factures et soldes | The billing desk (day, unpaid, to approve), visit bills, receipts, patient history | `invoice.read` with create, pay, void or discount approval |
+  | Expenses & bills / Dépenses et factures | Expenses · Suppliers (their bills) | create or approve expenses, or finance reports |
+  | Revenue / Recettes | Reports · Transactions (lab revenue joins in PR 3) | finance reports or export; transactions: finance reports |
+  `/finance` opens the first allowed tab.
+- **Addresses:** `/billing` → `/finance/invoices`, `/billing/visits|receipts|patients/…` →
+  `/finance/invoices/visits|receipts|patients/…`; the old addresses redirect, keeping the query (`?view=approvals`).
+- **Service prices** move to **Settings → Services and prices** (`/settings/services`, old `/billing/services`
+  redirects). Who may see and change them is unchanged: owner and admin change them; billing staff (`invoice.read`)
+  read them, so Settings is shown to them with this one tab, and Invoices & balances links to it ("Service price list").
+- **Not changed:** no database change; every server check, RLS policy and audit entry as before.
+- **Acceptance:** `tests/e2e/finance-tabs.spec.ts` (the four tabs and their pages for the owner, the old addresses, a
+  cashier without a register); the billing, cash, expenses, payables, services and navigation tests use the new places.
+

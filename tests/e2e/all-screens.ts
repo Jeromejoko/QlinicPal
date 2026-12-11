@@ -12,7 +12,7 @@ export const ALL = ["appointment.manage", "audit.read", "billing.adjustment.requ
   "visit.checkin", "visit.close_clinical"];
 
 export const ROUTES = ["/dashboard", "/patients", "/patients/new", "/patients/duplicates", "/visits", "/chronic", "/lab",
-  "/lab/revenue", "/lab/tests", "/lab/tests/new", "/appointments", "/appointments/book", "/billing", "/billing/services",
+  "/lab/revenue", "/lab/tests", "/lab/tests/new", "/appointments", "/appointments/book", "/finance/invoices", "/settings/services",
   "/finance", "/finance/cash", "/finance/sessions", "/finance/discrepancies", "/finance/expenses",
   "/finance/expenses/categories", "/finance/transactions", "/finance/suppliers", "/finance/reports", "/stock",
   "/stock/move", "/stock/movements", "/stock/adjustments", "/stock/counts", "/stock/consumption", "/stock/reagents",

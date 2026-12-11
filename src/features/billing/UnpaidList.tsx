@@ -71,7 +71,7 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                         <span className="block text-muted">{days === 0 ? t("unpaid.today") : t("unpaid.daysAgo", { days })}</span>
                       </td>
                       <td className="py-2.5 pr-3">
-                        <Link to={`/billing/patients/${r.patient.id}`} className="font-semibold hover:underline">{patientName(r.patient)}</Link>
+                        <Link to={`/finance/invoices/patients/${r.patient.id}`} className="font-semibold hover:underline">{patientName(r.patient)}</Link>
                         <span className="block font-mono text-[13px] text-muted">{r.patient.patientNumber}</span>
                       </td>
                       <td className="py-2.5 pr-3">
@@ -81,7 +81,7 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                       {severalSites && <td className="py-2.5 pr-3 text-sm">{r.facilityName}</td>}
                       <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{money(r.dueMinor, r.currency)}</td>
                       <td className="py-2.5 text-right">
-                        <Link to={`/billing/visits/${r.visitId}`}
+                        <Link to={`/finance/invoices/visits/${r.visitId}`}
                           className={buttonClass("secondary", "sm")}
                           aria-label={`${t("unpaid.collect")} ${r.invoiceNumber}`}>
                           {t("unpaid.collect")}

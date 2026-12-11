@@ -1,37 +1,53 @@
-import { NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
-import { canOverseeCash } from "./cash-api";
-import { canUseExpenses } from "./expenses-api";
+import { financeSections } from "./sections";
 
-/** The parts of Finance: my register (cashier); every register and the discrepancies (owner). */
+const tabClass = ({ isActive }: { isActive: boolean }) =>
+  `-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${
+    isActive ? "border-brand font-semibold text-brand-hover" : "border-transparent text-muted hover:text-ink"
+  }`;
+const subClass = ({ isActive }: { isActive: boolean }) =>
+  `flex min-h-10 shrink-0 items-center rounded-lg px-4 text-[15px] font-semibold ${
+    isActive ? "bg-brand-soft text-brand-hover" : "text-muted hover:bg-canvas"
+  }`;
+
+/**
+ * Finance in four parts (UX restructure PR 2): Cashier · Invoices & balances · Expenses & bills · Revenue.
+ * A part is shown when the person may open at least one of its pages; a part with several pages shows them as a
+ * second row. The server still checks every action.
+ */
 export function FinanceTabs() {
   const { t } = useI18n();
   const { clinic } = useClinic();
-  const tabs = [
-    ...(clinic?.permissions.has("cash_session.open") ? [{ to: "/finance/cash", label: t("cash.tabMine") }] : []),
-    ...(canOverseeCash(clinic?.permissions) ? [
-      { to: "/finance/sessions", label: t("cash.tabSessions") },
-      { to: "/finance/discrepancies", label: t("cash.tabDiscrepancies") },
-    ] : []),
-    ...(canUseExpenses(clinic?.permissions) ? [{ to: "/finance/expenses", label: t("expense.tab") },
-      { to: "/finance/suppliers", label: t("supplier.tab") }] : []),
-    ...(clinic?.permissions.has("finance.reports.read") ? [{ to: "/finance/transactions", label: t("journal.tab") }] : []),
-    ...(clinic?.permissions.has("finance.reports.read") || clinic?.permissions.has("data.export")
-      ? [{ to: "/finance/reports", label: t("report.tab") }] : []),
-  ];
+  const { pathname } = useLocation();
+  const sections = financeSections(clinic?.permissions);
+  const current = sections.find((s) => s.prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`)));
   return (
-    <nav aria-label={t("nav.finance")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">
-      {tabs.map((tab) => (
-        <NavLink key={tab.to} to={tab.to}
-          className={({ isActive }) =>
-            `-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${
-              isActive ? "border-brand font-semibold text-brand-hover" : "border-transparent text-muted hover:text-ink"
-            }`}>
-          {tab.label}
-        </NavLink>
-      ))}
-    </nav>
+    <div className="flex flex-col gap-3 print:hidden">
+      <nav aria-label={t("nav.finance")} className="flex gap-1 overflow-x-auto border-b border-line">
+        {sections.map((s) => (
+          <NavLink key={s.key} to={s.pages[0]?.to ?? "/finance"} className={() => tabClass({ isActive: s === current })}
+            aria-current={s === current ? "page" : undefined}>
+            {t(s.label)}
+          </NavLink>
+        ))}
+      </nav>
+      {current && (current.pages.length > 1 || current.key === "invoices") && (
+        <div className="flex flex-wrap items-center gap-2">
+          {current.pages.length > 1 && (
+            <nav aria-label={t(current.label)} className="flex flex-wrap gap-2">
+              {current.pages.map((p) => <NavLink key={p.to} to={p.to} end className={subClass}>{t(p.label)}</NavLink>)}
+            </nav>
+          )}
+          {/* The price list moved to Settings; cashiers still reach it from here. */}
+          {current.key === "invoices" && (
+            <Link to="/settings/services" className="ml-auto inline-flex min-h-10 items-center text-sm font-semibold text-brand hover:underline">
+              {t("finance.priceList")}
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
-

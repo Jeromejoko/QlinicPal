@@ -36,6 +36,7 @@ const CashSessionPage = lazy(() => import("@/features/finance/CashSessionPage").
 const CashSessionsPage = lazy(() => import("@/features/finance/CashSessionsPage").then((m) => ({ default: m.CashSessionsPage })));
 const DiscrepanciesPage = lazy(() => import("@/features/finance/DiscrepanciesPage").then((m) => ({ default: m.DiscrepanciesPage })));
 const FinanceIndex = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.FinanceIndex })));
+const BillingRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.BillingRedirect })));
 const LabOrderPage = lazy(() => import("@/features/lab/LabOrderPage").then((m) => ({ default: m.LabOrderPage })));
 const LabReportPage = lazy(() => import("@/features/lab/LabReportPage").then((m) => ({ default: m.LabReportPage })));
 const LabRevenuePage = lazy(() => import("@/features/lab/LabRevenuePage").then((m) => ({ default: m.LabRevenuePage })));
@@ -116,12 +117,12 @@ export default function App() {
                   <Route path="/visits/:visitId/notes/:noteId/print/:document" element={<DocumentPage />} />
                   <Route path="/appointments" element={<AppointmentsPage />} />
                   <Route path="/appointments/book" element={<BookPage />} />
-                  <Route path="/billing" element={<BillingDeskPage />} />
-                  <Route path="/billing/visits/:visitId" element={<VisitBillingPage />} />
-                  <Route path="/billing/receipts/:receiptId" element={<ReceiptPage />} />
-                  <Route path="/billing/patients/:patientId" element={<PatientBillingPage />} />
-                  <Route path="/billing/services" element={<ServicesPage />} />
+                  <Route path="/billing/*" element={<BillingRedirect />} />
                   <Route path="/finance" element={<FinanceIndex />} />
+                  <Route path="/finance/invoices" element={<BillingDeskPage />} />
+                  <Route path="/finance/invoices/visits/:visitId" element={<VisitBillingPage />} />
+                  <Route path="/finance/invoices/receipts/:receiptId" element={<ReceiptPage />} />
+                  <Route path="/finance/invoices/patients/:patientId" element={<PatientBillingPage />} />
                   <Route path="/finance/cash" element={<CashRegisterPage />} />
                   <Route path="/finance/sessions" element={<CashSessionsPage />} />
                   <Route path="/finance/sessions/:sessionId" element={<CashSessionPage />} />
@@ -146,6 +147,7 @@ export default function App() {
                   <Route path="/staff" element={<StaffPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/departments" element={<DepartmentsPage />} />
+                  <Route path="/settings/services" element={<ServicesPage />} />
                 </Route>
               </Route>
             </Route>

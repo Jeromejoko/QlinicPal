@@ -57,7 +57,7 @@ export const loadDashboard = (organizationId: string, facilityId: string | null)
 export const SETUP_TASKS = [
   { key: "clinic_details", to: "/settings" },
   { key: "departments", to: "/settings/departments" },
-  { key: "prices", to: "/billing/services" },
+  { key: "prices", to: "/settings/services" },
   { key: "team", to: "/staff" },
   { key: "opening_hours", to: "/appointments?view=hours" },
   { key: "first_patient", to: "/patients/new" },

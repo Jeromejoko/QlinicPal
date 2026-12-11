@@ -15,7 +15,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { canViewBilling, listBillingVisits, type DeskVisit } from "./billing-api";
 import { ApprovalsList } from "./ApprovalsList";
 import { UnpaidList } from "./UnpaidList";
-import { BillingTabs } from "./BillingTabs";
+import { FinanceTabs } from "@/features/finance/FinanceTabs";
 import { STATE_TONE, useMoney } from "./format";
 
 const REFRESH_MS = 20_000;
@@ -69,8 +69,8 @@ export function BillingDeskPage() {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  // Billing staff without the desk (e.g. prices only) go to the prices.
-  if (clinic && !allowed) return <Navigate to="/billing/services" replace />;
+  // People without the desk (e.g. prices only) go to the price list, now in Settings.
+  if (clinic && !allowed) return <Navigate to="/settings/services" replace />;
   const timeZone = sites?.find((s) => s.id === siteId)?.timezone ?? "Africa/Douala";
   const today = dayIn(timeZone);
   const setParam = (name: string, value: string) => {
@@ -88,8 +88,8 @@ export function BillingDeskPage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("nav.billing")}</h1>
-      <BillingTabs />
+      <h1 className="text-[26px] font-bold">{t("nav.finance")}</h1>
+      <FinanceTabs />
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("desk.views")}>
         <button type="button" className={tabClass(view === "day")} aria-pressed={view === "day"} onClick={() => setParam("view", "")}>
           {t("desk.viewDay")}
@@ -169,7 +169,7 @@ export function BillingDeskPage() {
                       <td className="py-2.5 pr-3"><Badge tone={STATE_TONE[v.billingState]}>{t(`billingState.${v.billingState}`)}</Badge></td>
                       <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{v.dueMinor > 0 ? money(v.dueMinor, v.currency) : "—"}</td>
                       <td className="py-2.5 text-right">
-                        <Link to={`/billing/visits/${v.visitId}`}
+                        <Link to={`/finance/invoices/visits/${v.visitId}`}
                           className={buttonClass("secondary", "sm")}
                           aria-label={`${t("desk.open")} ${patientName(v.patient)}`}>
                           {t("desk.open")}

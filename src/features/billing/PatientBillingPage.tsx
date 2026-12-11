@@ -27,7 +27,7 @@ export function PatientBillingPage() {
     getPatientBilling(organizationId, patientId).then(setData, (caught: unknown) => setError(errorMessageKey(caught)));
   }, [organizationId, allowed, patientId]);
 
-  if (clinic && !allowed) return <Navigate to="/billing/services" replace />;
+  if (clinic && !allowed) return <Navigate to="/settings/services" replace />;
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
   const day = new Intl.DateTimeFormat(fmt, { dateStyle: "medium", timeZone: "UTC" });
   const at = (iso: string, timeZone: string) =>
@@ -36,7 +36,7 @@ export function PatientBillingPage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <Link to="/billing" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
+      <Link to="/finance/invoices" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("visitBilling.back")}</Link>
       {error && <Alert>{t(error)}</Alert>}
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
       {data && (
@@ -96,7 +96,7 @@ export function PatientBillingPage() {
                           {i.status === "draft" || i.status === "void" ? "—" : money(i.dueMinor, data.currency)}
                         </td>
                         <td className="py-2.5 text-right">
-                          <Link to={`/billing/visits/${i.visitId}`} className="text-sm font-semibold text-brand hover:underline"
+                          <Link to={`/finance/invoices/visits/${i.visitId}`} className="text-sm font-semibold text-brand hover:underline"
                             aria-label={`${t("history.openVisit")} ${i.invoiceNumber ?? ""}`.trim()}>
                             {t("history.openVisit")}
                           </Link>
@@ -129,7 +129,7 @@ export function PatientBillingPage() {
                     </span>
                     <span className="flex items-center gap-3">
                       <span className="font-semibold tabular-nums">{money(r.totalMinor, data.currency)}</span>
-                      <Link to={`/billing/receipts/${r.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline"
+                      <Link to={`/finance/invoices/receipts/${r.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline"
                         aria-label={`${t("visitBilling.viewReceipt")} ${r.receiptNumber}`}>
                         {t("visitBilling.viewReceipt")}
                       </Link>

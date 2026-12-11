@@ -37,7 +37,7 @@ export function ReceiptPage() {
     <div className="flex max-w-xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         {visitId ? (
-          <Link to={`/billing/visits/${visitId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("receipt.back")}</Link>
+          <Link to={`/finance/invoices/visits/${visitId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("receipt.back")}</Link>
         ) : <span />}
         <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
       </div>

@@ -21,7 +21,7 @@ type Tile = { label: string; value: string; to: string; alert?: boolean };
 type Finance = { today: Statement; month: Statement; receivables: Receivables; payables: Payables };
 
 const APPROVAL_LINKS: Record<ApprovalKind, string> = {
-  billing: "/billing?view=approvals", expenses: "/finance/expenses", supplier_bills: "/finance/suppliers",
+  billing: "/finance/invoices?view=approvals", expenses: "/finance/expenses", supplier_bills: "/finance/suppliers",
   stock_adjustments: "/stock/adjustments", stock_counts: "/stock/counts", cash_sessions: "/finance/sessions",
 };
 

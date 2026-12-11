@@ -1,12 +1,14 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
-  CalendarDays, ChartColumn, FlaskConical, HeartPulse, LayoutDashboard, Package, ReceiptText, Search, Settings, Stethoscope,
+  CalendarDays, ChartColumn, FlaskConical, HeartPulse, LayoutDashboard, Package, Search, Settings, Stethoscope,
   UserCog, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
 import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
+import { canSeePrices } from "@/features/finance/access";
+import { financeHome } from "@/features/finance/sections";
 import { useLogoUrl } from "@/features/settings/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
@@ -14,7 +16,11 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { useOnline } from "@/lib/use-online";
 
-type Item = { key: TranslationKey; path: string; icon: LucideIcon; permissions?: string[] };
+type Item = {
+  key: TranslationKey; path: string; icon: LucideIcon; permissions?: string[];
+  /** In place of permissions, for an item whose rule is more than "one of these". */
+  show?: (permissions: Set<string> | undefined) => boolean;
+};
 
 /**
  * The menu in the order of a patient's journey, in four groups (ADR 0005, from the approved prototype).
@@ -34,14 +40,14 @@ const MENU: { key: TranslationKey; items: Item[] }[] = [
     { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
   ] },
   { key: "menu.group.financials", items: [
-    { key: "menu.billing", path: "/billing", icon: ReceiptText, permissions: ["invoice.read", "service.catalog.manage", "price.manage"] },
-    { key: "menu.finance", path: "/finance", icon: Wallet,
-      permissions: ["cash_session.open", "cash_session.reconcile", "finance.reports.read", "expense.create", "expense.approve", "data.export"] },
+    // Finance holds Billing, Cashier, Finance and Expenses (UX restructure PR 2): shown when one of its parts is open to the person.
+    { key: "menu.finance", path: "/finance", icon: Wallet, show: (p) => financeHome(p) !== null },
   ] },
   { key: "menu.group.management", items: [
     { key: "nav.reports", path: "/reports", icon: ChartColumn, permissions: ["reports.operational.read", "finance.reports.read"] },
     { key: "nav.staff", path: "/staff", icon: UserCog },
-    { key: "nav.settings", path: "/settings", icon: Settings, permissions: ["clinic.settings.manage"] },
+    // Billing staff open Settings for the service price list only.
+    { key: "nav.settings", path: "/settings", icon: Settings, show: (p) => !!p?.has("clinic.settings.manage") || canSeePrices(p) },
   ] },
 ];
 
@@ -79,7 +85,8 @@ export function AppShell() {
   const online = useOnline();
   const { pathname } = useLocation();
   const fullName = (session?.user.user_metadata?.full_name as string | undefined) || session?.user.email;
-  const allowed = (item: Item) => !item.permissions || item.permissions.some((p) => clinic?.permissions.has(p));
+  const allowed = (item: Item) => item.show ? item.show(clinic?.permissions)
+    : !item.permissions || item.permissions.some((p) => clinic?.permissions.has(p));
   const groups = MENU.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter((g) => g.items.length > 0);
   const canSearch = (clinic?.permissions.has("patient.read") ?? false) && pathname !== "/patients";
   return (

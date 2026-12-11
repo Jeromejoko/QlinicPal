@@ -230,6 +230,18 @@
   "doctor",
   "lab_technician"
  ],
+ "get_message_sender": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
  "get_my_cash_session": [
   "cashier"
  ],
@@ -389,6 +401,13 @@
   "doctor"
  ],
  "list_patient_lab_results": [
+  "nurse",
+  "doctor"
+ ],
+ "list_patient_message_consents": [
+  "owner",
+  "receptionist",
+  "cashier",
   "nurse",
   "doctor"
  ],
@@ -706,12 +725,18 @@
   "owner",
   "clinic_admin"
  ],
+ "set_message_sender": [],
  "set_patient_emergency_contacts": [
   "receptionist",
   "nurse",
   "doctor"
  ],
  "set_patient_insurance": [
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "set_patient_message_consent": [
   "receptionist",
   "nurse",
   "doctor"
@@ -826,6 +851,10 @@
   "owner",
   "clinic_admin",
   "lab_technician"
+ ],
+ "update_message_settings": [
+  "owner",
+  "clinic_admin"
  ],
  "update_patient": [
   "receptionist",

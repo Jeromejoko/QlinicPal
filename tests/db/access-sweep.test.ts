@@ -100,7 +100,9 @@ function picks(f: Fn, ids = candidates): Record<string, number>[] {
 
 const code = (result: string) => (result.startsWith("OK:") ? "OK" : result);
 /** "Not allowed" and "not found" are both a refusal; which one a stranger gets is noted in TD-160. */
-const refusal = (result: string) => (["PERMISSION_DENIED", "NOT_FOUND"].includes(result) ? "REFUSED" : code(result));
+// A command granted to the service key only (set_message_sender) is refused by PostgreSQL itself: a refusal too.
+const refusal = (result: string) =>
+  (["PERMISSION_DENIED", "NOT_FOUND"].includes(result) || result.startsWith("permission denied for function ") ? "REFUSED" : code(result));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const leaks = (result: string) => result.startsWith("OK:") && ([...aIds].some((id) => result.includes(id)) || result.includes("Synthia"));
 
@@ -419,6 +421,8 @@ const NOTES: Record<string, string> = {
   hand_over_counter_sale: "Needs a paid counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`.",
   return_counter_sale: "Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`.",
   get_counter_bill: "Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`.",
+  get_message_sender: "Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`.",
+  set_message_sender: "Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`.",
 };
 
 function matrixDoc(m: Record<string, Role[]>): string {

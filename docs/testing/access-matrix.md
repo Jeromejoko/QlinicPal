@@ -74,6 +74,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_day_calendar` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
+| `get_message_sender` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`. |
 | `get_my_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `get_note_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `get_patient_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
@@ -107,6 +108,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_appointments` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_documents` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_lab_results` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `list_patient_message_consents` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_visits` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_pharmacy_queue` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
@@ -174,8 +176,10 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_member_roles` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `set_member_status` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `set_message_sender` |  |  |  |  |  |  |  |  |  |  | Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`. |
 | `set_patient_emergency_contacts` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_patient_insurance` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `set_patient_message_consent` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `setup_progress` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `sign_note` |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -200,6 +204,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `update_facility` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_lab_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_lab_test` | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `update_message_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_patient` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `update_patient_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_security_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |

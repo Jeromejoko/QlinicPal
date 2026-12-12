@@ -53,7 +53,14 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 
 ### Layout
 - Side menu on the left (240px, 2px navy edge) and content on the right. On a phone, the menu is one swipeable row above the content.
-- The top of the menu shows the clinic: its logo (or the QlinicPal "Q") and its name.
+- The top of the menu shows the clinic: its logo (or the QlinicPal mark) and its name.
+
+### Logo
+- The QlinicPal mark (product owner's logo, 12 December 2026) is `src/components/ui/BrandMark.tsx`, and
+  `public/favicon.svg` for the browser tab. It keeps its own two blues, #0100C8 and #0094FF, as a brand asset: they are
+  used nowhere else, and the rule "tokens, never raw colours" applies to everything but the logo.
+- Always shown with the name "QlinicPal" next to it (sign-in pages; the menu when the clinic has no logo of its own),
+  at 32px. The mark is decorative (`aria-hidden`); the name is the text.
 - The menu (UX restructure PR 5) has eight items in the order of a patient's day: **Today · Appointments · Queue ·
   Patients** (tab Chronic follow-up) **· Laboratory** (worklist) **· Pharmacy · Stock** (On hand · Orders · Counts + More)
   **· Finance** (Cashier · Invoices & balances · Expenses & bills · Revenue), then an **Admin** group (Staff, Reports,

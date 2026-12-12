@@ -25,7 +25,9 @@ test("the owner sees eight items in the order of a patient's day, then a closed 
     "lab.worklist.read", "reports.operational.read", "clinical.read", "clinical.write"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
   await expect(page.getByTestId("shell-clinic")).toHaveText("Clinique Espoir");
-  await expect(menu.getByRole("link")).toHaveText(["QClinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients",
+  // No clinic logo yet: the QlinicPal mark is shown instead.
+  await expect(menu.getByTestId("brand-mark")).toBeVisible();
+  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients",
     "Laboratoire", "Pharmacie", "Stock", "Finances"]);
   // The page you are on is marked.
   await expect(menu.getByRole("link", { name: "Aujourd'hui" })).toHaveAttribute("aria-current", "page");
@@ -54,7 +56,7 @@ test("the owner sees eight items in the order of a patient's day, then a closed 
 test("each role sees only its items", async ({ page }) => {
   await signIn(page, as(["patient.read", "patient.create", "queue.manage", "appointment.manage", "invoice.read"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
-  await expect(menu.getByRole("link")).toHaveText(["QClinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients"]);
+  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients"]);
   // A receptionist has no finance work: no Finance; Settings opens on the service price list, read-only.
   await menu.getByRole("button", { name: "Administration" }).click();
   await menu.getByRole("link", { name: "Paramètres" }).click();

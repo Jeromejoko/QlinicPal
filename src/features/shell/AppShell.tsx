@@ -15,6 +15,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { useOnline } from "@/lib/use-online";
+import { BrandMark } from "@/components/ui/BrandMark";
 
 type Item = {
   key: TranslationKey; path: string; icon: LucideIcon; permissions?: string[];
@@ -101,7 +102,7 @@ export function AppShell() {
         {/* The clinic first: its logo (or the QlinicPal mark) and its name. */}
         <Link to="/today" className="flex min-h-11 min-w-0 items-center gap-2.5 px-2 pb-2 md:pb-4">
           {logoUrl ? <img src={logoUrl} alt="" className="size-8 shrink-0 rounded object-contain" />
-            : <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-base font-bold text-white">Q</span>}
+            : <BrandMark />}
           <span className="truncate text-lg font-extrabold tracking-tight text-ink" data-testid="shell-clinic">{clinic?.name ?? t("app.name")}</span>
         </Link>
         {/* Phone: one swipeable row of every item. Desktop: one column, Admin last. */}

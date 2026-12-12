@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
 import { useI18n } from "@/lib/i18n/context";
 import type { Locale } from "@/lib/i18n";
+import { BrandMark } from "@/components/ui/BrandMark";
 
 const LANGUAGES: { locale: Locale; short: string; name: string }[] = [
   { locale: "en", short: "EN", name: "English" },
@@ -33,7 +34,7 @@ export function AuthLayout({ title, intro, children }: { title: string; intro?: 
       <Card className="p-6 sm:p-9">
         <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
           <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-lg bg-brand text-base font-bold text-white">Q</span>
+            <BrandMark />
             <span className="text-lg font-extrabold tracking-tight text-ink">QlinicPal</span>
           </div>
           <LanguageSwitch />

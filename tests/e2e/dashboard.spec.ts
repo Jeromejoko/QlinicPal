@@ -160,6 +160,23 @@ test("the owner: figures with yesterday's, zeros left out, and decisions in the 
   await expect(page).toHaveURL(/\/finance\/expenses$/);
 });
 
+test("ADR 0006: the owner also runs the front desk: register a patient and check one in from Today", async ({ page }) => {
+  await signIn(page, as([...OWNER, "patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage"]));
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "Voir les rapports" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveAttribute("href", "/visits");
+  await main.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await expect(page).toHaveURL(/\/patients\/new$/);
+});
+
+test("ADR 0006: without the front-desk permissions the owner's Today shows only the reports button", async ({ page }) => {
+  await signIn(page, as(OWNER));
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "Voir les rapports" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Enregistrer un patient" })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveCount(0);
+});
+
 test("01.02: the owner sees what is left to set up, follows a step, and can hide the list", async ({ page }) => {
   const state = as(OWNER);
   state.setup = { done: ["prices"] };

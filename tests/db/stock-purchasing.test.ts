@@ -130,9 +130,9 @@ describe("purchase orders and goods received (08.15, 08.16)", () => {
     o = await end(c.store.user, c.org, o, "Le fournisseur n'a plus de stock");
     expect(o.status).toBe("closed");
 
-    // The owner reads orders; another clinic sees nothing and changes nothing.
+    // The owner reads and may manage orders (ADR 0006); another clinic sees nothing and changes nothing.
     const list = await call<{ can_manage: boolean; orders: Order[] }>(c.owner, "select public.list_purchase_orders($1, current_date - 1, current_date) as r", [c.org]);
-    expect(list.can_manage).toBe(false);
+    expect(list.can_manage).toBe(true);
     expect(list.orders.map((x) => x.status).sort()).toEqual(["cancelled", "closed"]);
     await expect(call(c.nurse.user, "select public.list_purchase_orders($1, current_date, current_date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");

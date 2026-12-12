@@ -10,9 +10,11 @@
   "doctor"
  ],
  "add_invoice_item": [
+  "owner",
   "cashier"
  ],
  "add_patient_document": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -22,19 +24,23 @@
   "clinic_admin"
  ],
  "add_time_off": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "apply_discount": [
+  "owner",
   "cashier"
  ],
  "book_appointment": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "book_follow_up": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -50,6 +56,7 @@
   "doctor"
  ],
  "cancel_appointment": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -72,11 +79,13 @@
   "owner"
  ],
  "check_in_appointment": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "check_in_patient": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -85,6 +94,7 @@
   "cashier"
  ],
  "close_follow_up": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -109,6 +119,7 @@
   "doctor"
  ],
  "create_counter_sale": [
+  "owner",
   "nurse",
   "inventory_officer"
  ],
@@ -180,6 +191,7 @@
   "clinic_admin"
  ],
  "dispense_prescription": [
+  "owner",
   "nurse",
   "inventory_officer"
  ],
@@ -187,6 +199,7 @@
   "doctor"
  ],
  "end_purchase_order": [
+  "owner",
   "inventory_officer"
  ],
  "enrol_chronic": [
@@ -247,6 +260,7 @@
   "refund_approver"
  ],
  "get_my_cash_session": [
+  "owner",
   "cashier"
  ],
  "get_note_document": [
@@ -268,6 +282,7 @@
   "doctor"
  ],
  "get_prescription_dispensing": [
+  "owner",
   "nurse",
   "inventory_officer"
  ],
@@ -289,9 +304,11 @@
   "clinic_admin"
  ],
  "issue_invoice": [
+  "owner",
   "cashier"
  ],
  "issue_stock": [
+  "owner",
   "nurse",
   "lab_technician",
   "inventory_officer"
@@ -337,10 +354,12 @@
   "refund_approver"
  ],
  "list_counter_sales": [
+  "owner",
   "nurse",
   "inventory_officer"
  ],
  "list_dispensations": [
+  "owner",
   "nurse",
   "inventory_officer"
  ],
@@ -363,6 +382,7 @@
   "doctor"
  ],
  "list_free_slots": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -391,6 +411,7 @@
   "lab_technician"
  ],
  "list_messages_to_send": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -439,6 +460,7 @@
   "doctor"
  ],
  "list_pharmacy_queue": [
+  "owner",
   "nurse",
   "inventory_officer"
  ],
@@ -542,6 +564,7 @@
  ],
  "mark_message_sent": [],
  "mark_no_show": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -551,11 +574,13 @@
   "doctor"
  ],
  "move_visit": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "open_cash_session": [
+  "owner",
   "cashier"
  ],
  "open_patient_document": [],
@@ -583,12 +608,15 @@
   "inventory_officer"
  ],
  "place_purchase_order": [
+  "owner",
   "inventory_officer"
  ],
  "receive_purchase_order": [
+  "owner",
   "inventory_officer"
  ],
  "receive_stock": [
+  "owner",
   "nurse",
   "lab_technician",
   "inventory_officer"
@@ -597,6 +625,7 @@
   "owner"
  ],
  "record_payment": [
+  "owner",
   "cashier"
  ],
  "record_report_export": [
@@ -607,6 +636,7 @@
   "doctor"
  ],
  "register_patient": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -619,6 +649,7 @@
   "doctor"
  ],
  "remove_invoice_item": [
+  "owner",
   "cashier"
  ],
  "remove_patient_document": [
@@ -626,6 +657,7 @@
   "doctor"
  ],
  "remove_time_off": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -665,9 +697,11 @@
   "discount_approver"
  ],
  "request_stock_adjustment": [
+  "owner",
   "inventory_officer"
  ],
  "reschedule_appointment": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -687,6 +721,7 @@
   "doctor"
  ],
  "save_purchase_order": [
+  "owner",
   "inventory_officer"
  ],
  "save_stock_category": [
@@ -695,6 +730,7 @@
   "inventory_officer"
  ],
  "save_stock_count": [
+  "owner",
   "inventory_officer"
  ],
  "save_stock_location": [
@@ -720,6 +756,7 @@
   "clinic_admin"
  ],
  "set_clinician_schedule": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -744,16 +781,19 @@
  ],
  "set_message_sender": [],
  "set_patient_emergency_contacts": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "set_patient_insurance": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "set_patient_message_consent": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"
@@ -773,6 +813,7 @@
   "doctor"
  ],
  "start_invoice": [
+  "owner",
   "cashier"
  ],
  "start_note": [
@@ -780,6 +821,7 @@
   "doctor"
  ],
  "start_stock_count": [
+  "owner",
   "inventory_officer"
  ],
  "stock_alerts": [
@@ -830,6 +872,7 @@
   "owner"
  ],
  "transfer_stock": [
+  "owner",
   "nurse",
   "lab_technician",
   "inventory_officer"
@@ -875,6 +918,7 @@
   "clinic_admin"
  ],
  "update_patient": [
+  "owner",
   "receptionist",
   "nurse",
   "doctor"

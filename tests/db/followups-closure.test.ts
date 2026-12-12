@@ -168,7 +168,7 @@ describe("follow-ups to book (03.11)", () => {
     const d = await day(7);
     const done = await close(c.doctor.user, c.org, await withDoctor(c, c.a), "home", { on: d, note: "Contrôle tension" });
     let f = done.follow_up!;
-    await expect(bookFollowUp(c.owner, c.org, f, c.doctor.membership, at(d, "08:00"))).rejects.toThrow("PERMISSION_DENIED");
+    await expect(bookFollowUp(c.cashier.user, c.org, f, c.doctor.membership, at(d, "08:00"))).rejects.toThrow("PERMISSION_DENIED");
     await expect(bookFollowUp(c.reception.user, c.org, f, c.doctor.membership, at(d, "08:10"))).rejects.toThrow("OUTSIDE_SCHEDULE");
     const booked = await bookFollowUp(c.reception.user, c.org, f, c.doctor.membership, at(d, "08:00"));
     expect(booked).toMatchObject({ status: "booked", appointment: { appointment_type: "follow_up" } });

@@ -386,16 +386,23 @@ describe("each role of the clinic (10.02)", () => {
     only(["doctor"], ["sign_note", "start_amendment", "save_note_draft", "export_patient_record"]);
     // Lab work: lab technicians only.
     only(["lab_technician"], ["collect_lab_samples", "enter_lab_result", "validate_lab_result", "list_lab_worklist"]);
-    // Taking money: cashiers only; approving and checking it: the owner (and the approver roles for billing).
-    only(["cashier"], ["record_payment", "open_cash_session", "close_cash_session", "issue_invoice", "start_invoice"]);
+    // Taking money: cashiers, and the owner, who does all non-clinical work (ADR 0006); approving and checking it:
+    // the owner (and the approver roles for billing). An owner still cannot approve their own request (SELF_APPROVAL).
+    only(["owner", "cashier"], ["record_payment", "open_cash_session", "issue_invoice", "start_invoice"]);
+    // The day's register is the cashier's own, and only whoever opened a register closes it.
+    only(["cashier"], ["close_cash_session"]);
     only(["owner"], ["reconcile_cash_session", "decide_expense", "decide_supplier_bill", "decide_stock_adjustment",
       "finance_statement", "transaction_register", "export_finance", "update_discount_settings"]);
     only(["owner", "discount_approver", "refund_approver"], ["decide_adjustment"]);
     // Staff and settings: owner and clinic admin.
     only(["owner", "clinic_admin"], ["add_staff_member", "invite_staff_member", "set_member_roles", "update_clinic_profile",
       "update_security_settings", "setup_progress", "dismiss_setup_checklist"]);
-    // No role reaches everything; the approver roles alone reach almost nothing.
-    for (const role of ROLES) expect(Object.values(matrix).filter((r) => r.includes(role)).length, role).toBeLessThan(fns.length * 0.6);
+    // No role reaches everything. The owner does all non-clinical work (ADR 0006), so reaches more than the others,
+    // but none of the medical or lab commands above.
+    for (const role of ROLES) {
+      const reach = Object.values(matrix).filter((r) => r.includes(role)).length;
+      expect(reach, role).toBeLessThan(fns.length * (role === "owner" ? 0.8 : 0.6));
+    }
   });
 });
 

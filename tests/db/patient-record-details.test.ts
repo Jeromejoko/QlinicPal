@@ -199,7 +199,7 @@ describe("insurance (02.08)", () => {
 });
 
 describe("who may change records", () => {
-  it("receptionists, nurses and doctors may; others and other clinics may not", async () => {
+  it("receptionists, nurses, doctors and owners may; others and other clinics may not", async () => {
     const c = await clinic("Edit-Perm");
     const other = await clinic("Edit-Perm-B");
     let version = 1;
@@ -207,8 +207,9 @@ describe("who may change records", () => {
       const user = (await addStaff(c.owner, c.org, [role], role)).user;
       version = (await update(user, c.org, c.patient, version, { city: role })).row_version;
     }
-    for (const role of ["owner", "cashier", "lab_technician", "clinic_admin", "inventory_officer"]) {
-      const user = role === "owner" ? c.owner : (await addStaff(c.owner, c.org, [role], role)).user;
+    version = (await update(c.owner, c.org, c.patient, version, { city: "owner" })).row_version; // ADR 0006
+    for (const role of ["cashier", "lab_technician", "clinic_admin", "inventory_officer"]) {
+      const user = (await addStaff(c.owner, c.org, [role], role)).user;
       await expect(update(user, c.org, c.patient, version, { city: "No" })).rejects.toThrow("PERMISSION_DENIED");
       await expect(setContacts(user, c.org, c.patient, version, [])).rejects.toThrow("PERMISSION_DENIED");
       await expect(setInsurance(user, c.org, c.patient, version, [])).rejects.toThrow("PERMISSION_DENIED");

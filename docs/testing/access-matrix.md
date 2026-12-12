@@ -18,17 +18,17 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `accounts_payable` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `accounts_receivable` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
-| `add_invoice_item` |  |  |  | ✓ |  |  |  |  |  |  |  |
-| `add_patient_document` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `add_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
+| `add_patient_document` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
-| `add_time_off` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `apply_discount` |  |  |  | ✓ |  |  |  |  |  |  |  |
-| `book_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `book_follow_up` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `add_time_off` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
+| `book_appointment` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `book_follow_up` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `can_invite_staff` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `cancel_adjustment` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `cancel_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |
-| `cancel_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `cancel_appointment` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `cancel_counter_sale` |  |  |  |  |  |  |  |  |  |  | Needs a counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `cancel_expense` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `cancel_lab_item` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |
@@ -37,14 +37,14 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `cancel_supplier_bill` |  |  |  |  |  |  |  |  |  |  | Only the person who asked; here that was the suspended colleague, so nobody may. |
 | `cash_discrepancies` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `cash_flow` | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `check_in_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `check_in_patient` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `check_in_appointment` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `check_in_patient` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |
-| `close_follow_up` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `close_follow_up` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
 | `collect_lab_samples` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `confirm_no_known_allergies` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
-| `create_counter_sale` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
+| `create_counter_sale` | ✓ |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `create_department` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `create_expense` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `create_lab_order` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |
@@ -60,9 +60,9 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `decide_supplier_bill` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `dismiss_possible_duplicate` |  |  |  |  |  |  |  |  |  |  | Needs two similar patients; the day has one. Covered in `patient-documents-merge.test.ts`. |
 | `dismiss_setup_checklist` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
-| `dispense_prescription` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
+| `dispense_prescription` | ✓ |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `end_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |
-| `end_purchase_order` |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `end_purchase_order` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `enter_lab_result` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `export_finance` | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -76,18 +76,18 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
 | `get_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `get_message_sender` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`. |
-| `get_my_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |
+| `get_my_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `get_note_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `get_patient_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `get_patient_clinical` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `get_prescription` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
-| `get_prescription_dispensing` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
+| `get_prescription_dispensing` | ✓ |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `get_receipt` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `get_visit_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `hand_over_counter_sale` |  |  |  |  |  |  |  |  |  |  | Needs a paid counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `invite_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
-| `issue_invoice` |  |  |  | ✓ |  |  |  |  |  |  |  |
-| `issue_stock` |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
+| `issue_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
+| `issue_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
 | `lab_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `link_item_service` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 | `list_adjustments` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
@@ -96,16 +96,16 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_cash_sessions` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `list_chronic_due` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_counter_bills` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
-| `list_counter_sales` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
-| `list_dispensations` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
+| `list_counter_sales` | ✓ |  |  |  | ✓ |  |  | ✓ |  |  |  |
+| `list_dispensations` | ✓ |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `list_expense_categories` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `list_expenses` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `list_follow_ups` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `list_free_slots` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `list_free_slots` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
 | `list_lab_worklist` |  |  |  |  |  |  | ✓ |  |  |  |  |
-| `list_messages_to_send` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `list_messages_to_send` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_access` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `list_patient_appointments` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_documents` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
@@ -114,7 +114,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_notifications` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_visits` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
-| `list_pharmacy_queue` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
+| `list_pharmacy_queue` | ✓ |  |  |  | ✓ |  |  | ✓ |  |  |  |
 | `list_possible_duplicates` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_purchase_orders` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 | `list_queue` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
@@ -131,28 +131,28 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_unpaid_invoices` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `list_visit_lab_orders` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
 | `mark_message_sent` |  |  |  |  |  |  |  |  |  |  | Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`. |
-| `mark_no_show` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `mark_no_show` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |
-| `move_visit` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `open_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |
+| `move_visit` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `open_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `open_patient_document` |  |  |  |  |  |  |  |  |  |  | Needs an uploaded file; covered in `patient-documents-merge.test.ts`. |
 | `open_patient_record` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `open_visit_notes` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
-| `place_purchase_order` |  |  |  |  |  |  |  | ✓ |  |  |  |
-| `receive_purchase_order` |  |  |  |  |  |  |  | ✓ |  |  |  |
-| `receive_stock` |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
+| `place_purchase_order` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
+| `receive_purchase_order` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
+| `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `record_payment` |  |  |  | ✓ |  |  |  |  |  |  |  |
+| `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `record_report_export` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `record_vital_signs` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
-| `register_patient` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `register_patient` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `reject_lab_sample` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `remove_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
-| `remove_invoice_item` |  |  |  | ✓ |  |  |  |  |  |  |  |
+| `remove_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `remove_patient_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
-| `remove_time_off` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `remove_time_off` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `reopen_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `report_consultations` | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |  |
 | `report_expenses` | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -161,36 +161,36 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `report_patient_volume` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
 | `report_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  | ✓ |  |  |
-| `request_stock_adjustment` |  |  |  |  |  |  |  | ✓ |  |  |  |
-| `reschedule_appointment` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `request_stock_adjustment` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
+| `reschedule_appointment` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `return_counter_sale` |  |  |  |  |  |  |  |  |  |  | Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 | `save_note_draft` |  |  |  |  |  | ✓ |  |  |  |  |  |
-| `save_purchase_order` |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `save_purchase_order` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_category` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
-| `save_stock_count` |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `save_stock_count` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_location` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 | `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `search_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
-| `set_clinician_schedule` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `set_clinician_schedule` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |  |
 | `set_member_roles` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `set_member_status` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `set_message_sender` |  |  |  |  |  |  |  |  |  |  | Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`. |
-| `set_patient_emergency_contacts` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `set_patient_insurance` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `set_patient_message_consent` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `set_patient_emergency_contacts` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `set_patient_insurance` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `set_patient_message_consent` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `setup_progress` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `sign_note` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `start_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |
-| `start_invoice` |  |  |  | ✓ |  |  |  |  |  |  |  |
+| `start_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `start_note` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
-| `start_stock_count` |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `start_stock_count` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_on_hand` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
@@ -198,7 +198,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `strike_vital_signs` |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `today_trends` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`). |
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `transfer_stock` |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
+| `transfer_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
 | `undo_message_sent` |  |  |  |  |  |  |  |  |  |  | Needs a reminder marked today; the day has none. Reception, nurses and doctors: `message-sending.test.ts`. |
 | `update_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `update_billing_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
@@ -210,7 +210,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `update_lab_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_lab_test` | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `update_message_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
-| `update_patient` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
+| `update_patient` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `update_patient_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_security_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |

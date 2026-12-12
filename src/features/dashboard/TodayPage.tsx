@@ -148,6 +148,13 @@ export function TodayPage() {
             </div>
           )}
           {waiting > 0 && <BellMenu count={waiting} items={bell} />}
+          {/* Owners also run the front desk (ADR 0006): registering and checking in stay one click away. */}
+          {role === "manager" && has("patient.create") && (
+            <Link to="/patients/new" className={buttonClass("secondary")}>{t("patients.register")}</Link>
+          )}
+          {role === "manager" && has("visit.checkin") && (
+            <Link to="/visits" className={buttonClass("secondary")}>{t("today.action.checkIn")}</Link>
+          )}
           {primary && <Link to={primary.to} className={buttonClass("primary")}>{t(primary.label)}</Link>}
         </div>
       </section>

@@ -211,10 +211,11 @@ describe("dispensing against a prescription (11.01)", () => {
 });
 
 describe("who may dispense, and other clinics (11.01)", () => {
-  it("is the pharmacy keeper and nurses; other roles and other clinics are refused", async () => {
+  it("is the pharmacy keeper, nurses and the owner (ADR 0006); other roles and other clinics are refused", async () => {
     const a = await clinic("Rx-Who-A");
     const b = await clinic("Rx-Who-B");
-    for (const u of [a.doctor.user, a.cashier.user, a.reception.user, a.lab.user, a.owner]) {
+    expect(await queue(a.owner, a.org, a.facility)).toHaveLength(1);
+    for (const u of [a.doctor.user, a.cashier.user, a.reception.user, a.lab.user]) {
       await expect(queue(u, a.org, a.facility)).rejects.toThrow("PERMISSION_DENIED");
       await expect(dispense(u, a.org, a.note, a.pharmacy, [{ index: 2, outcome: "declined" }])).rejects.toThrow("PERMISSION_DENIED");
     }

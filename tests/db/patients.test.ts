@@ -136,9 +136,9 @@ describe("who can see and register patients", () => {
     expect(await can(["lab_technician"])).toMatchObject({ read: false, create: false });
     expect(await can(["inventory_officer"])).toMatchObject({ read: false, create: false });
     expect(await can(["clinic_admin"])).toMatchObject({ read: false, create: false });
-    // The owner sees demographics but does not register patients.
+    // The owner sees demographics and registers patients too (ADR 0006).
     expect((await asUser(c.owner, "select * from public.search_patients($1)", [c.org])).rowCount).toBeGreaterThan(0);
-    await expect(register(c.owner, c.org, c.facility)).rejects.toThrow("PERMISSION_DENIED");
+    await register(c.owner, c.org, c.facility);
   });
 
   it("other clinics see nothing and cannot register into, or with, another clinic's site", async () => {

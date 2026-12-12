@@ -10,7 +10,7 @@ and things the roadmap does not cover.
 - Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
 - A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
 - Review this list at the end of each epic and pick the 🔴 items into the next work.
-- Next free ID: **TD-204** (IDs are never reused).
+- Next free ID: **TD-207** (IDs are never reused).
 
 ## Product gaps in built features
 
@@ -146,57 +146,6 @@ and things the roadmap does not cover.
 | TD-201 | The main French language file is at 38.7 of its 40 kB budget. Area files now exist (`messages`, loaded with their screens), but only the patient-message texts use them | Move more screens' texts (e.g. stock, finance) to area files before adding large features | `src/lib/i18n/` | 🟡 |
 | TD-202 | Some database tests (stock, expenses, reports) fail when run between 00:00 and 01:00 in Douala (23:00–00:00 UTC): they mix the UTC date and the clinic date | Run the database tests outside that hour, or fix those tests to use the clinic date | `tests/db/stock*.test.ts`, `expenses-journal`, `payables-statements`, `reports`, `lab-validation` | 🟢 |
 | TD-203 | "Send on WhatsApp" marks the reminder sent when clicked: QlinicPal cannot know whether the person really pressed Send in WhatsApp | If WhatsApp was closed without sending, the person must press Undo (same day) | `RemindersToSendView`, `mark_message_sent` | 🟢 |
-
-## Security and reliability
-
-| ID | Item | Why it matters | Where | Priority |
-|---|---|---|---|---|
-| TD-011 | No limit on how many invitations an admin sends | A compromised admin account could send many emails | `invite-staff` | 🟠 |
-| TD-012 | Server function accepts calls from any website (CORS `*`) | Safe because every call needs the person's token, but tighter is better | `invite-staff/index.ts` | 🟢 |
-| TD-013 | Nothing checks the audit chain regularly | Tampering would only be found if someone runs `verify_audit_chain` | scheduled job | 🟠 |
-| TD-014 | Old idempotency keys are never cleaned up | The table grows forever | `private.idempotency_keys` | 🟢 |
-| TD-015 | Outbox events have no worker yet | Events are recorded but nothing sends them (needed once notifications/sync start) | `private.outbox_events` | 🟠 |
-| TD-017 | Production project QlinicPal-Prod exists and is updated by hand with approval (`production-deploy.md`), but: no staging project; no tested way to undo a bad migration (fixes go forward as new migrations); the Vercel Production variables and QlinicPal-Prod's sign-in settings must be set before the pilot | A bad migration reaches real data with only a backup to fall back on; if Vercel Production still points at development, real patients would be entered there | deploy workflow, runbooks, Vercel settings | 🟠 |
-| TD-018 | Error message matching is loose | Codes are matched by text, so `USER_NOT_FOUND` shows the "no longer exists" message | `src/lib/errors.ts` | 🟢 |
-| TD-019 | Changing a password does not ask for the current one, nor sign out other devices | A stolen, unlocked phone could change the password; an old session elsewhere stays open | Supabase "Secure password change", `ResetPasswordPage` | 🟠 |
-| TD-027 | Backup and recovery (feature 01.12): the restore is tested (10.10) and the runbook written, but no backup is scheduled on the live project yet | Until the plan is chosen (TD-033), only Supabase's plan defaults protect the data | Supabase plan, scheduled job, `docs/runbooks/backup-restore.md` | 🔴 |
-| TD-049 | Uploaded files are not scanned and their type is taken from what the browser declares | A renamed or harmful file could be stored; it is only ever served back as a download/view to signed-in staff, with the declared type | storage, `add_patient_document` | 🟠 |
-| TD-173 | No recovery codes for the second sign-in factor, and no screen to reset it: a lost phone is reset by whoever runs the Supabase project, in its dashboard (`docs/runbooks/supabase-setup.md`) | The owner cannot do sensitive work until reset; the reset is not in the clinic's audit trail | Supabase dashboard; later a reset command for `staff.manage` | 🟠 |
-| TD-174 | The inactivity delay is fixed at 15 minutes for everyone, and only the browser enforces it | A clinic may want a different delay; an open session stays valid on the server until its token expires | `IdleSignOut`; Supabase session time-box (paid plan) | 🟢 |
-| TD-175 | No alert when the app or the database is down, slow, or a backup fails (docs/02 §12). Errors are counted daily (TD-016 done), but an outage is only seen in the Supabase and Vercel dashboards | The clinic may notice an outage before we do | uptime check, backup-success check | 🟠 |
-| TD-176 | Errors before sign-in (sign-in, password and invitation pages) are not recorded | The database accepts reports only from signed-in people, so the internet cannot fill the error log | `report_client_error` | 🟢 |
-| TD-177 | The files copy is weekly, and `verify`/`restore` read a whole copy into memory | Files uploaded since the last Sunday are only in Supabase; a copy of several GB needs a computer with that much memory (streaming later) | `scripts/storage-backup.mjs`, `files-backup.yml` | 🟢 |
-| TD-182 | The scheduled jobs on production use the service key (full access to that project) from the `production-jobs` environment, which has no approval step; it can only be used by workflows on `main` | Anyone who can change a workflow on `main` could read it; a narrower database role for the error count, and a read-only Storage key for the files copy, would limit that | `.github/workflows/error-check.yml`, `files-backup.yml` | 🟢 |
-
-## Testing and code health
-
-| ID | Item | Why it matters | Where | Priority |
-|---|---|---|---|---|
-| TD-020 | Browser tests use a simulated Supabase | Screens are tested, but not against real sign-in and real database rules together | `tests/e2e` | 🟠 |
-| TD-021 | Server function not tested against real Supabase sign-in | Its logic is unit-tested; the Supabase calls themselves are not | `invite-staff` | 🟠 |
-| TD-022 | No generated database types | Mistyped column or command names are only caught by tests, not by the editor | `src/`, `supabase gen types` | 🟢 |
-| TD-025 | A replaced logo file may stay in storage if its deletion fails | Harmless (private, unused) but wastes space | `src/features/settings/api.ts` | 🟢 |
-| TD-026 | The logo link expires after one hour | A page left open all day shows a broken logo until reloaded | `useLogoUrl` | 🟢 |
-| TD-158 | The automated clinic day runs on the test database, not on live Supabase with real sign-in | It proves the commands, rules and figures; the pilot test script (`docs/testing/uat-scripts.md`) covers the live system and screens | `tests/db/clinic-day.test.ts` | 🟠 |
-| TD-159 | Test records made on the pilot clinic cannot be removed (posted payments are permanent by design) | Test figures would mix with real ones; run the script in a separate test clinic, or on the pilot before go-live | `docs/testing/uat-scripts.md` | 🟠 |
-| TD-160 | Six clinical commands (notes, amendments, lab line cancel, closing a visit) answer a stranger "not allowed" for a real record id and "not found" for a made-up one | Tells a stranger that a record exists, but only if they already hold the clinic id and a random record id; nothing is shown or changed. Check the permission before looking up the record | `sign_note`, `save_note_draft`, `start_amendment`, `cancel_amendment`, `cancel_lab_item`, `close_visit` | 🟢 |
-| TD-161 | 12 of 66 clinic tables hold no records in the sweep's clinic day (merges, uploads, receipt reversals, goods receipts, supplier payments…) | Those tables are swept only by their own feature tests, not by the all-command sweep | `tests/db/access-sweep.test.ts` | 🟢 |
-| TD-162 | The Supabase client includes its live-update (realtime) part, unused today, in the first download | Roughly 15 kB more on the first visit; drop it if the client allows when live updates are still not needed | `src/lib/supabase.ts`, `scripts/check-size.mjs` | 🟢 |
-| TD-163 | Phone and tablet checks run in a desktop browser at phone size, with mostly empty screens | Real devices (touch, on-screen keyboard, small Android phones) and screens full of records are checked only in the UAT | `tests/e2e/mobile.spec.ts`, `docs/testing/uat-scripts.md` | 🟢 |
-| TD-164 | The slow-3G test uses a simulated connection and a mock server; the busy-clinic test runs on the test database, not Supabase | Real timings on the pilot's connection and hosting are to be measured during the pilot | `tests/e2e/performance.spec.ts`, `tests/db/volume.test.ts` | 🟢 |
-| TD-165 | No data entry while offline (ADR 0002): during an outage the clinic works on paper and enters it afterwards | Double entry after an outage. Revisit with a device assessment and the encrypted queue of docs/02 §8 if outages are frequent in the pilot | `docs/runbooks/downtime.md` | 🟢 |
-| TD-169 | The sign-in token is kept in the browser's local storage (Supabase's default) | The security policy blocks the usual ways to steal it; a shared computer is covered by sign-out after 15 minutes without activity (01.05) | `src/lib/supabase.ts` | 🟢 |
-| TD-187 | QlinicPal-Dev has no custom SMTP, and Supabase allows template changes only with custom SMTP: **Apply database migrations** skips the template step there with a notice | Development sign-in emails use Supabase's default English text, so the bilingual templates are first seen on production | `scripts/email-templates.mjs`, `deploy-database.yml`; custom SMTP on QlinicPal-Dev | 🟢 |
-
-## Waiting on decisions or outside work (not code)
-
-| ID | Item | Why it matters | Who | Priority |
-|---|---|---|---|---|
-| TD-030 | Runbook steps 2–3: Supabase sign-in addresses and Vercel settings, then test live: sign-up, invitation, password reset (also for an invited person who never chose a password) | Sign-up, invitations and password reset have only been tested on development | Product owner | 🔴 |
-| TD-031 | Ask Kintsugi about decisions D3 and D11 | Some screens follow a default until Kintsugi answers (docs/01 decisions) | Product owner | 🔴 |
-| TD-032 | Legal advice on D6 (data protection) and where data may be hosted | Patient data must not be hosted or processed against Cameroon law | Product owner + counsel | 🔴 |
-| TD-033 | Decide the backup plan and its cost (for TD-027): Supabase paid daily backups, point-in-time restore, an extra encrypted copy outside Supabase (the files copy is built and waits for a store: `docs/runbooks/backup-restore.md` §2b), how long copies are kept, who can restore, and how often restores are tested | Backups on the live project cannot be switched on until the plan is chosen | Product owner + Claude, to discuss | 🔴 |
-| TD-170 | Patient information notice and the record of processing (one-page register) not written | Law 2024/017: patients must be told who holds their data, why, how long and their rights (`docs/compliance/cameroon-review.md`) | Product owner + counsel | 🔴 |
-| TD-172 | Data-processing terms with Supabase and Vercel not reviewed and accepted for the clinic | They process patient data on the clinic's behalf | Product owner + counsel | 🔴 |
-| TD-178 | The weekly files backup is built but not switched on: no store chosen, no key pair made, no GitHub settings added | Until then uploaded patient files and logos exist only in Supabase. Steps: choose an S3-compatible store and its location (with counsel, TD-032), make the key pair and keep the private key on two USB keys, add the settings, run the workflow once and `verify` the copy (`docs/runbooks/backup-restore.md` §2b) | Product owner | 🔴 |
-| TD-184 | The authenticator app is optional by default (ADR 0004): unless the clinic requires it, an owner's or administrator's password alone opens staff, money approvals and exports | A stolen or shared password gives that access until it is changed; decide per clinic before go-live (Settings → Sign-in security) | Clinic owner (Settings → Sign-in security) | 🟠 (owner decision) |
+| TD-204 | 11.03 part 4 not built: no automatic sending through the WhatsApp Business (Meta Cloud) API, no delivery receipts webhook, no retries or fallback to SMS | Every reminder is sent by hand with the wa.me button; needs the Meta business registration, an approved template and server secrets first | `notifications`, `supabase/functions/` (to come), `docs/feature-specs/11.03-*` | 🟡 |
+| TD-205 | 11.03 part 5 not built: patient replies (1 = confirm, 2 = change, STOP = no more messages) are not read | Replies arrive on the clinic's WhatsApp only; reception updates the appointment or the consent by hand. Depends on TD-204 | `notifications`, `set_patient_message_consent` | 🟢 |
+| TD-206 | The owner can open a register (ADR 0006), but a shortfall or surplus on one's own register can only be accepted by someone else (`SELF_APPROVAL`) | In a clinic with a single owner, that register stays "closed, to check"; a second owner must accept it | `reconcile_cash_session` | 🟢 |

@@ -122,9 +122,9 @@ describe("invoices (04.03 / 04.04)", () => {
     await expect(start(c.cashier.user, c.org, v2.id)).rejects.toThrow("VISIT_CANCELLED");
   });
 
-  it("only cashiers bill; owners read; reception, nurses and doctors cannot open invoices; other clinics see nothing", async () => {
+  it("cashiers and owners bill (ADR 0006); reception, nurses and doctors cannot open invoices; other clinics see nothing", async () => {
     const c = await clinic("Inv-Perm");
-    for (const who of [c.owner, c.reception.user, c.nurse.user, c.doctor.user]) {
+    for (const who of [c.reception.user, c.nurse.user, c.doctor.user]) {
       await expect(start(who, c.org, c.visit)).rejects.toThrow("PERMISSION_DENIED");
     }
     let inv = await start(c.cashier.user, c.org, c.visit);
@@ -223,9 +223,8 @@ describe("payments and receipts (04.05-04.08, 04.12)", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("payments and receipts cannot be changed or deleted; only cashiers take payments", async () => {
+  it("payments and receipts cannot be changed or deleted; only cashiers (and owners) take payments", async () => {
     const c = await issued("Pay-Immutable");
-    await expect(pay(c.owner, c.org, c.inv, [{ method: "cash", amount_minor: 100 }])).rejects.toThrow("PERMISSION_DENIED");
     await expect(pay(c.reception.user, c.org, c.inv, [{ method: "cash", amount_minor: 100 }])).rejects.toThrow("PERMISSION_DENIED");
     const r = await pay(c.cashier.user, c.org, c.inv, [{ method: "cash", amount_minor: 100 }]);
     await expect(asSuperuser("update payments set amount_minor = 1 where receipt_id = $1", [r.receipt_id])).rejects.toThrow("APPEND_ONLY");

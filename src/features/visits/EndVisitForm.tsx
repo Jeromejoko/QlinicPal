@@ -15,6 +15,7 @@ const QUICK = [
   { days: 14, label: "end.in2w" },
   { days: 30, label: "end.in1m" },
   { days: 91, label: "end.in3m" },
+  { days: 182, label: "end.in6m" },
 ] as const satisfies readonly { days: number; label: TranslationKey }[];
 
 /** 03.12: end a visit with its outcome; 03.11: ask for a follow-up at the same time. */

@@ -44,6 +44,9 @@ test("the doctor ends a visit with its outcome and asks for a follow-up", async 
   const form = page.getByRole("form", { name: "Terminer la visite" });
   await form.getByLabel("Issue").selectOption("referred");
   await form.getByLabel("Suivi à prévoir").check();
+  // 11.03: 6 months, for recalls such as a yearly check halfway.
+  await form.getByRole("button", { name: "Dans 6 mois" }).click();
+  await expect(form.getByLabel("Date du suivi")).toHaveValue(day(182));
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
   await expect(form.getByLabel("Date du suivi")).toHaveValue(day(14));
   await form.getByLabel("Avec").selectOption("m-doctor");

@@ -41,6 +41,11 @@ export interface MockState {
     messages: Record<string, unknown> }>>;
   /** 11.03: the clinic's WhatsApp sender (platform unless set). */
   sender?: { kind: "platform" | "own"; display_name: string | null; own_status: string | null };
+  /** 11.03 part 2: planned reminders per patient id, as list_patient_notifications returns them. */
+  notifications?: Record<string, Record<string, unknown>[]>;
+  /** 11.03 part 3: reminders due at the site (list_messages_to_send items) and the owner's sending log. */
+  toSend?: { clinic_name: string; site_phone: string | null; due: Record<string, unknown>[]; done: Record<string, unknown>[] };
+  messageLog?: Record<string, unknown>;
   /** Visits of the clinic's single site (03.05-03.10). */
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
@@ -363,6 +368,34 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       // Read-only: not kept in rpcCalls.
       if (name === "get_message_sender") return json(route, state.sender ?? { kind: "platform", display_name: null, own_status: null });
+      if (name === "list_patient_notifications") return json(route, state.notifications?.[String(body.p_patient_id)] ?? []);
+      if (name === "list_messages_to_send") {
+        const s = state.toSend ?? { clinic_name: "Clinique Espoir", site_phone: null, due: [], done: [] };
+        return json(route, { ...s, timezone: "Africa/Douala" });
+      }
+      if (name === "get_message_log") {
+        if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        return json(route, state.messageLog ?? { today: { whatsapp: 0, called: 0, failed: 0, missed: 0, waiting: 0 },
+          month: { manual: 0, platform: 0, clinic: 0, called: 0, failed: 0 }, delivery_rate: null, failures: [] });
+      }
+      if (name === "mark_message_sent" || name === "undo_message_sent") {
+        state.rpcCalls.push({ name, body });
+        const s = state.toSend!;
+        if (name === "mark_message_sent") {
+          const i = s.due.findIndex((x) => x.id === body.p_notification_id);
+          if (i < 0) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+          const [item] = s.due.splice(i, 1);
+          s.done.unshift({ ...item, status: body.p_outcome === "sent" ? "sent" : "failed", done_by: "Aline Mbarga",
+            error_code: body.p_outcome === "no_answer" ? "no_answer" : null });
+          return json(route, { id: item!.id, status: s.done[0]!.status });
+        }
+        const i = s.done.findIndex((x) => x.id === body.p_notification_id);
+        const [item] = s.done.splice(i, 1);
+        s.due.push({ ...item, status: "scheduled", done_by: null, error_code: null });
+        return json(route, { id: item!.id, status: "scheduled" });
+      }
       if (name === "setup_progress" || name === "dismiss_setup_checklist") {
         if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {
           return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);

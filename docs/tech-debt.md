@@ -10,7 +10,7 @@ and things the roadmap does not cover.
 - Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
 - A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
 - Review this list at the end of each epic and pick the 🔴 items into the next work.
-- Next free ID: **TD-201** (IDs are never reused).
+- Next free ID: **TD-204** (IDs are never reused).
 
 ## Product gaps in built features
 
@@ -48,7 +48,6 @@ and things the roadmap does not cover.
 | TD-064 | Days off are whole days; working hours cannot be planned ahead (a new week applies at once) | A half-day off, or new hours from next month, must be entered on the day | `clinician_time_off`, `clinician_schedules` | 🟢 |
 | TD-065 | A new patient must be registered before booking (no quick registration from the booking form) | A first-time caller is registered with only a name and phone, then booked | `BookForm` | 🟢 |
 | TD-066 | The calendar does not refresh by itself (the waiting room does, every 15 seconds) | Two receptionists see each other's bookings only after changing day or booking (a taken time is refused with a clear message) | `AppointmentsPage` | 🟢 |
-| TD-067 | Follow-ups have no reminder: an overdue follow-up is only shown in red in the list | Reception must check the "Follow-ups to book" tab every day (SMS reminders come with Epic 10) | `FollowUpsView` | 🟢 |
 | TD-068 | A visit left open shows "Since {date}" only in the waiting room; there is no daily report or automatic closing | Visits forgotten for several days stay until someone closes them | `QueuePage` | 🟢 |
 | TD-069 | A reopened visit forgets its first outcome (kept only in queue events and the audit log) | The visit history shows the final outcome only | `reopen_visit` | 🟢 |
 | TD-070 | A follow-up asked for "with" a person who later leaves the site keeps that name | Reception books someone else; the list still shows the old name | `follow_ups.membership_id` | 🟢 |
@@ -143,7 +142,10 @@ and things the roadmap does not cover.
 | TD-197 | Medicine sold at the counter leaves the stock as "used for care", the same reason as prescriptions, and hand-over always takes the batch that expires first (no batch choice) | Stock → Consommation and Rapports → Stock do not separate sales from care | `hand_over_counter_sale`, `stock_consumption`, `report_inventory` | 🟢 |
 | TD-198 | At registration the patient is saved first and the message consent in a second step: if that step fails, the patient is registered without it | The confirmation says so and the receptionist sets it on the patient file | `RegistrationForm`, `set_patient_message_consent` | 🟢 |
 | TD-199 | Own WhatsApp senders are set by hand with the service key (runbook), not by Meta Embedded Signup | A clinic cannot set up its own number by itself: it writes to hello@qlinicpal.com from Settings | `set_message_sender`, `docs/runbooks/own-whatsapp-sender.md` | 🟢 |
-| TD-200 | Consent is recorded and the settings saved, but nothing is scheduled or sent yet, and saying no or "no WhatsApp" has nothing to cancel yet | Reminders start with 11.03 parts 2 to 4 (scheduling, "Send on WhatsApp", automatic sending) | `notifications` (part 2) | 🟡 |
+| TD-200 | Reminders are sent by hand only (Appointments → Reminders to send); one not sent in time stays "planned" in the table and only reads as "expired" | Reception must open the tab during the day; automatic sending comes with 11.03 part 4 | `notifications`, `RemindersToSendView` | 🟡 |
+| TD-201 | The main French language file is at 38.7 of its 40 kB budget. Area files now exist (`messages`, loaded with their screens), but only the patient-message texts use them | Move more screens' texts (e.g. stock, finance) to area files before adding large features | `src/lib/i18n/` | 🟡 |
+| TD-202 | Some database tests (stock, expenses, reports) fail when run between 00:00 and 01:00 in Douala (23:00–00:00 UTC): they mix the UTC date and the clinic date | Run the database tests outside that hour, or fix those tests to use the clinic date | `tests/db/stock*.test.ts`, `expenses-journal`, `payables-statements`, `reports`, `lab-validation` | 🟢 |
+| TD-203 | "Send on WhatsApp" marks the reminder sent when clicked: QlinicPal cannot know whether the person really pressed Send in WhatsApp | If WhatsApp was closed without sending, the person must press Undo (same day) | `RemindersToSendView`, `mark_message_sent` | 🟢 |
 
 ## Security and reliability
 

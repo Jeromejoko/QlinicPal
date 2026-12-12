@@ -1108,6 +1108,7 @@ export const fr: Record<TranslationKey, string> = {
   "end.in2w": "Dans 2 semaines",
   "end.in1m": "Dans 1 mois",
   "end.in3m": "Dans 3 mois",
+  "end.in6m": "Dans 6 mois",
   "end.date": "Date du suivi",
   "end.with": "Avec",
   "end.note": "Note pour l'accueil (facultatif)",

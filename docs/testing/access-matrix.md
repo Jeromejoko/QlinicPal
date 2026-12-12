@@ -74,6 +74,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_day_calendar` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
+| `get_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `get_message_sender` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`. |
 | `get_my_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `get_note_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
@@ -104,11 +105,13 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
 | `list_lab_worklist` |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `list_messages_to_send` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_access` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `list_patient_appointments` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_documents` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_lab_results` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_message_consents` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `list_patient_notifications` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `list_patient_visits` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_pharmacy_queue` |  |  |  |  | ✓ |  |  | ✓ |  |  |  |
@@ -127,6 +130,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_suppliers` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `list_unpaid_invoices` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `list_visit_lab_orders` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
+| `mark_message_sent` |  |  |  |  |  |  |  |  |  |  | Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`. |
 | `mark_no_show` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |
 | `move_visit` |  |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
@@ -195,6 +199,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `today_trends` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`). |
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `transfer_stock` |  |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
+| `undo_message_sent` |  |  |  |  |  |  |  |  |  |  | Needs a reminder marked today; the day has none. Reception, nurses and doctors: `message-sending.test.ts`. |
 | `update_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `update_billing_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `update_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |

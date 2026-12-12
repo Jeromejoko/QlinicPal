@@ -64,3 +64,31 @@ export async function getMessageSender(organizationId: string): Promise<MessageS
  * and anon key may reach the browser.
  */
 export const SUPPORT_EMAIL = "hello@qlinicpal.com";
+
+// 11.03 part 2: the reminders planned for a patient (nothing is sent yet).
+export type ReminderType = "appointment_confirmation" | "appointment_day_before" | "appointment_hour_before" | "follow_up_recall";
+export type ReminderStatus = "scheduled" | "sent" | "delivered" | "read" | "failed" | "cancelled" | "expired";
+export type CancelReason = "appointment_moved" | "appointment_cancelled" | "appointment_checked_in" | "appointment_no_show"
+  | "opted_out" | "consent_changed" | "settings_changed" | "follow_up_booked" | "follow_up_closed" | "patient_merged"
+  | "patient_inactive";
+export interface Reminder {
+  id: string;
+  type: ReminderType;
+  channel: "whatsapp" | "call";
+  status: ReminderStatus;
+  /** The appointment's start, or the follow-up date. */
+  targetAt: string;
+  scheduledAt: string;
+  cancelReason: CancelReason | null;
+  timeZone: string;
+}
+
+export async function listPatientReminders(organizationId: string, patientId: string): Promise<Reminder[]> {
+  const { data, error } = await getSupabase().rpc("list_patient_notifications",
+    { p_organization_id: organizationId, p_patient_id: patientId });
+  if (error) throw error;
+  return (data as { id: string; type: ReminderType; channel: Reminder["channel"]; status: ReminderStatus; target_at: string;
+    scheduled_at: string; cancel_reason: CancelReason | null; timezone: string }[]).map((r) => ({
+    id: r.id, type: r.type, channel: r.channel, status: r.status, targetAt: r.target_at, scheduledAt: r.scheduled_at,
+    cancelReason: r.cancel_reason, timeZone: r.timezone }));
+}

@@ -1,8 +1,10 @@
-import type { TranslationKey } from "./en";
+import type { TranslationKey as MainKey } from "./en";
+import type { MessagesKey } from "./messages.en";
 
 export type Locale = "en" | "fr";
-export type { TranslationKey };
-export type Dictionary = Record<TranslationKey, string>;
+/** Keys of the main language file and of the area files (downloaded with their screens). */
+export type TranslationKey = MainKey | MessagesKey;
+export type Dictionary = Record<MainKey, string>;
 
 export const LOCALE_STORAGE_KEY = "qlinicpal.locale";
 
@@ -38,6 +40,37 @@ export function loadLocale(locale: Locale): Promise<void> {
 export const isLocaleLoaded = (locale: Locale): boolean => Boolean(loaded[locale]);
 
 /**
+ * TD-201: texts used by a few screens only live in area files, downloaded the first time such a screen opens.
+ * Today one area: "messages" (11.03).
+ */
+export type Area = "messages";
+const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, string>>>> = {
+  messages: {
+    en: () => import("./messages.en").then((m) => m.messagesEn),
+    fr: () => import("./messages.fr").then((m) => m.messagesFr),
+  },
+};
+const areaTexts: Partial<Record<Locale, Record<string, string>>> = {};
+const areaDone = new Set<string>();
+const areaPending: Record<string, Promise<void>> = {};
+
+export const isAreaLoaded = (area: Area, locale: Locale): boolean => areaDone.has(`${area}:${locale}`);
+
+/** Downloads an area's texts in one language once; later calls return at once. */
+export function loadArea(area: Area, locale: Locale): Promise<void> {
+  const id = `${area}:${locale}`;
+  if (areaDone.has(id)) return Promise.resolve();
+  areaPending[id] ??= areaLoaders[area][locale]().then((texts) => {
+    areaTexts[locale] = { ...areaTexts[locale], ...texts };
+    areaDone.add(id);
+  }, (error: unknown) => {
+    delete areaPending[id];
+    throw error;
+  });
+  return areaPending[id];
+}
+
+/**
  * Every user-facing string goes through a translation key.
  * `{name}` placeholders are replaced from `params`. Before the language has arrived, the key itself is shown.
  */
@@ -46,7 +79,8 @@ export function translate(
   key: TranslationKey,
   params?: Record<string, string | number>,
 ): string {
-  const text = (loaded[locale] ?? loaded.fr ?? loaded.en)?.[key] ?? key;
+  const main = (loaded[locale] ?? loaded.fr ?? loaded.en) as Record<string, string> | undefined;
+  const text = main?.[key] ?? areaTexts[locale]?.[key] ?? areaTexts.fr?.[key] ?? areaTexts.en?.[key] ?? key;
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,
@@ -55,5 +89,6 @@ export function translate(
 
 export function isTranslationKey(value: string): value is TranslationKey {
   const dictionary = loaded.fr ?? loaded.en;
-  return dictionary !== undefined && Object.hasOwn(dictionary, value);
+  return (dictionary !== undefined && Object.hasOwn(dictionary, value))
+    || Object.values(areaTexts).some((texts) => Object.hasOwn(texts, value));
 }

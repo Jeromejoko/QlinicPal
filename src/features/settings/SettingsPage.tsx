@@ -23,6 +23,7 @@ import type { CurrencyCode } from "@/lib/money";
 import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
 import { SettingsTabs } from "./SettingsTabs";
 import { getMessageSender, SUPPORT_EMAIL, type MessageSender } from "@/features/patients/messages-api";
+import { MessageLog } from "@/features/messages/MessageLog";
 import { buttonClass } from "@/components/ui/styles";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
@@ -79,6 +80,7 @@ export function SettingsPage() {
           <SecuritySection key={`security-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <MessagesSection key={`messages-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <SenderSection clinic={data.clinic} />
+          <MessageLog organizationId={data.clinic.id} />
           {clinic?.permissions.has("discount.approve") && clinic.permissions.has("clinic.settings.manage") && (
             <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           )}

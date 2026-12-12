@@ -1106,6 +1106,7 @@ export const en = {
   "end.in2w": "In 2 weeks",
   "end.in1m": "In 1 month",
   "end.in3m": "In 3 months",
+  "end.in6m": "In 6 months",
   "end.date": "Follow-up date",
   "end.with": "With",
   "end.note": "Note for reception (optional)",

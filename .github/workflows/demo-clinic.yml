@@ -1,0 +1,62 @@
+name: Create demo clinic
+
+# Creates a demo clinic with one account per role, synthetic patients and a clinic day in progress
+# (scripts/demo-clinic, docs/runbooks/demo-clinic.md). Started by hand only; production needs the reviewer's approval.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which Supabase project
+        type: choice
+        options: [development, production]
+        default: development
+      tag:
+        description: "Optional word added to the e-mail addresses (e.g. 'b' gives owner.b@demo.qlinicpal.com), to create another demo clinic"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-clinic-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    if: inputs.target != 'production' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The GitHub environment holds that project's settings; `production` also requires a reviewer's approval.
+    environment: ${{ inputs.target }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+      DEMO_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Check the settings
+        run: |
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF DEMO_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set (see docs/runbooks/demo-clinic.md)"; exit 1; fi
+          done
+      - name: Read the project's API keys (hidden from the log)
+        run: |
+          keys=$(npx supabase projects api-keys --project-ref "$SUPABASE_PROJECT_REF" -o json)
+          anon=$(echo "$keys" | jq -r '.[] | select(.name == "anon") | .api_key')
+          service=$(echo "$keys" | jq -r '.[] | select(.name == "service_role") | .api_key')
+          if [ -z "$anon" ] || [ -z "$service" ]; then echo "::error::Could not read the anon and service_role keys"; exit 1; fi
+          echo "::add-mask::$anon"
+          echo "::add-mask::$service"
+          {
+            echo "SUPABASE_URL=https://$SUPABASE_PROJECT_REF.supabase.co"
+            echo "SUPABASE_ANON_KEY=$anon"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$service"
+          } >> "$GITHUB_ENV"
+      - name: Create the demo clinic
+        run: node --experimental-strip-types scripts/demo-clinic/run.ts

@@ -169,6 +169,8 @@ export interface Receipt {
   buyerName: string | null;
   parts: { method: PaymentMethod; provider: MobileProvider | null; reference: string | null; amountMinor: number }[];
   invoices: (Invoice & { paidNowMinor: number })[];
+  /** Where to send the receipt (04.12 on WhatsApp): the agreed WhatsApp number, the main phone (or buyer's), the language. */
+  contact: { whatsappPhone: string | null; phone: string | null; language: "fr" | "en" | null };
 }
 
 export async function getReceipt(organizationId: string, receiptId: string): Promise<Receipt> {
@@ -180,6 +182,7 @@ export async function getReceipt(organizationId: string, receiptId: string): Pro
     clinic: { name: string; logo_path: string | null }; site: { name: string; address: string | null; phone: string | null; timezone: string };
     patient: { patient_number: string; family_name: string; given_names: string } | null;
     counter_sale?: boolean; buyer_name?: string | null;
+    contact?: { whatsapp_phone: string | null; phone: string | null; language: "fr" | "en" | null } | null;
     parts: { method: PaymentMethod; provider: MobileProvider | null; reference: string | null; amount_minor: number }[];
     invoices: (InvoiceJson & { paid_now_minor: number })[];
   };
@@ -190,7 +193,17 @@ export async function getReceipt(organizationId: string, receiptId: string): Pro
     counterSale: !!r.counter_sale, buyerName: r.buyer_name ?? null,
     parts: r.parts.map((p) => ({ method: p.method, provider: p.provider, reference: p.reference, amountMinor: Number(p.amount_minor) })),
     invoices: r.invoices.map((i) => ({ ...toInvoice(i), paidNowMinor: Number(i.paid_now_minor) })),
+    contact: { whatsappPhone: r.contact?.whatsapp_phone ?? null, phone: r.contact?.phone ?? null, language: r.contact?.language ?? null },
   };
+}
+
+/** 04.12: records that the receipt was opened in WhatsApp to be sent; never the number or the text. */
+export async function recordReceiptShared(organizationId: string, receiptId: string, numberOnFile: boolean, idempotencyKey: string) {
+  const { error } = await getSupabase().rpc("record_receipt_shared", {
+    p_organization_id: organizationId, p_receipt_id: receiptId, p_channel: "whatsapp", p_number_on_file: numberOnFile,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
 }
 
 export type PaymentTiming = "before_doctor" | "after_visit";

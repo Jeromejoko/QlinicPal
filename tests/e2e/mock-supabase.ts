@@ -1136,7 +1136,17 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           received_at: r.received_at, received_by: "Aline Mbarga", reversed_at: r.reversed_at ?? null, clinic: { name: state.org.name, logo_path: null },
           site: { name: state.facility.name, address: state.facility.address, phone: state.facility.phone, timezone: state.facility.timezone },
           patient: p ? { patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names } : null,
-          parts: r.parts, invoices: [{ ...r.invoice_after, paid_now_minor: r.total_minor }] });
+          parts: r.parts, invoices: [{ ...r.invoice_after, paid_now_minor: r.total_minor }],
+          // 04.12: where to send the receipt on WhatsApp.
+          contact: p ? { whatsapp_phone: state.details[p.id]?.messages?.consent === "yes" ? state.details[p.id]?.messages?.whatsapp_phone ?? null : null,
+            phone: p.phone_primary, language: (state.details[p.id]?.messages?.language as string | undefined) ?? null }
+            : { whatsapp_phone: null, phone: (inv as { buyer_phone?: string | null }).buyer_phone ?? null, language: null } });
+      }
+      if (name === "record_receipt_shared") {
+        const r = state.receipts.find((x) => x.id === body.p_receipt_id);
+        if (!r) return json(route, { code: "P0001", message: "NOT_FOUND", details: null, hint: null }, 400);
+        if (r.reversed_at) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        return json(route, { id: r.id, shared: true });
       }
       if (name === "apply_discount") {
         const inv = state.invoices.find((i) => i.id === body.p_invoice_id)!;

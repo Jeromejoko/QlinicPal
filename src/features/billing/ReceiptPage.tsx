@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/Button";
 import { patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { getReceipt, type Receipt } from "./billing-api";
 import { useMoney } from "./format";
+import { ReceiptShare } from "./ReceiptShare";
 
 /** 04.12: a payment receipt, printable on A4 or a narrow receipt printer (the app menu is hidden when printing). */
 export function ReceiptPage() {
@@ -19,6 +20,9 @@ export function ReceiptPage() {
   const money = useMoney();
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
+  const [sharing, setSharing] = useState(false);
+  // The WhatsApp button's texts live in the "messages" language area.
+  const shareTextReady = useI18nArea("messages");
 
   useEffect(() => {
     if (!organizationId) return;
@@ -32,6 +36,8 @@ export function ReceiptPage() {
   const visitId = receipt.invoices[0]?.visitId;
   const balance = receipt.invoices.reduce((sum, i) => sum + i.dueMinor, 0);
   const cur = receipt.currency;
+  // 04.12: a reversed receipt is not sent; sending needs receipt.print (rule 4).
+  const canShare = shareTextReady && !receipt.reversedAt && !!clinic?.permissions.has("receipt.print");
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
@@ -39,8 +45,16 @@ export function ReceiptPage() {
         {visitId ? (
           <Link to={`/finance/invoices/visits/${visitId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("receipt.back")}</Link>
         ) : <span />}
-        <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
+        <div className="flex flex-wrap gap-2">
+          {canShare && !sharing && (
+            <Button variant="secondary" onClick={() => setSharing(true)}>{t("receiptShare.button")}</Button>
+          )}
+          <Button onClick={() => window.print()}>{t("receipt.print")}</Button>
+        </div>
       </div>
+      {canShare && sharing && organizationId && (
+        <ReceiptShare organizationId={organizationId} receipt={receipt} onClose={() => setSharing(false)} />
+      )}
       <article className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6 text-[15px] print:max-w-[80mm] print:border-0 print:p-0 print:text-[12px]"
         data-testid="receipt">
         <header className="text-center">

@@ -10,7 +10,7 @@ and things the roadmap does not cover.
 - Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
 - A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
 - Review this list at the end of each epic and pick the 🔴 items into the next work.
-- Next free ID: **TD-207** (IDs are never reused).
+- Next free ID: **TD-209** (IDs are never reused).
 
 ## Product gaps in built features
 
@@ -149,3 +149,5 @@ and things the roadmap does not cover.
 | TD-204 | 11.03 part 4 not built: no automatic sending through the WhatsApp Business (Meta Cloud) API, no delivery receipts webhook, no retries or fallback to SMS | Every reminder is sent by hand with the wa.me button; needs the Meta business registration, an approved template and server secrets first | `notifications`, `supabase/functions/` (to come), `docs/feature-specs/11.03-*` | 🟡 |
 | TD-205 | 11.03 part 5 not built: patient replies (1 = confirm, 2 = change, STOP = no more messages) are not read | Replies arrive on the clinic's WhatsApp only; reception updates the appointment or the consent by hand. Depends on TD-204 | `notifications`, `set_patient_message_consent` | 🟢 |
 | TD-206 | The owner can open a register (ADR 0006), but a shortfall or surplus on one's own register can only be accepted by someone else (`SELF_APPROVAL`) | In a clinic with a single owner, that register stays "closed, to check"; a second owner must accept it | `reconcile_cash_session` | 🟢 |
+| TD-207 | Receipts cannot be sent by email: patients have no email address on file and QlinicPal has no email-sending service | Receipts go on WhatsApp (by hand) or on paper; a patient who wants email gets a PDF saved from the print window and sent by the clinic | `ReceiptShare`, `patients` | 🟢 |
+| TD-208 | A receipt sent on WhatsApp is a short text (number, date, amount, balance), not the full receipt or a PDF; and QlinicPal cannot know if Send was really pressed (as TD-203) | For a full receipt (insurance), print it or save it as PDF and send the file by hand. Needs a secure receipt link or the WhatsApp Business API (TD-204) | `receipt-text.ts`, `record_receipt_shared` | 🟢 |

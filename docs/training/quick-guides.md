@@ -96,6 +96,9 @@ are under **Administration**, at the bottom of the menu.
 2. **Finances → Factures et soldes** (Invoices & balances) : ajoutez les services à la visite, émettez la facture, encaissez. Mobile money : saisissez
    toujours la **référence** de la transaction. Imprimez le reçu. / Add the services to the visit, issue the bill, take
    the payment. Mobile money: always enter the transaction **reference**. Print the receipt.
+   Le patient veut son reçu sur WhatsApp ? Demandez-lui, puis **Envoyer sur WhatsApp** → vérifiez le numéro → **Ouvrir
+   WhatsApp** → appuyez sur Envoyer dans WhatsApp. / The patient wants the receipt on WhatsApp? Ask, then **Send on
+   WhatsApp** → check the number → **Open WhatsApp** → press Send in WhatsApp.
 3. Remise ou remboursement : demandez-le avec un motif ; au-dessus du seuil, le propriétaire approuve.
    / Discount or refund: request it with a reason; above the limit, the owner approves.
 4. **Finances → Dépenses et factures** (Expenses & bills) : une dépense payée en espèces sort de votre caisse après approbation.

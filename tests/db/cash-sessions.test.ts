@@ -79,7 +79,8 @@ describe("opening a register (07.05)", () => {
     await expect(open(c.cashier2.user, c.org, c.facility, -1)).rejects.toThrow("INVALID_AMOUNT");
     await open(c.cashier2.user, c.org, c.facility, 0); // another cashier: their own register
     await expect(open(c.reception.user, c.org, c.facility, 0)).rejects.toThrow("PERMISSION_DENIED");
-    await expect(open(c.owner, c.org, c.facility, 0)).rejects.toThrow("PERMISSION_DENIED");
+    // ADR 0006: the owner may take the till too, with their own register (closed and reconciled by someone else).
+    expect((await open(c.owner, c.org, c.facility, 0)).mine).toBe(true);
     // Same key, same answer.
     const idem = key();
     const other = await createClinic("Cash-Open-Other");

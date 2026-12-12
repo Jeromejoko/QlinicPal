@@ -179,8 +179,10 @@ describe("adjustments and wastage (08.12)", () => {
     expect(await onHand(c.owner, c.org, c.main.id, item.id)).toBe(7);
     await expect(decide(c.owner, c.org, approved, true)).rejects.toThrow(/INVALID_TRANSITION|CONFLICT/);
 
-    // The owner approves; asking is the storekeeper's job.
-    await expect(request(c.owner, c.org, c.main.id, lot, -1, "lost")).rejects.toThrow("PERMISSION_DENIED");
+    // The owner may ask too (ADR 0006), but never approves their own request.
+    const own = await request(c.owner, c.org, c.main.id, lot, -1, "lost");
+    await expect(decide(c.owner, c.org, own, true)).rejects.toThrow("SELF_APPROVAL");
+    await call(c.owner, "select public.cancel_stock_adjustment($1, $2, $3, $4) as r", [c.org, own.id, own.row_version, key()]);
 
     // A correction up, a request withdrawn, and a decrease re-checked on approval.
     const up = await request(c.store.user, c.org, c.main.id, lot, 2, "correction", "Recompté");
@@ -198,7 +200,8 @@ describe("adjustments and wastage (08.12)", () => {
 
     const { adjustments: list } = await call<{ adjustments: Adjustment[] }>(c.owner, "select public.list_stock_adjustments($1, null, current_date - 1, current_date) as r", [c.org]);
     expect(list.map((a) => a.status).sort()).toEqual(
-      ["approved", "approved", "cancelled", "rejected"]);
+      // Two cancelled: the broken one and the owner's own request (ADR 0006).
+      ["approved", "approved", "cancelled", "cancelled", "rejected"]);
     await expect(asSuperuser("update stock_adjustments set quantity = -1 where id = $1", [broken.id])).rejects.toThrow("IMMUTABLE_RECORD");
 
     const stranger = await createClinic("Moves-Adjust-Stranger");

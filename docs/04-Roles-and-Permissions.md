@@ -18,7 +18,7 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 
 | Role | Who | Default access |
 |---|---|---|
-| **Owner** | Clinic owner / manager | Everything financial and operational, reports, approvals, audit log. No clinical notes unless also given *Doctor* or *Nurse*. |
+| **Owner** | Clinic owner / manager | Everything that is not clinical: front desk, billing and cash, pharmacy and stock, reports, approvals, staff, audit log (ADR 0006). No clinical notes, prescriptions or lab work unless also given *Doctor*, *Nurse* or *Lab technician*. |
 | **Clinic admin** | Office manager / IT person | Staff accounts, roles, clinic settings, service catalogue. No clinical notes. No money approvals. |
 | **Receptionist** | Front desk | Register and find patients, appointments, check-in, queue. Sees no clinical content. |
 | **Cashier** | Whoever takes money | Invoices, payments, receipts, own cash session. Sees billed service names, not diagnoses. |
@@ -53,13 +53,13 @@ Legend:
 | `data.export` | ✓ | | | | | | | |
 | **Patients** | | | | | | | | |
 | `patient.read` (demographics) | ✓ | | ✓ | ✓ | ✓ | ✓ | lim | |
-| `patient.create`, `patient.update` | | | ✓ | | ✓ | ✓ | | |
+| `patient.create`, `patient.update` | ✓ | | ✓ | | ✓ | ✓ | | |
 | `patient.merge` | ✓ | | | | | ✓ | | |
-| `patient.documents.read` / `.upload` | | | upload | | ✓ | ✓ | | |
+| `patient.documents.read` / `.upload` | upload | | upload | | ✓ | ✓ | | |
 | `patient.record.export` (print the whole record, TD-171) | | | | | | ✓ | | |
 | **Visits** | | | | | | | | |
-| `appointment.manage` | | | ✓ | | ✓ | ✓ | | |
-| `visit.checkin`, `queue.manage` | | | ✓ | | ✓ | ✓ | | |
+| `appointment.manage` | ✓ | | ✓ | | ✓ | ✓ | | |
+| `visit.checkin`, `queue.manage` | ✓ | | ✓ | | ✓ | ✓ | | |
 | `visit.assign` | ✓ | | ✓ | | ✓ | ✓ | | |
 | `visit.close_clinical` | | | | | | ✓ | | |
 | **Clinical** | | | | | | | | |
@@ -77,24 +77,24 @@ Legend:
 | `lab.catalog.manage` | ✓ | ✓ | | | | | ✓ | |
 | **Billing** | | | | | | | | |
 | `invoice.read` | ✓ | | lim | ✓ | | | | |
-| `invoice.create`, `payment.record`, `receipt.print` | | | | ✓ | | | | |
+| `invoice.create`, `payment.record`, `receipt.print` | ✓ | | | ✓ | | | | |
 | `discount.apply` (up to threshold) | ✓ | | | ✓ | | | | |
 | `discount.approve` (above threshold; also the *Discount approver* role) | ✓ | | | req | | | | |
 | `invoice.void`, `refund.issue` (also the *Refund approver* role) | ✓ | | | req | | | | |
 | `service.catalog.manage`, `price.manage` | ✓ | ✓ | | | | | | |
 | **Finance** | | | | | | | | |
-| `cash_session.open` / `.close` | | | | own | | | | |
+| `cash_session.open` / `.close` | own | | | own | | | | |
 | `cash_session.reconcile` (accept shortfall/surplus) | ✓ | | | | | | | |
 | `expense.create` | ✓ | ✓ | | ✓ | | | | ✓ |
 | `expense.approve` | ✓ | | | | | | | |
 | `finance.reports.read` | ✓ | | | | | | | |
 | **Inventory** | | | | | | | | |
 | `stock.read` | ✓ | | | | ✓ | ✓ | ✓ | ✓ |
-| `stock.movement.post` (in, out, consumption) | | | | | ✓ | | ✓ | ✓ |
-| `stock.adjust` (wastage, count corrections) | | | | | | | | req |
+| `stock.movement.post` (in, out, consumption) | ✓ | | | | ✓ | | ✓ | ✓ |
+| `stock.adjust` (wastage, count corrections) | req | | | | | | | req |
 | `stock.adjust.approve` | ✓ | | | | | | | |
-| `pharmacy.dispense` (give out against a prescription, sell at the counter, hand over, take back) | | | | | ✓ | | | ✓ |
-| `procurement.manage` (suppliers, POs, receiving) | | | | | | | | ✓ |
+| `pharmacy.dispense` (give out against a prescription, sell at the counter, hand over, take back) | ✓ | | | | ✓ | | | ✓ |
+| `procurement.manage` (suppliers, POs, receiving) | ✓ | | | | | | | ✓ |
 | **Reports** | | | | | | | | |
 | `reports.operational.read` | ✓ | ✓ | lim | | | lim | lim | lim |
 
@@ -107,6 +107,14 @@ Notes:
 - **Role-scoped reports (lim):** each role sees only reports about its own work. A doctor sees their own consultations, the lab sees lab turnaround, and so on.
 
 The exact permission keys are listed in `supabase/migrations/20261206000001_tenant_foundation.sql`. Rows that combine several keys above are split there (e.g. `patient.documents.read` and `patient.documents.upload`). Cells marked **req** are a separate request permission: `billing.adjustment.request` for the cashier, and `stock.adjust.request` for the inventory officer.
+
+**The owner does all non-clinical work (ADR 0006, 12 December 2026).** In a small clinic the owner often stands in at the
+front desk, the cash register or the pharmacy, so the owner also holds the front-desk, billing, cash, pharmacy, stock and
+purchasing keys above (and `billing.adjustment.request` and `stock.adjust.request`). Clinical work stays with clinical roles:
+notes, vital signs, prescriptions, lab requests and results, certificates, referrals, reading patient documents, closing a
+visit clinically and the whole-record printout. An owner who also consults adds *Doctor* (or *Nurse*) to themselves.
+Separation of duties is unchanged: an owner can still not approve their own request (discount, refund, stock adjustment,
+count, expense, supplier bill, cash shortfall): another owner or an approver role must (`SELF_APPROVAL`).
 
 ### 4. Rules that cut across roles
 1. **No self-approval.** The person who requests a discount above the threshold, a void, a refund, an expense or a stock adjustment cannot approve it. This holds even if they hold the approving role, for example an owner who is also the cashier.

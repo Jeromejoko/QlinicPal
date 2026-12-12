@@ -154,8 +154,9 @@ describe("who can see and run the queue", () => {
       await expect(checkIn(s.user, c.org, c.facility, c.patients.a)).rejects.toThrow("PERMISSION_DENIED");
       await expect(queue(s.user, c.org, c.facility)).rejects.toThrow("PERMISSION_DENIED");
     }
-    await expect(checkIn(c.owner, c.org, c.facility, c.patients.a)).rejects.toThrow("PERMISSION_DENIED");
-    expect(await queue(c.owner, c.org, c.facility)).toEqual([]);
+    // ADR 0006: the owner checks patients in too.
+    expect((await checkIn(c.owner, c.org, c.facility, c.patients.d)).ticket_number).toBeGreaterThan(0);
+    expect(await queue(c.owner, c.org, c.facility)).toHaveLength(1);
     for (const s of [c.nurse, c.doctor]) {
       const v = await checkIn(s.user, c.org, c.facility, s === c.nurse ? c.patients.a : c.patients.b);
       expect(v.ticket_number).toBeGreaterThan(0);

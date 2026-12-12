@@ -61,7 +61,7 @@ describe("role dashboards (09.01-09.05)", () => {
     expect(Object.keys(l).sort()).toEqual(["approvals", "lab", "sites"]);
 
     const o = await summary(c.owner, c.org);
-    expect(o).not.toHaveProperty("reception");
+    expect(o).toHaveProperty("reception"); // ADR 0006: owners also run the front desk
     expect(o).not.toHaveProperty("clinical");
     expect(o.management).toMatchObject({ visits_today: 3, visits_month: 3, patients_today: 3, patients_month: 3,
       lab_tests_today: 0, no_shows_month: 0, stock: { low: 0, expiring: 0 } });

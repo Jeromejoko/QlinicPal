@@ -628,6 +628,10 @@
   "owner",
   "cashier"
  ],
+ "record_receipt_shared": [
+  "owner",
+  "cashier"
+ ],
  "record_report_export": [
   "owner"
  ],

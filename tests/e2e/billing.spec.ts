@@ -204,3 +204,61 @@ test("reception only sees whether a visit is paid, never the invoices", async ({
   await expect(page.getByRole("link", { name: "Caisse", exact: true })).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name.includes("invoice"))).toBe(false);
 });
+
+test("04.12: after paying, the cashier sends the receipt on WhatsApp, with no service named", async ({ page }) => {
+  const state = freshState();
+  seed(state, CASHIER);
+  state.patients[0]!.phone_primary = "+237699000123";
+  state.details["p-1"] = { messages: { consent: "yes", channel: "whatsapp", whatsapp_phone: "+237677000456", language: "en" } };
+  state.visits = [visit("v-1", "p-1", 1)];
+  issued(state, "v-1");
+  await signIn(page, state);
+  // The wa.me page itself is never opened for real in tests.
+  await page.context().route("https://wa.me/**", (route) => route.fulfill({ status: 200, body: "WhatsApp" }));
+  await page.goto("/finance/invoices/visits/v-1");
+  const payment = page.getByRole("form", { name: "Encaisser" });
+  await payment.getByLabel("Montant (XAF)").fill("2000");
+  await payment.getByRole("button", { name: "Enregistrer le paiement" }).click();
+  await expect(page.getByTestId("receipt-number")).toBeVisible();
+
+  await page.getByRole("button", { name: "Envoyer sur WhatsApp" }).click();
+  const panel = page.getByTestId("receipt-share");
+  // The number the patient agreed to, and the text in the patient's language (English here).
+  await expect(panel.getByLabel("Numéro WhatsApp")).toHaveValue("+237 677 00 04 56");
+  const text = panel.getByTestId("receipt-share-text");
+  await expect(text).toContainText("Hello, this is Clinique Espoir. Receipt ESP-REC-2026-000001 of");
+  await expect(text).toContainText(/FCFA\s2,000 received\. Still to pay: FCFA\s3,000\. Thank you\./);
+  await expect(text).not.toContainText("Consultation");
+  await expect(text).not.toContainText("Hélène");
+
+  // Another number (a relative who paid): checked, then WhatsApp opens on it.
+  await panel.getByLabel("Numéro WhatsApp").fill("12");
+  await panel.getByRole("link", { name: "Ouvrir WhatsApp" }).click();
+  await expect(panel).toContainText("Saisissez un numéro de téléphone valide.");
+  expect(state.rpcCalls.some((c) => c.name === "record_receipt_shared")).toBe(false);
+  await panel.getByLabel("Numéro WhatsApp").fill("6 99 11 22 33");
+  const open = panel.getByRole("link", { name: "Ouvrir WhatsApp" });
+  await expect(open).toHaveAttribute("href", /^https:\/\/wa\.me\/237699112233\?text=Hello%2C%20this%20is%20Clinique%20Espoir/);
+  const popup = page.waitForEvent("popup");
+  await open.click();
+  await (await popup).close();
+  await expect.poll(() => state.rpcCalls.filter((c) => c.name === "record_receipt_shared").map((c) => c.body)).toEqual([
+    expect.objectContaining({ p_channel: "whatsapp", p_number_on_file: false })]);
+  await panel.getByRole("button", { name: "Annuler" }).click();
+  await expect(panel).toHaveCount(0);
+});
+
+test("04.12: no WhatsApp button for someone who cannot print receipts", async ({ page }) => {
+  const state = freshState();
+  seed(state, ["invoice.read", "patient.read"]);
+  state.visits = [visit("v-1", "p-1", 1)];
+  issued(state, "v-1");
+  state.receipts.push({ id: "rc-1", invoice_id: "inv-1", receipt_number: "ESP-REC-2026-000001", total_minor: 5000,
+    received_at: new Date().toISOString(), parts: [{ method: "cash", provider: null, reference: null, amount_minor: 5000 }],
+    invoice_after: { ...state.invoices[0]!, status: "paid", paid_minor: 5000, due_minor: 0 } } as unknown as MockState["receipts"][number]);
+  await signIn(page, state);
+  await page.goto("/finance/invoices/receipts/rc-1");
+  await expect(page.getByTestId("receipt-number")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Imprimer" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Envoyer sur WhatsApp" })).toHaveCount(0);
+});

@@ -72,6 +72,17 @@ export const messagesEn = {
   "log.noFailures": "No failure in the last 30 days.",
   "log.error.no_answer": "No answer when called",
   "log.error.other": "Not delivered (code {code})",
+  "msgText.receipt": "Hello, this is {clinic}. Receipt {number} of {date}: {amount} received. {balance} Thank you.",
+  "msgText.receiptPaid": "Fully paid.",
+  "msgText.receiptBalance": "Still to pay: {amount}.",
+  "receiptShare.button": "Send on WhatsApp",
+  "receiptShare.title": "Send the receipt on WhatsApp",
+  "receiptShare.number": "WhatsApp number",
+  "receiptShare.hint": "Ask the patient first whether they want their receipt on WhatsApp. You can type another number.",
+  "receiptShare.preview": "Message",
+  "receiptShare.open": "Open WhatsApp",
+  "receiptShare.invalid": "Enter a valid phone number.",
+  "receiptShare.privacy": "The message names no service or test.",
 } as const;
 
 export type MessagesKey = keyof typeof messagesEn;

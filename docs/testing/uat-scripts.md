@@ -56,6 +56,7 @@ Amounts in XAF. / Montants en XAF.
 |---|---|---|---|
 | 3.1 | Cashier | **Finances → Caisse → Ma caisse**: open the register with a float of 10 000. / Ouvrez la caisse avec un fonds de 10 000. | The register is open. / La caisse est ouverte. |
 | 3.2 | Cashier | **Finances → Factures et soldes**: bill *Consultation générale* on her visit, issue it, take 5 000 cash. | A receipt is printed. Paid 5 000, due 0. / Reçu imprimé. Payé 5 000, reste 0. |
+| 3.3 | Cashier | On the receipt, **Envoyer sur WhatsApp**, check the number (a test phone), **Ouvrir WhatsApp**, press Send in WhatsApp. | The test phone gets "Bonjour, ici … Reçu … 5 000 FCFA reçus. Facture réglée. Merci." with no service named; **Journal d'audit** shows *receipt.shared*. / Le téléphone de test reçoit le message, sans nom d'acte. |
 
 ## 4. Doctor / Médecin
 

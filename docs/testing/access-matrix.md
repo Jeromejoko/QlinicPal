@@ -145,6 +145,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
+| `record_receipt_shared` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `record_report_export` | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `record_vital_signs` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `register_patient` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |

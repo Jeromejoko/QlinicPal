@@ -10,6 +10,11 @@ export const billingEn = {
   "checkInBilling.noPrice": "no price",
   "checkInBilling.saved": "Saved.",
   "checkInBilling.labOnly": "\"Lab only\" visits are billed for their tests.",
+  "patientBill.notForVisit": "Not for a visit",
+  "patientBill.newTitle": "New bill",
+  "patientBill.newIntro": "For a certificate, a copy of the record or another service from the price list, when the patient has no open visit. If the patient is checked in, the bill goes on the visit.",
+  "patientBill.start": "Start the bill",
+  "patientBill.backToFile": "Back to the patient file",
 } as const;
 
 export type BillingKey = keyof typeof billingEn;

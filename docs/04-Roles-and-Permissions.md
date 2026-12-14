@@ -372,6 +372,15 @@ cancel and refund requests with a second person apply. Another clinic's sale or 
 `counter_sale.create`, `counter_sale.hand_over`, `counter_sale.cancel`, `counter_sale.return` (on the bill; counts and
 amounts only, no medicine or buyer names). **Tests:** `tests/db/counter-sales.test.ts`, `tests/e2e/pharmacy.spec.ts`.
 
+### 5y-bis. A bill for a patient without a visit (backlog 14 Dec 2026, task 9)
+"New bill" in the patient file goes on the patient's open visit when there is one. Otherwise `start_patient_bill` opens a
+bill for the patient alone at one site (a certificate, a copy of the record, another service of the price list): it needs
+`invoice.create` (owner, cashier) and membership of that site; a retry or second click reopens the same draft; a merged
+record is refused (`PATIENT_MERGED`). `get_patient_bill` needs the billing view and the site. Lines, discounts, issuing,
+payments, cancel and refund requests are the usual commands and permissions. Another clinic's patient or bill reads as
+`NOT_FOUND`. Audit: `invoice.create` with `source: patient`. **Tests:** `tests/db/patient-bills.test.ts`,
+`tests/e2e/patient-bills.spec.ts`.
+
 ### 5z. Patient messages: consent, settings, sender (11.03 part 1)
 Recording whether a patient agrees to receive appointment reminders (WhatsApp, no WhatsApp so the clinic calls, or no),
 the WhatsApp number (Cameroon mobile only) and the language needs `patient.update`, like the other patient details

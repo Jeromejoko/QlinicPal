@@ -90,7 +90,9 @@ export interface MockState {
   labResults: Record<string, { version: number; values: Record<string, unknown>[]; flag: string | null; comment: string | null;
     entered_at: string; entered_by_name: string; correction_reason?: string | null }[]>;
   /** Invoices of visits (04.03-04.08). */
-  invoices: { id: string; visit_id: string | null; kind?: "visit" | "counter"; buyer_name?: string | null; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
+  /** More sites of the clinic, when a test needs a choice (task 9). */
+  otherSites?: { id: string; name: string; timezone: string }[];
+  invoices: { id: string; visit_id: string | null; kind?: "visit" | "counter" | "patient"; patient_id?: string; buyer_name?: string | null; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
     refunded_minor?: number; voided_at?: string | null; void_reason?: string | null;
     items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
@@ -316,7 +318,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       })));
     }
     if (path === "/rest/v1/facilities") {
-      return json(route, [{ ...state.facility }]);
+      return json(route, [{ ...state.facility }, ...(state.otherSites ?? [])]);
     }
     if (path === "/rest/v1/departments") return json(route, state.departments);
     if (path === "/rest/v1/specialties") return json(route, state.specialties);
@@ -1068,6 +1070,14 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
               patient_number: null, family_name: null, given_names: null, total_minor: i.total_minor, paid_minor: i.paid_minor,
               due_minor: i.total_minor - i.paid_minor, currency: state.org.default_currency, invoice_kind: "counter", buyer_name: i.buyer_name ?? null };
           }
+          if (i.kind === "patient") {
+            const pp = state.patients.find((x) => x.id === i.patient_id)!;
+            return { invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: null,
+              ticket_date: null, ticket_number: null, facility_id: state.facility.id, facility_name: state.facility.name, patient_id: pp.id,
+              patient_number: pp.patient_number, family_name: pp.family_name, given_names: pp.given_names, total_minor: i.total_minor,
+              paid_minor: i.paid_minor, due_minor: i.total_minor - i.paid_minor, currency: state.org.default_currency, invoice_kind: "patient",
+              buyer_name: null };
+          }
           const v = state.visits.find((x) => x.id === i.visit_id)!;
           const p = state.patients.find((x) => x.id === v.patient_id)!;
           return { invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: v.id,
@@ -1082,20 +1092,43 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!p) return fail("NOT_FOUND");
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.billing_open" });
         const visits = state.visits.filter((v) => v.patient_id === p.id);
-        const invoices = state.invoices.filter((i) => visits.some((v) => v.id === i.visit_id))
+        const invoices = state.invoices.filter((i) => visits.some((v) => v.id === i.visit_id) || i.patient_id === p.id && i.kind === "patient")
           .sort((a, b) => String(b.issued_at ?? b.created_at).localeCompare(String(a.issued_at ?? a.created_at)));
         const receipts = state.receipts.filter((r) => invoices.some((i) => i.id === r.invoice_id)).reverse();
         return json(route, {
           patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, status: p.status },
           currency: state.org.default_currency,
           due_minor: invoices.filter((i) => i.status !== "draft").reduce((sum, i) => sum + i.total_minor - i.paid_minor, 0),
-          invoices: invoices.map((i) => ({ id: i.id, visit_id: i.visit_id, invoice_number: i.invoice_number, status: i.status,
-            ticket_date: state.visits.find((v) => v.id === i.visit_id)!.ticket_date ?? "2026-12-06", facility_name: state.facility.name,
+          invoices: invoices.map((i) => ({ id: i.id, kind: i.kind ?? "visit", visit_id: i.visit_id, invoice_number: i.invoice_number, status: i.status,
+            ticket_date: state.visits.find((v) => v.id === i.visit_id)?.ticket_date ?? "2026-12-06", facility_name: state.facility.name,
             timezone: state.facility.timezone, created_at: i.created_at, issued_at: i.issued_at, total_minor: i.total_minor,
             paid_minor: i.paid_minor, due_minor: i.status === "draft" ? 0 : i.total_minor - i.paid_minor, item_count: i.items.length })),
           receipts: receipts.map((r) => ({ id: r.id, receipt_number: r.receipt_number, received_at: r.received_at, total_minor: r.total_minor,
             facility_name: state.facility.name, timezone: state.facility.timezone, methods: [...new Set(r.parts.map((x) => x.method))] })),
         });
+      }
+      if (name === "start_patient_bill") {
+        const patient = state.patients.find((x) => x.id === body.p_patient_id);
+        if (!patient) return fail("NOT_FOUND");
+        if (patient.status === "merged") return fail("PATIENT_MERGED");
+        const draft = state.invoices.find((i) => i.kind === "patient" && i.patient_id === patient.id && i.status === "draft");
+        if (draft) return json(route, invoiceJson(state, draft));
+        const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: null, kind: "patient" as const, patient_id: patient.id,
+          invoice_number: null, status: "draft", total_minor: 0, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null,
+          row_version: 1, items: [] };
+        state.invoices.push(inv);
+        return json(route, invoiceJson(state, inv));
+      }
+      if (name === "get_patient_bill") {
+        const inv = state.invoices.find((i) => i.id === body.p_invoice_id && i.kind === "patient");
+        if (!inv) return fail("NOT_FOUND");
+        const p = state.patients.find((x) => x.id === inv.patient_id)!;
+        return json(route, { invoice: invoiceJson(state, inv), facility_name: state.facility.name, timezone: state.facility.timezone,
+          currency: state.org.default_currency,
+          patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names },
+          discount_threshold: { percent: state.org.discount_threshold_percent, fixed_minor: state.org.discount_threshold_minor },
+          receipts: state.receipts.filter((r) => r.invoice_id === inv.id).map((r) => ({ id: r.id, receipt_number: r.receipt_number,
+            total_minor: r.total_minor, received_at: r.received_at, reversed: !!r.reversed_at })) });
       }
       if (name === "start_invoice") {
         const draft = state.invoices.find((i) => i.visit_id === body.p_visit_id && i.status === "draft");
@@ -1144,7 +1177,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const r = state.receipts.find((x) => x.id === body.p_receipt_id)!;
         const inv = state.invoices.find((i) => i.id === r.invoice_id)!;
         const v = state.visits.find((x) => x.id === inv.visit_id);
-        const p = v ? state.patients.find((x) => x.id === v.patient_id)! : null;
+        const pid = v?.patient_id ?? inv.patient_id;
+        const p = pid ? state.patients.find((x) => x.id === pid)! : null;
         return json(route, { counter_sale: inv.kind === "counter", buyer_name: inv.buyer_name ?? null, id: r.id, receipt_number: r.receipt_number, currency: state.org.default_currency, total_minor: r.total_minor,
           received_at: r.received_at, received_by: "Aline Mbarga", reversed_at: r.reversed_at ?? null, clinic: { name: state.org.name, logo_path: null },
           site: { name: state.facility.name, address: state.facility.address, phone: state.facility.phone, timezone: state.facility.timezone },

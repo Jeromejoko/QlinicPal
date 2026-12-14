@@ -428,6 +428,7 @@ const NOTES: Record<string, string> = {
   hand_over_counter_sale: "Needs a paid counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`.",
   return_counter_sale: "Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`.",
   get_counter_bill: "Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`.",
+  get_patient_bill: "Needs a bill without a visit; the day has none. Cashier and billing readers: `patient-bills.test.ts`.",
   get_message_sender: "Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`.",
   set_message_sender: "Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`.",
   mark_message_sent: "Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`.",

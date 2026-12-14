@@ -78,6 +78,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_message_sender` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`. |
 | `get_my_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `get_note_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `get_patient_bill` |  |  |  |  |  |  |  |  |  |  | Needs a bill without a visit; the day has none. Cashier and billing readers: `patient-bills.test.ts`. |
 | `get_patient_billing` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `get_patient_clinical` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `get_prescription` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
@@ -193,6 +194,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `start_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `start_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `start_note` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `start_patient_bill` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |
 | `start_stock_count` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ |  |  |  |

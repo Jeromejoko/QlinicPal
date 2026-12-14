@@ -28,7 +28,7 @@ import { VisitHistory } from "@/features/visits/VisitHistory";
 import { canReadClinical } from "@/features/clinical/api";
 import { ClinicalCard } from "@/features/clinical/ClinicalCard";
 import { ageInYears } from "@/lib/age";
-import { canViewBilling } from "@/features/billing/billing-api";
+import { canViewBilling, newBillPath } from "@/features/billing/billing-api";
 import { PatientBillingPanel } from "@/features/billing/PatientBillingPage";
 import { PatientPrescriptions } from "@/features/clinical/PatientPrescriptions";
 import { canExportRecord } from "./record-export-api";
@@ -142,14 +142,14 @@ export function PatientProfilePage() {
   const tab: Tab = asked && tabs.includes(asked) ? asked : "overview";
   const visit = record?.activeVisit ?? null;
   // Decision 4: lab test, prescription and bill belong to a visit; without an open one, the button asks for a check-in.
-  // A bill can also be for a visit already finished, so without an open visit Bill opens the Billing tab.
+  // Backlog task 9: "New bill" goes on the open visit; without one it starts a bill for the patient (certificate, copy...).
   const actions: { label: TranslationKey; to: string | null }[] = record ? [
     ...(p?.has("appointment.manage") ? [{ label: "book.button" as const,
       to: bookUrl({ id: record.id, name: patientName(record), patientNumber: record.patientNumber }) }] : []),
     ...(p?.has("lab.request") ? [{ label: "file.action.lab" as const, to: visit ? `/visits/${visit.id}/notes` : null }] : []),
     ...(p?.has("prescription.create") ? [{ label: "file.action.prescribe" as const, to: visit ? `/visits/${visit.id}/notes` : null }] : []),
     ...(p?.has("invoice.create") ? [{ label: "file.action.bill" as const,
-      to: visit ? `/finance/invoices/visits/${visit.id}` : "?tab=billing" }] : []),
+      to: newBillPath(record.id, visit?.id ?? null) }] : []),
   ] : [];
   function needVisit() {
     setNotice("file.needVisit");

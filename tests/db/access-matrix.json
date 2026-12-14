@@ -267,6 +267,7 @@
   "nurse",
   "doctor"
  ],
+ "get_patient_bill": [],
  "get_patient_billing": [
   "owner",
   "cashier",
@@ -839,6 +840,10 @@
  "start_note": [
   "nurse",
   "doctor"
+ ],
+ "start_patient_bill": [
+  "owner",
+  "cashier"
  ],
  "start_stock_count": [
   "owner",

@@ -8,7 +8,7 @@ import { patientName } from "@/features/patients/format";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { listUnpaidInvoices, UNPAID_LIMIT, type UnpaidInvoice } from "./billing-api";
+import { billPath, listUnpaidInvoices, UNPAID_LIMIT, type UnpaidInvoice } from "./billing-api";
 import { useMoney } from "./format";
 
 const DAY_MS = 86_400_000;
@@ -86,7 +86,7 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                       {severalSites && <td className="py-2.5 pr-3 text-sm">{r.facilityName}</td>}
                       <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{money(r.dueMinor, r.currency)}</td>
                       <td className="py-2.5 text-right">
-                        <Link to={r.visitId ? `/finance/invoices/visits/${r.visitId}` : `/finance/invoices/counter/${r.invoiceId}`}
+                        <Link to={billPath(r)}
                           className={buttonClass("secondary", "sm")}
                           aria-label={`${t("unpaid.collect")} ${r.invoiceNumber}`}>
                           {t("unpaid.collect")}

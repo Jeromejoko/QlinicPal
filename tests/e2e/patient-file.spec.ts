@@ -76,14 +76,15 @@ test("without an open visit, Prescribe asks to check the patient in first", asyn
   await expect(page.getByRole("heading", { name: "Enregistrer l'arrivée du patient" })).toBeVisible();
 });
 
-test("a cashier: Billing tab instead of the clinical ones, and Bill opens it when no visit is open", async ({ page }) => {
+test("a cashier: Billing tab instead of the clinical ones; New bill goes on the open visit", async ({ page }) => {
   const state = freshState();
-  seed(state, CASHIER);
+  seed(state, CASHIER, true);
   await open(page, state);
   await expect(tabs(page)).toHaveText(["Résumé", "Visites", "Facturation"]);
-  await expect(page.getByTestId("patient-actions").getByRole("link")).toHaveText(["Facturer"]);
-  await page.getByTestId("patient-actions").getByRole("link", { name: "Facturer" }).click();
-  await expect(page).toHaveURL(/\?tab=billing$/);
+  await expect(page.getByTestId("patient-actions").getByRole("link")).toHaveText(["Nouvelle facture"]);
+  await expect(page.getByTestId("patient-actions").getByRole("link", { name: "Nouvelle facture" }))
+    .toHaveAttribute("href", "/finance/invoices/visits/v-1");
+  await tabs(page).filter({ hasText: "Facturation" }).click();
   await expect(page.getByTestId("patient-billing")).toContainText("Reste dû");
   expect(state.rpcCalls.some((c) => c.name === "list_patient_prescriptions")).toBe(false);
 });

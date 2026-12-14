@@ -171,8 +171,9 @@ components, FCFA and both languages). Replaces the PR 6 layout; PR 6's addresses
   Book appointment (`appointment.manage`) · Order lab test (`lab.request`) · Prescribe (`prescription.create`) · Bill
   (`invoice.create`). Order lab test and Prescribe open the current visit's notes; Bill opens the current visit's bill
   (decision 4). With no open visit, Order lab test and Prescribe say "This patient has no open visit. Check the patient
-  in first." and open the check-in form for people who may check in. **Bill** without an open visit opens the Billing
-  tab instead, because a bill is often for a visit that has just ended.
+  in first." and open the check-in form for people who may check in. **Bill** without an open visit opened the Billing
+  tab; since backlog task 9 it is **New bill** and starts a bill for the patient alone
+  (`backlog-2026-12-14-task09-new-bill.md`).
 - **Prescriptions tab:** new read-only function `list_patient_prescriptions(org, patient)` (migration
   `20270118000001`, needs human review): the latest signed version of each consultation with medicines, newest first,
   at the sites the person may access; drafts and amendments in progress are never shown. Nurses and doctors only

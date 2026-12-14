@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useMoney } from "@/features/billing/format";
+import { AGE_BANDS, canUseSegments, segmentLink, type SegmentFilter } from "@/features/patients/segments-api";
 import { PAYABLE_BUCKETS, RECEIVABLE_BUCKETS, type Payables, type Receivables } from "@/features/finance/payables-api";
 import { useDay, useQuantity } from "@/features/stock/helpers";
 import { loadSites, type Site } from "@/features/visits/api";
@@ -182,6 +183,7 @@ export function ReportsPage() {
       {error && <Alert>{t(error)}</Alert>}
       {shown && prevRange && <p className="-mb-2 text-sm text-muted print:hidden">{t("rg.prevPeriod", { from: day(prevRange.from), to: day(prevRange.to) })}</p>}
       {shown?.kind === "patients" && <PatientsView data={shown.value} prev={before?.kind === "patients" ? before.value : null}
+        period={{ from, to }} canView={canUseSegments(clinic?.permissions)}
         organizationId={organizationId} canSet={clinic?.permissions.has("clinic.settings.manage") ?? false}
         onChanged={() => setVersion((v) => v + 1)} />}
       {shown?.kind === "volume" && <VolumeView data={shown.value} prev={before?.kind === "volume" ? before.value : null} />}
@@ -283,9 +285,13 @@ function usePeriodLabel() {
       .format(new Date(`${period}T00:00:00Z`));
 }
 
-function PatientsView({ data, prev, organizationId, canSet, onChanged }: {
-  data: Patients; prev: Patients | null; organizationId: string | undefined; canSet: boolean; onChanged: () => void;
+function PatientsView({ data, prev, period, canView, organizationId, canSet, onChanged }: {
+  data: Patients; prev: Patients | null; period: { from: string; to: string }; canView: boolean; organizationId: string | undefined;
+  canSet: boolean; onChanged: () => void;
 }) {
+  // Backlog task 22: each count opens the matching patients (owner and clinic admin).
+  const view = (f: SegmentFilter) => (canView ? segmentLink(f) : null);
+  const seen = { visit: "seen" as const, ...period };
   const { t } = useI18n();
   const label = usePeriodLabel();
   const [saving, setSaving] = useState(false);
@@ -308,6 +314,15 @@ function PatientsView({ data, prev, organizationId, canSet, onChanged }: {
         [t("rg.new"), String(data.totals.new), data.totals.new, p?.new],
         [t("rg.returning"), String(data.totals.returning), data.totals.returning, p?.returning],
         [lapsedLabel, String(data.totals.lapsed), data.totals.lapsed, p?.lapsed]]} />
+      {canView && (
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[15px] print:hidden" data-testid="patients-view-links">
+          <span className="text-muted">{t("seg.viewPatients")}:</span>
+          {([["seen", t("rg.seen")], ["new", t("rg.new")], ["returning", t("rg.returning")], ["lapsed", lapsedLabel]] as const).map(([v, label]) => (
+            <Link key={v} className="font-semibold text-brand-hover underline underline-offset-2"
+              to={segmentLink(v === "lapsed" ? { visit: v } : { visit: v, ...period })}>{label}</Link>
+          ))}
+        </p>
+      )}
       {canSet && (
         <div className="flex flex-wrap items-end gap-3 print:hidden">
           <div className="w-60">
@@ -324,19 +339,30 @@ function PatientsView({ data, prev, organizationId, canSet, onChanged }: {
         labels={data.rows.map((r) => label(r.period, data.grain))}
         series={[{ name: t("rg.new"), values: data.rows.map((r) => r.new) }, { name: t("rg.returning"), values: data.rows.map((r) => r.returning) }]} />
       <div className="grid gap-5 lg:grid-cols-3">
-        <Counted title={t("reports.byAge")} testId="patients-age" rows={data.byAge.map((r) => ({ key: r.key, label: t(`reports.age.${r.key}` as TranslationKey), n: r.patients }))} />
-        <Counted title={t("reports.bySex")} testId="patients-sex" rows={data.bySex.map((r) => ({ key: r.key, label: t(`patients.sex.${r.key}` as TranslationKey), n: r.patients }))} />
-        <Counted title={t("rg.byTown")} testId="patients-town" rows={data.byTown.map((r) => ({ key: r.key ?? "", label: r.key ?? t("rg.noTown"), n: r.patients }))} />
+        <Counted title={t("reports.byAge")} testId="patients-age" rows={data.byAge.map((r) => {
+          const band = AGE_BANDS[r.key];
+          return { key: r.key, label: t(`reports.age.${r.key}` as TranslationKey), n: r.patients,
+            to: band ? view({ ...seen, age_min: band[0], age_max: band[1] }) : null };
+        })} />
+        <Counted title={t("reports.bySex")} testId="patients-sex" rows={data.bySex.map((r) => ({ key: r.key,
+          label: t(`patients.sex.${r.key}` as TranslationKey), n: r.patients, to: view({ ...seen, sex: r.key as SegmentFilter["sex"] }) }))} />
+        <Counted title={t("rg.byTown")} testId="patients-town" rows={data.byTown.map((r) => ({ key: r.key ?? "", label: r.key ?? t("rg.noTown"),
+          n: r.patients, to: r.key ? view({ ...seen, town: r.key.trim() }) : null }))} />
       </div>
     </>
   );
 }
 
-function Counted({ title, rows, testId }: { title: string; rows: { key: string; label: string; n: number }[]; testId: string }) {
+function Counted({ title, rows, testId }: {
+  title: string; rows: { key: string; label: string; n: number; to?: string | null }[]; testId: string;
+}) {
   const { t } = useI18n();
+  const links = rows.some((r) => r.to);
   return (
-    <Table title={title} head={[title, t("rg.patientsCol")]} right={[1]} testId={testId} empty={rows.length === 0}>
-      {rows.map((r) => <Row key={r.key} cells={[r.label, r.n]} right={[1]} />)}
+    <Table title={title} head={[title, t("rg.patientsCol"), ...(links ? [""] : [])]} right={[1]} testId={testId} empty={rows.length === 0}>
+      {rows.map((r) => <Row key={r.key} right={[1]} cells={[r.label, r.n, ...(links ? [r.to
+        ? <Link className="text-brand-hover underline underline-offset-2 print:hidden" to={r.to} aria-label={`${t("seg.viewPatients")}: ${r.label}`}>
+          {t("seg.view")}</Link> : null] : [])]} />)}
     </Table>
   );
 }

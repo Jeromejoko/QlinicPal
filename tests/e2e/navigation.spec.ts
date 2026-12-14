@@ -43,7 +43,7 @@ test("the owner sees the items in the order of a patient's day, then Reports and
   await expect(admin).toHaveAttribute("aria-expanded", "false");
 
   // Chronic follow-up is a tab of Patients; the old address still works.
-  await expect(page.getByRole("navigation", { name: "Patients" }).getByRole("link")).toHaveText(["Tous les patients", "Suivi chronique"]);
+  await expect(page.getByRole("navigation", { name: "Patients" }).getByRole("link")).toHaveText(["Tous les patients", "Suivi chronique", "Segments"]);
   await page.goto("/chronic");
   await expect(page).toHaveURL(/\/patients\/chronic$/);
 

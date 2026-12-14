@@ -38,6 +38,7 @@
   "owner",
   "cashier"
  ],
+ "archive_patient_segment": [],
  "begin_test_message": [
   "owner",
   "clinic_admin"
@@ -228,6 +229,9 @@
   "doctor"
  ],
  "finance_statement": [
+  "owner"
+ ],
+ "find_segment_patients": [
   "owner"
  ],
  "find_similar_patients": [
@@ -477,6 +481,9 @@
   "discount_approver",
   "refund_approver"
  ],
+ "list_news_broadcasts": [
+  "owner"
+ ],
  "list_patient_access": [
   "owner",
   "clinic_admin"
@@ -512,6 +519,9 @@
  "list_patient_prescriptions": [
   "nurse",
   "doctor"
+ ],
+ "list_patient_segments": [
+  "owner"
  ],
  "list_patient_visits": [
   "owner",
@@ -694,6 +704,9 @@
   "owner",
   "inventory_officer"
  ],
+ "preview_news": [
+  "owner"
+ ],
  "receive_purchase_order": [
   "owner",
   "inventory_officer"
@@ -834,6 +847,9 @@
  "save_note_draft": [
   "doctor"
  ],
+ "save_patient_segment": [
+  "owner"
+ ],
  "save_purchase_order": [
   "owner",
   "inventory_officer"
@@ -865,6 +881,7 @@
   "nurse",
   "doctor"
  ],
+ "send_news": [],
  "set_auto_reminders": [
   "owner",
   "clinic_admin"

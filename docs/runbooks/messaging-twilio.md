@@ -87,6 +87,17 @@ select public.set_message_price('whatsapp', 20);   -- FCFA per WhatsApp message
    Twilio's own opt-out for SMS numbers also blocks further SMS to that number and still forwards the STOP here.
 4. With fake sends (`MESSAGING_PROVIDER` not `twilio`), replies are refused: nothing unsigned can change a consent.
 
+## 9. News messages (backlog task 22)
+1. The owner or clinic admin sends them from **Patients → Segments**, after seeing the number of recipients and the
+   estimated cost. Only patients who agreed to News receive them; the consent is checked again just before each message.
+2. They go out with the same scheduled job as the reminders (`send-reminders`, every 10 minutes), 50 per run per kind.
+   They do not need automatic reminders switched on. With fake sends (no Twilio keys yet) they stay "waiting".
+3. WhatsApp: WhatsApp needs an approved **marketing** template. Create one per language with `{{1}}` clinic and
+   `{{2}}` the clinic's text, ending with "Répondez STOP pour vous désabonner." / "Reply STOP to unsubscribe.", and add
+   it to `TWILIO_CONTENT_SIDS` as `news:fr` / `news:en`. Without it, WhatsApp usually refuses the message. Patients
+   without WhatsApp get an SMS, which always carries the clinic's name and the STOP line.
+4. A send is refused when its estimated cost is more than what is left of the month's budget (Settings → Messages).
+
 ## Switching provider later
 The code talks to `supabase/functions/_shared/messaging/provider.ts`. A local SMS route (e.g. Camoo, paid by mobile
 money) is a new file next to `twilio.ts` with the same three functions (`sendSms`, `sendWhatsApp`, `parseStatus`), a

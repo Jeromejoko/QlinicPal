@@ -24,6 +24,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_time_off` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `archive_patient_segment` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `begin_test_message` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `book_appointment` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `book_follow_up` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -70,6 +71,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `export_finance` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `export_patient_record` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `finance_statement` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `find_segment_patients` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
@@ -114,6 +116,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_messages_to_send` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_my_notices` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `list_news_broadcasts` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `list_patient_access` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_patient_appointments` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_patient_documents` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -121,6 +124,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_message_consents` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `list_patient_notifications` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
+| `list_patient_segments` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `list_patient_visits` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `list_pharmacy_queue` | ✓ |  |  |  | ✓ |  |  | ✓ | ✓ |  |  |  |
 | `list_possible_duplicates` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |
@@ -151,6 +155,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `place_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `preview_news` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `receive_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -183,12 +188,14 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `save_messaging_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_my_day_summary` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `save_note_draft` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
+| `save_patient_segment` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `save_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_category` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_location` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `search_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |

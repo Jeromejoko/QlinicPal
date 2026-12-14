@@ -149,6 +149,13 @@ export interface MockState {
   reports?: Record<string, unknown>;
   /** Backlog task 21: the months without a visit after which a patient counts as lapsed. */
   lapsedAfterMonths?: number;
+  /** Backlog task 22: patient segments and News. Patients in a segment search come from `segmentPatients`. */
+  segmentPatients?: { id: string; patient_number: string; family_name: string; given_names: string; sex: string;
+    date_of_birth: string | null; city: string | null; last_visit: string | null; news: "yes" | "no" | null; whatsapp: boolean }[];
+  segments?: { id: string; name: string; filter: Record<string, unknown> }[];
+  newsSends?: Record<string, unknown>[];
+  /** What is left of the month's message budget (null: no limit). */
+  messageBudgetLeft?: number | null;
   exportResult?: { columns: string[]; rows: unknown[][] };
   /** Group 18: stock setup as list_stock_setup returns it, the batches on hand, and the movements recorded. */
   stockSetup?: { categories: Record<string, unknown>[]; items: Record<string, unknown>[]; locations: Record<string, unknown>[];
@@ -521,6 +528,54 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "report_client_error") {
         state.rpcCalls.push({ name, body });
         return route.fulfill({ status: 204 });
+      }
+      if (["find_segment_patients", "list_patient_segments", "save_patient_segment", "archive_patient_segment", "preview_news",
+        "send_news", "list_news_broadcasts"].includes(name)) {
+        state.rpcCalls.push({ name, body });
+        const perms = state.permissions ?? [];
+        if (!["reports.operational.read", "clinic.settings.manage", "patient.read"].every((k) => perms.includes(k))) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        // A small version of the server's filter: sex and town (enough for the browser tests).
+        const f = (body.p_filter ?? {}) as Record<string, unknown>;
+        const matched = (state.segmentPatients ?? []).filter((p) => (!f.sex || p.sex === f.sex)
+          && (!f.town || (p.city ?? "").trim().toLowerCase() === String(f.town).trim().toLowerCase()));
+        const news = matched.filter((p) => p.news === "yes");
+        const estimate = () => {
+          const wa = news.filter((p) => p.whatsapp).length;
+          return { matched: matched.length, recipients: news.length, whatsapp: wa, sms: news.length - wa, cost_minor: wa * 20 + (news.length - wa) * 100,
+            currency: "XAF", budget_left_minor: state.messageBudgetLeft ?? null };
+        };
+        if (name === "find_segment_patients") {
+          const offset = Number(body.p_offset ?? 0);
+          return json(route, { total: matched.length, with_news: news.length,
+            patients: matched.slice(offset, offset + Number(body.p_limit ?? 50)) });
+        }
+        if (name === "list_patient_segments") return json(route, state.segments ?? []);
+        if (name === "save_patient_segment") {
+          const segment = { id: `seg-${(state.segments ?? []).length + 1}`, name: String(body.p_name), filter: f };
+          state.segments = [...(state.segments ?? []), segment];
+          return json(route, segment);
+        }
+        if (name === "archive_patient_segment") {
+          state.segments = (state.segments ?? []).filter((x) => x.id !== body.p_segment_id);
+          return json(route, { archived: true });
+        }
+        if (name === "preview_news") return json(route, estimate());
+        if (name === "send_news") {
+          const e = estimate();
+          if (e.recipients !== body.p_expected_recipients) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+          if (e.budget_left_minor !== null && e.cost_minor > e.budget_left_minor) {
+            return json(route, { code: "P0001", message: "BUDGET_EXCEEDED", details: null, hint: null }, 400);
+          }
+          const sent = { id: `news-${(state.newsSends ?? []).length + 1}`, body: body.p_body, created_at: new Date().toISOString(),
+            recipients: e.recipients, estimated_cost_minor: e.cost_minor, currency: "XAF",
+            segment_name: (state.segments ?? []).find((x) => x.id === body.p_segment_id)?.name ?? null, by: "Aline Mbarga",
+            pending: e.recipients, skipped: 0, delivered: 0, failed: 0 };
+          state.newsSends = [sent, ...(state.newsSends ?? [])];
+          return json(route, { id: sent.id, recipients: e.recipients, cost_minor: e.cost_minor });
+        }
+        return json(route, state.newsSends ?? []);
       }
       if (name === "set_lapsed_after_months") {
         state.rpcCalls.push({ name, body });

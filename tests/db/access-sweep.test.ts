@@ -15,8 +15,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-const ROLES = ["owner", "clinic_admin", "receptionist", "cashier", "nurse", "doctor", "lab_technician", "inventory_officer",
-  "discount_approver", "refund_approver"] as const;
+const ROLES = ["owner", "clinic_admin", "receptionist", "cashier", "nurse", "doctor", "lab_technician", "pharmacist",
+  "inventory_officer", "discount_approver", "refund_approver"] as const;
 type Role = (typeof ROLES)[number];
 const MATRIX_FILE = "tests/db/access-matrix.json";
 const MATRIX_DOC = "docs/testing/access-matrix.md";
@@ -111,8 +111,9 @@ beforeAll(async () => {
   const admin = await addStaff(a.owner, a.org, ["clinic_admin"], "Admin Sweep");
   const discount = await addStaff(a.owner, a.org, ["discount_approver"], "Remises Sweep");
   const refund = await addStaff(a.owner, a.org, ["refund_approver"], "Rembours Sweep");
+  const pharmacist = await addStaff(a.owner, a.org, ["pharmacist"], "Pharmacien Sweep");
   people = { owner: a.owner, clinic_admin: admin.user, receptionist: a.reception.user, cashier: a.cashier.user, nurse: a.nurse.user,
-    doctor: a.doctor.user, lab_technician: a.lab.user, inventory_officer: a.store.user, discount_approver: discount.user,
+    doctor: a.doctor.user, lab_technician: a.lab.user, pharmacist: pharmacist.user, inventory_officer: a.store.user, discount_approver: discount.user,
     refund_approver: refund.user };
 
   // A colleague with every role leaves pending requests behind (expense, supplier bill, stock write-off) and is then suspended.
@@ -407,7 +408,7 @@ describe("each role of the clinic (10.02)", () => {
 });
 
 const ROLE_LABEL: Record<Role, string> = { owner: "Owner", clinic_admin: "Admin", receptionist: "Recep.", cashier: "Cashier",
-  nurse: "Nurse", doctor: "Doctor", lab_technician: "Lab", inventory_officer: "Inventory", discount_approver: "Disc. appr.",
+  nurse: "Nurse", doctor: "Doctor", lab_technician: "Lab", pharmacist: "Pharm.", inventory_officer: "Inventory", discount_approver: "Disc. appr.",
   refund_approver: "Refund appr." };
 
 /** Rows the sweep cannot judge from one clinic day alone, and where their own tests are. */

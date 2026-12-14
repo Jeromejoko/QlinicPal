@@ -107,6 +107,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -121,6 +122,7 @@
  "create_counter_sale": [
   "owner",
   "nurse",
+  "pharmacist",
   "inventory_officer"
  ],
  "create_department": [
@@ -164,6 +166,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -193,6 +196,7 @@
  "dispense_prescription": [
   "owner",
   "nurse",
+  "pharmacist",
   "inventory_officer"
  ],
  "end_chronic": [
@@ -200,6 +204,7 @@
  ],
  "end_purchase_order": [
   "owner",
+  "pharmacist",
   "inventory_officer"
  ],
  "enrol_chronic": [
@@ -255,6 +260,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -285,6 +291,7 @@
  "get_prescription_dispensing": [
   "owner",
   "nurse",
+  "pharmacist",
   "inventory_officer"
  ],
  "get_receipt": [
@@ -312,6 +319,7 @@
   "owner",
   "nurse",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "lab_revenue": [
@@ -320,6 +328,7 @@
  "link_item_service": [
   "owner",
   "clinic_admin",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_adjustments": [
@@ -332,6 +341,7 @@
   "owner",
   "clinic_admin",
   "nurse",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_billing_visits": [
@@ -357,11 +367,13 @@
  "list_counter_sales": [
   "owner",
   "nurse",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_dispensations": [
   "owner",
   "nurse",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_expense_categories": [
@@ -394,6 +406,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_lab_tests": [
@@ -404,6 +417,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -463,6 +477,7 @@
  "list_pharmacy_queue": [
   "owner",
   "nurse",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_possible_duplicates": [
@@ -472,6 +487,7 @@
  "list_purchase_orders": [
   "owner",
   "clinic_admin",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_queue": [
@@ -494,6 +510,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -506,6 +523,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -530,6 +548,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_stock_setup": [
@@ -538,6 +557,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_supplier_bills": [
@@ -550,6 +570,7 @@
   "owner",
   "clinic_admin",
   "cashier",
+  "pharmacist",
   "inventory_officer"
  ],
  "list_unpaid_invoices": [
@@ -571,6 +592,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -622,16 +644,19 @@
  ],
  "place_purchase_order": [
   "owner",
+  "pharmacist",
   "inventory_officer"
  ],
  "receive_purchase_order": [
   "owner",
+  "pharmacist",
   "inventory_officer"
  ],
  "receive_stock": [
   "owner",
   "nurse",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "reconcile_cash_session": [
@@ -732,6 +757,7 @@
  "save_inventory_item": [
   "owner",
   "clinic_admin",
+  "pharmacist",
   "inventory_officer"
  ],
  "save_note_draft": [
@@ -739,11 +765,13 @@
  ],
  "save_purchase_order": [
   "owner",
+  "pharmacist",
   "inventory_officer"
  ],
  "save_stock_category": [
   "owner",
   "clinic_admin",
+  "pharmacist",
   "inventory_officer"
  ],
  "save_stock_count": [
@@ -753,12 +781,14 @@
  "save_stock_location": [
   "owner",
   "clinic_admin",
+  "pharmacist",
   "inventory_officer"
  ],
  "save_supplier": [
   "owner",
   "clinic_admin",
   "cashier",
+  "pharmacist",
   "inventory_officer"
  ],
  "search_patients": [
@@ -782,6 +812,7 @@
   "owner",
   "clinic_admin",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "set_member_roles": [
@@ -855,6 +886,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "stock_consumption": [
@@ -863,6 +895,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "stock_on_hand": [
@@ -871,11 +904,13 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "stock_valuation": [
   "owner",
   "clinic_admin",
+  "pharmacist",
   "inventory_officer"
  ],
  "strike_vital_signs": [
@@ -889,6 +924,7 @@
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
   "discount_approver",
   "refund_approver"
@@ -900,6 +936,7 @@
   "owner",
   "nurse",
   "lab_technician",
+  "pharmacist",
   "inventory_officer"
  ],
  "undo_message_sent": [],

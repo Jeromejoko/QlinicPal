@@ -1052,6 +1052,7 @@ export const en = {
   "role.doctor": "Doctor",
   "role.lab_technician": "Lab technician",
   "role.inventory_officer": "Inventory officer",
+  "role.pharmacist": "Pharmacist",
 
   "error.PERMISSION_DENIED": "You do not have permission to do this.",
   "error.OWNER_ONLY": "Only an owner can do this.",

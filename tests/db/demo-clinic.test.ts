@@ -32,13 +32,13 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
   it("creates a clinic with one account per role and a clinic day in progress", async () => {
     const demo = await seedDemoClinic(local, { tag: `t${Date.now().toString(36)}` });
     const org = demo.organizationId;
-    expect(Object.keys(demo.users)).toEqual(["owner", "admin", "reception", "cashier", "nurse", "doctor", "lab", "store"]);
+    expect(Object.keys(demo.users)).toEqual(["owner", "admin", "reception", "cashier", "nurse", "doctor", "lab", "store", "pharmacist"]);
     expect(demo.users.doctor.email).toMatch(/^doctor\.t[a-z0-9]+@demo\.qlinicpal\.com$/);
 
     const roles = await asSuperuser<{ key: string }>(`select r.key from memberships m join membership_roles mr on mr.membership_id = m.id
       join roles r on r.id = mr.role_id where m.organization_id = $1 order by r.key`, [org]);
     expect(roles.rows.map((r) => r.key)).toEqual(["cashier", "clinic_admin", "doctor", "inventory_officer", "lab_technician", "nurse",
-      "owner", "receptionist"]);
+      "owner", "pharmacist", "receptionist"]);
 
     const visits = await asSuperuser<{ status: string; waiting_for: string | null }>(
       "select status, waiting_for from visits where organization_id = $1 order by checked_in_at", [org]);

@@ -35,6 +35,7 @@ export const STAFF = [
   { key: "doctor", roles: ["doctor"], name: "Dr Daniel Tchoua", title: "Médecin généraliste" },
   { key: "lab", roles: ["lab_technician"], name: "Luc Abena", title: "Technicien de laboratoire" },
   { key: "store", roles: ["inventory_officer"], name: "Ivan Kamga", title: "Magasinier" },
+  { key: "pharmacist", roles: ["pharmacist"], name: "Prisca Eyenga", title: "Pharmacienne" },
 ] as const;
 export type StaffKey = (typeof STAFF)[number]["key"];
 export const emailOf = (key: StaffKey, tag = "") => `${key}${tag ? `.${tag}` : ""}@${DEMO_DOMAIN}`;

@@ -1054,6 +1054,7 @@ export const fr: Record<TranslationKey, string> = {
   "role.doctor": "Médecin",
   "role.lab_technician": "Technicien de laboratoire",
   "role.inventory_officer": "Magasinier",
+  "role.pharmacist": "Pharmacien",
 
   "error.PERMISSION_DENIED": "Vous n'avez pas l'autorisation de faire cela.",
   "error.OWNER_ONLY": "Seul un propriétaire peut faire cela.",

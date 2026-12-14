@@ -152,6 +152,15 @@ test("the owner: figures with yesterday's, zeros left out, and decisions in the 
   await expect(page.getByTestId("today-numbers").getByRole("listitem")).toHaveText(["Visites aujourd'hui12▲ 2 par rapport à hier",
     "Encaissé aujourd'hui85 000 FCFA▼ 5 000 FCFA par rapport à hier", "Nouveaux patients aujourd'hui3▲ 3 par rapport à hier",
     "Articles sous le minimum2"]);
+  // Each number opens its report for today (backlog task 4); low stock opens the stock alerts.
+  const numbersList = page.getByTestId("today-numbers");
+  await expect(numbersList.getByRole("link", { name: /Visites aujourd'hui/ })).toHaveAttribute("href", /\/reports\?report=volume&from=\d{4}-\d\d-\d\d&to=/);
+  await expect(numbersList.getByRole("link", { name: /Encaissé aujourd'hui/ })).toHaveAttribute("href", /report=revenue/);
+  await expect(numbersList.getByRole("link", { name: /Articles sous le minimum/ })).toHaveAttribute("href", "/stock/alerts");
+  await numbersList.getByRole("link", { name: /Nouveaux patients aujourd'hui/ }).click();
+  await expect(page).toHaveURL(/\/reports\?report=volume/);
+  await expect(page.getByRole("button", { name: "Fréquentation" })).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
   const bell = page.getByTestId("today-bell");
   // Closed until opened; kinds with nothing waiting are not listed.
   await expect(bell.getByRole("link")).toHaveCount(0);

@@ -145,7 +145,8 @@ count, expense, supplier bill, cash shortfall): another owner or an approver rol
 can do* (`/staff/roles`, `staff.manage` only) shows the grid read-only, and the role pickers show a "Can: … / Can't: …"
 line under each role. The changes above are the ones that grid required. One cell is **not** applied: the grid shows the
 owner reading consultation notes, prescriptions and lab results and recording vital signs, but ADR 0006 keeps clinical
-work with clinical roles; the page marks those cells "✗ *" with a footnote until the product owner decides.
+work with clinical roles, and the product owner confirmed it stays that way (14 Dec 2026): the page marks those cells
+"✗ *" with a footnote.
 
 ### 4. Rules that cut across roles
 1. **No self-approval.** The person who requests a discount above the threshold, a void, a refund, an expense or a stock adjustment cannot approve it. This holds even if they hold the approving role, for example an owner who is also the cashier.

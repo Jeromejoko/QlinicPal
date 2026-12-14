@@ -27,12 +27,10 @@ Migration `20270209000001_roles_grid.sql`, built-in roles only (clinic-made role
 Rights are read live, so people who hold these roles get the change at their next action, without signing in again.
 
 ## Differences from the backlog grid
-1. **Owner and clinical work — not applied, needs a decision.** The grid gives the owner 👁 on consultation notes,
-   prescriptions and lab results and ✓ on vital signs. ADR 0006 and docs/04 say the owner does not see clinical content
-   unless also given Doctor, Nurse or Lab technician. Following CLAUDE.md ("if a request conflicts with these documents,
-   stop and say so"), this was left as it is. The page shows "✗ *" with a footnote. If the product owner confirms, a
-   new ADR replaces that part of ADR 0006 and a small migration adds `clinical.read`, `lab.result.read` and
-   `triage.record` to the owner.
+1. **Owner and clinical work — not applied (product owner decision, 14 Dec 2026).** The grid gives the owner 👁 on
+   consultation notes, prescriptions and lab results and ✓ on vital signs. ADR 0006 and docs/04 say the owner does not
+   see clinical content unless also given Doctor, Nurse or Lab technician. Asked, the product owner chose to keep
+   ADR 0006 as it is. The page shows those cells as "✗ *" with a footnote saying how an owner who consults gets access.
 2. **Nurse 👁 consultation notes:** nurses already read the record and write nursing notes (their own); they do not write
    consultations. Unchanged.
 3. **Cashier:** keeps applying a discount within the clinic limit (`discount.apply`); approving above it stays with the

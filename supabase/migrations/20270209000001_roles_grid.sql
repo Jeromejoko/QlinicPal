@@ -7,7 +7,7 @@
 --   * Nurse: no giving out medicines (✗); nurses still record stock use.
 --   * Reception and lab: no reports (✗). Their Today page is unchanged.
 -- Not changed: the owner still has no access to medical notes, prescriptions, lab results or vital signs unless also
--- given Doctor, Nurse or Lab technician (ADR 0006); the grid's owner 👁 is waiting for the product owner's decision.
+-- given Doctor, Nurse or Lab technician (ADR 0006, confirmed by the product owner on 14 Dec 2026 for this grid).
 
 insert into public.role_permissions (role_id, permission_key)
   select r.id, k from public.roles r

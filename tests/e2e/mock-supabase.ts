@@ -415,7 +415,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           clinic_details: Boolean(state.org.logo_path || state.facility.address || state.facility.phone),
           departments: state.departments.some((d) => !d.archived_at),
           team: state.members.filter((m) => m.status === "active" || m.status === "invited").length > 1,
-          prices: false, opening_hours: false, first_patient: false, first_visit: false,
+          prices: false, medicine_prices: false, opening_hours: false, first_patient: false, first_visit: false,
         } as Record<string, boolean>;
         for (const k of marked) tasks[k] = true;
         return json(route, { dismissed_at: state.setup.dismissed_at ?? null, tasks });
@@ -881,7 +881,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         });
       }
       if (["list_pharmacy_queue", "get_prescription_dispensing", "dispense_prescription", "return_dispensed", "list_dispensations",
-        "list_batch_recipients", "link_item_service"].includes(name)) return pharmacyRpc(route, state, name, body);
+        "list_batch_recipients", "link_item_service", "add_medicine", "set_medicine_price"].includes(name)) {
+      return pharmacyRpc(route, state, name, body);
+    }
       if (["create_counter_sale", "list_counter_sales", "hand_over_counter_sale", "cancel_counter_sale", "list_counter_bills",
         "get_counter_bill"].includes(name)) return counterRpc(route, state, name, body);
       if (["list_stock_setup", "save_stock_category", "save_inventory_item", "save_stock_location", "receive_stock", "issue_stock",
@@ -2146,6 +2148,29 @@ function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<
       : lines.some((l) => l.state !== "open") ? "partial" : "open";
     return rx;
   };
+  // Backlog tasks 11-12: a medicine with its price (and first delivery); a medicine's price.
+  if (name === "add_medicine" || name === "set_medicine_price") {
+    if (!perms.includes("medicine.price.manage")) return fail("PERMISSION_DENIED");
+    if (!(Number(body.p_price_minor) > 0)) return fail("INVALID_AMOUNT");
+    let it = setup.items.find((i) => i.id === body.p_item_id) as Record<string, unknown> | undefined;
+    if (name === "add_medicine") {
+      const cat = (setup.categories as { id: string; name: string; kind?: string }[]).find((c) => (c.kind ?? "medicine") === "medicine");
+      if (!cat) return fail("NO_MEDICINE_CATEGORY");
+      if (setup.items.some((i) => String(i.name).toLowerCase() === String(body.p_name).toLowerCase())) return fail("ITEM_TAKEN");
+      it = { id: `item-${setup.items.length + 1}`, name: body.p_name, code: body.p_code ?? null, unit: body.p_unit, category_id: cat.id,
+        category_name: cat.name, category_kind: "medicine", tracks_batches: true, min_level: body.p_min_level, archived: false,
+        row_version: 1, service_id: null, service_name: null };
+      setup.items.push(it as (typeof setup.items)[number]);
+      if (body.p_quantity) {
+        lots.push({ lot_id: `lot-${lots.length + 1}`, location_id: String(body.p_location_id), item_id: String(it.id),
+          batch_number: String(body.p_batch_number), expiry_date: String(body.p_expiry_date), quantity: Number(body.p_quantity) });
+      }
+    }
+    if (!it) return fail("NOT_FOUND");
+    Object.assign(it, { service_id: it.service_id ?? `svc-${String(it.id)}`, service_name: it.name, price_minor: Number(body.p_price_minor),
+      currency: state.org.default_currency });
+    return json(route, it);
+  }
   if (name === "link_item_service") {
     if (!perms.includes("procurement.manage") && !perms.includes("clinic.settings.manage")) return fail("PERMISSION_DENIED");
     const it = setup.items.find((i) => i.id === body.p_item_id)!;

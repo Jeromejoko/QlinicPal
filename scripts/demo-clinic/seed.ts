@@ -138,23 +138,23 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
   log("services, lab tests and the doctor's schedule created");
 
   // ── Stock: a pharmacy with a few medicines ──
-  const cat = await db.call(as("store"), "save_stock_category", { p_organization_id: org, p_category_id: null, p_row_version: null,
-    p_name: "Médicaments courants", p_archived: false, p_idempotency_key: key() });
   const pharmacy = await db.call(as("store"), "save_stock_location", { p_organization_id: org, p_facility_id: facility,
     p_location_id: null, p_row_version: null, p_name: "Pharmacie", p_kind: "pharmacy", p_department_id: null, p_archived: false,
     p_idempotency_key: key() });
-  const medicines: [string, string, string, number, number, number][] = [
-    ["Artéméther-luméfantrine 20/120", "ALU", "boîte", 10, 100, 1500],
-    ["Paracétamol 500 mg", "PARA", "plaquette", 20, 200, 250],
-    ["Amoxicilline 500 mg", "AMOX", "boîte", 10, 60, 1800],
-    ["Sérum salé 0,9 % 500 mL", "SSI", "flacon", 15, 8, 900],
+  // [name, code, unit, minimum, quantity, unit cost, selling price] (backlog task 12: every medicine has a selling price).
+  const medicines: [string, string, string, number, number, number, number][] = [
+    ["Artéméther-luméfantrine 20/120", "ALU", "boîte", 10, 100, 1500, 2000],
+    ["Paracétamol 500 mg", "PARA", "plaquette", 20, 200, 250, 350],
+    ["Amoxicilline 500 mg", "AMOX", "boîte", 10, 60, 1800, 2500],
+    ["Sérum salé 0,9 % 500 mL", "SSI", "flacon", 15, 8, 900, 1200],
   ];
   // Medicines track their batch number and expiry date, as real medicines do (backlog task 6).
   const expiry = new Date();
   expiry.setUTCMonth(expiry.getUTCMonth() + 18);
-  for (const [name, code, unit, min, qty, cost] of medicines) {
-    const item = await db.call(as("store"), "save_inventory_item", { p_organization_id: org, p_item_id: null, p_row_version: null,
-      p_category_id: cat.id, p_name: name, p_code: code, p_unit: unit, p_tracks_batches: true, p_min_level: min, p_archived: false,
+  for (const [name, code, unit, min, qty, cost, price] of medicines) {
+    // Added as the pharmacist does it (task 11): in the "Médicaments" category, with its selling price.
+    const item = await db.call(as("pharmacist"), "add_medicine", { p_organization_id: org, p_name: name, p_code: code, p_unit: unit,
+      p_min_level: min, p_price_minor: price, p_location_id: null, p_quantity: null, p_batch_number: null, p_expiry_date: null,
       p_idempotency_key: key() });
     await db.call(as("store"), "receive_stock", { p_organization_id: org, p_location_id: pharmacy.id, p_item_id: item.id,
       p_quantity: qty, p_batch_number: `${code}-DEMO1`, p_expiry_date: expiry.toISOString().slice(0, 10), p_unit_cost_minor: cost,

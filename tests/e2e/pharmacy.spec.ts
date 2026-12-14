@@ -20,9 +20,9 @@ async function signIn(page: Page, state: MockState) {
 const location = (id: string, name: string, kind: string) => ({ id, facility_id: "f-1", site_name: "Clinique Espoir", name, kind,
   department_id: null, department_name: null, archived: false, row_version: 1 });
 const setup = (locations: Record<string, unknown>[]) => ({
-  categories: [{ id: "scat-1", name: "Médicaments", archived: false, row_version: 1 }],
+  categories: [{ id: "scat-1", name: "Médicaments", kind: "medicine", archived: false, row_version: 1 }],
   items: [{ id: "item-1", name: "Paracétamol 500 mg", code: "PARA500", unit: "boîte", category_id: "scat-1",
-    category_name: "Médicaments", tracks_batches: true, min_level: 0, archived: false, row_version: 1 }],
+    category_name: "Médicaments", category_kind: "medicine", tracks_batches: true, min_level: 0, archived: false, row_version: 1 }],
   locations, departments: [], suppliers: [],
 });
 
@@ -220,19 +220,27 @@ test("medicine brought back goes back on the shelf and is taken off the draft bi
 test("the owner sets a medicine's selling price and finds who received a batch", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
-  state.permissions = ["stock.read", "clinic.settings.manage"];
+  state.permissions = ["stock.read", "clinic.settings.manage", "medicine.price.manage"];
   state.stockSetup = setup([location("loc-2", "Pharmacie", "pharmacy")]);
-  state.services = [{ id: "svc-2", name: "Paracétamol boîte", code: null, category: "medication", archived: false, row_version: 1,
-    prices: [{ amount_minor: 500, valid_from: "2026-01-01", set_by: "Aline Mbarga" }] }] as typeof state.services;
   state.stockLots = [{ lot_id: "lot-c", location_id: "loc-2", item_id: "item-1", batch_number: "PAR-1", expiry_date: LATER, quantity: 20 }];
   state.batchRecipients = [{ patient: PATIENT, dispensed_at: new Date().toISOString(), quantity: 2, line_id: "dl-1", note_id: "n-9" }];
   await signIn(page, state);
   await page.goto("/pharmacy");
   // Without pharmacy.dispense, only the stock: no tabs.
   await expect(page.getByRole("navigation", { name: "Rubriques de la pharmacie" })).toHaveCount(0);
-  await page.getByLabel("Prix de vente de Paracétamol 500 mg").selectOption("svc-2");
-  await expect(page.getByTestId("pharmacy-stock").getByRole("row", { name: /Paracétamol/ })).toContainText("500");
-  expect(state.rpcCalls.find((c) => c.name === "link_item_service")!.body).toMatchObject({ p_item_id: "item-1", p_service_id: "svc-2" });
+  // Task 12: a medicine without a price is flagged, in its row and above the list.
+  const row = page.getByTestId("pharmacy-stock").getByRole("row", { name: /Paracétamol/ });
+  await expect(row).toContainText("Sans prix");
+  await expect(page.getByTestId("unpriced")).toContainText("1 médicament(s) sans prix de vente");
+  await page.getByRole("button", { name: "Fixer le prix · Paracétamol 500 mg" }).click();
+  await row.getByLabel("Prix de vente de Paracétamol 500 mg (XAF)").fill("0");
+  await row.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(row.getByRole("alert")).toHaveText("Saisissez un prix de vente supérieur à 0.");
+  await row.getByLabel("Prix de vente de Paracétamol 500 mg (XAF)").fill("500");
+  await row.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(row).toContainText(/500\sFCFA/);
+  await expect(page.getByTestId("unpriced")).toHaveCount(0);
+  expect(state.rpcCalls.find((c) => c.name === "set_medicine_price")!.body).toMatchObject({ p_item_id: "item-1", p_price_minor: 500 });
 
   await page.getByRole("button", { name: "Qui l'a reçu · Paracétamol 500 mg" }).click();
   await page.getByTestId("pharmacy-recall").getByRole("button", { name: /PAR-1/ }).click();
@@ -321,4 +329,31 @@ test("11.01 part 2: an unpaid counter sale is cancelled the same day with a reas
   await cancel.getByRole("button", { name: "Annuler la vente" }).click();
   await expect(page.getByTestId("counter-sale")).toContainText("Annulée : Le client est parti");
   await expect(page.getByRole("button", { name: "Annuler la vente" })).toHaveCount(0);
+});
+
+test("task 11: the pharmacist adds a medicine with its price and first delivery from Pharmacy → Stock", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["pharmacy.dispense", "stock.read", "stock.movement.post", "procurement.manage", "medicine.price.manage"];
+  state.stockSetup = setup([location("loc-2", "Pharmacie", "pharmacy")]);
+  await signIn(page, state);
+  await page.goto("/pharmacy?tab=stock");
+  await page.getByRole("button", { name: "Ajouter un médicament" }).click();
+  const form = page.getByTestId("add-medicine");
+  await form.getByLabel("Nom", { exact: true }).fill("Amoxicilline 500 mg gélule");
+  await form.getByLabel("Unité", { exact: true }).fill("gélule");
+  await form.getByRole("button", { name: "Ajouter le médicament" }).click();
+  // The price is required.
+  await expect(form.getByRole("alert")).toHaveText("Saisissez un prix de vente supérieur à 0.");
+  await form.getByLabel("Prix de vente par unité (XAF)").fill("75");
+  await form.getByLabel("Quantité", { exact: true }).fill("30");
+  await form.getByRole("button", { name: "Ajouter le médicament" }).click();
+  await expect(form.getByRole("alert")).toHaveText(/saisissez la quantité, le numéro de lot et la date de péremption/);
+  await form.getByLabel("Numéro de lot").fill("AMX-1");
+  await form.getByLabel("Date de péremption").fill(LATER);
+  await form.getByRole("button", { name: "Ajouter le médicament" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Amoxicilline" })).toContainText(/Amoxicilline 500 mg gélule ajouté, vendu à 75\sFCFA/);
+  expect(state.rpcCalls.find((c) => c.name === "add_medicine")!.body).toMatchObject({ p_name: "Amoxicilline 500 mg gélule",
+    p_unit: "gélule", p_price_minor: 75, p_location_id: "loc-2", p_quantity: 30, p_batch_number: "AMX-1", p_expiry_date: LATER });
+  await expect(page.getByTestId("pharmacy-stock").getByRole("row", { name: /Amoxicilline/ })).toContainText("30");
 });

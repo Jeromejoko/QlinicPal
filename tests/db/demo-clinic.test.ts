@@ -40,6 +40,12 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
     expect(roles.rows.map((r) => r.key)).toEqual(["cashier", "clinic_admin", "doctor", "inventory_officer", "lab_technician", "nurse",
       "owner", "pharmacist", "receptionist"]);
 
+    // Backlog task 12: the four demo medicines are medicines with a selling price.
+    const unpriced = await asSuperuser<{ n: number }>("select private.unpriced_medicines($1) as n", [org]);
+    const medicines = await asSuperuser<{ n: string }>(`select count(*) as n from inventory_items i
+      join stock_categories c on c.id = i.category_id and c.kind = 'medicine' where i.organization_id = $1`, [org]);
+    expect([Number(medicines.rows[0]!.n), unpriced.rows[0]!.n]).toEqual([4, 0]);
+
     const visits = await asSuperuser<{ status: string; waiting_for: string | null }>(
       "select status, waiting_for from visits where organization_id = $1 order by checked_in_at", [org]);
     expect(visits.rows.map((v) => v.status)).toEqual(["clinically_closed", "in_care", "checked_in", "checked_in", "checked_in", "checked_in"]);

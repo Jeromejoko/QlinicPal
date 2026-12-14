@@ -12,6 +12,9 @@ const KNOWN_CODES = [
   "RETURN_TOO_MUCH",
   // Pharmacy counter sales (11.01 part 2).
   "NO_PRICE",
+  // Medicines (backlog tasks 11-12).
+  "PRICE_REQUIRED",
+  "NO_MEDICINE_CATEGORY",
   "NOT_PAID",
   "ALREADY_HANDED_OVER",
   "NOT_CANCELLABLE",

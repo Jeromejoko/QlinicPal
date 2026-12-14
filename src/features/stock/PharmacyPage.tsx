@@ -6,22 +6,14 @@ import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { listServices } from "@/features/billing/services-api";
-import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { issueStock, loadSetup, parseQuantity, stockOnHand, type Location, type OnHand } from "./api";
+import { issueStock, loadSetup, needsPrice, parseQuantity, stockOnHand, type Location, type OnHand } from "./api";
 import { canSeeStock, useDay, useQuantity } from "./helpers";
 import { DispenseQueue, GivenOut, RecallPanel } from "./PharmacyDispensing";
 import { CounterSalesList, CounterSell } from "./CounterSales";
-import { linkItemService } from "./pharmacy-api";
-
-function useMoneyFormat() {
-  const { locale } = useI18n();
-  return (minor: number, currency: string | null) =>
-    format(money(minor, (currency ?? "XAF") as Parameters<typeof money>[1]), locale === "fr" ? "fr-CM" : "en-CM");
-}
+import { AddMedicineForm, MedicinePriceCell } from "./MedicinePricing";
 
 /** What can be given out now: batches that have not expired. */
 const usable = (r: OnHand) => r.lots.filter((l) => !l.expired).reduce((a, l) => a + l.quantity, 0);
@@ -106,11 +98,14 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
   const canGive = clinic?.permissions.has("stock.movement.post") ?? false;
   const canSetUp = !!clinic?.permissions.has("procurement.manage") || !!clinic?.permissions.has("clinic.settings.manage");
   const canRecall = !!clinic?.permissions.has("pharmacy.dispense") || !!clinic?.permissions.has("clinic.settings.manage");
+  // Tasks 11-12: adding a medicine needs the stock set-up and the medicine price right; the price is required.
+  const canPrice = !!clinic?.permissions.has("medicine.price.manage");
+  const currency = clinic?.defaultCurrency ?? "XAF";
+  const textsReady = useI18nArea("billing");
+  const [adding, setAdding] = useState(false);
   const qty = useQuantity();
   const day = useDay();
-  const fmt = useMoneyFormat();
   const [rows, setRows] = useState<OnHand[] | null>(null);
-  const [services, setServices] = useState<{ id: string; name: string }[]>([]);
   const [search, setSearch] = useState("");
   const [giving, setGiving] = useState<string | null>(null);
   const [recall, setRecall] = useState<string | null>(null);
@@ -131,30 +126,29 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
     void refresh();
   }, [refresh]);
 
-  useEffect(() => {
-    if (!canSetUp) return;
-    listServices(organizationId).then((list) => setServices(list.filter((x) => x.category === "medication")
-      .map((x) => ({ id: x.id, name: x.name }))), () => setServices([]));
-  }, [organizationId, canSetUp]);
-
-  async function setPrice(row: OnHand, serviceId: string) {
-    try {
-      await linkItemService(organizationId, row.item.id, serviceId || null, newIdempotencyKey());
-      await refresh();
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-    }
-  }
-
   const term = search.trim().toLowerCase();
   const shown = (rows ?? []).filter((r) => !r.item.archived || r.quantity > 0).filter((r) => !term
     || r.item.name.toLowerCase().includes(term) || (r.item.code ?? "").toLowerCase().includes(term));
 
+  const unpriced = (rows ?? []).filter((r) => needsPrice(r.item)).length;
+  if (!textsReady) return null;
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="w-72"><TextField label={t("stock.search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="w-72"><TextField label={t("stock.search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        {canSetUp && canPrice && !adding && (
+          <Button onClick={() => { setAdding(true); setDone(null); }}>{t("medicine.add")}</Button>
+        )}
+      </div>
+      {adding && (
+        <AddMedicineForm organizationId={organizationId} locationId={locationId} currency={currency} canReceive={canGive}
+          onCancel={() => setAdding(false)}
+          onAdded={(_, message) => { setAdding(false); setDone(message); void refresh(); }} />
+      )}
       {error && <Alert>{t(error)}</Alert>}
       {done && <Alert tone="info">{done}</Alert>}
+      {unpriced > 0 && <Alert tone="info"><span data-testid="unpriced">{t("medicine.unpriced", { count: unpriced })}</span></Alert>}
       {rows && shown.length === 0 && <p className="text-muted">{t("pharmacy.empty")}</p>}
       {shown.length > 0 && (
         <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
@@ -204,17 +198,8 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
                         {expired > 0 && <>{" "}<Badge tone="danger">{t("stock.expiredQty", { qty: qty(expired) })}</Badge></>}
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap">
-                        {canSetUp ? (
-                          <select aria-label={t("pharmacy.setPrice", { item: r.item.name })} value={r.item.serviceId ?? ""}
-                            onChange={(e) => void setPrice(r, e.target.value)}
-                            className="min-h-9 rounded-field border border-line bg-surface px-2 text-sm">
-                            <option value="">{t("pharmacy.noSale")}</option>
-                            {services.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                          </select>
-                        ) : null}
-                        {r.item.priceMinor !== null
-                          ? <span className={canSetUp ? "ml-2 text-sm text-muted" : ""}>{fmt(r.item.priceMinor, r.item.currency)}</span>
-                          : !canSetUp && <span className="text-muted">{t("pharmacy.noSale")}</span>}
+                        <MedicinePriceCell organizationId={organizationId} item={r.item} currency={currency} canPrice={canPrice}
+                          onChanged={() => void refresh()} />
                       </td>
                       <td className="px-4 py-2 text-right whitespace-nowrap">
                         {canRecall && r.lots.some((l) => l.batchNumber) && (

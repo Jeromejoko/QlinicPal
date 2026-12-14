@@ -13,12 +13,16 @@ export const LOCATION_KINDS: LocationKind[] = ["store", "pharmacy", "laboratory"
 export type OutReason = "department" | "care" | "supplier_return" | "other";
 export const OUT_REASONS: OutReason[] = ["department", "care", "supplier_return", "other"];
 
-export interface StockCategory { id: string; name: string; archived: boolean; rowVersion: number }
+export interface StockCategory { id: string; name: string; kind: CategoryKind; archived: boolean; rowVersion: number }
+export type CategoryKind = "medicine" | "consumable" | "lab" | "equipment" | "other";
+
 export interface Item {
   id: string; name: string; code: string | null; unit: string; categoryId: string; categoryName: string; tracksBatches: boolean;
   minLevel: number; archived: boolean; rowVersion: number;
   /** 11.01: the selling price, from the billing service the item is linked to (none when not sold). */
   serviceId: string | null; serviceName: string | null; priceMinor: number | null; currency: CurrencyCode | null;
+  /** What the item's category holds (tasks 11-13): a medicine without a price is flagged. */
+  categoryKind: CategoryKind;
 }
 export interface Location {
   id: string; facilityId: string; siteName: string; name: string; kind: LocationKind; departmentId: string | null;
@@ -29,17 +33,22 @@ export interface Setup {
   departments: { id: string; facilityId: string; name: string }[]; suppliers: { id: string; name: string }[];
 }
 
-type CategoryJson = { id: string; name: string; archived: boolean; row_version: number };
+type CategoryJson = { id: string; name: string; kind?: CategoryKind; archived: boolean; row_version: number };
 type ItemJson = { id: string; name: string; code: string | null; unit: string; category_id: string; category_name: string;
   tracks_batches: boolean; min_level: number | string; archived: boolean; row_version: number; service_id?: string | null;
-  service_name?: string | null; price_minor?: number | string | null; currency?: CurrencyCode | null };
+  service_name?: string | null; price_minor?: number | string | null; currency?: CurrencyCode | null; category_kind?: CategoryKind };
 export type LocationJson = { id: string; facility_id: string; site_name: string; name: string; kind: LocationKind; department_id: string | null;
   department_name: string | null; archived: boolean; row_version: number };
-const toCategory = (c: CategoryJson): StockCategory => ({ id: c.id, name: c.name, archived: c.archived, rowVersion: c.row_version });
+const toCategory = (c: CategoryJson): StockCategory => ({ id: c.id, name: c.name, kind: c.kind ?? "other", archived: c.archived,
+  rowVersion: c.row_version });
 const toItem = (i: ItemJson): Item => ({ id: i.id, name: i.name, code: i.code, unit: i.unit, categoryId: i.category_id,
   categoryName: i.category_name, tracksBatches: i.tracks_batches, minLevel: Number(i.min_level), archived: i.archived,
   rowVersion: i.row_version, serviceId: i.service_id ?? null, serviceName: i.service_name ?? null,
-  priceMinor: i.price_minor === null || i.price_minor === undefined ? null : Number(i.price_minor), currency: i.currency ?? null });
+  priceMinor: i.price_minor === null || i.price_minor === undefined ? null : Number(i.price_minor), currency: i.currency ?? null,
+  categoryKind: i.category_kind ?? "other" });
+export const toItemJson = toItem;
+/** A medicine (in a medicines category) that cannot be sold or billed yet (task 12). */
+export const needsPrice = (i: Item) => i.categoryKind === "medicine" && !i.archived && i.priceMinor === null;
 export const toLocation = (l: LocationJson): Location => ({ id: l.id, facilityId: l.facility_id, siteName: l.site_name, name: l.name,
   kind: l.kind, departmentId: l.department_id, departmentName: l.department_name, archived: l.archived, rowVersion: l.row_version });
 

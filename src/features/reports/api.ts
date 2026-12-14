@@ -6,6 +6,11 @@ export type ReportKind = "volume" | "consultations" | "laboratory" | "revenue" |
 export const REPORT_KINDS: ReportKind[] = ["volume", "consultations", "laboratory", "revenue", "expenses", "outstanding", "inventory"];
 
 /** Which reports a person may open; the server checks the same rules (docs/04 §5s). */
+/** Reports in the main menu: for the owner and the clinic admin only (backlog 14 Dec, task 1). */
+export function canOpenReportsMenu(p: Set<string> | undefined): boolean {
+  return !!p && (p.has("clinic.settings.manage") || p.has("finance.reports.read")) && allowedReports(p).length > 0;
+}
+
 export function allowedReports(p: Set<string> | undefined): ReportKind[] {
   if (!p) return [];
   const ops = p.has("reports.operational.read");

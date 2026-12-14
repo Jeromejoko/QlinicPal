@@ -63,8 +63,8 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   at 32px. The mark is decorative (`aria-hidden`); the name is the text.
 - The menu (UX restructure PR 5) has eight items in the order of a patient's day: **Today · Appointments · Queue ·
   Patients** (tab Chronic follow-up) **· Laboratory** (worklist) **· Pharmacy · Stock** (On hand · Orders · Counts + More)
-  **· Finance** (Cashier · Invoices & balances · Expenses & bills · Revenue), then an **Admin** group (Staff, Reports,
-  Settings), closed unless you are on one of its pages. Each person sees only the items their role allows. The selected
+  **· Finance** (Cashier · Invoices & balances · Expenses & bills · Revenue) **· Reports** (owner and clinic admin only),
+  then an **Admin** group (Staff, Settings), closed unless you are on one of its pages. Each person sees only the items their role allows. The selected
   item is navy with white text.
 - **Today** (landing page): a greeting banner on the soft brand colour (2px navy edge) with the bell and one primary
   button; up to four number cards (2px navy edge, the comparison with yesterday in small muted text, ▲/▼ plus words, never

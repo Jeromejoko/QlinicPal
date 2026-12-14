@@ -81,3 +81,27 @@ export async function listServicePrices(organizationId: string, serviceId: strin
   return ((data ?? []) as { amount_minor: number; currency: CurrencyCode; valid_from: string; set_by: string | null }[])
     .map((p) => ({ amountMinor: Number(p.amount_minor), currency: p.currency, validFrom: p.valid_from, setBy: p.set_by }));
 }
+
+/** Backlog task 8: the service billed at check-in for each type of visit ("lab only" visits bill their tests). */
+export const CHECK_IN_VISIT_TYPES = ["consultation", "follow_up", "emergency", "procedure"] as const;
+export type CheckInVisitType = (typeof CHECK_IN_VISIT_TYPES)[number];
+export type CheckInServices = Partial<Record<CheckInVisitType, string>>;
+
+const toCheckInServices = (rows: { visit_type: CheckInVisitType; service_id: string }[]): CheckInServices =>
+  Object.fromEntries(rows.map((r) => [r.visit_type, r.service_id]));
+
+export async function listCheckInServices(organizationId: string): Promise<CheckInServices> {
+  const { data, error } = await getSupabase().rpc("list_visit_type_services", { p_organization_id: organizationId });
+  if (error) throw error;
+  return toCheckInServices((data ?? []) as { visit_type: CheckInVisitType; service_id: string }[]);
+}
+
+export async function setCheckInService(
+  organizationId: string, visitType: CheckInVisitType, serviceId: string | null, idempotencyKey: string,
+): Promise<CheckInServices> {
+  const { data, error } = await getSupabase().rpc("set_visit_type_service", {
+    p_organization_id: organizationId, p_visit_type: visitType, p_service_id: serviceId, p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toCheckInServices((data ?? []) as { visit_type: CheckInVisitType; service_id: string }[]);
+}

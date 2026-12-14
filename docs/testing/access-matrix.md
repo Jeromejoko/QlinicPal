@@ -130,6 +130,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_suppliers` | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  |  |
 | `list_unpaid_invoices` | ✓ |  |  | ✓ |  |  |  |  | ✓ | ✓ |  |
 | `list_visit_lab_orders` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |
+| `list_visit_type_services` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `mark_message_sent` |  |  |  |  |  |  |  |  |  |  | Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`. |
 | `mark_no_show` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |
@@ -186,6 +187,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_patient_insurance` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_patient_message_consent` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `set_visit_type_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `setup_progress` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `sign_note` |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `start_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |

@@ -15,7 +15,7 @@ describe("the Pharmacist role (backlog task 10)", () => {
        from roles r join role_permissions rp on rp.role_id = r.id
        where r.organization_id is null and r.key = 'pharmacist' group by r.key, r.name_fr`);
     expect(roles.rows).toEqual([{ key: "pharmacist", name_fr: "Pharmacien",
-      keys: ["pharmacy.dispense", "procurement.manage", "stock.movement.post", "stock.read"] }]);
+      keys: ["medicine.price.manage", "pharmacy.dispense", "procurement.manage", "stock.movement.post", "stock.read"] }]);
   });
 
   it("adds a medicine, receives it and sells it at the counter; the cashier takes the money", async () => {

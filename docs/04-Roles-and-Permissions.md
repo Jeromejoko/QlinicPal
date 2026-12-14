@@ -110,6 +110,12 @@ Notes:
 The *Pharmacist* (migration `20270129000001_pharmacist_role.sql`) is not a column above: it holds `pharmacy.dispense`,
 `stock.read`, `stock.movement.post` and `procurement.manage`, nothing else.
 
+**Medicine prices (backlog tasks 11-12, migration `20270130000001_medicine_prices.sql`):** `medicine.price.manage` sets a
+medicine's selling price (`set_medicine_price`) and, with the stock set-up keys, adds a medicine with its required price
+(`add_medicine`; its first delivery also needs `stock.movement.post`). Held by Owner, Clinic admin, Pharmacist and
+Inventory officer (the store already added medicines and keeps doing so). It changes only the price of that medicine's own
+service, never the rest of the price list (`price.manage`). Audit: `stock.item_price` (amounts, not names of patients).
+
 The exact permission keys are listed in `supabase/migrations/20261206000001_tenant_foundation.sql`. Rows that combine several keys above are split there (e.g. `patient.documents.read` and `patient.documents.upload`). Cells marked **req** are a separate request permission: `billing.adjustment.request` for the cashier, and `stock.adjust.request` for the inventory officer.
 
 **The owner does all non-clinical work (ADR 0006, 12 December 2026).** In a small clinic the owner often stands in at the

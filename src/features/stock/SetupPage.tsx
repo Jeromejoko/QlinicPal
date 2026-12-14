@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -139,6 +139,8 @@ function ItemForm({ organizationId, setup, item, onDone }: {
   const [minLevel, setMinLevel] = useState(item?.minLevel ? String(item.minLevel) : "");
   const [archived, setArchived] = useState(item?.archived ?? false);
   const categories = setup.categories.filter((c) => !c.archived || c.id === item?.categoryId);
+  // Backlog task 12: a new medicine needs a selling price, so it is added in Pharmacy → Stock (Add medicine).
+  const newMedicine = !item && categories.find((c) => c.id === categoryId)?.kind === "medicine";
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -174,9 +176,15 @@ function ItemForm({ organizationId, setup, item, onDone }: {
           {t("stock.archiveItem")}
         </label>
       )}
+      {newMedicine && (
+        <Alert tone="info">
+          {t("stock.medicineInPharmacy")}{" "}
+          <Link to="/pharmacy?tab=stock" className="font-semibold underline">{t("nav.pharmacy")}</Link>
+        </Alert>
+      )}
       {s.error && <Alert>{t(s.error)}</Alert>}
       <div className="flex gap-2">
-        <Button type="submit" disabled={s.busy}>{t("stock.saveItem")}</Button>
+        <Button type="submit" disabled={s.busy || newMedicine}>{t("stock.saveItem")}</Button>
         <Button variant="secondary" onClick={() => onDone(null)}>{t("common.cancel")}</Button>
       </div>
     </form>

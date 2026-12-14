@@ -1,6 +1,6 @@
 import type { PrescriptionItem } from "@/features/clinical/notes-api";
 import type { CurrencyCode } from "@/lib/money";
-import { call } from "./api";
+import { call, toItemJson, type Item } from "./api";
 
 /** 11.01 Pharmacy: dispensing against a prescription, returns, batch recall, medicine prices. */
 
@@ -157,3 +157,19 @@ export const returnCounterSale = (organizationId: string, r: { lineId: string; q
   call<SaleJson>("return_counter_sale", { p_organization_id: organizationId, p_line_id: r.lineId, p_quantity: r.quantity,
     p_restock: r.restock, p_reason: r.reason.trim(), p_idempotency_key: idempotencyKey })
     .then((x) => ({ sale: toSale(x), refundDueMinor: Number(x.refund_due_minor ?? 0) }));
+
+// ---------------------------------------------------------------------------
+// Backlog tasks 11-12: add a medicine with its selling price (and optionally its first delivery); change a price.
+// ---------------------------------------------------------------------------
+export interface NewMedicine {
+  name: string; code: string; unit: string; minLevel: number; priceMinor: number;
+  first: { locationId: string; quantity: number; batchNumber: string; expiryDate: string } | null;
+}
+export const addMedicine = (organizationId: string, m: NewMedicine, idempotencyKey: string): Promise<Item> =>
+  call<Parameters<typeof toItemJson>[0]>("add_medicine", { p_organization_id: organizationId, p_name: m.name, p_code: m.code.trim() || null,
+    p_unit: m.unit, p_min_level: m.minLevel, p_price_minor: m.priceMinor, p_location_id: m.first?.locationId ?? null,
+    p_quantity: m.first?.quantity ?? null, p_batch_number: m.first?.batchNumber.trim() || null,
+    p_expiry_date: m.first?.expiryDate || null, p_idempotency_key: idempotencyKey }).then(toItemJson);
+export const setMedicinePrice = (organizationId: string, itemId: string, priceMinor: number, idempotencyKey: string): Promise<Item> =>
+  call<Parameters<typeof toItemJson>[0]>("set_medicine_price", { p_organization_id: organizationId, p_item_id: itemId,
+    p_price_minor: priceMinor, p_idempotency_key: idempotencyKey }).then(toItemJson);

@@ -19,6 +19,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `accounts_receivable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `add_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `add_medicine` | ✓ |  |  |  |  |  |  | ✓ | ✓ |  |  |  |
 | `add_patient_document` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_time_off` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -180,6 +181,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |
+| `set_medicine_price` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
 | `set_member_roles` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_member_status` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |

@@ -13,6 +13,11 @@
   "owner",
   "cashier"
  ],
+ "add_medicine": [
+  "owner",
+  "pharmacist",
+  "inventory_officer"
+ ],
  "add_patient_document": [
   "owner",
   "receptionist",
@@ -812,6 +817,12 @@
   "owner",
   "clinic_admin",
   "lab_technician",
+  "pharmacist",
+  "inventory_officer"
+ ],
+ "set_medicine_price": [
+  "owner",
+  "clinic_admin",
   "pharmacist",
   "inventory_officer"
  ],

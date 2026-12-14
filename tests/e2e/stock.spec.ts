@@ -164,3 +164,24 @@ test("backlog task 6: an item without batch tracking says 'not tracked' and coun
   await page.goto("/stock/setup");
   await expect(page.getByTestId("items").getByRole("row", { name: /Paracétamol 500 mg/ })).toContainText("Non suivi");
 });
+
+test("backlog task 12: a new medicine is added in Pharmacy → Stock, where its price is required", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = STORE;
+  state.stockSetup = baseSetup();
+  state.stockSetup.categories = [{ id: "scat-1", name: "Médicaments", kind: "medicine", archived: false, row_version: 1 },
+    { id: "scat-2", name: "Consommables", kind: "consumable", archived: false, row_version: 1 }] as typeof state.stockSetup.categories;
+  await signIn(page, state);
+  await page.goto("/stock/setup");
+  const items = page.getByRole("region", { name: "Articles" });
+  await items.getByRole("button", { name: "Nouvel article" }).click();
+  const form = items.getByRole("form", { name: "Nouvel article" });
+  await form.getByLabel("Catégorie").selectOption("Médicaments");
+  await expect(form.getByRole("status")).toContainText("Un médicament doit avoir un prix de vente");
+  await expect(form.getByRole("button", { name: "Enregistrer l'article" })).toBeDisabled();
+  await expect(form.getByRole("link", { name: "Pharmacie" })).toHaveAttribute("href", "/pharmacy?tab=stock");
+  // Other categories are saved here as before.
+  await form.getByLabel("Catégorie").selectOption("Consommables");
+  await expect(form.getByRole("button", { name: "Enregistrer l'article" })).toBeEnabled();
+});

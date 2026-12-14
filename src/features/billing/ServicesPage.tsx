@@ -12,6 +12,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { format, money, type CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { parseAmount } from "./amount";
+import { CheckInBilling } from "./CheckInBilling";
 import { SettingsTabs } from "@/features/settings/SettingsTabs";
 import {
   SERVICE_CATEGORIES, canSeePrices, createService, listServicePrices, listServices, setServicePrice, updateService,
@@ -112,6 +113,9 @@ export function ServicesPage() {
             </div>
           )}
         </Card>
+      )}
+      {services && organizationId && (
+        <CheckInBilling organizationId={organizationId} services={services} canManage={canManage} price={price} />
       )}
     </div>
   );

@@ -1,9 +1,10 @@
 import type { TranslationKey as MainKey } from "./en";
+import type { BillingKey } from "./billing.en";
 import type { MessagesKey } from "./messages.en";
 
 export type Locale = "en" | "fr";
 /** Keys of the main language file and of the area files (downloaded with their screens). */
-export type TranslationKey = MainKey | MessagesKey;
+export type TranslationKey = MainKey | MessagesKey | BillingKey;
 export type Dictionary = Record<MainKey, string>;
 
 export const LOCALE_STORAGE_KEY = "qlinicpal.locale";
@@ -41,13 +42,17 @@ export const isLocaleLoaded = (locale: Locale): boolean => Boolean(loaded[locale
 
 /**
  * TD-201: texts used by a few screens only live in area files, downloaded the first time such a screen opens.
- * Today one area: "messages" (11.03).
+ * Areas: "messages" (11.03) and "billing" (backlog 14 Dec 2026, Phase 2).
  */
-export type Area = "messages";
+export type Area = "messages" | "billing";
 const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, string>>>> = {
   messages: {
     en: () => import("./messages.en").then((m) => m.messagesEn),
     fr: () => import("./messages.fr").then((m) => m.messagesFr),
+  },
+  billing: {
+    en: () => import("./billing.en").then((m) => m.billingEn),
+    fr: () => import("./billing.fr").then((m) => m.billingFr),
   },
 };
 const areaTexts: Partial<Record<Locale, Record<string, string>>> = {};

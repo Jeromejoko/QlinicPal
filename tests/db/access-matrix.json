@@ -562,6 +562,18 @@
   "doctor",
   "lab_technician"
  ],
+ "list_visit_type_services": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
  "mark_message_sent": [],
  "mark_no_show": [
   "owner",
@@ -803,6 +815,10 @@
   "doctor"
  ],
  "set_service_price": [
+  "owner",
+  "clinic_admin"
+ ],
+ "set_visit_type_service": [
   "owner",
   "clinic_admin"
  ],

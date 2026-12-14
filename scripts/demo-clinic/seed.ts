@@ -302,6 +302,12 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
       p_description: "Carburant du groupe électrogène", p_amount_minor: 15000, p_spent_on: day(0), p_payee: "Station Total Akwa",
       p_idempotency_key: key() });
   }
+  // From now on, checking a patient in opens their bill with the consultation (backlog task 8). Set last, so the visits
+  // above keep the bills built for them.
+  for (const type of ["consultation", "follow_up"]) {
+    await db.call(as("owner"), "set_visit_type_service", { p_organization_id: org, p_visit_type: type, p_service_id: consult.id,
+      p_idempotency_key: key() });
+  }
   log("clinic day in progress");
 
   return { organizationId: org, facilityId: facility, clinicName, users,

@@ -53,6 +53,9 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
     expect(labs.rows.length).toBe(2);
     expect((await asSuperuser("select 1 from cash_sessions where organization_id = $1 and status = 'open'", [org])).rowCount).toBe(1);
     expect((await asSuperuser("select 1 from expenses where organization_id = $1 and status = 'pending'", [org])).rowCount).toBe(1);
+    // New check-ins bill the consultation (backlog task 8).
+    expect((await asSuperuser("select visit_type from visit_type_services where organization_id = $1 order by 1", [org])).rows)
+      .toEqual([{ visit_type: "consultation" }, { visit_type: "follow_up" }]);
     expect((await asSuperuser("select 1 from patients where organization_id = $1", [org])).rowCount).toBe(10);
     expect(demo.counts.appointments).toBeGreaterThanOrEqual(3);
     // Booking confirmations for patients who agreed are due at once: "Reminders to send" has something to show.

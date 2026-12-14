@@ -70,6 +70,8 @@ export interface MockState {
   documents: { id: string; patient_id: string; category: string; title: string; mime_type: string; size_bytes: number;
     uploaded_at: string; uploaded_by: string; removed?: string }[];
   /** Billable services (04.01) with their price history, newest first (04.02). */
+  /** Backlog task 8: the service billed at check-in, per type of visit. */
+  checkInServices?: Record<string, string>;
   services: { id: string; name: string; code: string | null; category: string; archived: boolean; row_version: number;
     prices: { amount_minor: number; valid_from: string; set_by: string }[] }[];
   /** Laboratory tests (06.01), as the server stores them (definition in server form). */
@@ -613,6 +615,17 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         price_since: x.prices[0]?.valid_from ?? null, price_set_by: x.prices[0]?.set_by ?? null });
       if (name === "list_services") {
         return json(route, state.services.filter((x) => body.p_include_archived || !x.archived).map(serviceJson));
+      }
+      const checkInRows = () => Object.entries(state.checkInServices ?? {}).sort(([a], [b]) => a.localeCompare(b))
+        .map(([visit_type, service_id]) => ({ visit_type, service_id }));
+      if (name === "list_visit_type_services") return json(route, checkInRows());
+      if (name === "set_visit_type_service") {
+        if (!(state.permissions ?? []).includes("service.catalog.manage")) return fail("PERMISSION_DENIED");
+        const next = { ...state.checkInServices };
+        if (body.p_service_id) next[String(body.p_visit_type)] = String(body.p_service_id);
+        else delete next[String(body.p_visit_type)];
+        state.checkInServices = next;
+        return json(route, checkInRows());
       }
       const labJson = (x: MockState["labTests"][number]) => {
         const svc = state.services.find((v) => v.id === x.service_id);
@@ -1334,6 +1347,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
           department_id: (body.p_department_id as string | null) ?? null, assigned_membership_id: (body.p_assigned_membership_id as string | null) ?? null };
         state.visits.push(v);
+        // Backlog task 8: the visit's draft bill opens with the service chosen for its type, when it has a price.
+        const billed = state.services.find((x) => x.id === state.checkInServices?.[v.visit_type] && !x.archived && x.prices[0]);
+        if (billed) {
+          const price = billed.prices[0]!.amount_minor;
+          state.invoices.push({ id: `inv-${state.invoices.length + 1}`, visit_id: v.id, invoice_number: null, status: "draft",
+            total_minor: price, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null, row_version: 1,
+            items: [{ id: `it-ci-${v.id}`, service_id: billed.id, description: billed.name, unit_price_minor: price, quantity: 1,
+              line_total_minor: price }] });
+        }
         return json(route, visitJson(state, v));
       }
       if (name === "move_visit" || name === "update_visit_assignment") {

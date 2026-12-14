@@ -14,9 +14,11 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import {
-  addDays, bookUrl, canSeeAppointments, getDayCalendar, listSchedules, siteTime, siteToday,
-  type CalendarAppointment, type CalendarColumn, type ClinicianSchedule, type DayCalendar,
+  addDays, bookUrl, canSeeAppointments, getDayCalendar, listCalendarRange, listSchedules, siteInstant, siteTime, siteToday,
+  type CalendarAppointment, type CalendarColumn, type ClinicianSchedule, type DayCalendar, type RangeAppointment,
 } from "./api";
+import { Legend, MonthGrid, TimeGrid } from "./CalendarGrid";
+import { spanRange, weekColumns, type GridColumn, type Span } from "./grid";
 import { AppointmentPanel, BookForm } from "./AppointmentPanel";
 import { STATUS_TONE } from "./format";
 import { listMessagesToSend } from "@/features/messages/api";
@@ -46,6 +48,11 @@ export function AppointmentsPage() {
   const site = sites?.find((s) => s.id === siteId);
   const date = params.get("date") ?? (site ? siteToday(site.timezone) : "");
   const [calendar, setCalendar] = useState<DayCalendar | null>(null);
+  // Backlog task 16: the grid's span (day, week, month), the person shown in the week, and the appointments in range.
+  const askedSpan = params.get("span");
+  const span: Span = askedSpan === "week" || askedSpan === "month" ? askedSpan : "day";
+  const opsText = useI18nArea("ops");
+  const [range, setRange] = useState<RangeAppointment[] | null>(null);
   const [people, setPeople] = useState<ClinicianSchedule[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [booking, setBooking] = useState<ChosenSlot | null>(null);
@@ -75,19 +82,26 @@ export function AppointmentsPage() {
     return () => { live = false; };
   }, [organizationId, siteId, canManage]);
 
+  const askedWho = params.get("who");
+  const who = people.find((p) => p.membershipId === askedWho)?.membershipId
+    ?? people.find((p) => (p.schedule?.blocks.length ?? 0) > 0)?.membershipId ?? people[0]?.membershipId ?? null;
+
   const refresh = useCallback(async () => {
     if (!organizationId || !siteId || !date) return;
+    const { from, to } = spanRange(span, date);
     const request = ++latest.current;
     try {
-      const [day, schedules] = await Promise.all([getDayCalendar(organizationId, siteId, date), listSchedules(organizationId, siteId)]);
+      const [day, schedules, inRange] = await Promise.all([getDayCalendar(organizationId, siteId, date), listSchedules(organizationId, siteId),
+        listCalendarRange(organizationId, siteId, from, to, null)]);
       if (request !== latest.current) return;
       setCalendar(day);
       setPeople(schedules);
+      setRange(inRange);
       setError(null);
     } catch (caught) {
       if (request === latest.current) setError(errorMessageKey(caught));
     }
-  }, [organizationId, siteId, date]);
+  }, [organizationId, siteId, date, span]);
 
   useEffect(() => {
     if (view !== "day") return;
@@ -96,6 +110,7 @@ export function AppointmentsPage() {
   }, [refresh, view]);
 
   if (clinic && !canSee) return <Navigate to="/today" replace />;
+  const { monday, monthFirst } = spanRange(span, date || "2000-01-01");
   const go = (next: Record<string, string>) => {
     setSelected(null);
     setBooking(null);
@@ -110,7 +125,25 @@ export function AppointmentsPage() {
   };
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
   const longDay = new Intl.DateTimeFormat(fmt, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const appointment = calendar?.appointments.find((a) => a.id === selected) ?? null;
+  const appointment = range?.find((a) => a.id === selected) ?? calendar?.appointments.find((a) => a.id === selected) ?? null;
+  const step = (n: number) => (span === "week" ? addDays(date, 7 * n)
+    : span === "month" ? new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 10)
+    : addDays(date, n));
+  const shortDay = new Intl.DateTimeFormat(fmt, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const monthName = new Intl.DateTimeFormat(fmt, { month: "long", year: "numeric", timeZone: "UTC" });
+  const heading = !date ? "" : span === "week" && opsText ? t("cal.weekOf", { date: longDay.format(new Date(`${monday}T00:00:00Z`)) })
+    : span === "month" ? monthName.format(new Date(`${date.slice(0, 7)}-01T00:00:00Z`))
+    : longDay.format(new Date(`${date}T00:00:00Z`));
+  const book = (c: GridColumn, startsAt: string) => {
+    setSelected(null);
+    setNotice(null);
+    setBooking({ membershipId: c.membershipId, clinicianName: c.clinicianName, startsAt });
+  };
+  const dayColumns: GridColumn[] = (calendar?.columns ?? []).map((c) => ({ key: c.membershipId, label: c.name,
+    sub: c.off ? t("calendar.off", { reason: t(`offReason.${c.off}`) }) : c.roles.map((r) => t(`role.${r}` as TranslationKey)).join(", "),
+    date, membershipId: c.membershipId, clinicianName: c.name, blocks: c.off ? [] : c.blocks, slotMinutes: c.slotMinutes ?? 20,
+    free: c.free }));
+  const person = people.find((p) => p.membershipId === who);
 
   return (
     <div className="flex flex-col gap-6">
@@ -161,16 +194,35 @@ export function AppointmentsPage() {
       {site && organizationId && view === "day" && (
         <>
           <div className="flex flex-wrap items-end gap-3">
-            <Button variant="secondary" onClick={() => go({ date: addDays(date, -1) })} aria-label={t("calendar.previous")}>‹</Button>
+            <Button variant="secondary" onClick={() => go({ date: step(-1) })} aria-label={t("calendar.previous")}>‹</Button>
             <Button variant="secondary" onClick={() => go({ date: siteToday(site.timezone) })}>{t("calendar.today")}</Button>
-            <Button variant="secondary" onClick={() => go({ date: addDays(date, 1) })} aria-label={t("calendar.next")}>›</Button>
+            <Button variant="secondary" onClick={() => go({ date: step(1) })} aria-label={t("calendar.next")}>›</Button>
             <div className="w-44">
               <TextField label={t("calendar.date")} type="date" value={date} onChange={(e) => e.target.value && go({ date: e.target.value })} />
             </div>
-            <h2 className="pb-2 text-lg font-bold first-letter:uppercase" data-testid="calendar-day">
+            <h2 className="hidden pb-2 text-lg font-bold first-letter:uppercase md:block" data-testid="calendar-heading">{heading}</h2>
+            <h2 className="pb-2 text-lg font-bold first-letter:uppercase md:hidden" data-testid="calendar-day">
               {longDay.format(new Date(`${date}T00:00:00Z`))}
             </h2>
           </div>
+          {/* Backlog task 16: day, week and month grids on larger screens; phones keep the list below. */}
+          {opsText && (
+            <div className="hidden flex-wrap items-end gap-3 md:flex">
+              <div className="flex gap-1" role="group" aria-label={t("cal.span")}>
+                {(["day", "week", "month"] as const).map((s) => (
+                  <Button key={s} size="sm" variant={span === s ? "primary" : "secondary"} aria-pressed={span === s}
+                    onClick={() => go({ span: s })}>{t(`cal.${s}`)}</Button>
+                ))}
+              </div>
+              {span === "week" && people.length > 0 && (
+                <div className="w-64">
+                  <SelectField label={t("cal.who")} value={who ?? ""} onChange={(e) => go({ who: e.target.value })}>
+                    {people.map((p) => <option key={p.membershipId} value={p.membershipId}>{p.name}</option>)}
+                  </SelectField>
+                </div>
+              )}
+            </div>
+          )}
           {notice && (
             <Alert tone="info">
               {t(notice.key)}{notice.queue && <> {" "}<Link to="/visits" className="font-semibold underline">{t("visit.openQueue")}</Link></>}
@@ -197,9 +249,33 @@ export function AppointmentsPage() {
                 <button type="button" className="inline-flex min-h-11 items-center font-semibold underline" onClick={() => go({ view: "hours" })}>{t("calendar.setHours")}</button></>}
             </Alert>
           )}
-          {calendar && calendar.hasSchedules && calendar.columns.length === 0 && <p className="text-muted">{t("calendar.nobodyToday")}</p>}
+          {opsText && range && calendar?.hasSchedules && (
+            <div className="hidden flex-col gap-3 md:flex" data-testid="calendar-grids">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Legend />
+                {canManage && span !== "month" && <p className="text-[13px] text-muted">{t("cal.dragHint")}</p>}
+              </div>
+              {span === "day" && (calendar.columns.length === 0
+                ? <p className="text-muted">{t("calendar.nobodyToday")}</p>
+                : <TimeGrid organizationId={organizationId} timezone={site.timezone} columns={dayColumns} appointments={range}
+                    canManage={canManage} selected={selected} onSelect={(id) => { setBooking(null); setNotice(null); setSelected(id); }}
+                    onBook={book} onMoved={() => changed("cal.moved")} />)}
+              {span === "week" && (person
+                ? <TimeGrid organizationId={organizationId} timezone={site.timezone} appointments={range} canManage={canManage}
+                    columns={weekColumns(monday, person, range, site.timezone, new Date(),
+                      (d) => shortDay.format(new Date(`${d}T00:00:00Z`)), (d, m) => siteInstant(d, m, site.timezone))}
+                    selected={selected} onSelect={(id) => { setBooking(null); setNotice(null); setSelected(id); }}
+                    onBook={book} onMoved={() => changed("cal.moved")} />
+                : <p className="text-muted">{t("cal.nobody")}</p>)}
+              {span === "month" && (
+                <MonthGrid first={monthFirst} month={date.slice(0, 7)} timezone={site.timezone} today={siteToday(site.timezone)}
+                  appointments={range} onOpen={(d) => go({ span: "day", date: d })} />
+              )}
+            </div>
+          )}
+          {calendar && calendar.hasSchedules && calendar.columns.length === 0 && <p className="text-muted md:hidden">{t("calendar.nobodyToday")}</p>}
           {calendar && calendar.columns.length > 0 && (
-            <div className="flex gap-4 overflow-x-auto pb-2">
+            <div className={`flex gap-4 overflow-x-auto pb-2 ${opsText ? "md:hidden" : ""}`}>
               {calendar.columns.map((c) => (
                 <Column key={c.membershipId} column={c} timezone={calendar.timezone} canBook={canManage}
                   appointments={calendar.appointments.filter((a) => a.membershipId === c.membershipId)}

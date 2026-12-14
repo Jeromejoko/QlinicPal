@@ -211,3 +211,52 @@ export function siteTime(iso: string, timezone: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .format(new Date(iso));
 }
+
+// ---------------------------------------------------------------------------
+// Backlog task 16: the calendar grid (day, week, month)
+// ---------------------------------------------------------------------------
+export interface RangeAppointment extends CalendarAppointment {
+  /** The status of the visit the appointment turned into: "clinically_closed" means done. */
+  visitStatus: string | null;
+}
+/** Colour of an appointment on the grid: its own status, or "done" once its visit is closed. */
+export type GridStatus = AppointmentStatus | "done";
+export const gridStatus = (a: RangeAppointment): GridStatus =>
+  a.status === "checked_in" && a.visitStatus === "clinically_closed" ? "done" : a.status;
+
+/** The appointments of a site between two dates (at most 6 weeks), cancelled ones included. */
+export async function listCalendarRange(organizationId: string, facilityId: string, from: string, to: string,
+  membershipId: string | null): Promise<RangeAppointment[]> {
+  const r = await rpc<{ timezone: string; appointments: (AppointmentJson & { patient_number: string; family_name: string;
+    given_names: string; phone: string | null; clinician_name: string; visit_status: string | null })[] }>("list_calendar_range", {
+    p_organization_id: organizationId, p_facility_id: facilityId, p_from: from, p_to: to, p_membership_id: membershipId });
+  return r.appointments.map((a) => ({ ...toAppointment(a), clinicianName: a.clinician_name, visitStatus: a.visit_status,
+    patient: { patientNumber: a.patient_number, familyName: a.family_name, givenNames: a.given_names, phone: a.phone } }));
+}
+
+/** Minutes after midnight, at the site, of an instant. */
+export function siteMinutes(iso: string, timezone: string): number {
+  const [h, m] = siteTime(iso, timezone).split(":").map(Number);
+  return h! * 60 + m!;
+}
+/** The site date (YYYY-MM-DD) of an instant. */
+export const siteDate = (iso: string, timezone: string) => siteToday(timezone, new Date(iso));
+/** The instant of a local date and minutes after midnight at the site. */
+export function siteInstant(date: string, minutes: number, timezone: string): string {
+  const guess = Date.parse(`${date}T00:00:00Z`) + minutes * 60000;
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(guess));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const shown = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return new Date(guess - (shown - guess)).toISOString();
+}
+/** Monday of the week of a date. */
+export function weekStart(date: string): string {
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+  return addDays(date, 1 - dow);
+}
+/** ISO day of week, Monday = 1 … Sunday = 7. */
+export const isoDay = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+/** "08:20" as minutes after midnight. */
+export const hhmm = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+export const toHhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;

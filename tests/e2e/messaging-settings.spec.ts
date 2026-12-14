@@ -86,3 +86,18 @@ test("people who do not manage the clinic settings have no Messages tab", async 
   await expect(page.getByRole("heading", { name: "Envoi de SMS et WhatsApp" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Messages", exact: true })).toHaveCount(0);
 });
+
+test("backlog task 18: the owner switches automatic reminders on and off", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  await openMessages(page, state);
+  const auto = page.getByRole("checkbox", { name: /Envoyer les rappels automatiquement/ });
+  await expect(auto).not.toBeChecked();
+  await expect(page.getByText("Désactivé")).toBeVisible();
+  await auto.check();
+  await expect(page.getByText("Activé", { exact: true })).toBeVisible();
+  await expect(auto).toBeChecked();
+  expect(state.rpcCalls.filter((c) => c.name === "set_auto_reminders").at(-1)!.body).toMatchObject({ p_organization_id: ORG_ID, p_on: true });
+  await auto.uncheck();
+  await expect(page.getByText("Désactivé")).toBeVisible();
+});

@@ -184,6 +184,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `save_stock_location` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `search_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ |  | ✓ |  |  |  |

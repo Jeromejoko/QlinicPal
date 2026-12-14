@@ -1,5 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { addStaff, asServiceRole, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+
+/** The test database keeps rows between runs; provider message ids must be new each run. */
+const RUN = randomUUID().slice(0, 8);
 
 afterAll(async () => {
   await pool.end();
@@ -82,14 +86,14 @@ describe("messaging provider layer (backlog task 17)", () => {
     // Only the server functions report what the provider said.
     await expect(asUser(c.owner, "select public.finish_message($1, 'fake', 'X1', null)", [begun.id])).rejects.toThrow(/permission denied/);
     await expect(asUser(c.owner, "select public.record_message_status('fake', 'X1', 'read', null)")).rejects.toThrow(/permission denied/);
-    expect(await finish(begun.id, "FAKE-B1", null)).toEqual({ id: begun.id, status: "sent" });
-    await expect(finish(begun.id, "FAKE-B1", null)).rejects.toThrow(/INVALID_TRANSITION/);
+    expect(await finish(begun.id, `FAKE-B1-${RUN}`, null)).toEqual({ id: begun.id, status: "sent" });
+    await expect(finish(begun.id, `FAKE-B1-${RUN}`, null)).rejects.toThrow(/INVALID_TRANSITION/);
     // A retry of the same request says what happened instead of sending twice.
     expect(await begin(c.owner, c.org, "whatsapp", "+237677001122", idem)).toMatchObject({ id: begun.id, status: "sent", repeated: true });
 
-    expect(await report("FAKE-B1", "delivered")).toEqual({ changed: true });
-    expect(await report("FAKE-B1", "read")).toEqual({ changed: true });
-    expect(await report("FAKE-B1", "delivered")).toEqual({ changed: false }); // never backwards
+    expect(await report(`FAKE-B1-${RUN}`, "delivered")).toEqual({ changed: true });
+    expect(await report(`FAKE-B1-${RUN}`, "read")).toEqual({ changed: true });
+    expect(await report(`FAKE-B1-${RUN}`, "delivered")).toEqual({ changed: false }); // never backwards
     expect(await report("FAKE-UNKNOWN", "read")).toEqual({ changed: false });
 
     const l = await log(c.owner, c.org);
@@ -109,9 +113,9 @@ describe("messaging provider layer (backlog task 17)", () => {
     expect(await finish(failed.id, null, "30003")).toEqual({ id: failed.id, status: "failed" });
 
     const first = await begin(c.owner, c.org, "sms", "+237677001122");
-    await finish(first.id, "FAKE-C1", null);
+    await finish(first.id, `FAKE-C1-${RUN}`, null);
     const second = await begin(c.owner, c.org, "sms", "+237677001122");
-    await finish(second.id, "FAKE-C2", null);
+    await finish(second.id, `FAKE-C2-${RUN}`, null);
     // 200 of 210 spent: one more SMS (100) would go over.
     const over = await begin(c.owner, c.org, "sms", "+237677001122");
     expect(over).toMatchObject({ status: "failed", error_code: "BUDGET_EXCEEDED" });
@@ -136,8 +140,8 @@ describe("messaging provider layer (backlog task 17)", () => {
     const begun = await asSuperuser<{ r: Begun }>(
       "select private.begin_message($1, $2, $3, null, 'sms', 'appointment_day_before', '+237699000123', null) as r",
       [c.org, c.facility, patient]).then((r) => r.rows[0]!.r);
-    await finish(begun.id, "FAKE-D1", null);
-    await report("FAKE-D1", "undelivered", "30005");
+    await finish(begun.id, `FAKE-D1-${RUN}`, null);
+    await report(`FAKE-D1-${RUN}`, "undelivered", "30005");
 
     const asOwner = await log(c.owner, c.org);
     expect(asOwner.rows[0]).toMatchObject({ template: "appointment_day_before", status: "undelivered", error_code: "30005",

@@ -84,4 +84,11 @@ export const opsFr: Record<OpsKey, string> = {
   "msgset.status.read": "Lu",
   "msgset.status.failed": "Échec",
   "msgset.status.undelivered": "Non remis",
+  "auto.title": "Rappels automatiques",
+  "auto.label": "Envoyer les rappels automatiquement",
+  "auto.help": "La confirmation de rendez-vous et les rappels activés dans Paramètres → Clinique partent tout seuls : par WhatsApp, et par SMS si WhatsApp échoue ou si le patient n'a pas WhatsApp. Seulement aux patients qui ont accepté les rappels. Chaque message compte dans le budget mensuel.",
+  "auto.on": "Activé",
+  "auto.off": "Désactivé",
+  "auto.onHelp": "Les rappels qui ne peuvent pas partir (pas de numéro, budget épuisé) restent dans Rendez-vous → Rappels à envoyer.",
+  "auto.offHelp": "L'accueil envoie les rappels à la main depuis Rendez-vous → Rappels à envoyer.",
 };

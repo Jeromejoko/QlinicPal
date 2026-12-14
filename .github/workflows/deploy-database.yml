@@ -95,10 +95,10 @@ jobs:
         run: npx supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
       # Server functions (supabase/functions/). Bundled by Supabase, so no Docker is needed.
       - name: Deploy server functions
-        # Each function checks who calls it itself: the signed-in person's token, or (message-status) the messaging
+        # Each function checks who calls it itself: the signed-in person's token, or (message-status, message-inbound) the messaging
         # provider's signature, since the provider has no Supabase token. Backlog task 17 added the two messaging ones.
         run: |
-          for name in invite-staff send-test-message message-status send-reminders; do
+          for name in invite-staff send-test-message message-status message-inbound send-reminders; do
             npx supabase functions deploy "$name" --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt --yes
           done
       # TD-183: the sign-in emails come from supabase/templates/, never from edits in the dashboard.

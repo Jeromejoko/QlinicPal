@@ -33,6 +33,17 @@ export const toMessageConsent = (m: MessageConsentJson | undefined): MessageCons
   recordedAt: m.recorded_at, recordedBy: m.recorded_by,
 } : NOT_ASKED);
 
+/** Backlog task 20: news and campaigns, separate from appointment reminders. source "stop_reply": the patient replied STOP. */
+export interface NewsConsent {
+  consent: ConsentAnswer | null; recordedAt: string | null; recordedBy: string | null; source: "staff" | "stop_reply" | null;
+}
+export interface NewsConsentJson {
+  consent: ConsentAnswer | null; recorded_at: string | null; recorded_by: string | null; source: NewsConsent["source"];
+}
+export const toNewsConsent = (n: NewsConsentJson | undefined): NewsConsent => (n
+  ? { consent: n.consent, recordedAt: n.recorded_at, recordedBy: n.recorded_by, source: n.source }
+  : { consent: null, recordedAt: null, recordedBy: null, source: null });
+
 /** D2: WhatsApp messages go to Cameroon mobile numbers only (+237 6XX XX XX XX). */
 export const isWhatsAppNumber = (phone: string | null): boolean => phone !== null && /^\+2376\d{8}$/.test(phone);
 

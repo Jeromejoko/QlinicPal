@@ -91,3 +91,15 @@ export function dayText(f: DayFacts): string {
   const hello = f.name ? fill(DAY[lang].helloName, { name: f.name }) : DAY[lang].hello;
   return fill(f.count === 1 ? DAY[lang].one : DAY[lang].many, { ...v, hello });
 }
+
+// Backlog task 20: every news or campaign message ends with how to unsubscribe (task 22 sends them).
+const UNSUBSCRIBE: Record<Lang, string> = { fr: "Répondez STOP pour vous désabonner.", en: "Reply STOP to unsubscribe." };
+
+/** The clinic's text, then the clinic's name and the unsubscribe line. Added once, even if the text already ends so. */
+export function newsText(text: string, clinicName: string, language: string): string {
+  const lang: Lang = language === "en" ? "en" : "fr";
+  const body = text.trim();
+  const footer = UNSUBSCRIBE[lang];
+  if (body.endsWith(footer)) return body;
+  return `${body}\n\n${clinicName} · ${footer}`;
+}

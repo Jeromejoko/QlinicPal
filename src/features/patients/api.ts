@@ -1,4 +1,5 @@
-import { toMessageConsent, type ConsentChoice, type MessageConsent, type MessageConsentJson } from "./messages-api";
+import { toMessageConsent, toNewsConsent, type ConsentAnswer, type ConsentChoice, type MessageConsent, type MessageConsentJson,
+  type NewsConsent, type NewsConsentJson } from "./messages-api";
 import { getSupabase } from "@/lib/supabase";
 import { toVisit, type Visit } from "@/features/visits/api";
 
@@ -195,6 +196,8 @@ export interface PatientRecord extends PatientSummary {
   insurance: (InsurancePolicy & { id: string })[];
   /** 11.03: whether the patient agreed to receive appointment reminders, and how. */
   messages: MessageConsent;
+  /** Backlog task 20: news and campaigns (separate from reminders). */
+  news: NewsConsent;
   /** The visit under way (waiting or in care), if any. */
   activeVisit: (Visit & { facilityName: string }) | null;
 }
@@ -209,6 +212,7 @@ export interface RecordJson extends PatientRow {
     coverage_percent: number | null; valid_until: string | null }[];
   active_visit?: (Parameters<typeof toVisit>[0] & { facility_name: string }) | null;
   messages?: MessageConsentJson;
+  news?: NewsConsentJson;
 }
 
 export const toRecord = (r: RecordJson): PatientRecord => ({
@@ -223,6 +227,7 @@ export const toRecord = (r: RecordJson): PatientRecord => ({
   })),
   activeVisit: r.active_visit ? { ...toVisit(r.active_visit), facilityName: r.active_visit.facility_name } : null,
   messages: toMessageConsent(r.messages),
+  news: toNewsConsent(r.news),
 });
 
 /** Open a patient's full record. The server logs every opening (decision D7). */
@@ -313,6 +318,17 @@ export async function setMessageConsent(organizationId: string, patientId: strin
     p_channel: choice.channel,
     p_whatsapp_phone: choice.whatsappPhone,
     p_language: choice.language,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toRecord((data as { record: RecordJson }).record);
+}
+
+/** Backlog task 20: record whether the patient wants news and campaigns. CONFLICT if someone saved the record first. */
+export async function setNewsConsent(organizationId: string, patientId: string, rowVersion: number, consent: ConsentAnswer,
+  idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("set_patient_news_consent", {
+    p_organization_id: organizationId, p_patient_id: patientId, p_row_version: rowVersion, p_consent: consent,
     p_idempotency_key: idempotencyKey,
   });
   if (error) throw error;

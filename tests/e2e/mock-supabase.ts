@@ -43,7 +43,9 @@ export interface MockState {
   details: Record<string, Partial<{ row_version: number; city: string | null; address_text: string | null; occupation: string | null;
     phone_secondary: string | null; emergency_contacts: unknown[]; insurance: unknown[];
     /** 11.03: the message consent, as the server returns it. */
-    messages: Record<string, unknown> }>>;
+    messages: Record<string, unknown>;
+    /** Backlog task 20: news and campaigns consent. */
+    news: Record<string, unknown> }>>;
   /** 11.03: the clinic's WhatsApp sender (platform unless set). */
   sender?: { kind: "platform" | "own"; display_name: string | null; own_status: string | null };
   /** 11.03 part 2: planned reminders per patient id, as list_patient_notifications returns them. */
@@ -683,6 +685,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update",
           section: "messages", fields: ["message_consent"] });
         return json(route, { row_version: d.row_version, changed_fields: ["message_consent"], record: recordJson(state, p) });
+      }
+      if (name === "set_patient_news_consent") {
+        const p = state.patients.find((x) => x.id === body.p_patient_id)!;
+        const d = (state.details[p.id] ??= {});
+        const version = d.row_version ?? 1;
+        if (body.p_row_version !== version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        d.news = { consent: body.p_consent, recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", source: "staff" };
+        d.row_version = version + 1;
+        return json(route, { row_version: d.row_version, record: recordJson(state, p) });
       }
       if (name === "update_message_settings") {
         if (body.p_row_version !== state.org.row_version) {
@@ -1941,6 +1952,7 @@ function recordJson(state: MockState, p: MockState["patients"][number]) {
     emergency_contacts: d.emergency_contacts ?? [], insurance: d.insurance ?? [],
     messages: d.messages ?? { consent: null, channel: null, whatsapp_phone: null, language: null, recorded_at: null,
       recorded_by: null, text_version: null },
+    news: d.news ?? { consent: null, recorded_at: null, recorded_by: null, source: null },
   };
 }
 

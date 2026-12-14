@@ -27,12 +27,17 @@ export interface StatusUpdate { providerMessageId: string; status: DeliveryStatu
 /** A delivery report as the webhook received it. */
 export interface IncomingReport { url: string; headers: Headers; form: URLSearchParams }
 
+/** A message a patient sent back (backlog task 20: STOP). Numbers in international form. */
+export interface InboundMessage { from: string; to: string | null; body: string }
+
 export interface MessagingProvider {
   readonly name: ProviderName;
   sendSms(message: OutgoingMessage): Promise<SendResult>;
   sendWhatsApp(message: OutgoingMessage): Promise<SendResult>;
   /** Checks the report really comes from the provider; null when it does not, or when it says nothing we keep. */
   parseStatus(report: IncomingReport): Promise<StatusUpdate | null>;
+  /** Checks a reply really comes from the provider; null when it does not. */
+  parseInbound(report: IncomingReport): Promise<InboundMessage | null>;
 }
 
 export const PHONE = /^\+[1-9][0-9]{7,14}$/;

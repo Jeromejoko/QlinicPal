@@ -166,3 +166,29 @@ test("a patient with nothing planned shows an empty reminders list", async ({ pa
   await page.goto("/patients/p-1");
   await expect(page.getByTestId("patient-reminders")).toContainText("Aucun rappel prévu.");
 });
+
+// Backlog task 20: News and campaigns, its own consent beside appointment reminders.
+test("news and campaigns is a consent of its own; a STOP reply shows as the patient's choice", async ({ page }) => {
+  const state = freshState();
+  state.permissions = ["patient.read", "patient.update"];
+  state.patients = [{ ...patient }];
+  state.details["p-1"] = { messages: { consent: "yes", channel: "whatsapp", whatsapp_phone: "+237677001122", language: "fr",
+    recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", text_version: "v1" } };
+  await signIn(page, state);
+  await page.goto("/patients/p-1");
+  await expect(page.getByRole("heading", { name: "Rappels de rendez-vous" })).toBeVisible();
+  const news = page.getByTestId("news-consent");
+  await expect(news.getByRole("heading", { name: "Actualités et campagnes" })).toBeVisible();
+  await expect(news).toContainText("Pas encore demandé");
+
+  await news.getByRole("button", { name: "Le patient accepte les actualités" }).click();
+  await expect(news).toContainText("Accepte les actualités");
+  await expect(page.getByTestId("message-consent")).toContainText("Accepte · WhatsApp"); // reminders unchanged
+  expect(state.rpcCalls.find((c) => c.name === "set_patient_news_consent")?.body).toMatchObject({
+    p_organization_id: ORG_ID, p_patient_id: "p-1", p_row_version: 1, p_consent: "yes" });
+
+  // After a STOP reply.
+  state.details["p-1"].news = { consent: "no", recorded_at: new Date().toISOString(), recorded_by: null, source: "stop_reply" };
+  await page.reload();
+  await expect(page.getByTestId("news-consent")).toContainText("Le patient a répondu STOP le");
+});

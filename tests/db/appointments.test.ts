@@ -246,3 +246,37 @@ describe("booking, moving and cancelling (03.02-03.04)", () => {
     expect(chain.rows[0]!.ok).toBe(true);
   });
 });
+
+describe("calendar range for the grid (backlog task 16)", () => {
+  it("lists a site's appointments over days, with cancelled ones and the visit's status, for one clinician or all", async () => {
+    const c = await withHours("Appt-Range");
+    const d1 = await day(1);
+    const d2 = await day(2);
+    const kept = await book(c.reception.user, c.org, c.facility, c.a, c.doctor.membership, at(d1, "08:00"));
+    const dropped = await book(c.reception.user, c.org, c.facility, c.b, c.doctor.membership, at(d1, "08:20"));
+    await cancel(c.reception.user, c.org, dropped);
+    await book(c.reception.user, c.org, c.facility, c.b, c.doctor2.membership, at(d2, "09:00"));
+    type Range = { timezone: string; appointments: { id: string; status: string; family_name: string; clinician_name: string;
+      visit_status: string | null }[] };
+    const range = (user: string, from: string, to: string, member: string | null = null) =>
+      asUser<{ r: Range }>(user, "select public.list_calendar_range($1, $2, $3, $4, $5) as r",
+        [c.org, c.facility, from, to, member]).then((r) => r.rows[0]!.r);
+
+    const both = await range(c.nurse.user, d1, d2);
+    expect(both.timezone).toBe("Africa/Douala");
+    expect(both.appointments.map((a) => [a.family_name, a.status, a.clinician_name])).toEqual([
+      ["Alpha", "booked", "Dr Daniel"], ["Bravo", "cancelled", "Dr Daniel"], ["Bravo", "booked", "Dr Eve"]]);
+    expect((await range(c.reception.user, d1, d2, c.doctor2.membership)).appointments).toHaveLength(1);
+    expect((await range(c.reception.user, d2, d2, c.doctor.membership)).appointments).toHaveLength(0);
+    expect(both.appointments[0]!.visit_status).toBeNull();
+
+    await expect(range(c.reception.user, d2, d1)).rejects.toThrow("INVALID_DATES");
+    await expect(range(c.reception.user, d1, await day(60))).rejects.toThrow("INVALID_DATES");
+    const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carl Caisse");
+    await expect(range(cashier.user, d1, d2)).rejects.toThrow("PERMISSION_DENIED");
+    const other = await createClinic("Appt-Range-Other");
+    await expect(asUser(other.owner, "select public.list_calendar_range($1, $2, $3, $4, null)", [c.org, c.facility, d1, d2]))
+      .rejects.toThrow(/PERMISSION_DENIED|NOT_FOUND/);
+    expect(kept.status).toBe("booked");
+  });
+});

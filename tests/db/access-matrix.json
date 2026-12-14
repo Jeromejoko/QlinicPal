@@ -353,6 +353,12 @@
   "discount_approver",
   "refund_approver"
  ],
+ "list_calendar_range": [
+  "owner",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "list_cash_sessions": [
   "owner",
   "cashier"

@@ -1318,6 +1318,21 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, { id: body.p_time_off_id });
       }
       if (name === "list_free_slots") return json(route, freeSlots(state, String(body.p_membership_id), String(body.p_date)));
+      if (name === "list_calendar_range") {
+        const from = String(body.p_from), to = String(body.p_to);
+        const who = (body.p_membership_id as string | null) ?? null;
+        const rows = state.appointments.filter((a) => localDate(a.starts_at) >= from && localDate(a.starts_at) <= to
+          && (!who || a.membership_id === who)).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+        return json(route, {
+          timezone: state.facility.timezone,
+          appointments: rows.map((a) => {
+            const pt = state.patients.find((x) => x.id === a.patient_id)!;
+            return { ...appointmentJson(state, a), patient_number: pt.patient_number, family_name: pt.family_name, given_names: pt.given_names,
+              phone: pt.phone_primary, clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "",
+              visit_status: state.visits.find((v) => v.id === a.visit_id)?.status ?? null };
+          }),
+        });
+      }
       if (name === "get_day_calendar") {
         const date = String(body.p_date);
         const dow = isoDay(date);

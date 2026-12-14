@@ -95,6 +95,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_adjustments` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `list_batch_recipients` | ✓ | ✓ |  |  | ✓ |  |  | ✓ | ✓ |  |  |  |
 | `list_billing_visits` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
+| `list_calendar_range` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_cash_sessions` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `list_chronic_due` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_counter_bills` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |

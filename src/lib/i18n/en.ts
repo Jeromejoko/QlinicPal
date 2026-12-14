@@ -2498,6 +2498,8 @@ export const en = {
   "reports.nothing": "Nothing in this period.",
   "reports.visits": "Visits",
   "reports.patients": "Patients",
+  "reports.patientsSeen": "Patients seen",
+  "reports.newRegistrations": "New registrations",
   "reports.urgent": "Urgent",
   "reports.perDay": "Per day",
   "reports.perMonth": "Per month",

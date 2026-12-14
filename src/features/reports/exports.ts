@@ -38,11 +38,11 @@ function tables(data: Data, t: T, periodLabel: ExportContext["periodLabel"]): { 
       const breakdown = (title: string, rows: { key: string; visits: number }[], label: (k: string) => string): Table =>
         ({ title, head: [title, t("reports.visits")], rows: rows.map((r) => [label(r.key), r.visits]) });
       return {
-        totals: [[t("reports.visits"), v.totals.visits], [t("reports.patients"), v.totals.patients],
-          [t("dash.newPatients"), v.totals.newPatients], [t("reports.urgent"), v.totals.urgent], [t("dash.cancelledVisits"), v.totals.cancelled]],
+        totals: [[t("reports.visits"), v.totals.visits], [t("reports.patientsSeen"), v.totals.patients],
+          [t("reports.newRegistrations"), v.totals.newPatients], [t("reports.urgent"), v.totals.urgent], [t("dash.cancelledVisits"), v.totals.cancelled]],
         tables: [
           { title: v.grain === "day" ? t("reports.perDay") : t("reports.perMonth"),
-            head: [t("reports.when"), t("reports.visits"), t("dash.newPatients"), t("reports.urgent"), t("dash.cancelledVisits")],
+            head: [t("reports.when"), t("reports.visits"), t("reports.newRegistrations"), t("reports.urgent"), t("dash.cancelledVisits")],
             rows: v.rows.map((r) => [periodLabel(r.period, v.grain), r.visits, r.newPatients, r.urgent, r.cancelled]) },
           breakdown(t("reports.byType"), v.byType, (k) => t(`visitType.${k}` as TranslationKey)),
           breakdown(t("reports.bySex"), v.bySex, (k) => t(`patients.sex.${k}` as TranslationKey)),

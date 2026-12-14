@@ -2500,6 +2500,8 @@ export const fr: Record<TranslationKey, string> = {
   "reports.nothing": "Rien sur cette période.",
   "reports.visits": "Visites",
   "reports.patients": "Patients",
+  "reports.patientsSeen": "Patients vus",
+  "reports.newRegistrations": "Nouvelles inscriptions",
   "reports.urgent": "Urgents",
   "reports.perDay": "Par jour",
   "reports.perMonth": "Par mois",

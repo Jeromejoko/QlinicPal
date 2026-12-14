@@ -51,6 +51,9 @@ test("the owner reads patient volume, consultations, revenue and stock for a cho
 
   // Patient volume, this month by default.
   await expect(page.getByTestId("volume-totals")).toContainText("Visites14");
+  // "Patients seen" and "New registrations", so 10 registered and 6 seen no longer reads like a bug (backlog task 7).
+  await expect(page.getByTestId("volume-totals")).toContainText("Patients vus");
+  await expect(page.getByTestId("volume-totals")).toContainText("Nouvelles inscriptions");
   await expect(page.getByTestId("volume-age")).toContainText("Moins de 5 ans3");
   await expect(page.getByTestId("volume-department")).toContainText("Sans service11");
   const month = new Date();

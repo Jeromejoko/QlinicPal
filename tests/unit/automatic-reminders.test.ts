@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeProvider } from "../../supabase/functions/_shared/messaging/index";
 import { dayText, reminderText, type ReminderType } from "../../supabase/functions/_shared/messaging/texts";
-import { handleReminders, parseTemplates, type DayJob, type Deps, type Job } from "../../supabase/functions/send-reminders/handler";
+import { handleReminders, parseTemplates, type DayJob, type Deps, type Job, type NewsJob } from "../../supabase/functions/send-reminders/handler";
 import { loadArea } from "../../src/lib/i18n";
 import { messageText } from "../../src/features/messages/text";
 
@@ -37,11 +37,11 @@ describe("reminder texts", () => {
 });
 
 describe("send-reminders", () => {
-  const deps = (jobs: Job[], over: Partial<Deps> = {}, dayJobs: DayJob[] = []) => {
+  const deps = (jobs: Job[], over: Partial<Deps> = {}, dayJobs: DayJob[] = [], newsJobs: NewsJob[] = []) => {
     const fake = fakeProvider();
     const finished: Record<string, unknown>[] = [];
     const d: Deps = {
-      callerRpc: async (name) => ({ data: name === "claim_due_reminders" ? jobs : dayJobs, error: null }),
+      callerRpc: async (name) => ({ data: name === "claim_due_reminders" ? jobs : name === "claim_news" ? newsJobs : dayJobs, error: null }),
       adminRpc: async (_, params) => { finished.push(params); return { data: {}, error: null }; },
       provider: () => fake,
       templates: {},
@@ -54,7 +54,7 @@ describe("send-reminders", () => {
   it("sends WhatsApp and SMS reminders and records each answer", async () => {
     const { d, fake, finished } = deps([job(), job({ message_id: "msg-2", channel: "sms", phone: "+237699000123", language: "en" }),
       job({ message_id: "msg-3", phone: "+237677000000" })]);
-    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 3, sent: 2, summaries: 0, failed: 1, provider: "fake" } });
+    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 3, sent: 2, summaries: 0, news: 0, failed: 1, provider: "fake" } });
     expect(fake.sent.map((s) => [s.channel, s.to, s.from])).toEqual([["whatsapp", "+237677001122", null], ["sms", "+237699000123", "ESPOIR"]]);
     expect(finished.map((f) => [f.p_message_id, f.p_error_code])).toEqual([["msg-1", null], ["msg-2", null], ["msg-3", "FAKE_FAILED"]]);
   });
@@ -84,9 +84,27 @@ describe("send-reminders", () => {
       clinic_name: "Clinique Espoir", timezone: "Africa/Douala", count: 3, first_at: "2027-01-12T07:30:00Z",
       last_at: "2027-01-12T14:00:00Z", whatsapp_sender: null };
     const { d, fake, finished } = deps([], { templates: { "doctor_day_summary:fr": "HX9" } }, [day]);
-    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 1, sent: 0, summaries: 1, failed: 0, provider: "fake" } });
+    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 1, sent: 0, summaries: 1, news: 0, failed: 0, provider: "fake" } });
     expect(fake.sent.map((s) => [s.channel, s.to, s.template])).toEqual([["whatsapp", "+237677009988", "HX9"]]);
     expect(finished[0]).toMatchObject({ p_message_id: "day-1", p_error_code: null });
+  });
+});
+
+describe("News messages (backlog task 22)", () => {
+  it("sends the clinic's text with its name and the STOP line, by WhatsApp (template if approved) or SMS", async () => {
+    const news = (over: Partial<NewsJob>): NewsJob => ({ message_id: "news-1", channel: "whatsapp", phone: "+237677001234", language: "fr",
+      clinic_name: "Clinique Espoir", body: "Journée de dépistage samedi.", sms_sender_name: "ESPOIR", whatsapp_sender: null, ...over });
+    const fake = fakeProvider();
+    const finished: Record<string, unknown>[] = [];
+    const d: Deps = {
+      callerRpc: async (name) => ({ data: name === "claim_news"
+        ? [news({}), news({ message_id: "news-2", channel: "sms", phone: "+237699001234", language: "en" })] : [], error: null }),
+      adminRpc: async (_, params) => { finished.push(params); return { data: {}, error: null }; },
+      provider: () => fake, templates: { "news:fr": "HXN" }, allowFake: true,
+    };
+    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 2, sent: 0, summaries: 0, news: 2, failed: 0, provider: "fake" } });
+    expect(fake.sent.map((s) => [s.channel, s.to, s.template ?? null])).toEqual([["whatsapp", "+237677001234", "HXN"], ["sms", "+237699001234", null]]);
+    expect(finished.map((f) => f.p_message_id)).toEqual(["news-1", "news-2"]);
   });
 });
 

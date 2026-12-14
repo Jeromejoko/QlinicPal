@@ -1,16 +1,20 @@
 import { NavLink } from "react-router";
 import { canReadClinical } from "@/features/clinical/api";
 import { useClinic } from "@/lib/clinic-context";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
+import { canUseSegments } from "./segments-api";
 
 /** The parts of Patients: the list, and chronic follow-up for clinicians (UX restructure PR 5, decision 2). */
 export function PatientsTabs() {
   const { t } = useI18n();
   const { clinic } = useClinic();
   const p = clinic?.permissions;
+  const ops = useI18nArea("ops");
   const tabs = [
     ...(p?.has("patient.read") || p?.has("patient.create") ? [{ to: "/patients", label: t("patients.tabAll") }] : []),
     ...(canReadClinical(p) ? [{ to: "/patients/chronic", label: t("nav.chronic") }] : []),
+    // Backlog task 22: owner and clinic admin.
+    ...(ops && canUseSegments(p) ? [{ to: "/patients/segments", label: t("seg.tab") }] : []),
   ];
   if (tabs.length < 2) return null;
   return (

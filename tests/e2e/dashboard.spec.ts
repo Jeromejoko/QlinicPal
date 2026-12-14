@@ -164,7 +164,11 @@ test("the owner: figures with yesterday's, zeros left out, and decisions in the 
 test("ADR 0006: the owner also runs the front desk: register a patient and check one in from Today", async ({ page }) => {
   await signIn(page, as([...OWNER, "patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage"]));
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveAttribute("href", "/visits");
+  // Checking in is the main (filled) button; registering stays secondary (backlog task 3).
+  const checkIn = main.getByRole("link", { name: "Enregistrer une arrivée" });
+  await expect(checkIn).toHaveAttribute("href", "/visits");
+  await expect(checkIn).toHaveClass(/(^|\s)bg-brand(\s|$)/);
+  await expect(main.getByRole("link", { name: "Enregistrer un patient" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
   await main.getByRole("link", { name: "Enregistrer un patient" }).click();
   await expect(page).toHaveURL(/\/patients\/new$/);
 });

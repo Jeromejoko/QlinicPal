@@ -148,12 +148,9 @@ export function TodayPage() {
             </div>
           )}
           {waiting > 0 && <BellMenu count={waiting} items={bell} />}
-          {/* Owners also run the front desk (ADR 0006): registering and checking in stay one click away. */}
+          {/* Owners also run the front desk (ADR 0006): checking in is the main button, registering stays one click away. */}
           {role === "manager" && has("patient.create") && (
             <Link to="/patients/new" className={buttonClass("secondary")}>{t("patients.register")}</Link>
-          )}
-          {role === "manager" && has("visit.checkin") && (
-            <Link to="/visits" className={buttonClass("secondary")}>{t("today.action.checkIn")}</Link>
           )}
           {primary && <Link to={primary.to} className={buttonClass("primary")}>{t(primary.label)}</Link>}
         </div>
@@ -297,8 +294,8 @@ function BellMenu({ count, items }: { count: number; items: BellItem[] }) {
 /** The role's one main action; none when the person may not use it. */
 function PRIMARY(role: TodayRole, has: (k: string) => boolean): { label: TranslationKey; to: string } | null {
   switch (role) {
-    // Today is a working screen: Reports is in the menu, not here (backlog task 2).
-    case "manager": return null;
+    // Today is a working screen: checking a patient in comes first; Reports is in the menu (backlog tasks 2 and 3).
+    case "manager": return has("visit.checkin") ? { label: "today.action.checkIn", to: "/visits" } : null;
     case "reception": return has("visit.checkin") ? { label: "today.action.checkIn", to: "/visits" } : null;
     case "doctor": return has("queue.manage") || has("visit.assign") ? { label: "today.action.callNext", to: "/visits" } : null;
     case "nurse": return { label: "today.action.vitals", to: "/visits" };

@@ -348,7 +348,7 @@ test("reception adds emergency contacts and insurance", async ({ page }) => {
   await expect(page.getByText("Assurance Test SA")).toBeVisible();
   await expect(page.getByText("80 %")).toBeVisible();
   await expect(page.getByText("Expirée")).toBeVisible();
-  await expect(page.getByText("Le patient")).toBeVisible();
+  await expect(page.getByText("Le patient", { exact: true })).toBeVisible();
   // The second save used the version returned by the first.
   expect(state.rpcCalls.find((c) => c.name === "set_patient_insurance")!.body).toMatchObject({
     p_row_version: 2, p_policies: [{ insurer_name: "Assurance Test SA", policy_number: "POL-001", policy_holder: null,

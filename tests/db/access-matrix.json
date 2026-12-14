@@ -779,6 +779,10 @@
   "clinic_admin",
   "receptionist"
  ],
+ "report_patients": [
+  "owner",
+  "clinic_admin"
+ ],
  "report_revenue": [
   "owner"
  ],
@@ -880,6 +884,10 @@
   "clinic_admin",
   "lab_technician",
   "inventory_officer"
+ ],
+ "set_lapsed_after_months": [
+  "owner",
+  "clinic_admin"
  ],
  "set_medicine_price": [
   "owner",

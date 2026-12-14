@@ -33,3 +33,11 @@ export function periodProblem(from: string, to: string): "reports.badDates" | "r
   if (days > MAX_DAYS) return "reports.tooLong";
   return null;
 }
+
+/** Backlog task 21: the period just before, of the same length (for "change vs previous period"). */
+export function previousRange(from: string, to: string): { from: string; to: string } | null {
+  const days = daysBetween(from, to);
+  if (days === null || days < 0) return null;
+  const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  return { from: shift(from, -(days + 1)), to: shift(from, -1) };
+}

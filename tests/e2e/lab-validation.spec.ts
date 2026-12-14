@@ -156,3 +156,27 @@ test("the owner sees lab revenue and turns on the second-technician setting", as
   await expect(page.getByText("Modifications enregistrées.")).toBeVisible();
   expect(state.org.lab_second_validation).toBe(true);
 });
+
+test("backlog task 15: the lab records extra reagent use for a failed test", async ({ page }) => {
+  const state = freshState();
+  seed(state, LAB);
+  state.labReagents = { "lt-ge": [{ item_id: "it-slide", item_name: "Lames porte-objet", unit: "lame", quantity: 1 },
+    { item_id: "it-giemsa", item_name: "Colorant Giemsa", unit: "mL", quantity: 2 }] };
+  await signIn(page, state);
+  await page.goto("/lab/orders/lo-1");
+  // NFS says nothing about its reagents: the server refuses, with a way out.
+  await page.getByRole("button", { name: "Noter une utilisation en plus · NFS" }).click();
+  const nfs = page.getByRole("form", { name: "Réactifs utilisés à nouveau pour NFS" });
+  await nfs.getByRole("button", { name: "Noter l'utilisation" }).click();
+  await expect(nfs.getByRole("alert")).toContainText("indiquez-le dans Stock → Réactifs");
+  await nfs.getByRole("button", { name: "Annuler" }).click();
+
+  await page.getByRole("button", { name: "Noter une utilisation en plus · Goutte épaisse" }).click();
+  const form = page.getByRole("form", { name: "Réactifs utilisés à nouveau pour Goutte épaisse" });
+  await form.getByLabel("Pourquoi").selectOption("Test raté");
+  await form.getByLabel("Note (facultatif)").fill("Lame cassée");
+  await form.getByRole("button", { name: "Noter l'utilisation" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Noté" })).toContainText("Lames porte-objet × 1 lame · Colorant Giemsa × 2 mL");
+  expect(state.rpcCalls.filter((c) => c.name === "record_lab_extra_use").at(-1)!.body).toMatchObject({ p_item_id: "li-2", p_reason: "failed",
+    p_note: "Lame cassée" });
+});

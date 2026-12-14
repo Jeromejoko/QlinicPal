@@ -147,11 +147,15 @@ test("the lab sets reagents per test and sees what was missing", async ({ page }
   await expect(page.getByTestId("shortfalls").getByRole("row", { name: /Lancette/ })).toContainText("2 pièce");
   const row = page.getByTestId("reagent-test");
   await expect(row).toContainText("Aucun réactif défini.");
+  // Backlog task 15: tests that say nothing about their stock are flagged.
+  await expect(row).toContainText("Aucun réactif");
+  await expect(page.getByRole("status").filter({ hasText: "1 examen(s) ne disent pas" })).toBeVisible();
   await row.getByRole("button", { name: "Modifier les réactifs de Glycémie" }).click();
   await row.getByLabel("Article").selectOption("Bandelette glycémie (bandelette)");
   await row.getByLabel("Par examen").fill("1");
   await row.getByRole("button", { name: "Enregistrer" }).click();
   await expect(row).toContainText("Bandelette glycémie × 1 bandelette");
+  await expect(page.getByRole("status").filter({ hasText: "1 examen(s) ne disent pas" })).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "set_lab_test_reagents")!.body).toMatchObject({ p_test_id: "t-1",
     p_reagents: [{ item_id: "item-2", quantity: 1 }] });
 });

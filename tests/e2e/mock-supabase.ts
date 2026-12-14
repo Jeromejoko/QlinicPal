@@ -415,7 +415,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           clinic_details: Boolean(state.org.logo_path || state.facility.address || state.facility.phone),
           departments: state.departments.some((d) => !d.archived_at),
           team: state.members.filter((m) => m.status === "active" || m.status === "invited").length > 1,
-          prices: false, medicine_prices: false, opening_hours: false, first_patient: false, first_visit: false,
+          prices: false, medicine_prices: false, reagents: false, opening_hours: false, first_patient: false, first_visit: false,
         } as Record<string, boolean>;
         for (const k of marked) tasks[k] = true;
         return json(route, { dismissed_at: state.setup.dismissed_at ?? null, tasks });
@@ -754,6 +754,18 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!o) return fail("NOT_FOUND");
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_open", section: "lab", fields: [] });
         return json(route, labDetail(o));
+      }
+      if (name === "record_lab_extra_use") {
+        // Backlog task 15: reagents used again for a rerun or a failed test.
+        state.rpcCalls.push({ name, body });
+        if (!(state.permissions ?? []).includes("lab.result.enter")) return fail("PERMISSION_DENIED");
+        const o = labOrderOf(String(body.p_item_id));
+        const it = o?.items.find((i) => i.id === body.p_item_id);
+        if (!it) return fail("NOT_FOUND");
+        const used = (state.labReagents ?? {})[it.test_id] ?? [];
+        if (used.length === 0) return fail("NO_REAGENTS");
+        return json(route, { item_id: it.id, reason: body.p_reason, no_laboratory: false,
+          used: used.map((r) => ({ ...r, missing: 0 })) });
       }
       if (name === "collect_lab_samples") {
         if (!(state.permissions ?? []).includes("lab.specimen.manage")) return fail("PERMISSION_DENIED");

@@ -163,6 +163,39 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
   }
   log("stock received (one item below its minimum)");
 
+  // ── Laboratory stock (backlog task 14): a Laboratory location, lab items added and received by the lab technician,
+  //    and what each test uses, so saving a result takes them out of stock. ──
+  const laboratory = await db.call(as("store"), "save_stock_location", { p_organization_id: org, p_facility_id: facility,
+    p_location_id: null, p_row_version: null, p_name: "Laboratoire", p_kind: "laboratory", p_department_id: null,
+    p_archived: false, p_idempotency_key: key() });
+  const labSetup = await db.call<{ categories: { id: string; kind: string }[] }>(as("lab"), "list_stock_setup",
+    { p_organization_id: org });
+  const categoryOf = (kind: string) => labSetup.categories.find((c) => c.kind === kind)!.id;
+  // [name, kind, unit, minimum, quantity, unit cost]
+  const labItems: [string, string, string, number, number, number][] = [
+    ["Bandelettes glycémie", "lab", "bandelette", 20, 100, 150],
+    ["Lames porte-objet", "lab", "lame", 50, 200, 25],
+    ["Colorant Giemsa", "lab", "mL", 50, 500, 10],
+    ["Lancettes stériles", "consumable", "lancette", 50, 300, 20],
+  ];
+  const labItem: Record<string, string> = {};
+  for (const [name, kind, unit, min, qty, cost] of labItems) {
+    const item = await db.call(as("lab"), "save_inventory_item", { p_organization_id: org, p_item_id: null, p_row_version: null,
+      p_category_id: categoryOf(kind), p_name: name, p_code: null, p_unit: unit, p_tracks_batches: true, p_min_level: min,
+      p_archived: false, p_idempotency_key: key() });
+    labItem[name] = item.id;
+    await db.call(as("lab"), "receive_stock", { p_organization_id: org, p_location_id: laboratory.id, p_item_id: item.id,
+      p_quantity: qty, p_batch_number: `LAB-${String(Object.keys(labItem).length)}-DEMO1`,
+      p_expiry_date: expiry.toISOString().slice(0, 10), p_unit_cost_minor: cost, p_supplier_id: null,
+      p_reference: "BL-DEMO-002", p_note: null, p_idempotency_key: key() });
+  }
+  const reagents = (testId: string, list: [string, number][]) => db.call(as("lab"), "set_lab_test_reagents", {
+    p_organization_id: org, p_test_id: testId, p_reagents: json(list.map(([name, quantity]) => ({ item_id: labItem[name], quantity }))),
+    p_idempotency_key: key() });
+  await reagents(ge.id, [["Lames porte-objet", 1], ["Colorant Giemsa", 2], ["Lancettes stériles", 1]]);
+  await reagents(gly.id, [["Bandelettes glycémie", 1], ["Lancettes stériles", 1]]);
+  log("laboratory stock received; reagents set for GE and GLY");
+
   // ── Patients (synthetic); half agree to WhatsApp reminders ──
   const patients: string[] = [];
   for (const [i, [family, given, sex, dob, lang]] of PATIENTS.entries()) {

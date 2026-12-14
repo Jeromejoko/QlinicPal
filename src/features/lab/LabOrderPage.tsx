@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -10,6 +10,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
+import { ExtraUse } from "./ExtraUse";
 import { FlagBadge } from "./FlagBadge";
 import { ValuesTable } from "./ResultValues";
 import { PatientLine } from "./LabWorklistPage";
@@ -104,7 +105,8 @@ export function LabOrderPage() {
             {sampled.map((i) => (
               <ResultBlock key={`${i.id}-${i.rowVersion}`} organizationId={organizationId} item={i} result={resultOf(i)}
                 canEnter={canEnter && i.status !== "cancelled"} canValidate={canValidate} secondValidation={order.secondValidation}
-                when={when} onSaved={setOrder} />
+                when={when} onSaved={setOrder}
+                extra={canEnter && i.status !== "cancelled" ? <ExtraUse organizationId={organizationId} item={i} /> : null} />
             ))}
           </section>
         )}
@@ -217,8 +219,9 @@ function SpecimenRow({ organizationId, order, specimen, when, canReject, onChang
   );
 }
 
-function ResultBlock({ organizationId, item, result, canEnter, canValidate, secondValidation, when, onSaved }: {
+function ResultBlock({ organizationId, item, result, canEnter, canValidate, secondValidation, when, onSaved, extra }: {
   organizationId: string; item: LabOrderItem; result: ItemResult | undefined; canEnter: boolean; canValidate: boolean;
+  extra?: ReactNode;
   secondValidation: boolean; when: (iso: string) => string; onSaved: (o: LabOrderDetail) => void;
 }) {
   const { t } = useI18n();
@@ -288,6 +291,7 @@ function ResultBlock({ organizationId, item, result, canEnter, canValidate, seco
         <ResultForm organizationId={organizationId} item={item} result={result} needsReason={item.validatedVersion > 0}
           onCancel={saved ? () => setEditing(false) : undefined} onSaved={onSaved} />
       )}
+      {extra}
     </article>
   );
 }

@@ -122,6 +122,14 @@ export const opsEn = {
   "daysum.savedOn": "Saved. Your day will arrive by WhatsApp each morning.",
   "daysum.savedOff": "Saved. No morning message.",
   "msgset.template.daySummary": "Doctor's morning summary",
+  "news.title": "News and campaigns",
+  "news.help": "Health days, new services, clinic news. Separate from appointment reminders. Every message says how to stop (reply STOP).",
+  "news.yes": "Agrees to news",
+  "news.no": "No news",
+  "news.setYes": "Patient agrees to news",
+  "news.setNo": "Patient does not want news",
+  "news.byStop": "The patient replied STOP on {when}",
+  "news.remindersTitle": "Appointment reminders",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

@@ -75,6 +75,18 @@ select public.set_message_price('whatsapp', 20);   -- FCFA per WhatsApp message
    (Settings → Messages) and counts against the monthly budget. Template key `doctor_day_summary:fr` / `:en`, values
    `{{1}}` doctor's name, `{{2}}` clinic, `{{3}}` number of appointments, `{{4}}` first time, `{{5}}` last time.
 
+## 8. STOP replies (backlog task 20)
+1. In Twilio, on the WhatsApp sender (and on any SMS number that can receive replies), set **"A message comes in"**
+   to `POST https://<project-ref>.supabase.co/functions/v1/message-inbound`. If the public address differs, set the
+   secret `MESSAGE_INBOUND_URL` to it: the signature check needs the exact address Twilio calls.
+2. A reply that is only STOP (or ARRÊT, DÉSABONNER, UNSUBSCRIBE…) turns **News and campaigns** off for every patient
+   with that number in the clinics that send from that number, and also turns **appointment reminders** off (the
+   reminder consent text read to patients says replying STOP stops messages). The reception can record a new answer
+   on the patient file. Other replies are ignored and never stored: tell patients to call the clinic.
+3. SMS sent with a sender **name** (e.g. ESPOIR) cannot receive replies; only WhatsApp and SMS number replies arrive.
+   Twilio's own opt-out for SMS numbers also blocks further SMS to that number and still forwards the STOP here.
+4. With fake sends (`MESSAGING_PROVIDER` not `twilio`), replies are refused: nothing unsigned can change a consent.
+
 ## Switching provider later
 The code talks to `supabase/functions/_shared/messaging/provider.ts`. A local SMS route (e.g. Camoo, paid by mobile
 money) is a new file next to `twilio.ts` with the same three functions (`sendSms`, `sendWhatsApp`, `parseStatus`), a

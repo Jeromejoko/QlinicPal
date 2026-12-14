@@ -119,4 +119,12 @@ export const opsFr: Record<OpsKey, string> = {
   "daysum.savedOn": "Enregistré. Votre journée arrivera par WhatsApp chaque matin.",
   "daysum.savedOff": "Enregistré. Pas de message le matin.",
   "msgset.template.daySummary": "Résumé du matin (médecin)",
+  "news.title": "Actualités et campagnes",
+  "news.help": "Journées de dépistage, nouveaux services, nouvelles de la clinique. À part des rappels de rendez-vous. Chaque message dit comment arrêter (répondre STOP).",
+  "news.yes": "Accepte les actualités",
+  "news.no": "Pas d'actualités",
+  "news.setYes": "Le patient accepte les actualités",
+  "news.setNo": "Le patient refuse les actualités",
+  "news.byStop": "Le patient a répondu STOP le {when}",
+  "news.remindersTitle": "Rappels de rendez-vous",
 };

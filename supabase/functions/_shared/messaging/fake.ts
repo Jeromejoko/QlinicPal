@@ -28,5 +28,7 @@ export function fakeProvider(sent: FakeSent[] = []): MessagingProvider & { sent:
       return Promise.resolve({ providerMessageId: id, status: status as StatusUpdate["status"],
         errorCode: report.form.get("ErrorCode") || null });
     },
+    // Fake sends receive no replies: nothing unsigned may change a patient's consent.
+    parseInbound: () => Promise.resolve(null),
   };
 }

@@ -26,6 +26,14 @@ export function statusUrl(get: (name: string) => string | undefined): string | n
   return base ? `${base.replace(/\/$/, "")}/functions/v1/message-status` : null;
 }
 
+/** The public address of the reply webhook (backlog task 20), which Twilio signs. */
+export function inboundUrl(get: (name: string) => string | undefined): string | null {
+  const explicit = get("MESSAGE_INBOUND_URL");
+  if (explicit) return explicit;
+  const base = get("SUPABASE_URL");
+  return base ? `${base.replace(/\/$/, "")}/functions/v1/message-inbound` : null;
+}
+
 export function providerFromEnv(get: (name: string) => string | undefined, doFetch?: typeof fetch): MessagingProvider {
   const choice = (get("MESSAGING_PROVIDER") ?? "fake").toLowerCase();
   if (choice !== "twilio") return fakeProvider();

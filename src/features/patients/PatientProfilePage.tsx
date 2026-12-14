@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { PatientLabResults } from "@/features/lab/PatientLabResults";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import {
@@ -19,6 +19,7 @@ import { patientAge, patientName } from "./format";
 import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
 import { ConsentSummary, MessageConsentEditor } from "./MessageConsent";
+import { NewsConsentPanel } from "./NewsConsent";
 import { PatientReminders } from "./PatientReminders";
 import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
@@ -415,9 +416,14 @@ export function PatientProfilePage() {
                   onCancel={() => setEditing(null)} fallbackLanguage={clinic?.defaultLocale === "en-CM" ? "en" : "fr"} />
               ) : (
                 <div className="flex flex-col gap-4">
+                  <RemindersHeading />
                   <ConsentSummary consent={record.messages} timeZone={timeZone} />
                   {organizationId && canRead && (
                     <PatientReminders organizationId={organizationId} patientId={patientId} version={record.rowVersion} />
+                  )}
+                  {organizationId && (
+                    <NewsConsentPanel organizationId={organizationId} record={record} canUpdate={canUpdate} timeZone={timeZone}
+                      onSaved={saved} onConflict={conflict} />
                   )}
                 </div>
               )}
@@ -499,4 +505,11 @@ export function PatientProfilePage() {
       )}
     </div>
   );
+}
+
+/** Backlog task 20: the reminders consent is named, now that news has its own. */
+function RemindersHeading() {
+  const { t } = useI18n();
+  const opsReady = useI18nArea("ops");
+  return opsReady ? <h3 className="text-[15px] font-bold">{t("news.remindersTitle")}</h3> : null;
 }

@@ -200,6 +200,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_patient_emergency_contacts` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_insurance` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_message_consent` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `set_patient_news_consent` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_visit_type_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `setup_progress` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |

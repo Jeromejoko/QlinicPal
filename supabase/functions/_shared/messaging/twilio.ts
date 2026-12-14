@@ -1,6 +1,7 @@
 // Backlog task 17: Twilio, one API for SMS and WhatsApp (docs/runbooks/messaging-twilio.md).
 // https://www.twilio.com/docs/messaging/api/message-resource and .../webhooks-security
-import type { DeliveryStatus, IncomingReport, MessagingProvider, OutgoingMessage, SendResult, StatusUpdate } from "./provider.ts";
+import type { DeliveryStatus, IncomingReport, InboundMessage, MessagingProvider, OutgoingMessage, SendResult, StatusUpdate } from "./provider.ts";
+import { PHONE } from "./provider.ts";
 
 export interface TwilioConfig {
   accountSid: string;
@@ -86,6 +87,18 @@ export function twilioProvider(config: TwilioConfig): MessagingProvider {
       if (!sid || !status) return null;
       const code = report.form.get("ErrorCode");
       return { providerMessageId: sid, status, errorCode: code ? code.slice(0, 40) : null };
+    },
+    async parseInbound(report: IncomingReport): Promise<InboundMessage | null> {
+      const given = report.headers.get("X-Twilio-Signature") ?? "";
+      const expected = await twilioSignature(config.authToken, report.url, report.form);
+      if (!given || !same(given, expected)) return null;
+      const number = (raw: string | null) => {
+        const n = (raw ?? "").replace(/^whatsapp:/, "");
+        return PHONE.test(n) ? n : null;
+      };
+      const from = number(report.form.get("From"));
+      if (!from) return null;
+      return { from, to: number(report.form.get("To")), body: report.form.get("Body") ?? "" };
     },
   };
 }

@@ -11,6 +11,7 @@ export const ROLE_KEYS = [
   "nurse",
   "doctor",
   "lab_technician",
+  "pharmacist",
   "inventory_officer",
 ] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];

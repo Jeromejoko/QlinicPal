@@ -26,6 +26,7 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 | **Doctor** | Physicians, clinical officers | Full clinical record, consultations, diagnoses, prescriptions, lab requests, referrals, certificates, signing. |
 | **Lab technician** | Laboratory staff | Lab worklist, samples, result entry and validation. Sees only the demographics needed to identify the patient. |
 | **Inventory officer** | Store / pharmacy keeper | Items, stock movements, counts, suppliers, purchase orders. |
+| **Pharmacist** | Pharmacy staff (backlog 14 Dec 2026, task 10) | Gives out prescriptions and sells at the counter (`pharmacy.dispense`), adds medicines and receives deliveries (`procurement.manage`, `stock.movement.post`), sees the stock (`stock.read`). **Does not take money**, even for counter sales: the cashier does (separation of duties, product owner 14 Dec 2026). No consultation notes, lab results, bills, finance, expenses, stock counts or adjustments, or reports. |
 | **Discount approver** | Added on top of someone's job, e.g. a senior nurse or the cashier | Approves discounts above the clinic limit (`discount.approve`) and sees billing to judge them (`invoice.read`). Not cancellations or refunds, not the limit itself. Only owners give it. |
 | **Refund approver** | Added on top of someone's job, e.g. a manager or senior nurse | Approves cancelled invoices, refunds and receipt reversals (`invoice.void`, `refund.issue`) and sees billing (`invoice.read`). Not discounts, not the limit. Only owners give it. Lets a one-owner clinic get the owner's own requests approved. |
 
@@ -105,6 +106,9 @@ Notes:
   added with Epic 06 (migration `20261210000001_patient_registration.sql`).
 - **Lab `clinical.read` lim:** only the clinical information written on the lab request.
 - **Role-scoped reports (lim):** each role sees only reports about its own work. A doctor sees their own consultations, the lab sees lab turnaround, and so on.
+
+The *Pharmacist* (migration `20270129000001_pharmacist_role.sql`) is not a column above: it holds `pharmacy.dispense`,
+`stock.read`, `stock.movement.post` and `procurement.manage`, nothing else.
 
 The exact permission keys are listed in `supabase/migrations/20261206000001_tenant_foundation.sql`. Rows that combine several keys above are split there (e.g. `patient.documents.read` and `patient.documents.upload`). Cells marked **req** are a separate request permission: `billing.adjustment.request` for the cashier, and `stock.adjust.request` for the inventory officer.
 

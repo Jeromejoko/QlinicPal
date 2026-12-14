@@ -147,6 +147,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `receive_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `record_lab_extra_use` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `record_receipt_shared` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `record_report_export` | ✓ |  |  |  |  |  |  |  |  |  |  |  |

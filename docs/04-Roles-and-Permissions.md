@@ -290,7 +290,9 @@ location, batch or reason). No patient data.
 Transfers between two locations of the same site need `stock.movement.post` at that site, plus `procurement.manage` or
 the item key for the item's kind (task 13: not the nurse). Reagents used per lab test
 are set with `lab.catalog.manage` or `procurement.manage`; they leave the site's laboratory location when a test's first
-result is saved, and what is missing is listed as a shortfall, never blocking the lab. Adjustments (expired, damaged,
+result is saved, and what is missing is listed as a shortfall, never blocking the lab. A rerun or failed test uses
+them again when someone with `lab.result.enter` records it (`record_lab_extra_use`, backlog task 15; movements with
+source `lab_rerun`; audit `lab.extra_use`). Adjustments (expired, damaged,
 lost, correction) and physical counts are asked and entered with `stock.adjust.request` (inventory officer) and decided
 with `stock.adjust.approve` (owner) by someone other than the person who asked or submitted (`SELF_APPROVAL`). The
 consumption report needs `stock.read`. Audit: `stock.transfer`, `stock.reagents`, `stock_adjustment.request`,

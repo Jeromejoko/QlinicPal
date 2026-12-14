@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useWhen } from "@/features/finance/helpers";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { loadSetup, parseQuantity, type Item } from "./api";
@@ -21,6 +22,7 @@ export function ReagentsPage() {
   const organizationId = clinic?.organizationId;
   const p = clinic?.permissions;
   const allowed = !!p && (p.has("lab.catalog.manage") || p.has("procurement.manage") || p.has("stock.read"));
+  const opsReady = useI18nArea("ops");
   const [data, setData] = useState<{ canEdit: boolean; tests: ReagentTest[]; shortfalls: Shortfall[] } | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -48,6 +50,9 @@ export function ReagentsPage() {
       <StockTabs />
       <p className="text-muted">{t("reagents.intro")}</p>
       {error && <Alert>{t(error)}</Alert>}
+      {opsReady && data && data.tests.some((x) => x.reagents.length === 0) && (
+        <Alert tone="info">{t("reagents.missingTests", { count: data.tests.filter((x) => x.reagents.length === 0).length })}</Alert>
+      )}
       {data && data.shortfalls.length > 0 && <Shortfalls rows={data.shortfalls} />}
       {data && data.tests.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("reagents.noTests")}</p>}
       {data && organizationId && data.tests.length > 0 && (
@@ -107,7 +112,7 @@ function TestRow({ organizationId, test, items, canEdit, onSaved }: {
         <div>
           <h2 className="font-bold">{test.testName}{test.code && <span className="ml-2 font-mono text-sm text-muted">{test.code}</span>}</h2>
           {!editing && (test.reagents.length === 0
-            ? <p className="text-sm text-muted">{t("reagents.none")}</p>
+            ? <p className="text-sm text-muted"><Badge tone="danger">{t("reagents.noneBadge")}</Badge> {t("reagents.none")}</p>
             : <p className="text-sm">{test.reagents.map((r) => `${r.itemName} × ${qty(r.quantity, r.unit)}`).join(" · ")}</p>)}
         </div>
         {canEdit && !editing && <Button size="sm" variant="secondary" onClick={edit}

@@ -5,6 +5,8 @@ import { messagesEn } from "@/lib/i18n/messages.en";
 import { messagesFr } from "@/lib/i18n/messages.fr";
 import { billingEn } from "@/lib/i18n/billing.en";
 import { billingFr } from "@/lib/i18n/billing.fr";
+import { opsEn } from "@/lib/i18n/ops.en";
+import { opsFr } from "@/lib/i18n/ops.fr";
 
 describe("translations", () => {
   it("has a non-empty French string for every English key", () => {
@@ -21,6 +23,10 @@ describe("translations", () => {
     for (const key of Object.keys(billingEn) as (keyof typeof billingEn)[]) {
       expect(billingFr[key], key).toBeTruthy();
       expect(Object.hasOwn(en, key) || Object.hasOwn(messagesEn, key), key).toBe(false);
+    }
+    for (const key of Object.keys(opsEn) as (keyof typeof opsEn)[]) {
+      expect(opsFr[key], key).toBeTruthy();
+      expect(Object.hasOwn(en, key) || Object.hasOwn(messagesEn, key) || Object.hasOwn(billingEn, key), key).toBe(false);
     }
   });
 });

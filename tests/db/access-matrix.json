@@ -660,6 +660,9 @@
  "reconcile_cash_session": [
   "owner"
  ],
+ "record_lab_extra_use": [
+  "lab_technician"
+ ],
  "record_payment": [
   "owner",
   "cashier"

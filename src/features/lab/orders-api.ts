@@ -220,3 +220,13 @@ export const labRevenue = (organizationId: string, facilityId: string | null, fr
       done: Number(x.done), billedMinor: Number(x.billed_minor), paidMinor: Number(x.paid_minor), toPayMinor: Number(x.to_pay_minor),
       noPrice: Number(x.no_price), notBilled: Number(x.not_billed), validated: Number(x.validated),
       avgTurnaroundHours: x.avg_turnaround_hours === null ? null : Number(x.avg_turnaround_hours) })) }));
+
+/** Backlog task 15: reagents used again for a rerun or a failed test; they leave the laboratory stock like the first run. */
+export interface ExtraUse { used: { itemName: string; unit: string; quantity: number; missing: number }[]; noLaboratory: boolean }
+export const recordLabExtraUse = (organizationId: string, itemId: string, reason: "rerun" | "failed", note: string,
+  idempotencyKey: string) =>
+  call<{ used: { item_name: string; unit: string; quantity: number | string; missing: number | string }[]; no_laboratory: boolean }>(
+    "record_lab_extra_use", { p_organization_id: organizationId, p_item_id: itemId, p_reason: reason, p_note: note.trim() || null,
+      p_idempotency_key: idempotencyKey })
+    .then((r): ExtraUse => ({ noLaboratory: r.no_laboratory, used: r.used.map((u) => ({ itemName: u.item_name, unit: u.unit,
+      quantity: Number(u.quantity), missing: Number(u.missing) })) }));

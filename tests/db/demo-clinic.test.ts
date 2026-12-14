@@ -46,6 +46,16 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
       join stock_categories c on c.id = i.category_id and c.kind = 'medicine' where i.organization_id = $1`, [org]);
     expect([Number(medicines.rows[0]!.n), unpriced.rows[0]!.n]).toEqual([4, 0]);
 
+    // Backlog task 14: lab items in a Laboratory location; GE and GLY say what they use; Synthia's GE result took one slide,
+    // 2 mL of Giemsa and one lancet out of stock.
+    const noReagents = await asSuperuser<{ n: number }>("select private.tests_without_reagents($1) as n", [org]);
+    expect(noReagents.rows[0]!.n).toBe(0);
+    const lab = await asSuperuser<{ name: string; q: string }>(`select i.name, sum(m.quantity) as q from stock_movements m
+      join inventory_items i on i.id = m.item_id join stock_locations l on l.id = m.location_id and l.kind = 'laboratory'
+      where m.organization_id = $1 group by i.name order by i.name`, [org]);
+    expect(lab.rows.map((r) => [r.name, Number(r.q)])).toEqual([["Bandelettes glycémie", 100], ["Colorant Giemsa", 498],
+      ["Lames porte-objet", 199], ["Lancettes stériles", 299]]);
+
     const visits = await asSuperuser<{ status: string; waiting_for: string | null }>(
       "select status, waiting_for from visits where organization_id = $1 order by checked_in_at", [org]);
     expect(visits.rows.map((v) => v.status)).toEqual(["clinically_closed", "in_care", "checked_in", "checked_in", "checked_in", "checked_in"]);

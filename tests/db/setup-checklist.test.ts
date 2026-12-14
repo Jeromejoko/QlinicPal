@@ -10,7 +10,7 @@ afterAll(async () => {
 });
 
 type Progress = { dismissed_at: string | null; tasks: Record<string, boolean> };
-const TASKS = ["clinic_details", "departments", "prices", "medicine_prices", "team", "opening_hours", "first_patient", "first_visit"];
+const TASKS = ["clinic_details", "departments", "prices", "medicine_prices", "reagents", "team", "opening_hours", "first_patient", "first_visit"];
 
 let c: Awaited<ReturnType<typeof createClinic>>;
 let other: Awaited<ReturnType<typeof createClinic>>;
@@ -30,9 +30,9 @@ describe("setup checklist (01.02)", () => {
     const p = await progress(c.owner);
     expect(p.dismissed_at).toBeNull();
     expect(Object.keys(p.tasks).sort()).toEqual([...TASKS].sort());
-    // Nothing to price yet: a clinic with no medicines has the medicine step done (backlog task 11).
-    const { medicine_prices, ...rest } = p.tasks;
-    expect(medicine_prices).toBe(true);
+    // Nothing to price or link yet: no medicines (task 11) and no lab tests (task 15), so those steps are done.
+    const { medicine_prices, reagents, ...rest } = p.tasks;
+    expect([medicine_prices, reagents]).toEqual([true, true]);
     expect(Object.values(rest).every((v) => v === false)).toBe(true);
   });
 

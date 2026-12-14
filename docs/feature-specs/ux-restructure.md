@@ -135,7 +135,7 @@ components, FCFA and both languages). Replaces the PR 6 layout; PR 6's addresses
 
   | Role | Main action | Numbers, in order (zeros left out, first four kept) | List | Bell |
   |---|---|---|---|---|
-  | Owner/admin | View reports | Visits today ▲▼ · Received today (FCFA, finance readers) ▲▼ · New patients ▲▼ · Lab tests ▲▼ · Items below minimum | Today's patients | Approvals |
+  | Owner/admin | Check a patient in (backlog 14 Dec; was View reports) | Visits today ▲▼ · Received today (FCFA, finance readers) ▲▼ · New patients ▲▼ · Lab tests ▲▼ · Items below minimum | Today's patients | Approvals |
   | Reception | Check a patient in | Appointments today ▲▼ (whole day) · Checked in today ▲▼ · Waiting now · No-shows ▲▼ | Today's patients | Urgent patients waiting |
   | Doctor | Call next patient | Waiting for a doctor · With me now · Lab results ready · Notes to sign | Waiting for a doctor or in consultation | Notes to sign, chronic patients due |
   | Nurse | Record vitals | Waiting for vitals · Waiting for a doctor · Urgent waiting · Vitals done today ▲▼ | Today's patients | Urgent patients waiting |

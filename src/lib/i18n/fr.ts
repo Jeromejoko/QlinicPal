@@ -2399,7 +2399,6 @@ export const fr: Record<TranslationKey, string> = {
   "today.chip.toCollect": "À prélever",
   "today.chip.inProgress": "En cours",
   "today.chip.toValidate": "À valider",
-  "today.action.reports": "Voir les rapports",
   "today.action.checkIn": "Enregistrer une arrivée",
   "today.action.callNext": "Appeler le patient suivant",
   "today.action.vitals": "Prendre les constantes",

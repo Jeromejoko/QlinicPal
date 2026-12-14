@@ -297,7 +297,8 @@ function BellMenu({ count, items }: { count: number; items: BellItem[] }) {
 /** The role's one main action; none when the person may not use it. */
 function PRIMARY(role: TodayRole, has: (k: string) => boolean): { label: TranslationKey; to: string } | null {
   switch (role) {
-    case "manager": return has("reports.operational.read") || has("finance.reports.read") ? { label: "today.action.reports", to: "/reports" } : null;
+    // Today is a working screen: Reports is in the menu, not here (backlog task 2).
+    case "manager": return null;
     case "reception": return has("visit.checkin") ? { label: "today.action.checkIn", to: "/visits" } : null;
     case "doctor": return has("queue.manage") || has("visit.assign") ? { label: "today.action.callNext", to: "/visits" } : null;
     case "nurse": return { label: "today.action.vitals", to: "/visits" };

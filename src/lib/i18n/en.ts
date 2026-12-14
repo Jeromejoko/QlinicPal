@@ -2397,7 +2397,6 @@ export const en = {
   "today.chip.toCollect": "To collect",
   "today.chip.inProgress": "In progress",
   "today.chip.toValidate": "To validate",
-  "today.action.reports": "View reports",
   "today.action.checkIn": "Check a patient in",
   "today.action.callNext": "Call next patient",
   "today.action.vitals": "Record vitals",

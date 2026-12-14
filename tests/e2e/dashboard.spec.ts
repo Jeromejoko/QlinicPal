@@ -146,7 +146,8 @@ test("the owner: figures with yesterday's, zeros left out, and decisions in the 
   state.trends = { visits: { today: 12, yesterday: 10 }, received: { today: 85000, yesterday: 90000 },
     new_patients: { today: 3, yesterday: 0 } };
   await signIn(page, state);
-  await expect(page.getByRole("main").getByRole("link", { name: "Voir les rapports" })).toBeVisible();
+  // Today is a working screen: Reports is in the menu, not on Today (backlog task 2).
+  await expect(page.getByRole("main").getByRole("link", { name: "Voir les rapports" })).toHaveCount(0);
   // Lab tests are 0 today, so low stock moves up.
   await expect(page.getByTestId("today-numbers").getByRole("listitem")).toHaveText(["Visites aujourd'hui12▲ 2 par rapport à hier",
     "Encaissé aujourd'hui85 000 FCFA▼ 5 000 FCFA par rapport à hier", "Nouveaux patients aujourd'hui3▲ 3 par rapport à hier",
@@ -163,16 +164,15 @@ test("the owner: figures with yesterday's, zeros left out, and decisions in the 
 test("ADR 0006: the owner also runs the front desk: register a patient and check one in from Today", async ({ page }) => {
   await signIn(page, as([...OWNER, "patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage"]));
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Voir les rapports" })).toBeVisible();
   await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveAttribute("href", "/visits");
   await main.getByRole("link", { name: "Enregistrer un patient" }).click();
   await expect(page).toHaveURL(/\/patients\/new$/);
 });
 
-test("ADR 0006: without the front-desk permissions the owner's Today shows only the reports button", async ({ page }) => {
+test("ADR 0006: without the front-desk permissions the owner's Today has no action buttons", async ({ page }) => {
   await signIn(page, as(OWNER));
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Voir les rapports" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Voir les rapports" })).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Enregistrer un patient" })).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveCount(0);
 });

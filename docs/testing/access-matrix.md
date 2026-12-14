@@ -80,6 +80,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_message_sender` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`. |
 | `get_messaging` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_my_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `get_my_day_summary` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `get_note_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `get_patient_bill` |  |  |  |  |  |  |  |  |  |  |  | Needs a bill without a visit; the day has none. Cashier and billing readers: `patient-bills.test.ts`. |
 | `get_patient_billing` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
@@ -112,6 +113,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_lab_worklist` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_messages_to_send` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `list_my_notices` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `list_patient_access` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_patient_appointments` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_patient_documents` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -139,6 +141,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_visit_type_services` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `mark_message_sent` |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`. |
 | `mark_no_show` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `mark_notices_seen` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `move_visit` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `open_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
@@ -177,6 +180,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |
 | `save_messaging_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `save_my_day_summary` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `save_note_draft` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `save_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_category` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |

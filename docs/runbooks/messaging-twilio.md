@@ -69,6 +69,11 @@ select public.set_message_price('whatsapp', 20);   -- FCFA per WhatsApp message
    `supabase/functions/_shared/messaging/texts.ts`). Once approved, add the secret `TWILIO_CONTENT_SIDS`, e.g.
    `{"appointment_confirmation:fr":"HX…","appointment_confirmation:en":"HX…","appointment_day_before:fr":"HX…", …}`.
    Without a template, WhatsApp usually refuses the message and the reminder goes by SMS instead.
+5. **Doctors' morning summary (task 19):** the same job sends it, from 07:00 at each site, to doctors and nurses who
+   switched it on in My account, on days they have appointments, once a day, by WhatsApp only (no SMS fallback: the
+   same day is in the app's bell). Counts and times only, never a patient name. It needs automatic sending on
+   (Settings → Messages) and counts against the monthly budget. Template key `doctor_day_summary:fr` / `:en`, values
+   `{{1}}` doctor's name, `{{2}}` clinic, `{{3}}` number of appointments, `{{4}}` first time, `{{5}}` last time.
 
 ## Switching provider later
 The code talks to `supabase/functions/_shared/messaging/provider.ts`. A local SMS route (e.g. Camoo, paid by mobile

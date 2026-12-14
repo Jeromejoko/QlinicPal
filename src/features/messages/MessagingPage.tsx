@@ -262,7 +262,8 @@ function LogSection({ organizationId }: { organizationId: string }) {
   }, [organizationId, from, to, channel]);
 
   const when = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const templateLabel = (r: LogRow) => (r.template === "test" ? t("msgset.template.test") : t(`msg.type.${r.template}`));
+  const templateLabel = (r: LogRow) => (r.template === "test" ? t("msgset.template.test")
+    : r.template === "doctor_day_summary" ? t("msgset.template.daySummary") : t(`msg.type.${r.template}`));
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="text-lg font-bold">{t("msgset.logTitle")}</h2>

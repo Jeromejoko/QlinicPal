@@ -56,3 +56,38 @@ export function reminderText(f: ReminderFacts): string {
   const lang: Lang = f.language === "en" ? "en" : "fr";
   return fill(TEXTS[lang][f.type], reminderValues(f));
 }
+
+// Backlog task 19: the doctor's morning summary. Counts and times only: never a patient name or anything medical.
+const DAY: Record<Lang, { one: string; many: string; hello: string; helloName: string }> = {
+  fr: {
+    hello: "Bonjour",
+    helloName: "Bonjour {name}",
+    one: "{hello}, votre journée à {clinic} : 1 rendez-vous, à {first}. Détails dans QlinicPal.",
+    many: "{hello}, votre journée à {clinic} : {count} rendez-vous, de {first} à {last}. Détails dans QlinicPal.",
+  },
+  en: {
+    hello: "Good morning",
+    helloName: "Good morning {name}",
+    one: "{hello}, your day at {clinic}: 1 appointment, at {first}. Details in QlinicPal.",
+    many: "{hello}, your day at {clinic}: {count} appointments, from {first} to {last}. Details in QlinicPal.",
+  },
+};
+
+export interface DayFacts {
+  language: string; name: string | null; clinicName: string; count: number; firstAt: string; lastAt: string; timezone: string;
+}
+
+/** The numbered values of the approved WhatsApp template (1 name, 2 clinic, 3 count, 4 first, 5 last). */
+export function dayValues(f: DayFacts): { name: string; clinic: string; count: string; first: string; last: string } {
+  const lang: Lang = f.language === "en" ? "en" : "fr";
+  const time = (iso: string) => new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB",
+    { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: f.timezone }).format(new Date(iso));
+  return { name: f.name ?? "", clinic: f.clinicName, count: String(f.count), first: time(f.firstAt), last: time(f.lastAt) };
+}
+
+export function dayText(f: DayFacts): string {
+  const lang: Lang = f.language === "en" ? "en" : "fr";
+  const v = dayValues(f);
+  const hello = f.name ? fill(DAY[lang].helloName, { name: f.name }) : DAY[lang].hello;
+  return fill(f.count === 1 ? DAY[lang].one : DAY[lang].many, { ...v, hello });
+}

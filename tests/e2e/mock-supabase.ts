@@ -29,6 +29,11 @@ export interface MockCashSession {
 
 export interface MockState {
   hasClinic: boolean;
+  /** The signed-in person's role (default owner). Backlog task 19: "doctor" shows the bell. */
+  roleKey?: string;
+  /** Backlog task 19: what list_my_notices returns, and the morning summary choice. */
+  notices?: Record<string, unknown>;
+  daySummary?: { morning_summary: boolean; whatsapp_phone: string | null; auto_send: boolean };
   rpcCalls: { name: string; body: Record<string, unknown> }[];
   /** Patient searches (read-only, so kept apart from rpcCalls). */
   searches: Record<string, unknown>[];
@@ -298,7 +303,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         id: "m-owner", organization_id: ORG_ID, status: "active",
         organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale,
           default_currency: state.org.default_currency, require_second_factor: state.org.require_second_factor ?? false },
-        membership_roles: [{ roles: { key: "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({
+        membership_roles: [{ roles: { key: state.roleKey ?? "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({
           permission_key, permissions: { requires_second_factor: SENSITIVE_PERMISSIONS.includes(permission_key) } })) } }],
       });
       if (state.suspended) rows.push({
@@ -396,6 +401,29 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           sent: count((r) => ["sent", "delivered", "read"].includes(String(r.status))),
           delivered: count((r) => ["delivered", "read"].includes(String(r.status))),
           failed: count((r) => ["failed", "undelivered"].includes(String(r.status))) } });
+      }
+      if (name === "list_my_notices") {
+        state.rpcCalls.push({ name, body: request.postDataJSON() as Record<string, unknown> });
+        return json(route, state.notices ?? { clinician: false });
+      }
+      if (name === "mark_notices_seen") {
+        const b = request.postDataJSON() as Record<string, unknown>;
+        state.rpcCalls.push({ name, body: b });
+        if (state.notices) {
+          state.notices.unseen = 0;
+          state.notices.notices = (state.notices.notices as Record<string, unknown>[]).map((n) => ({ ...n, new: false }));
+        }
+        return json(route, { seen_up_to: b.p_up_to });
+      }
+      if (name === "get_my_day_summary") {
+        return json(route, state.daySummary ?? null);
+      }
+      if (name === "save_my_day_summary") {
+        const b = request.postDataJSON() as Record<string, unknown>;
+        state.rpcCalls.push({ name, body: b });
+        state.daySummary = { morning_summary: Boolean(b.p_on), whatsapp_phone: (b.p_whatsapp_phone as string | null) ?? null,
+          auto_send: state.daySummary?.auto_send ?? false };
+        return json(route, { morning_summary: b.p_on, whatsapp_phone: b.p_whatsapp_phone });
       }
       if (name === "set_auto_reminders") {
         const b = request.postDataJSON() as Record<string, unknown>;

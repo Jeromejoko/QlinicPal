@@ -4,7 +4,7 @@ import { getSupabase } from "@/lib/supabase";
 export type MessageChannel = "sms" | "whatsapp";
 export type MessageStatus = "queued" | "sent" | "delivered" | "read" | "failed" | "undelivered";
 export type MessageTemplate = "test" | "appointment_confirmation" | "appointment_day_before" | "appointment_hour_before"
-  | "follow_up_recall";
+  | "follow_up_recall" | "doctor_day_summary";
 
 export interface Messaging {
   smsSenderName: string | null;

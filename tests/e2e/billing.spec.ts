@@ -116,7 +116,7 @@ test("a cashier bills a visit, takes cash and MTN MoMo together, and prints the 
   await expect(page.getByTestId("receipt-balance")).toHaveText(/0\sFCFA/);
   await expect(receipt).toContainText("Caissier : Aline Mbarga");
 
-  await page.getByRole("link", { name: "Retour à la visite" }).click();
+  await page.getByRole("link", { name: "Retour à la facture" }).click();
   await expect(page.getByRole("link", { name: "Voir / imprimer" })).toBeVisible();
   await expect(page.getByRole("form", { name: "Encaisser" })).toHaveCount(0);
   await page.getByRole("main").getByRole("link", { name: "Factures et soldes" }).first().click();
@@ -146,7 +146,7 @@ test("a partial payment leaves a balance; too much or a stale invoice is refused
   await page.getByRole("form", { name: "Encaisser" }).getByLabel("Montant (XAF)").fill("2000");
   await page.getByRole("form", { name: "Encaisser" }).getByRole("button", { name: "Enregistrer le paiement" }).click();
   await expect(page.getByTestId("receipt-balance")).toHaveText(/3\s000\sFCFA/);
-  await page.getByRole("link", { name: "Retour à la visite" }).click();
+  await page.getByRole("link", { name: "Retour à la facture" }).click();
   await expect(page.getByTestId("invoice-due")).toHaveText(/3\s000\sFCFA/);
   await expect(page.getByText("Payée en partie")).toBeVisible();
 });

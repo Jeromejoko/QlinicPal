@@ -8,7 +8,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { canViewBilling, getPatientBilling, type PatientBilling } from "./billing-api";
+import { billPath, canViewBilling, getPatientBilling, type PatientBilling } from "./billing-api";
 import { INVOICE_TONE, useMoney } from "./format";
 
 /** 04.13: a patient's invoices and receipts, and what is still owed. Opening it is recorded like opening the record. */
@@ -108,7 +108,7 @@ export function PatientBillingSummary({ data }: { data: PatientBilling }) {
                       {i.status === "draft" || i.status === "void" ? "—" : money(i.dueMinor, data.currency)}
                     </td>
                     <td className="py-2.5 text-right">
-                      <Link to={`/finance/invoices/visits/${i.visitId}`} className="text-sm font-semibold text-brand hover:underline"
+                      <Link to={billPath({ ...i, invoiceId: i.id })} className="text-sm font-semibold text-brand hover:underline"
                         aria-label={`${t("history.openVisit")} ${i.invoiceNumber ?? ""}`.trim()}>
                         {t("history.openVisit")}
                       </Link>

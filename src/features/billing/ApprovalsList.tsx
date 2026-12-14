@@ -9,7 +9,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { decideAdjustment, listPendingAdjustments, type PendingAdjustment } from "./billing-api";
+import { billPath, decideAdjustment, listPendingAdjustments, type PendingAdjustment } from "./billing-api";
 import { describe, useMoney } from "./format";
 
 /** 04.10 / 04.11: requests waiting for a second person. Only someone other than the person who asked can decide. */
@@ -70,7 +70,7 @@ export function ApprovalsList({ organizationId }: { organizationId: string }) {
                   <div>
                     <p className="text-[15px] font-bold">{describe(t, money, a, row)}</p>
                     <p className="text-sm">
-                      <Link to={row.visitId ? `/finance/invoices/visits/${row.visitId}` : `/finance/invoices/counter/${row.invoiceId}`}
+                      <Link to={billPath(row)}
                         className="font-semibold hover:underline">
                         {row.patient ? patientName(row.patient) : row.buyerName ? `${t("counter.sale")} · ${row.buyerName}` : t("counter.sale")}
                       </Link>

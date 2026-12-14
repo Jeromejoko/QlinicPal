@@ -32,7 +32,17 @@ const toAdjustment = (a: AdjustmentJson): Adjustment => ({
   decidedAt: a.decided_at, decisionNote: a.decision_note,
 });
 
-export type InvoiceKind = "visit" | "counter";
+export type InvoiceKind = "visit" | "counter" | "patient";
+
+/** "New bill" for a patient (task 9): on the open visit if there is one, else a bill for the patient alone. */
+export const newBillPath = (patientId: string, openVisitId: string | null) =>
+  openVisitId ? `/finance/invoices/visits/${openVisitId}` : `/finance/invoices/bills/new?patient=${patientId}`;
+
+/** Where a bill is handled: its visit's page, the counter sale page, or a patient bill without a visit (task 9). */
+export function billPath(b: { kind: InvoiceKind; visitId: string | null; invoiceId: string }): string {
+  if (b.kind === "visit" && b.visitId) return `/finance/invoices/visits/${b.visitId}`;
+  return b.kind === "patient" ? `/finance/invoices/bills/${b.invoiceId}` : `/finance/invoices/counter/${b.invoiceId}`;
+}
 export interface Invoice {
   /** A counter bill (11.01 part 2) has no visit and no patient; it may name the buyer. */
   id: string; visitId: string | null; kind: InvoiceKind; buyerName: string | null; invoiceNumber: string | null; status: InvoiceStatus; currency: CurrencyCode;
@@ -247,7 +257,7 @@ export interface PatientBilling {
   patient: { id: string; patientNumber: string; familyName: string; givenNames: string; status: string };
   currency: CurrencyCode;
   dueMinor: number;
-  invoices: { id: string; visitId: string; invoiceNumber: string | null; status: InvoiceStatus; ticketDate: string; facilityName: string;
+  invoices: { id: string; kind: InvoiceKind; visitId: string | null; invoiceNumber: string | null; status: InvoiceStatus; ticketDate: string; facilityName: string;
     timezone: string; createdAt: string; issuedAt: string | null; totalMinor: number; paidMinor: number; dueMinor: number;
     refundedMinor: number; itemCount: number }[];
   receipts: { id: string; receiptNumber: string; receivedAt: string; totalMinor: number; facilityName: string; timezone: string;
@@ -261,7 +271,7 @@ export async function getPatientBilling(organizationId: string, patientId: strin
   const r = data as {
     patient: { id: string; patient_number: string; family_name: string; given_names: string; status: string };
     currency: CurrencyCode; due_minor: number;
-    invoices: { id: string; visit_id: string; invoice_number: string | null; status: InvoiceStatus; ticket_date: string; facility_name: string;
+    invoices: { id: string; kind?: InvoiceKind; visit_id: string | null; invoice_number: string | null; status: InvoiceStatus; ticket_date: string; facility_name: string;
       timezone: string; created_at: string; issued_at: string | null; total_minor: number; paid_minor: number; due_minor: number;
       refunded_minor?: number; item_count: number }[];
     receipts: { id: string; receipt_number: string; received_at: string; total_minor: number; facility_name: string; timezone: string;
@@ -271,7 +281,7 @@ export async function getPatientBilling(organizationId: string, patientId: strin
     patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name,
       givenNames: r.patient.given_names, status: r.patient.status },
     currency: r.currency, dueMinor: Number(r.due_minor),
-    invoices: r.invoices.map((i) => ({ id: i.id, visitId: i.visit_id, invoiceNumber: i.invoice_number, status: i.status,
+    invoices: r.invoices.map((i) => ({ id: i.id, kind: i.kind ?? "visit", visitId: i.visit_id, invoiceNumber: i.invoice_number, status: i.status,
       ticketDate: i.ticket_date, facilityName: i.facility_name, timezone: i.timezone, createdAt: i.created_at, issuedAt: i.issued_at,
       totalMinor: Number(i.total_minor), paidMinor: Number(i.paid_minor), dueMinor: Number(i.due_minor),
       refundedMinor: Number(i.refunded_minor ?? 0), itemCount: Number(i.item_count) })),
@@ -402,4 +412,37 @@ export async function getCounterBill(organizationId: string, invoiceId: string):
     receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, totalMinor: Number(x.total_minor),
       receivedAt: x.received_at, reversed: !!x.reversed })),
   };
+}
+
+/** Task 9: one bill for a patient without a visit (certificate, copy of the record, any service). */
+export interface PatientBill {
+  invoice: Invoice; facilityName: string; timezone: string; currency: CurrencyCode;
+  patient: { id: string; patientNumber: string; familyName: string; givenNames: string };
+  discountThreshold: { percent: number; fixedMinor: number | null };
+  receipts: { id: string; receiptNumber: string; totalMinor: number; receivedAt: string; reversed: boolean }[];
+}
+
+export async function getPatientBill(organizationId: string, invoiceId: string): Promise<PatientBill> {
+  const { data, error } = await getSupabase().rpc("get_patient_bill", { p_organization_id: organizationId, p_invoice_id: invoiceId });
+  if (error) throw error;
+  const r = data as { invoice: InvoiceJson; facility_name: string; timezone: string; currency: CurrencyCode;
+    patient: { id: string; patient_number: string; family_name: string; given_names: string };
+    discount_threshold: { percent: number; fixed_minor: number | null };
+    receipts: { id: string; receipt_number: string; total_minor: number; received_at: string; reversed?: boolean }[] };
+  return {
+    invoice: toInvoice(r.invoice), facilityName: r.facility_name, timezone: r.timezone, currency: r.currency,
+    patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name, givenNames: r.patient.given_names },
+    discountThreshold: { percent: r.discount_threshold.percent,
+      fixedMinor: r.discount_threshold.fixed_minor == null ? null : Number(r.discount_threshold.fixed_minor) },
+    receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, totalMinor: Number(x.total_minor),
+      receivedAt: x.received_at, reversed: !!x.reversed })),
+  };
+}
+
+/** Task 9: start (or reopen) the patient's draft bill without a visit at a site. */
+export async function startPatientBill(organizationId: string, facilityId: string, patientId: string, idempotencyKey: string): Promise<Invoice> {
+  const { data, error } = await getSupabase().rpc("start_patient_bill", { p_organization_id: organizationId,
+    p_facility_id: facilityId, p_patient_id: patientId, p_idempotency_key: idempotencyKey });
+  if (error) throw error;
+  return toInvoice(data as InvoiceJson);
 }

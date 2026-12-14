@@ -7,7 +7,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { getReceipt, type Receipt } from "./billing-api";
+import { billPath, getReceipt, type Receipt } from "./billing-api";
 import { useMoney } from "./format";
 import { ReceiptShare } from "./ReceiptShare";
 
@@ -33,7 +33,7 @@ export function ReceiptPage() {
   if (!receipt) return <p className="text-muted">{t("common.loading")}</p>;
   const dateTime = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
     { dateStyle: "long", timeStyle: "short", timeZone: receipt.site.timezone });
-  const visitId = receipt.invoices[0]?.visitId;
+  const first = receipt.invoices[0];
   const balance = receipt.invoices.reduce((sum, i) => sum + i.dueMinor, 0);
   const cur = receipt.currency;
   // 04.12: a reversed receipt is not sent; sending needs receipt.print (rule 4).
@@ -42,8 +42,8 @@ export function ReceiptPage() {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        {visitId ? (
-          <Link to={`/finance/invoices/visits/${visitId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("receipt.back")}</Link>
+        {first ? (
+          <Link to={billPath({ ...first, invoiceId: first.id })} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">← {t("receipt.back")}</Link>
         ) : <span />}
         <div className="flex flex-wrap gap-2">
           {canShare && !sharing && (

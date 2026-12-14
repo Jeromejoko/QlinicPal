@@ -7,4 +7,9 @@ export const billingFr: Record<BillingKey, string> = {
   "checkInBilling.noPrice": "sans prix",
   "checkInBilling.saved": "Enregistré.",
   "checkInBilling.labOnly": "Les visites « examens uniquement » sont facturées par leurs examens.",
+  "patientBill.notForVisit": "Hors visite",
+  "patientBill.newTitle": "Nouvelle facture",
+  "patientBill.newIntro": "Pour un certificat, une copie du dossier ou un autre acte de la liste des prix, quand le patient n'a pas de visite en cours. Si le patient est enregistré, la facture va sur la visite.",
+  "patientBill.start": "Commencer la facture",
+  "patientBill.backToFile": "Retour au dossier du patient",
 };

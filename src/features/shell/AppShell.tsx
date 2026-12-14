@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { settingsHome } from "@/features/finance/access";
 import { financeHome } from "@/features/finance/sections";
+import { canOpenReportsMenu } from "@/features/reports/api";
 import { useLogoUrl } from "@/features/settings/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
@@ -24,7 +25,7 @@ type Item = {
 };
 
 /**
- * The menu (UX restructure PR 5): eight items in the order of a patient's day, then a collapsed Admin group.
+ * The menu (UX restructure PR 5): the items in the order of a patient's day, then Reports, then a collapsed Admin group.
  * An item with permissions is shown to people who have at least one of them. The server still checks every action:
  * hiding a menu item is for clarity, not for security.
  */
@@ -41,10 +42,12 @@ const MAIN: Item[] = [
   { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
   // Billing, Cashier, Finance and Expenses (PR 2): shown when one of its parts is open to the person.
   { key: "menu.finance", path: "/finance", icon: Wallet, show: (p) => financeHome(p) !== null },
+  // Reports for the people who run the clinic (owner, clinic admin). Others with a report about their own work can
+  // still open /reports by its address until reports are rebuilt (backlog task 22); the server decides what each reads.
+  { key: "nav.reports", path: "/reports", icon: ChartColumn, show: (p) => canOpenReportsMenu(p) },
 ];
 const ADMIN: Item[] = [
   { key: "nav.staff", path: "/staff", icon: UserCog },
-  { key: "nav.reports", path: "/reports", icon: ChartColumn, permissions: ["reports.operational.read", "finance.reports.read"] },
   // Billing staff open Settings for the service price list only, the laboratory and doctors for the test catalogue.
   { key: "nav.settings", path: "/settings", icon: Settings, show: (p) => settingsHome(p) !== null },
 ];

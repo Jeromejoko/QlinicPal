@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Bell } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
@@ -12,6 +12,7 @@ import { canReadClinical, listChronicDue } from "@/features/clinical/api";
 import { canViewBilling } from "@/features/finance/access";
 import { listLabWorklist } from "@/features/lab/orders-api";
 import { patientName } from "@/features/patients/format";
+import { allowedReports, type ReportKind } from "@/features/reports/api";
 import { listQueue, loadSites, type Site } from "@/features/visits/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
@@ -36,7 +37,8 @@ const CHIP_TONE: Record<Chip | LabChip, "brand" | "success" | "neutral" | "dange
 };
 const LIST_SIZE = 8;
 
-type Card = { label: string; count: number; value?: string; trend: number | null; trendText?: string; to: string; alert?: boolean };
+/** A number on Today; without `to` it is plain text (the person may not open its page). */
+type Card = { label: string; count: number; value?: string; trend: number | null; trendText?: string; to?: string; alert?: boolean };
 type BellItem = { label: string; count: number; to: string };
 type T = ReturnType<typeof useI18n>["t"];
 
@@ -115,7 +117,11 @@ export function TodayPage() {
 
   const today = dayOf(zone);
   const primary = PRIMARY(role, has);
-  const cards = data ? numbers(role, data, trends, sources, t, money).filter((c) => c.count > 0).slice(0, 4) : [];
+  // The owner's numbers open their report for today, when the person may read it (backlog task 4).
+  const reports = allowedReports(p);
+  const reportLink = (kind: ReportKind) => reports.includes(kind)
+    ? `/reports?${new URLSearchParams({ report: kind, from: today, to: today, ...(siteId ? { site: siteId } : {}) })}` : undefined;
+  const cards = data ? numbers(role, data, trends, sources, t, money, reportLink).filter((c) => c.count > 0).slice(0, 4) : [];
   const bell = data ? bellItems(role, data, chronicDue, t).filter((b) => b.count > 0) : [];
   const waiting = bell.reduce((a, b) => a + b.count, 0);
   const patients = sources && role !== "lab" ? todaysPatients(sources, role) : null;
@@ -148,12 +154,9 @@ export function TodayPage() {
             </div>
           )}
           {waiting > 0 && <BellMenu count={waiting} items={bell} />}
-          {/* Owners also run the front desk (ADR 0006): registering and checking in stay one click away. */}
+          {/* Owners also run the front desk (ADR 0006): checking in is the main button, registering stays one click away. */}
           {role === "manager" && has("patient.create") && (
             <Link to="/patients/new" className={buttonClass("secondary")}>{t("patients.register")}</Link>
-          )}
-          {role === "manager" && has("visit.checkin") && (
-            <Link to="/visits" className={buttonClass("secondary")}>{t("today.action.checkIn")}</Link>
           )}
           {primary && <Link to={primary.to} className={buttonClass("primary")}>{t(primary.label)}</Link>}
         </div>
@@ -166,7 +169,7 @@ export function TodayPage() {
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="today-numbers" aria-label={t("today.numbers")}>
           {cards.map((c) => (
             <li key={c.label}>
-              <Link to={c.to} className="flex h-full flex-col gap-1 rounded-card border-2 border-ink bg-surface p-4 hover:border-brand">
+              <NumberCard to={c.to}>
                 <span className="text-sm text-muted">{c.label}</span>
                 {/* The comparison line keeps its height when empty, so the numbers line up. */}
                 <span className="mt-auto flex flex-col">
@@ -180,7 +183,7 @@ export function TodayPage() {
                     )}
                   </span>
                 </span>
-              </Link>
+              </NumberCard>
             </li>
           ))}
         </ul>
@@ -252,6 +255,12 @@ export function TodayPage() {
   );
 }
 
+/** One of Today's numbers: a link to its page, or plain text when the person may not open it. */
+function NumberCard({ to, children }: { to?: string; children: ReactNode }) {
+  const box = "flex h-full flex-col gap-1 rounded-card border-2 border-ink bg-surface p-4";
+  return to ? <Link to={to} className={`${box} hover:border-brand`}>{children}</Link> : <div className={box}>{children}</div>;
+}
+
 /** The bell: how many things wait for this person, and the list once opened. */
 function BellMenu({ count, items }: { count: number; items: BellItem[] }) {
   const { t } = useI18n();
@@ -297,7 +306,8 @@ function BellMenu({ count, items }: { count: number; items: BellItem[] }) {
 /** The role's one main action; none when the person may not use it. */
 function PRIMARY(role: TodayRole, has: (k: string) => boolean): { label: TranslationKey; to: string } | null {
   switch (role) {
-    case "manager": return has("reports.operational.read") || has("finance.reports.read") ? { label: "today.action.reports", to: "/reports" } : null;
+    // Today is a working screen: checking a patient in comes first; Reports is in the menu (backlog tasks 2 and 3).
+    case "manager": return has("visit.checkin") ? { label: "today.action.checkIn", to: "/visits" } : null;
     case "reception": return has("visit.checkin") ? { label: "today.action.checkIn", to: "/visits" } : null;
     case "doctor": return has("queue.manage") || has("visit.assign") ? { label: "today.action.callNext", to: "/visits" } : null;
     case "nurse": return { label: "today.action.vitals", to: "/visits" };
@@ -310,11 +320,11 @@ function PRIMARY(role: TodayRole, has: (k: string) => boolean): { label: Transla
 
 /** The role's numbers, in order; the page drops zeros and keeps the first four. */
 function numbers(role: TodayRole, d: DashboardSummary, tr: TodayTrends, src: Sources | null, t: T,
-  money: ReturnType<typeof useMoney>): Card[] {
-  const count = (label: string, pair: Pair | undefined, fallback: number, to: string, alert = false): Card =>
+  money: ReturnType<typeof useMoney>, reportLink: (kind: ReportKind) => string | undefined): Card[] {
+  const count = (label: string, pair: Pair | undefined, fallback: number, to: string | undefined, alert = false): Card =>
     ({ label, count: pair?.today ?? fallback, trend: trendOf(pair), to, alert });
   const now = (label: string, n: number, to: string, alert = false): Card => ({ label, count: n, trend: null, to, alert });
-  const received = (label: string, to: string): Card[] => {
+  const received = (label: string, to: string | undefined): Card[] => {
     const m = tr.money;
     if (!m) return [];
     const diff = trendOf(m.received);
@@ -325,10 +335,10 @@ function numbers(role: TodayRole, d: DashboardSummary, tr: TodayTrends, src: Sou
     case "manager": {
       const m = d.management;
       return [
-        count(t("dash.visitsToday"), tr.visits, m?.visitsToday ?? 0, "/visits"),
-        ...(tr.money?.scope === "site" ? received(t("dash.receivedToday"), "/finance/reports") : []),
-        count(t("dash.patientsToday"), tr.newPatients, m?.patientsToday ?? 0, "/patients"),
-        count(t("dash.labTestsToday"), tr.labTests, m?.labTestsToday ?? 0, "/reports"),
+        count(t("dash.visitsToday"), tr.visits, m?.visitsToday ?? 0, reportLink("volume")),
+        ...(tr.money?.scope === "site" ? received(t("dash.receivedToday"), reportLink("revenue")) : []),
+        count(t("dash.patientsToday"), tr.newPatients, m?.patientsToday ?? 0, reportLink("volume")),
+        count(t("dash.labTestsToday"), tr.labTests, m?.labTestsToday ?? 0, reportLink("laboratory")),
         ...(m?.stock ? [now(t("dash.lowStock"), m.stock.low, "/stock/alerts", true)] : []),
       ];
     }

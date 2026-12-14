@@ -10,7 +10,8 @@ import { dismissSetupChecklist, loadSetupProgress, SETUP_TASKS, type SetupProgre
 
 /**
  * 01.02: "Set up your clinic" for owners and clinic admins. Each task is ticked by the server from the clinic's own
- * data. Hidden when every task is done or someone hid it. If it cannot load, nothing is shown.
+ * data. Folded into one small "Finish setting up · 6/7" button until clicked (backlog task 5). Hidden when every task
+ * is done or someone hid it. If it cannot load, nothing is shown.
  */
 export function SetupChecklist({ organizationId }: { organizationId: string }) {
   const { t } = useI18n();
@@ -18,6 +19,7 @@ export function SetupChecklist({ organizationId }: { organizationId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [hideKey] = useState(newIdempotencyKey);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -42,14 +44,24 @@ export function SetupChecklist({ organizationId }: { organizationId: string }) {
     }
   };
 
+  const toggle = (
+    <Button variant="secondary" size="sm" aria-expanded={open} aria-controls={open ? "setup-panel" : undefined} onClick={() => setOpen(!open)}>
+      {t(open ? "setup.fold" : "setup.finish", { done, total })}
+    </Button>
+  );
+  if (!open) return <div data-testid="setup-checklist">{toggle}</div>;
+
   return (
-    <section aria-labelledby="setup-title" data-testid="setup-checklist" className="rounded-card border-2 border-ink bg-surface p-5">
+    <section id="setup-panel" aria-labelledby="setup-title" data-testid="setup-checklist" className="rounded-card border-2 border-ink bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="setup-title" className="text-lg font-bold">{t("setup.title")}</h2>
           <p className="text-muted">{t("setup.intro")}</p>
         </div>
-        <Button variant="secondary" size="sm" onClick={hide} disabled={busy}>{t("setup.hide")}</Button>
+        <div className="flex flex-wrap gap-2">
+          {toggle}
+          <Button variant="secondary" size="sm" onClick={hide} disabled={busy}>{t("setup.hide")}</Button>
+        </div>
       </div>
       <div className="mt-4 flex items-center gap-3">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-line-soft" role="progressbar" aria-valuemin={0}

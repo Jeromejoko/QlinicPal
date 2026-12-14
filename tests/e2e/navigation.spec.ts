@@ -19,7 +19,7 @@ function as(permissions: string[]) {
   return state;
 }
 
-test("the owner sees eight items in the order of a patient's day, then a closed Admin group", async ({ page }) => {
+test("the owner sees the items in the order of a patient's day, then Reports and a closed Admin group", async ({ page }) => {
   await signIn(page, as(["clinic.settings.manage", "staff.manage", "patient.read", "patient.create", "queue.manage",
     "appointment.manage", "invoice.read", "invoice.void", "finance.reports.read", "stock.read", "lab.catalog.manage",
     "lab.worklist.read", "reports.operational.read", "clinical.read", "clinical.write"]));
@@ -28,15 +28,15 @@ test("the owner sees eight items in the order of a patient's day, then a closed 
   // No clinic logo yet: the QlinicPal mark is shown instead.
   await expect(menu.getByTestId("brand-mark")).toBeVisible();
   await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients",
-    "Laboratoire", "Pharmacie", "Stock", "Finances"]);
+    "Laboratoire", "Pharmacie", "Stock", "Finances", "Rapports"]);
   // The page you are on is marked.
   await expect(menu.getByRole("link", { name: "Aujourd'hui" })).toHaveAttribute("aria-current", "page");
 
-  // Admin opens on a click and shows Staff, Reports and Settings; it stays open on its pages.
+  // Admin opens on a click and shows Staff and Settings; it stays open on its pages.
   const admin = menu.getByRole("button", { name: "Administration" });
   await expect(admin).toHaveAttribute("aria-expanded", "false");
   await admin.click();
-  await expect(menu.getByRole("group", { name: "Administration" }).getByRole("link")).toHaveText(["Personnel", "Rapports", "Paramètres"]);
+  await expect(menu.getByRole("group", { name: "Administration" }).getByRole("link")).toHaveText(["Personnel", "Paramètres"]);
   await menu.getByRole("link", { name: "Paramètres" }).click();
   await expect(admin).toHaveAttribute("aria-expanded", "true");
   await menu.getByRole("link", { name: "Patients", exact: true }).click();

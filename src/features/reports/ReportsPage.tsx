@@ -240,10 +240,10 @@ function VolumeView({ data }: { data: Volume }) {
   return (
     <>
       <Tiles testId="volume-totals" items={[[t("reports.visits"), String(data.totals.visits)],
-        [t("reports.patients"), String(data.totals.patients)], [t("dash.newPatients"), String(data.totals.newPatients)],
+        [t("reports.patientsSeen"), String(data.totals.patients)], [t("reports.newRegistrations"), String(data.totals.newPatients)],
         [t("reports.urgent"), String(data.totals.urgent)], [t("dash.cancelledVisits"), String(data.totals.cancelled)]]} />
       <Table title={data.grain === "day" ? t("reports.perDay") : t("reports.perMonth")} testId="volume-rows" empty={data.rows.length === 0}
-        head={[t("reports.when"), t("reports.visits"), t("dash.newPatients"), t("reports.urgent"), t("dash.cancelledVisits")]} right={[1, 2, 3, 4]}>
+        head={[t("reports.when"), t("reports.visits"), t("reports.newRegistrations"), t("reports.urgent"), t("dash.cancelledVisits")]} right={[1, 2, 3, 4]}>
         {data.rows.map((r) => <Row key={r.period} cells={[label(r.period, data.grain), r.visits, r.newPatients, r.urgent, r.cancelled]}
           right={[1, 2, 3, 4]} />)}
       </Table>

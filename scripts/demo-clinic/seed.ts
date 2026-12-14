@@ -148,12 +148,16 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
     ["Amoxicilline 500 mg", "AMOX", "boîte", 10, 60, 1800],
     ["Sérum salé 0,9 % 500 mL", "SSI", "flacon", 15, 8, 900],
   ];
+  // Medicines track their batch number and expiry date, as real medicines do (backlog task 6).
+  const expiry = new Date();
+  expiry.setUTCMonth(expiry.getUTCMonth() + 18);
   for (const [name, code, unit, min, qty, cost] of medicines) {
     const item = await db.call(as("store"), "save_inventory_item", { p_organization_id: org, p_item_id: null, p_row_version: null,
-      p_category_id: cat.id, p_name: name, p_code: code, p_unit: unit, p_tracks_batches: false, p_min_level: min, p_archived: false,
+      p_category_id: cat.id, p_name: name, p_code: code, p_unit: unit, p_tracks_batches: true, p_min_level: min, p_archived: false,
       p_idempotency_key: key() });
     await db.call(as("store"), "receive_stock", { p_organization_id: org, p_location_id: pharmacy.id, p_item_id: item.id,
-      p_quantity: qty, p_batch_number: null, p_expiry_date: null, p_unit_cost_minor: cost, p_supplier_id: null,
+      p_quantity: qty, p_batch_number: `${code}-DEMO1`, p_expiry_date: expiry.toISOString().slice(0, 10), p_unit_cost_minor: cost,
+      p_supplier_id: null,
       p_reference: "BL-DEMO-001", p_note: null, p_idempotency_key: key() });
   }
   log("stock received (one item below its minimum)");

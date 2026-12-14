@@ -1,9 +1,10 @@
 # Guides rapides par rôle / Quick guides by role (10.12)
 
 Une page par rôle, à imprimer et garder au poste. / One page per role, to print and keep at the desk.
-Menus en français (la langue se change en haut de l'écran). **Personnel**, **Rapports** et **Paramètres** sont sous
-**Administration**, en bas du menu. / Menu names in French (change the language at the top). Staff, Reports and Settings
-are under **Administration**, at the bottom of the menu.
+Menus en français (la langue se change en haut de l'écran). **Rapports** est dans le menu, après **Finances** (propriétaire
+et administrateur). **Personnel** et **Paramètres** sont sous **Administration**, en bas du menu. / Menu names in French
+(change the language at the top). Reports is in the menu after Finance (owner and clinic admin). Staff and Settings are
+under **Administration**, at the bottom of the menu.
 
 **Pour tous / For everyone**
 - Votre compte est personnel : ne le prêtez jamais. Déconnectez-vous en quittant un poste partagé.

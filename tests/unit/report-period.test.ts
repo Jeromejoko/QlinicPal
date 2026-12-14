@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedReports } from "@/features/reports/api";
+import { allowedReports, canOpenReportsMenu } from "@/features/reports/api";
 import { daysBetween, periodProblem, presetRange } from "@/features/reports/period";
 
 describe("report periods (09.13)", () => {
@@ -31,5 +31,14 @@ describe("report periods (09.13)", () => {
     expect(allowedReports(set("reports.operational.read", "lab.worklist.read", "stock.read"))).toEqual(["laboratory"]);
     expect(allowedReports(set("reports.operational.read", "procurement.manage", "stock.read"))).toEqual(["inventory"]);
     expect(allowedReports(set("cash_session.open"))).toEqual([]);
+  });
+
+  it("puts Reports in the menu for the owner and the clinic admin only", () => {
+    const set = (...k: string[]) => new Set(k);
+    expect(canOpenReportsMenu(set("reports.operational.read", "clinic.settings.manage"))).toBe(true);
+    expect(canOpenReportsMenu(set("finance.reports.read"))).toBe(true);
+    expect(canOpenReportsMenu(set("reports.operational.read", "lab.worklist.read"))).toBe(false);
+    expect(canOpenReportsMenu(set("clinic.settings.manage"))).toBe(false);
+    expect(canOpenReportsMenu(undefined)).toBe(false);
   });
 });

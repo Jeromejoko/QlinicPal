@@ -146,11 +146,21 @@ test("the owner: figures with yesterday's, zeros left out, and decisions in the 
   state.trends = { visits: { today: 12, yesterday: 10 }, received: { today: 85000, yesterday: 90000 },
     new_patients: { today: 3, yesterday: 0 } };
   await signIn(page, state);
-  await expect(page.getByRole("main").getByRole("link", { name: "Voir les rapports" })).toBeVisible();
+  // Today is a working screen: Reports is in the menu, not on Today (backlog task 2).
+  await expect(page.getByRole("main").getByRole("link", { name: "Voir les rapports" })).toHaveCount(0);
   // Lab tests are 0 today, so low stock moves up.
   await expect(page.getByTestId("today-numbers").getByRole("listitem")).toHaveText(["Visites aujourd'hui12▲ 2 par rapport à hier",
     "Encaissé aujourd'hui85 000 FCFA▼ 5 000 FCFA par rapport à hier", "Nouveaux patients aujourd'hui3▲ 3 par rapport à hier",
     "Articles sous le minimum2"]);
+  // Each number opens its report for today (backlog task 4); low stock opens the stock alerts.
+  const numbersList = page.getByTestId("today-numbers");
+  await expect(numbersList.getByRole("link", { name: /Visites aujourd'hui/ })).toHaveAttribute("href", /\/reports\?report=volume&from=\d{4}-\d\d-\d\d&to=/);
+  await expect(numbersList.getByRole("link", { name: /Encaissé aujourd'hui/ })).toHaveAttribute("href", /report=revenue/);
+  await expect(numbersList.getByRole("link", { name: /Articles sous le minimum/ })).toHaveAttribute("href", "/stock/alerts");
+  await numbersList.getByRole("link", { name: /Nouveaux patients aujourd'hui/ }).click();
+  await expect(page).toHaveURL(/\/reports\?report=volume/);
+  await expect(page.getByRole("button", { name: "Fréquentation" })).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
   const bell = page.getByTestId("today-bell");
   // Closed until opened; kinds with nothing waiting are not listed.
   await expect(bell.getByRole("link")).toHaveCount(0);
@@ -163,16 +173,19 @@ test("the owner: figures with yesterday's, zeros left out, and decisions in the 
 test("ADR 0006: the owner also runs the front desk: register a patient and check one in from Today", async ({ page }) => {
   await signIn(page, as([...OWNER, "patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage"]));
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Voir les rapports" })).toBeVisible();
-  await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveAttribute("href", "/visits");
+  // Checking in is the main (filled) button; registering stays secondary (backlog task 3).
+  const checkIn = main.getByRole("link", { name: "Enregistrer une arrivée" });
+  await expect(checkIn).toHaveAttribute("href", "/visits");
+  await expect(checkIn).toHaveClass(/(^|\s)bg-brand(\s|$)/);
+  await expect(main.getByRole("link", { name: "Enregistrer un patient" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
   await main.getByRole("link", { name: "Enregistrer un patient" }).click();
   await expect(page).toHaveURL(/\/patients\/new$/);
 });
 
-test("ADR 0006: without the front-desk permissions the owner's Today shows only the reports button", async ({ page }) => {
+test("ADR 0006: without the front-desk permissions the owner's Today has no action buttons", async ({ page }) => {
   await signIn(page, as(OWNER));
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Voir les rapports" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Voir les rapports" })).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Enregistrer un patient" })).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveCount(0);
 });
@@ -183,6 +196,9 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   state.facility.phone = "+237 600 000 000";
   await signIn(page, state);
   const list = page.getByTestId("setup-checklist");
+  // Folded into one small button until clicked (backlog task 5).
+  await expect(list.getByRole("heading", { name: "Configurez votre clinique" })).toHaveCount(0);
+  await list.getByRole("button", { name: "Terminer la configuration · 3/7" }).click();
   await expect(list.getByRole("heading", { name: "Configurez votre clinique" })).toBeVisible();
   // Phone set + prices marked + the mock's team: 3 done.
   await expect(list).toContainText("3 sur 7 terminées");
@@ -193,6 +209,10 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   await expect(page).toHaveURL(/\/appointments\?view=hours$/);
 
   await page.getByRole("link", { name: "Aujourd'hui" }).first().click();
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Terminer la configuration · 3/7" }).click();
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Replier" }).click();
+  await expect(page.getByRole("heading", { name: "Configurez votre clinique" })).toHaveCount(0);
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Terminer la configuration · 3/7" }).click();
   await page.getByTestId("setup-checklist").getByRole("button", { name: "Masquer cette liste" }).click();
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "dismiss_setup_checklist")).toHaveLength(1);

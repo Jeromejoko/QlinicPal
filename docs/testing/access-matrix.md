@@ -24,6 +24,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_time_off` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `begin_test_message` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `book_appointment` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `book_follow_up` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `can_invite_staff` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -77,6 +78,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `get_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_message_sender` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`. |
+| `get_messaging` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_my_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `get_note_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `get_patient_bill` |  |  |  |  |  |  |  |  |  |  |  | Needs a bill without a visit; the day has none. Cashier and billing readers: `patient-bills.test.ts`. |
@@ -108,6 +110,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
 | `list_lab_worklist` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
+| `list_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_messages_to_send` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_patient_access` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_patient_appointments` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -173,6 +176,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |
+| `save_messaging_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_note_draft` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `save_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_category` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |

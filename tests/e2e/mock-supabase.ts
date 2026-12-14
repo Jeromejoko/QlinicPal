@@ -46,6 +46,9 @@ export interface MockState {
   /** 11.03 part 3: reminders due at the site (list_messages_to_send items) and the owner's sending log. */
   toSend?: { clinic_name: string; site_phone: string | null; due: Record<string, unknown>[]; done: Record<string, unknown>[] };
   messageLog?: Record<string, unknown>;
+  /** Backlog task 17: sending settings and the message log (rows as list_message_log returns them). */
+  messaging?: { sms_sender_name: string | null; whatsapp_sender: string | null; monthly_budget_minor: number | null;
+    row_version: number; spent_minor: number; log: Record<string, unknown>[] };
   /** Visits of the clinic's single site (03.05-03.10). */
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
@@ -358,8 +361,56 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         full_name: body.full_name as string, roles: body.role_keys as string[] });
       return json(route, { membership_id: id, delivery: "email_sent" });
     }
+    if (path === "/functions/v1/send-test-message") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      state.functionCalls.push({ name: "send-test-message", body, authorization: request.headers()["authorization"] ?? null });
+      const m = state.messaging ??= { sms_sender_name: null, whatsapp_sender: null, monthly_budget_minor: null, row_version: 0, spent_minor: 0, log: [] };
+      const phone = String(body.phone);
+      const cost = body.channel === "sms" ? 100 : 20;
+      const over = m.monthly_budget_minor !== null && m.spent_minor + cost > m.monthly_budget_minor;
+      const failed = !over && phone.endsWith("0000");
+      const status = over || failed ? "failed" : "sent";
+      const error = over ? "BUDGET_EXCEEDED" : failed ? "FAKE_FAILED" : null;
+      if (status === "sent") m.spent_minor += cost;
+      const id = `msg-${m.log.length + 1}`;
+      m.log.unshift({ id, created_at: new Date().toISOString(), channel: body.channel, template: "test",
+        to: `${phone.slice(0, 5)}${"*".repeat(Math.max(phone.length - 7, 0))}${phone.slice(-2)}`, status, error_code: error,
+        cost_minor: status === "sent" ? cost : 0, provider: "fake", patient_id: null, patient_number: null, patient_name: null,
+        sent_by: "Aline Mbarga" });
+      return json(route, { id, status, error_code: error, provider: "fake" });
+    }
     if (path.startsWith("/rest/v1/rpc/")) {
       const name = path.replace("/rest/v1/rpc/", "");
+      if (name === "get_messaging" || name === "list_message_log") {
+        const m = state.messaging ??= { sms_sender_name: null, whatsapp_sender: null, monthly_budget_minor: null, row_version: 0, spent_minor: 0, log: [] };
+        if (name === "get_messaging") {
+          return json(route, { ...m, log: undefined, prices: { sms: 100, whatsapp: 20 },
+            month: { spent_minor: m.spent_minor, count: m.log.filter((r) => r.status !== "failed").length,
+              left_minor: m.monthly_budget_minor === null ? null : Math.max(m.monthly_budget_minor - m.spent_minor, 0) } });
+        }
+        const b = request.postDataJSON() as Record<string, unknown>;
+        state.rpcCalls.push({ name, body: b });
+        const rows = m.log.filter((r) => !b.p_channel || r.channel === b.p_channel);
+        const count = (f: (r: Record<string, unknown>) => boolean) => rows.filter(f).length;
+        return json(route, { rows, total: { count: rows.length, cost_minor: rows.reduce((n, r) => n + Number(r.cost_minor), 0),
+          sent: count((r) => ["sent", "delivered", "read"].includes(String(r.status))),
+          delivered: count((r) => ["delivered", "read"].includes(String(r.status))),
+          failed: count((r) => ["failed", "undelivered"].includes(String(r.status))) } });
+      }
+      if (name === "save_messaging_settings") {
+        const b = request.postDataJSON() as Record<string, unknown>;
+        state.rpcCalls.push({ name, body: b });
+        const m = state.messaging ??= { sms_sender_name: null, whatsapp_sender: null, monthly_budget_minor: null, row_version: 0, spent_minor: 0, log: [] };
+        if (b.p_row_version !== m.row_version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        const nameOk = b.p_sms_sender_name === null || /^(?=.*[A-Za-z])[A-Za-z0-9 ]{3,11}$/.test(String(b.p_sms_sender_name));
+        const wa = b.p_whatsapp_sender === null ? null : String(b.p_whatsapp_sender).replace(/[\s.-]/g, "");
+        if (!nameOk || (wa !== null && !/^\+[1-9][0-9]{7,14}$/.test(wa))) {
+          return json(route, { code: "P0001", message: "INVALID_REQUEST", details: null, hint: null }, 400);
+        }
+        Object.assign(m, { sms_sender_name: b.p_sms_sender_name, whatsapp_sender: wa,
+          monthly_budget_minor: b.p_monthly_budget_minor, row_version: m.row_version + 1 });
+        return json(route, { row_version: m.row_version });
+      }
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
       if (name === "today_trends") return json(route, todayTrends(state));

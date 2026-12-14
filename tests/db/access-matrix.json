@@ -38,6 +38,10 @@
   "owner",
   "cashier"
  ],
+ "begin_test_message": [
+  "owner",
+  "clinic_admin"
+ ],
  "book_appointment": [
   "owner",
   "receptionist",
@@ -269,6 +273,10 @@
   "discount_approver",
   "refund_approver"
  ],
+ "get_messaging": [
+  "owner",
+  "clinic_admin"
+ ],
  "get_my_cash_session": [
   "owner",
   "cashier"
@@ -432,6 +440,10 @@
  ],
  "list_lab_worklist": [
   "lab_technician"
+ ],
+ "list_message_log": [
+  "owner",
+  "clinic_admin"
  ],
  "list_messages_to_send": [
   "owner",
@@ -767,6 +779,10 @@
   "lab_technician",
   "pharmacist",
   "inventory_officer"
+ ],
+ "save_messaging_settings": [
+  "owner",
+  "clinic_admin"
  ],
  "save_note_draft": [
   "doctor"

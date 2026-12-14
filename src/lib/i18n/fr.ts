@@ -2092,6 +2092,8 @@ export const fr: Record<TranslationKey, string> = {
   "stock.tabMove": "Entrées et sorties",
   "stock.tabMovements": "Mouvements",
   "stock.tabSetup": "Catalogue",
+  "stock.scopeMedicine": "Vous voyez et gérez seulement les médicaments.",
+  "stock.scopeLab": "Vous voyez et gérez seulement les articles de laboratoire et les consommables.",
   "stock.onHandIntro": "Ce qui est en stock maintenant, par article. Ouvrez les lots d'un article pour voir où ils sont et quand ils expirent.",
   "stock.location": "Emplacement",
   "stock.allLocations": "Tous les emplacements",

@@ -12,9 +12,9 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  loadSetup, LOCATION_KINDS, parseQuantity, saveCategory, saveItem, saveLocation, type Item, type LocationKind, type Setup,
+  ALL_KINDS, loadSetup, LOCATION_KINDS, parseQuantity, saveCategory, saveItem, saveLocation, type Item, type LocationKind, type Setup,
 } from "./api";
-import { useQuantity } from "./helpers";
+import { canSetUpStock, useQuantity } from "./helpers";
 import { StockTabs } from "./StockTabs";
 
 /** 08.01-08.03: the items the clinic keeps, where it keeps them, and their categories. */
@@ -22,7 +22,7 @@ export function SetupPage() {
   const { t } = useI18n();
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
-  const allowed = (clinic?.permissions.has("procurement.manage") || clinic?.permissions.has("clinic.settings.manage")) ?? false;
+  const allowed = canSetUpStock(clinic?.permissions);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -43,12 +43,20 @@ export function SetupPage() {
       {error && <Alert>{t(error)}</Alert>}
       {setup && organizationId && (
         <>
+          {/* Backlog task 13: the pharmacist and the lab technician see only their own kinds of item. */}
+          {setup.kinds.length < ALL_KINDS.length && (
+            <Alert tone="info">{t(setup.kinds.includes("medicine") ? "stock.scopeMedicine" : "stock.scopeLab")}</Alert>
+          )}
           <Items organizationId={organizationId} setup={setup}
             onSaved={(i) => setSetup((s) => s && { ...s, items: upsert(s.items, i) })} />
-          <Locations organizationId={organizationId} setup={setup} sites={sites}
-            onSaved={(l) => setSetup((s) => s && { ...s, locations: upsert(s.locations, l) })} />
-          <Categories organizationId={organizationId} setup={setup}
-            onSaved={(c) => setSetup((s) => s && { ...s, categories: upsert(s.categories, c) })} />
+          {setup.canManage && (
+            <>
+              <Locations organizationId={organizationId} setup={setup} sites={sites}
+                onSaved={(l) => setSetup((s) => s && { ...s, locations: upsert(s.locations, l) })} />
+              <Categories organizationId={organizationId} setup={setup}
+                onSaved={(c) => setSetup((s) => s && { ...s, categories: upsert(s.categories, c) })} />
+            </>
+          )}
         </>
       )}
     </div>
@@ -82,7 +90,8 @@ function Items({ organizationId, setup, onSaved }: { organizationId: string; set
     <Card className="flex flex-col gap-4 p-5" role="region" aria-label={t("stock.itemsTitle")}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="text-lg font-bold">{t("stock.itemsTitle")}</h2>
-        {editing === null && <Button size="sm" onClick={() => setEditing("new")}>{t("stock.newItem")}</Button>}
+        {editing === null && setup.addKinds.length > 0 &&
+          <Button size="sm" onClick={() => setEditing("new")}>{t("stock.newItem")}</Button>}
       </div>
       {editing !== null && (
         <ItemForm key={editing === "new" ? "new" : editing.id} organizationId={organizationId} setup={setup}
@@ -113,8 +122,10 @@ function Items({ organizationId, setup, onSaved }: { organizationId: string; set
                   <td className="py-2 pr-3">{t(i.tracksBatches ? "stock.withBatches" : "stock.withoutBatches")}</td>
                   <td className="py-2 pr-3 text-right tabular-nums">{i.minLevel ? qty(i.minLevel) : "—"}</td>
                   <td className="py-2 text-right">
-                    <Button size="sm" variant="secondary" aria-label={`${t("stock.edit")} ${i.name}`} onClick={() => setEditing(i)}>
-                      {t("stock.edit")}</Button>
+                    {setup.addKinds.includes(i.categoryKind) && (
+                      <Button size="sm" variant="secondary" aria-label={`${t("stock.edit")} ${i.name}`} onClick={() => setEditing(i)}>
+                        {t("stock.edit")}</Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -138,7 +149,7 @@ function ItemForm({ organizationId, setup, item, onDone }: {
   const [tracks, setTracks] = useState(item?.tracksBatches ?? true);
   const [minLevel, setMinLevel] = useState(item?.minLevel ? String(item.minLevel) : "");
   const [archived, setArchived] = useState(item?.archived ?? false);
-  const categories = setup.categories.filter((c) => !c.archived || c.id === item?.categoryId);
+  const categories = setup.categories.filter((c) => (!c.archived && setup.addKinds.includes(c.kind)) || c.id === item?.categoryId);
   // Backlog task 12: a new medicine needs a selling price, so it is added in Pharmacy → Stock (Add medicine).
   const newMedicine = !item && categories.find((c) => c.id === categoryId)?.kind === "medicine";
 

@@ -70,7 +70,7 @@ describe("transfers (08.06)", () => {
     await receive(c.store.user, c.org, c.main.id, item.id, 10, "LATE", "current_date + 700");
     await receive(c.store.user, c.org, c.main.id, item.id, 4, "SOON", "current_date + 300");
 
-    const moved = await transfer(c.nurse.user, c.org, c.main.id, c.ward.id, item.id, 6);
+    const moved = await transfer(c.store.user, c.org, c.main.id, c.ward.id, item.id, 6);
     expect(moved.moved.map((m) => [m.batch_number, n(m.quantity)])).toEqual([["SOON", -4], ["LATE", -2]]);
     expect(n(moved.on_hand)).toBe(8);
     expect(n(moved.to_on_hand)).toBe(6);
@@ -81,9 +81,11 @@ describe("transfers (08.06)", () => {
        where m.location_id = $1 group by l.batch_number order by 1`, [c.ward.id]);
     expect(wardLots.rows.map((r) => [r.batch_number, n(r.q)])).toEqual([["LATE", 2], ["SOON", 4]]);
 
-    await expect(transfer(c.nurse.user, c.org, c.main.id, c.ward.id, item.id, 9)).rejects.toThrow("INSUFFICIENT_STOCK");
-    await expect(transfer(c.nurse.user, c.org, c.main.id, c.main.id, item.id, 1)).rejects.toThrow("INVALID_REQUEST");
+    await expect(transfer(c.store.user, c.org, c.main.id, c.ward.id, item.id, 9)).rejects.toThrow("INSUFFICIENT_STOCK");
+    await expect(transfer(c.store.user, c.org, c.main.id, c.main.id, item.id, 1)).rejects.toThrow("INVALID_REQUEST");
     await expect(transfer(c.cashier.user, c.org, c.main.id, c.ward.id, item.id, 1)).rejects.toThrow("PERMISSION_DENIED");
+    // Backlog task 13: the nurse records use only; moving stock between stores is for the store.
+    await expect(transfer(c.nurse.user, c.org, c.main.id, c.ward.id, item.id, 1)).rejects.toThrow("PERMISSION_DENIED");
 
     // Another site of the same clinic is refused.
     const annexe = (await asSuperuser<{ id: string }>(
@@ -275,7 +277,7 @@ describe("consumption (08.08)", () => {
     await asUser(c.nurse.user, "select public.issue_stock($1, $2, $3, 3, null, 'department', $4, null, $5)",
       [c.org, c.main.id, item.id, c.department, key()]);
     await asUser(c.nurse.user, "select public.issue_stock($1, $2, $3, 2, null, 'care', null, null, $4)", [c.org, c.main.id, item.id, key()]);
-    await transfer(c.nurse.user, c.org, c.main.id, c.ward.id, item.id, 5);
+    await transfer(c.store.user, c.org, c.main.id, c.ward.id, item.id, 5);
     const lost = await request(c.store.user, c.org, c.main.id, got.lots[0]!.lot_id, -1, "lost", "Introuvable");
     await decide(c.owner, c.org, lost, true);
 

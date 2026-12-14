@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { canReadProcurement, canSeeStock } from "./helpers";
+import { canReadProcurement, canSeeStock, canSetUpStock } from "./helpers";
 
 type Tab = { to: string; label: TranslationKey; end?: boolean };
 
@@ -30,7 +30,7 @@ function stockTabs(p: Set<string> | undefined): { main: Tab[]; more: Tab[] } {
     ...(p?.has("stock.read") || p?.has("lab.catalog.manage") || p?.has("procurement.manage")
       ? [{ to: "/stock/reagents", label: "stock.tabReagents" as const }] : []),
     ...(canReadProcurement(p) ? [{ to: "/stock/value", label: "stock.tabValue" as const }] : []),
-    ...(p?.has("procurement.manage") || p?.has("clinic.settings.manage") ? [{ to: "/stock/setup", label: "stock.tabSetup" as const }] : []),
+    ...(canSetUpStock(p) ? [{ to: "/stock/setup", label: "stock.tabSetup" as const }] : []),
   ];
   return { main, more };
 }

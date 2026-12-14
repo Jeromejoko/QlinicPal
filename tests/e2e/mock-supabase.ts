@@ -2281,9 +2281,18 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
   const taken = (list: Record<string, unknown>[], idKey: string) => list.some((x) =>
     String(x.name).toLowerCase() === String(body.p_name).trim().toLowerCase() && x.id !== body[idKey]);
 
-  if (name === "list_stock_setup") return json(route, { ...setup,
-    can_manage: perms.includes("procurement.manage") || perms.includes("clinic.settings.manage"),
-    can_move: perms.includes("stock.movement.post") });
+  if (name === "list_stock_setup") {
+    // Backlog task 13: the pharmacist sees medicines, the lab technician lab items and consumables; the rest see all.
+    const all = ["medicine", "consumable", "lab", "equipment", "other"];
+    const keyKinds = [...(perms.includes("stock.items.medicine") ? ["medicine"] : []),
+      ...(perms.includes("stock.items.lab") ? ["lab", "consumable"] : [])];
+    const canManage = perms.includes("procurement.manage") || perms.includes("clinic.settings.manage");
+    const kinds = perms.includes("stock.read") || canManage ? all : keyKinds;
+    return json(route, { ...setup, can_manage: canManage, can_move: perms.includes("stock.movement.post"),
+      kinds, add_kinds: canManage ? all : keyKinds, receive_kinds: perms.includes("procurement.manage") ? all : keyKinds,
+      categories: setup.categories.filter((c) => kinds.includes(String(c.kind ?? "other"))),
+      items: setup.items.filter((i) => kinds.includes(String(i.category_kind ?? "other"))) });
+  }
   if (name === "save_stock_category") {
     if (taken(setup.categories, "p_category_id")) return fail("CATEGORY_TAKEN");
     return json(route, upsert(setup.categories, "p_category_id", "scat", { name: String(body.p_name).trim(), archived: !!body.p_archived }));

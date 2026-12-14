@@ -18,6 +18,11 @@ export function useDay() {
 export const canSeeStock = (p: Set<string> | undefined) =>
   !!p && (p.has("stock.read") || p.has("stock.movement.post") || p.has("procurement.manage") || p.has("clinic.settings.manage"));
 
+/** Backlog task 13: who opens the stock catalogue. The pharmacist (medicines) and the lab technician (lab items) see
+ *  only their own kinds; the store, clinic admin and owner see everything. */
+export const canSetUpStock = (p: Set<string> | undefined) =>
+  !!p && (p.has("procurement.manage") || p.has("clinic.settings.manage") || p.has("stock.items.medicine") || p.has("stock.items.lab"));
+
 /** Badge colour of an adjustment or a count. */
 export const STATUS_TONE: Record<DecisionStatus | CountStatus, "brand" | "success" | "neutral" | "danger"> = {
   pending: "brand", open: "neutral", submitted: "brand", approved: "success", rejected: "danger", cancelled: "neutral",

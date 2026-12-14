@@ -48,3 +48,7 @@ account ("already registered"): use another tag for a fresh clinic.
 - A demo clinic stays: records are append-only by design and accounts are tied to the audit log (TD-209). On
   production it is just another clinic, isolated from real ones like any clinic.
 - Synthetic people only. Never type real patient details into a demo clinic.
+- If a run stops half-way, the part already created stays (the job summary says how far it got). Run again with a
+  new tag. The first production run (14 Dec 2026, no tag) stopped at the appointments step, because of a bug fixed
+  by migration `20270126000001` ("DELETE requires a WHERE clause"). Its accounts exist but the clinic is incomplete:
+  use a tag such as `b` instead.

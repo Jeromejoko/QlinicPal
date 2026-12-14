@@ -2,8 +2,20 @@ import { call } from "@/features/stock/api";
 import type { CurrencyCode } from "@/lib/money";
 
 /** 09.06-09.12: read-only reports for a period and a site (or all sites). Counts and amounts only. */
-export type ReportKind = "volume" | "consultations" | "laboratory" | "revenue" | "expenses" | "outstanding" | "inventory";
-export const REPORT_KINDS: ReportKind[] = ["volume", "consultations", "laboratory", "revenue", "expenses", "outstanding", "inventory"];
+export type ReportKind = "patients" | "volume" | "consultations" | "laboratory" | "money" | "revenue" | "expenses" | "outstanding"
+  | "inventory";
+export const REPORT_KINDS: ReportKind[] = ["patients", "volume", "money", "revenue", "expenses", "outstanding", "consultations",
+  "laboratory", "inventory"];
+
+/** Backlog task 21: the reports in three groups. */
+export type ReportGroup = "patients" | "money" | "clinic";
+export const REPORT_GROUPS: Record<ReportGroup, ReportKind[]> = {
+  patients: ["patients", "volume"],
+  money: ["money", "revenue", "expenses", "outstanding"],
+  clinic: ["consultations", "laboratory", "inventory"],
+};
+export const groupOf = (kind: ReportKind): ReportGroup =>
+  (Object.keys(REPORT_GROUPS) as ReportGroup[]).find((g) => REPORT_GROUPS[g].includes(kind)) ?? "patients";
 
 /** Which reports a person may open; the server checks the same rules (docs/04 §5s). */
 /** Reports in the main menu: for the owner and the clinic admin only (backlog 14 Dec, task 1). */
@@ -17,6 +29,8 @@ export function allowedReports(p: Set<string> | undefined): ReportKind[] {
   const full = ops && p.has("clinic.settings.manage");
   const finance = p.has("finance.reports.read");
   const can: Record<ReportKind, boolean> = {
+    patients: full,
+    money: finance,
     volume: full || (ops && p.has("visit.checkin") && !p.has("clinical.write")),
     consultations: full || (ops && p.has("clinical.write")),
     laboratory: full || (ops && p.has("lab.worklist.read")),
@@ -147,3 +161,39 @@ export const loadInventory = (p: Period) => run("report_inventory", p).then((r):
     received: n(x.received), used: n(x.used), returned: n(x.returned), otherOut: n(x.other_out), transfers: n(x.transfers),
     corrections: n(x.corrections), closing: n(x.closing), receivedValueMinor: n(x.received_value_minor) })),
 }));
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Backlog task 21: the Patients report (new, returning, lapsed) and the Money overview (built from the finance reports).
+// ---------------------------------------------------------------------------------------------------------------------
+export interface Patients {
+  grain: "day" | "month"; lapsedAfterMonths: number;
+  totals: { seen: number; new: number; returning: number; lapsed: number };
+  rows: { period: string; new: number; returning: number }[];
+  bySex: { key: string; patients: number }[]; byAge: { key: string; patients: number }[];
+  byTown: { key: string | null; patients: number }[];
+}
+const counted = (v: unknown) => list(v).map((x) => ({ key: String(x.key), patients: n(x.patients) }));
+
+export const loadPatients = (p: Period) => run("report_patients", p).then((r): Patients => {
+  const t = (r.totals ?? {}) as Raw;
+  return {
+    grain: r.grain === "month" ? "month" : "day", lapsedAfterMonths: n(r.lapsed_after_months),
+    totals: { seen: n(t.seen), new: n(t.new), returning: n(t.returning), lapsed: n(t.lapsed) },
+    rows: list(r.rows).map((x) => ({ period: String(x.period), new: n(x.new), returning: n(x.returning) })),
+    bySex: counted(r.by_sex), byAge: counted(r.by_age),
+    byTown: list(r.by_town).map((x) => ({ key: (x.key as string | null) ?? null, patients: n(x.patients) })),
+  };
+});
+
+export const setLapsedAfterMonths = (organizationId: string, months: number, key: string) =>
+  call("set_lapsed_after_months", { p_organization_id: organizationId, p_months: months, p_idempotency_key: key });
+
+export const PAYMENT_METHODS = ["cash", "mobile_money", "card", "bank_transfer"] as const;
+export interface Money {
+  currency: CurrencyCode; grain: "day" | "month";
+  /** Money received, money paid out (expenses, refunds, suppliers), per day or month. */
+  rows: { period: string; inMinor: number; outMinor: number }[];
+  totals: { collectedMinor: number; expensesMinor: number; netMinor: number; owedMinor: number; owedCount: number };
+  byMethod: { method: (typeof PAYMENT_METHODS)[number]; amountMinor: number }[];
+  byService: Revenue["byService"];
+}

@@ -139,7 +139,44 @@ function tables(data: Data, t: T, periodLabel: ExportContext["periodLabel"]): { 
           t("reports.received"), t("reports.used"), t("reports.returned"), t("reports.otherOut"), t("reports.transfers"),
           t("reports.corrections"), t("reports.closing"), `${t("reports.receivedValue")} (${i.currency})`],
           rows: i.items.map((x) => [x.name, x.unit, x.category, x.opening, x.received, x.used, x.returned, x.otherOut, x.transfers,
-            x.corrections, x.closing, major(x.receivedValueMinor, i.currency)]) }],
+            x.corrections, x.closing, major(x.receivedValueMinor, i.currency)]) },
+          ...(i.alerts ? [{ title: t("rg.lowItems"), head: [t("stock.item"), t("stock.unit"), t("checkin.site"), t("rg.usable"), t("rg.minLevel")],
+            rows: i.alerts.lowItems.map((x): Cell[] => [x.itemName, x.unit, x.siteName, x.usable, x.minLevel]) }] : [])],
+      };
+    }
+    case "patients": {
+      const v = data.value;
+      const counted = (title: string, rows: { key: string | null; patients: number }[], label: (k: string | null) => string): Table =>
+        ({ title, head: [title, t("rg.patientsCol")], rows: rows.map((r) => [label(r.key), r.patients]) });
+      return {
+        totals: [[t("rg.seen"), v.totals.seen], [t("rg.new"), v.totals.new], [t("rg.returning"), v.totals.returning],
+          [t("rg.lapsed", { months: v.lapsedAfterMonths }), v.totals.lapsed]],
+        tables: [
+          { title: v.grain === "day" ? t("reports.perDay") : t("reports.perMonth"), head: [t("reports.when"), t("rg.new"), t("rg.returning")],
+            rows: v.rows.map((r) => [periodLabel(r.period, v.grain), r.new, r.returning]) },
+          counted(t("reports.byAge"), v.byAge, (k) => t(`reports.age.${k}` as TranslationKey)),
+          counted(t("reports.bySex"), v.bySex, (k) => t(`patients.sex.${k}` as TranslationKey)),
+          counted(t("rg.byTown"), v.byTown, (k) => k ?? t("rg.noTown")),
+        ],
+      };
+    }
+    case "money": {
+      const v = data.value;
+      const c = v.currency;
+      const amount = `${t("reports.amount")} (${c})`;
+      const m = (x: number) => major(x, c);
+      return {
+        totals: [[`${t("rg.collected")} (${c})`, m(v.totals.collectedMinor)], [`${t("rg.expensesPaid")} (${c})`, m(v.totals.expensesMinor)],
+          [`${t("rg.net")} (${c})`, m(v.totals.netMinor)], [`${t("rg.owed", { n: v.totals.owedCount })} (${c})`, m(v.totals.owedMinor)]],
+        tables: [
+          { title: v.grain === "day" ? t("reports.perDay") : t("reports.perMonth"),
+            head: [t("reports.when"), `${t("rg.moneyIn")} (${c})`, `${t("rg.moneyOut")} (${c})`],
+            rows: v.rows.map((r) => [periodLabel(r.period, v.grain), m(r.inMinor), m(r.outMinor)]) },
+          { title: t("rg.byMethod"), head: [t("rg.method"), amount],
+            rows: v.byMethod.map((x) => [t(`rg.method.${x.method}` as TranslationKey), m(x.amountMinor)]) },
+          { title: t("reports.perService"), head: [t("reports.service"), t("reports.quantity"), amount],
+            rows: v.byService.map((x) => [x.name, x.quantity, m(x.amountMinor)]) },
+        ],
       };
     }
   }
@@ -149,7 +186,7 @@ function tables(data: Data, t: T, periodLabel: ExportContext["periodLabel"]): { 
 export function reportSheets(data: Data, ctx: ExportContext): { sheets: Sheet[]; rows: number } {
   const { t } = ctx;
   const built = tables(data, t, ctx.periodLabel);
-  const summary: Cell[][] = [[ctx.clinicName], [t(`reports.kind.${data.kind}`)], [t("reports.period"), ctx.periodText],
+  const summary: Cell[][] = [[ctx.clinicName], [t(`reports.kind.${data.kind}` as TranslationKey)], [t("reports.period"), ctx.periodText],
     [t("checkin.site"), ctx.siteName], [t("reports.exportedAt"), ctx.exportedAt], [], ...built.totals];
   const sheets: Sheet[] = [
     { name: t("reports.summary"), rows: summary, boldRows: [0, 1], widths: [40, 30] },

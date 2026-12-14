@@ -147,6 +147,8 @@ export interface MockState {
   suppliers?: { id: string; name: string; phone: string | null; note: string | null; archived: boolean; row_version: number }[];
   supplierBills?: Record<string, unknown>[];
   reports?: Record<string, unknown>;
+  /** Backlog task 21: the months without a visit after which a patient counts as lapsed. */
+  lapsedAfterMonths?: number;
   exportResult?: { columns: string[]; rows: unknown[][] };
   /** Group 18: stock setup as list_stock_setup returns it, the batches on hand, and the movements recorded. */
   stockSetup?: { categories: Record<string, unknown>[]; items: Record<string, unknown>[]; locations: Record<string, unknown>[];
@@ -520,9 +522,19 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.rpcCalls.push({ name, body });
         return route.fulfill({ status: 204 });
       }
+      if (name === "set_lapsed_after_months") {
+        state.rpcCalls.push({ name, body });
+        if (!(state.permissions ?? []).includes("clinic.settings.manage")) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        state.lapsedAfterMonths = Number(body.p_months);
+        return json(route, { lapsed_after_months: state.lapsedAfterMonths });
+      }
       if (name.startsWith("report_")) {
         state.rpcCalls.push({ name, body });
-        const answer = state.reports?.[name];
+        // An answer can depend on the request (e.g. the period before, for the change shown on each tile).
+        const raw = state.reports?.[name];
+        const answer = typeof raw === "function" ? (raw as (b: Record<string, unknown>) => unknown)(body) : raw;
         return answer ? json(route, answer) : json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
       }
       if (name === "list_queue") {
@@ -2248,11 +2260,13 @@ function payablesRpc(route: Route, state: MockState, name: string, body: Record<
   if (!perms.includes("finance.reports.read")) return fail("PERMISSION_DENIED");
   const empty: Record<string, unknown> = {
     accounts_receivable: { currency: "XAF", total_minor: 0, count: 0, buckets: {}, invoices: [] },
+    cash_flow: { currency: "XAF", grain: "day", rows: [] },
     accounts_payable: { currency: "XAF", total_minor: 0, count: 0, buckets: {}, suppliers: [], bills: [] },
     finance_statement: { currency: "XAF", received_minor: 0, reversed_minor: 0, refunded_minor: 0, net_revenue_minor: 0,
       expenses: [], expenses_minor: 0, result_minor: 0, billed: [], discounts_minor: 0 },
   };
-  const answer = state.reports?.[name] ?? empty[name];
+  const raw = state.reports?.[name] ?? empty[name];
+  const answer = typeof raw === "function" ? (raw as (b: Record<string, unknown>) => unknown)(body) : raw;
   return answer ? json(route, answer) : fail("NOT_FOUND");
 }
 

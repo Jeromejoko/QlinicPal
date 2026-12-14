@@ -22,11 +22,16 @@ describe("report exports (09.14)", () => {
     expect(await record(c.owner, c.org, "revenue")).toEqual({ recorded: true });
     await record(c.owner, c.org, "volume", "pdf", c.facility, daysAgo(30), today, 31);
     await record(c.owner, c.org, "outstanding", "xlsx", null, null, null, 4);
+    // Backlog task 21: the Patients and Money reports can be exported too.
+    await record(c.owner, c.org, "patients", "xlsx", null, daysAgo(7), today, 5);
+    await record(c.owner, c.org, "money", "pdf", null, daysAgo(7), today, 6);
     const rows = await audits(c.org);
     expect(rows.map((r) => r.summary)).toEqual([
       { report: "revenue", format: "xlsx", from: daysAgo(7), to: today, rows: 12 },
       { report: "volume", format: "pdf", from: daysAgo(30), to: today, rows: 31 },
       { report: "outstanding", format: "xlsx", from: null, to: null, rows: 4 },
+      { report: "patients", format: "xlsx", from: daysAgo(7), to: today, rows: 5 },
+      { report: "money", format: "pdf", from: daysAgo(7), to: today, rows: 6 },
     ]);
     expect(rows.every((r) => r.actor_user_id === c.owner)).toBe(true);
   });
@@ -44,7 +49,7 @@ describe("report exports (09.14)", () => {
     await expect(record(c.owner, c.org, "outstanding", "xlsx", other.facility, null, null)).rejects.toThrow("NOT_FOUND");
     await expect(record(c.owner, c.org, "revenue", "xlsx", null, today, daysAgo(3))).rejects.toThrow("INVALID_DATES");
     await expect(record(c.owner, c.org, "revenue", "csv")).rejects.toThrow("INVALID_REQUEST");
-    await expect(record(c.owner, c.org, "patients")).rejects.toThrow("INVALID_REQUEST");
+    await expect(record(c.owner, c.org, "segments")).rejects.toThrow("INVALID_REQUEST");
     await expect(record(c.owner, c.org, "revenue", "xlsx", null, daysAgo(7), today, -1)).rejects.toThrow("INVALID_REQUEST");
     await expect(asUser(null, "select public.record_report_export($1, null, 'revenue', current_date, current_date, 'pdf', 1)", [c.org]))
       .rejects.toThrow();

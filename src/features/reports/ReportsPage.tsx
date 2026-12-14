@@ -9,14 +9,17 @@ import { useDay, useQuantity } from "@/features/stock/helpers";
 import { loadSites, type Site } from "@/features/visits/api";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  allowedReports, type Consultations, type Expenses, type Inventory, type Laboratory, type ReportKind, type Revenue, type Volume,
+  allowedReports, groupOf, REPORT_GROUPS, setLapsedAfterMonths, type Consultations, type Expenses, type Inventory, type Laboratory,
+  type Money, type Patients, type ReportGroup, type ReportKind, type Revenue, type Volume,
 } from "./api";
+import { BarList, ColumnChart } from "./Charts";
 import { download, recordExport, reportSheets } from "./exports";
-import { load, type Data } from "./load";
-import { periodProblem, PRESETS, presetRange } from "./period";
+import { load, type Data, type loadStockAlerts } from "./load";
+import { periodProblem, PRESETS, presetRange, previousRange } from "./period";
 import { buildXlsx, XLSX_TYPE } from "./xlsx";
 
 /** 09.06-09.13: reports for a period and a site; each person sees only the reports about their work. */
@@ -38,8 +41,12 @@ export function ReportsPage() {
   const problem = periodProblem(from, to);
   // Only the first quick period that matches is shown as chosen (early in a month, two can match).
   const activePreset = PRESETS.find((p) => { const r = presetRange(p); return r.from === from && r.to === to; });
+  const opsReady = useI18nArea("ops");
+  const prevRange = kind === "outstanding" ? null : previousRange(from, to);
   const [sites, setSites] = useState<Site[]>([]);
   const [data, setData] = useState<Data | null>(null);
+  const [prev, setPrev] = useState<Data | null>(null);
+  const [version, setVersion] = useState(0);
   const [error, setError] = useState<TranslationKey | null>(null);
 
   const set = (changes: Record<string, string>) => {
@@ -55,13 +62,23 @@ export function ReportsPage() {
   useEffect(() => {
     if (!organizationId || !kind || problem) return;
     let live = true;
-    load(kind, { organizationId, facilityId: siteId || null, from, to }).then((d) => { if (live) { setData(d); setError(null); } },
-      (caught: unknown) => { if (live) { setData(null); setError(errorMessageKey(caught)); } });
+    const facilityId = siteId || null;
+    // The period just before (same length) gives each figure its change; if it fails, only the change is hidden.
+    const before = kind === "outstanding" ? null : previousRange(from, to);
+    Promise.all([load(kind, { organizationId, facilityId, from, to }),
+      before ? load(kind, { organizationId, facilityId, ...before }).catch(() => null) : Promise.resolve(null)])
+      .then(([d, p]) => { if (live) { setData(d); setPrev(p); setError(null); } },
+        (caught: unknown) => { if (live) { setData(null); setPrev(null); setError(errorMessageKey(caught)); } });
     return () => { live = false; };
-  }, [organizationId, kind, siteId, from, to, problem]);
+  }, [organizationId, kind, siteId, from, to, problem, version]);
 
   if (clinic && allowed.length === 0) return <Navigate to="/today" replace />;
+  if (!opsReady) return null;
   const shown = data && data.kind === kind ? data : null;
+  const before = prev && prev.kind === kind ? prev : null;
+  const group = kind ? groupOf(kind) : "patients";
+  const groups = (Object.keys(REPORT_GROUPS) as ReportGroup[]).filter((g) => REPORT_GROUPS[g].some((k) => allowed.includes(k)));
+  const inGroup = REPORT_GROUPS[group].filter((k) => allowed.includes(k));
   const canExport = clinic?.permissions.has("data.export") ?? false;
   const siteName = sites.find((s) => s.id === siteId)?.name ?? t("dash.allSites");
   const periodText = kind === "outstanding" ? t("reports.asOfToday") : t("reports.fromTo", { from: day(from), to: day(to) });
@@ -92,7 +109,7 @@ export function ReportsPage() {
       {/* On paper: who, what and when, instead of the menu and the filters. */}
       <div className="hidden print:block" data-testid="print-header">
         <p className="text-xl font-bold">{clinic?.name}</p>
-        <p className="text-lg font-semibold">{kind && t(`reports.kind.${kind}`)}</p>
+        <p className="text-lg font-semibold">{kind && t(`reports.kind.${kind}` as TranslationKey)}</p>
         <p>{periodText} · {siteName}</p>
         <p className="text-sm text-muted">{t("reports.printedAt", { when: new Date().toLocaleString(locale === "fr" ? "fr-CM" : "en-GB") })}</p>
       </div>
@@ -108,11 +125,22 @@ export function ReportsPage() {
           </div>
         )}
       </div>
-      {allowed.length > 1 && (
+      {groups.length > 1 && (
+        <nav className="flex gap-1 overflow-x-auto border-b border-line print:hidden" aria-label={t("rg.groups")}>
+          {groups.map((g) => (
+            <button key={g} type="button" aria-current={g === group ? "page" : undefined}
+              onClick={() => set({ report: REPORT_GROUPS[g].find((k) => allowed.includes(k)) ?? "" })}
+              className={`-mb-px min-h-11 border-b-2 px-3 text-[15px] font-semibold whitespace-nowrap ${g === group ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"}`}>
+              {t(`rg.group.${g}`)}
+            </button>
+          ))}
+        </nav>
+      )}
+      {inGroup.length > 1 && (
         <div className="flex flex-wrap gap-2 print:hidden" role="group" aria-label={t("reports.which")}>
-          {allowed.map((k) => (
+          {inGroup.map((k) => (
             <Button key={k} size="sm" variant={k === kind ? "primary" : "secondary"} aria-pressed={k === kind}
-              onClick={() => set({ report: k })}>{t(`reports.kind.${k}`)}</Button>
+              onClick={() => set({ report: k })}>{t(`reports.kind.${k}` as TranslationKey)}</Button>
           ))}
         </div>
       )}
@@ -152,13 +180,18 @@ export function ReportsPage() {
       </section>
       {problem && kind !== "outstanding" && <Alert>{t(problem)}</Alert>}
       {error && <Alert>{t(error)}</Alert>}
-      {shown?.kind === "volume" && <VolumeView data={shown.value} />}
-      {shown?.kind === "consultations" && <ConsultationsView data={shown.value} />}
-      {shown?.kind === "laboratory" && <LaboratoryView data={shown.value} />}
-      {shown?.kind === "revenue" && <RevenueView data={shown.value} />}
-      {shown?.kind === "expenses" && <ExpensesView data={shown.value} />}
+      {shown && prevRange && <p className="-mb-2 text-sm text-muted print:hidden">{t("rg.prevPeriod", { from: day(prevRange.from), to: day(prevRange.to) })}</p>}
+      {shown?.kind === "patients" && <PatientsView data={shown.value} prev={before?.kind === "patients" ? before.value : null}
+        organizationId={organizationId} canSet={clinic?.permissions.has("clinic.settings.manage") ?? false}
+        onChanged={() => setVersion((v) => v + 1)} />}
+      {shown?.kind === "volume" && <VolumeView data={shown.value} prev={before?.kind === "volume" ? before.value : null} />}
+      {shown?.kind === "money" && <MoneyView data={shown.value} prev={before?.kind === "money" ? before.value : null} />}
+      {shown?.kind === "consultations" && <ConsultationsView data={shown.value} prev={before?.kind === "consultations" ? before.value : null} />}
+      {shown?.kind === "laboratory" && <LaboratoryView data={shown.value} prev={before?.kind === "laboratory" ? before.value : null} />}
+      {shown?.kind === "revenue" && <RevenueView data={shown.value} prev={before?.kind === "revenue" ? before.value : null} />}
+      {shown?.kind === "expenses" && <ExpensesView data={shown.value} prev={before?.kind === "expenses" ? before.value : null} />}
       {shown?.kind === "outstanding" && <OutstandingView data={shown.value} />}
-      {shown?.kind === "inventory" && <InventoryView data={shown.value} />}
+      {shown?.kind === "inventory" && <InventoryView data={shown.value} prev={before?.kind === "inventory" ? before.value : null} />}
     </div>
   );
 }
@@ -166,18 +199,34 @@ export function ReportsPage() {
 const td = "px-4 py-2";
 const num = "px-4 py-2 text-right whitespace-nowrap";
 
-function Tiles({ items, testId }: { items: [string, string][]; testId: string }) {
+/** A tile: label, figure and, for a period with one before it, the two raw numbers that give the change. */
+type TileItem = [label: string, value: string, now?: number | null, before?: number | null];
+type StockAlerts = Awaited<ReturnType<typeof loadStockAlerts>>;
+
+function Tiles({ items, testId }: { items: TileItem[]; testId: string }) {
+  const { t } = useI18n();
+  const change = (now: number, before: number) => {
+    if (now === before) return t("rg.same");
+    if (before === 0) return t("rg.noPrev");
+    const pct = Math.round(((now - before) / Math.abs(before)) * 100);
+    return t(now > before ? "rg.up" : "rg.down", { change: `${Math.abs(pct)} %` });
+  };
   return (
     <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid={testId}>
-      {items.map(([label, value]) => (
+      {items.map(([label, value, now, before]) => (
         <div key={label} className="rounded-card border-2 border-ink bg-surface p-4">
           <dt className="text-sm text-muted">{label}</dt>
           <dd className="text-xl font-semibold">{value}</dd>
+          {now != null && before != null && <dd className="mt-1 text-[13px] text-muted" data-testid="tile-change">{change(now, before)}</dd>}
         </div>
       ))}
     </dl>
   );
 }
+
+/** Short axis numbers (150 k), for amounts. */
+const compact = (locale: string) => (v: number) =>
+  new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-GB", { notation: "compact", maximumFractionDigits: 1 }).format(v);
 
 function Table({ title, head, right = [], testId, empty, children }: {
   title: string; head: string[]; right?: number[]; testId: string; empty: boolean; children: ReactNode;
@@ -234,19 +283,77 @@ function usePeriodLabel() {
       .format(new Date(`${period}T00:00:00Z`));
 }
 
-function VolumeView({ data }: { data: Volume }) {
+function PatientsView({ data, prev, organizationId, canSet, onChanged }: {
+  data: Patients; prev: Patients | null; organizationId: string | undefined; canSet: boolean; onChanged: () => void;
+}) {
   const { t } = useI18n();
   const label = usePeriodLabel();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [problem, setProblem] = useState<TranslationKey | null>(null);
+  const p = prev?.totals;
+  const lapsedLabel = t("rg.lapsed", { months: data.lapsedAfterMonths });
+  async function change(months: number) {
+    if (!organizationId) return;
+    setSaving(true); setSaved(false); setProblem(null);
+    try { await setLapsedAfterMonths(organizationId, months, newIdempotencyKey()); setSaved(true); onChanged(); }
+    catch (caught) { setProblem(errorMessageKey(caught)); }
+    finally { setSaving(false); }
+  }
+  const choices = [3, 6, 9, 12, 18, 24];
+  if (!choices.includes(data.lapsedAfterMonths)) choices.push(data.lapsedAfterMonths);
   return (
     <>
-      <Tiles testId="volume-totals" items={[[t("reports.visits"), String(data.totals.visits)],
-        [t("reports.patientsSeen"), String(data.totals.patients)], [t("reports.newRegistrations"), String(data.totals.newPatients)],
-        [t("reports.urgent"), String(data.totals.urgent)], [t("dash.cancelledVisits"), String(data.totals.cancelled)]]} />
-      <Table title={data.grain === "day" ? t("reports.perDay") : t("reports.perMonth")} testId="volume-rows" empty={data.rows.length === 0}
-        head={[t("reports.when"), t("reports.visits"), t("reports.newRegistrations"), t("reports.urgent"), t("dash.cancelledVisits")]} right={[1, 2, 3, 4]}>
-        {data.rows.map((r) => <Row key={r.period} cells={[label(r.period, data.grain), r.visits, r.newPatients, r.urgent, r.cancelled]}
-          right={[1, 2, 3, 4]} />)}
-      </Table>
+      <Tiles testId="patients-totals" items={[[t("rg.seen"), String(data.totals.seen), data.totals.seen, p?.seen],
+        [t("rg.new"), String(data.totals.new), data.totals.new, p?.new],
+        [t("rg.returning"), String(data.totals.returning), data.totals.returning, p?.returning],
+        [lapsedLabel, String(data.totals.lapsed), data.totals.lapsed, p?.lapsed]]} />
+      {canSet && (
+        <div className="flex flex-wrap items-end gap-3 print:hidden">
+          <div className="w-60">
+            <SelectField label={t("rg.lapsedAfter")} value={String(data.lapsedAfterMonths)} disabled={saving}
+              onChange={(e) => void change(Number(e.target.value))} data-testid="lapsed-months">
+              {choices.sort((a, b) => a - b).map((m) => <option key={m} value={m}>{t("rg.months", { n: m })}</option>)}
+            </SelectField>
+          </div>
+          {saved && <p role="status" className="pb-3 text-sm text-muted">{t("rg.lapsedSaved")}</p>}
+        </div>
+      )}
+      {problem && <Alert>{t(problem)}</Alert>}
+      <ColumnChart title={t("rg.chartPatients")} testId="patients-chart" format={(v) => String(v)}
+        labels={data.rows.map((r) => label(r.period, data.grain))}
+        series={[{ name: t("rg.new"), values: data.rows.map((r) => r.new) }, { name: t("rg.returning"), values: data.rows.map((r) => r.returning) }]} />
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Counted title={t("reports.byAge")} testId="patients-age" rows={data.byAge.map((r) => ({ key: r.key, label: t(`reports.age.${r.key}` as TranslationKey), n: r.patients }))} />
+        <Counted title={t("reports.bySex")} testId="patients-sex" rows={data.bySex.map((r) => ({ key: r.key, label: t(`patients.sex.${r.key}` as TranslationKey), n: r.patients }))} />
+        <Counted title={t("rg.byTown")} testId="patients-town" rows={data.byTown.map((r) => ({ key: r.key ?? "", label: r.key ?? t("rg.noTown"), n: r.patients }))} />
+      </div>
+    </>
+  );
+}
+
+function Counted({ title, rows, testId }: { title: string; rows: { key: string; label: string; n: number }[]; testId: string }) {
+  const { t } = useI18n();
+  return (
+    <Table title={title} head={[title, t("rg.patientsCol")]} right={[1]} testId={testId} empty={rows.length === 0}>
+      {rows.map((r) => <Row key={r.key} cells={[r.label, r.n]} right={[1]} />)}
+    </Table>
+  );
+}
+
+function VolumeView({ data, prev }: { data: Volume; prev: Volume | null }) {
+  const { t } = useI18n();
+  const label = usePeriodLabel();
+  const p = prev?.totals;
+  return (
+    <>
+      <Tiles testId="volume-totals" items={[[t("reports.visits"), String(data.totals.visits), data.totals.visits, p?.visits],
+        [t("reports.patientsSeen"), String(data.totals.patients), data.totals.patients, p?.patients],
+        [t("reports.newRegistrations"), String(data.totals.newPatients), data.totals.newPatients, p?.newPatients],
+        [t("reports.urgent"), String(data.totals.urgent), data.totals.urgent, p?.urgent]]} />
+      <ColumnChart title={t("rg.chartVisits")} testId="volume-chart" format={(v) => String(v)}
+        labels={data.rows.map((r) => label(r.period, data.grain))} series={[{ name: t("reports.visits"), values: data.rows.map((r) => r.visits) }]} />
+      <p className="text-sm text-muted" data-testid="volume-cancelled">{t("dash.cancelledVisits")}: {data.totals.cancelled}</p>
       <div className="grid gap-5 lg:grid-cols-2">
         <Breakdown title={t("reports.byType")} rows={data.byType} label={(k) => t(`visitType.${k}` as TranslationKey)} testId="volume-type" />
         <Breakdown title={t("reports.bySex")} rows={data.bySex} label={(k) => t(`patients.sex.${k}` as TranslationKey)} testId="volume-sex" />
@@ -258,13 +365,47 @@ function VolumeView({ data }: { data: Volume }) {
   );
 }
 
-function ConsultationsView({ data }: { data: Consultations }) {
+function MoneyView({ data, prev }: { data: Money; prev: Money | null }) {
+  const { t, locale } = useI18n();
+  const money = useMoney();
+  const label = usePeriodLabel();
+  const m = (v: number) => money(v, data.currency);
+  const p = prev?.totals;
+  return (
+    <>
+      <Tiles testId="money-totals" items={[[t("rg.collected"), m(data.totals.collectedMinor), data.totals.collectedMinor, p?.collectedMinor],
+        [t("rg.expensesPaid"), m(data.totals.expensesMinor), data.totals.expensesMinor, p?.expensesMinor],
+        [t("rg.net"), m(data.totals.netMinor), data.totals.netMinor, p?.netMinor],
+        [t("rg.owed", { n: data.totals.owedCount }), m(data.totals.owedMinor)]]} />
+      <ColumnChart title={t("rg.chartMoney")} testId="money-chart" format={m} axisFormat={compact(locale)}
+        labels={data.rows.map((r) => label(r.period, data.grain))}
+        series={[{ name: t("rg.moneyIn"), values: data.rows.map((r) => r.inMinor) }, { name: t("rg.moneyOut"), values: data.rows.map((r) => r.outMinor) }]} />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Table title={t("rg.byMethod")} testId="money-methods" empty={data.byMethod.length === 0} right={[1]}
+          head={[t("rg.method"), t("reports.amount")]}>
+          {data.byMethod.map((x) => <Row key={x.method} right={[1]} cells={[t(`rg.method.${x.method}`), m(x.amountMinor)]} />)}
+        </Table>
+        <Table title={t("reports.perService")} testId="money-services" empty={data.byService.length === 0} right={[1, 2]}
+          head={[t("reports.service"), t("reports.quantity"), t("reports.amount")]}>
+          {data.byService.map((s) => <Row key={s.name} right={[1, 2]} cells={[s.name, s.quantity, m(s.amountMinor)]} />)}
+        </Table>
+      </div>
+    </>
+  );
+}
+
+function ConsultationsView({ data, prev }: { data: Consultations; prev: Consultations | null }) {
   const { t } = useI18n();
+  const p = prev?.totals;
+  const patients = data.clinicians.reduce((a, c) => a + c.patients, 0);
   return (
     <>
       {data.scope === "own" && <p className="text-sm text-muted">{t("reports.ownOnly")}</p>}
-      <Tiles testId="consultation-totals" items={[[t("reports.consultations"), String(data.totals.consultations)],
-        [t("dash.done"), String(data.totals.visitsEnded)]]} />
+      <Tiles testId="consultation-totals" items={[[t("reports.consultations"), String(data.totals.consultations), data.totals.consultations, p?.consultations],
+        [t("dash.done"), String(data.totals.visitsEnded), data.totals.visitsEnded, p?.visitsEnded],
+        [t("reports.patients"), String(patients), patients, prev ? prev.clinicians.reduce((a, c) => a + c.patients, 0) : undefined]]} />
+      {data.clinicians.length > 0 && <BarList title={t("rg.chartClinicians")} testId="clinicians-chart" format={(v) => String(v)}
+        rows={data.clinicians.map((c) => ({ label: c.name, value: c.consultations }))} />}
       <Table title={t("reports.perClinician")} testId="clinicians" empty={data.clinicians.length === 0} right={[1, 2, 3]}
         head={[t("reports.clinician"), t("reports.consultations"), t("reports.patients"), t("reports.wait")]}>
         {data.clinicians.map((c) => <Row key={c.name} cells={[c.name, c.consultations, c.patients, minutes(t, c.waitMinutes)]} right={[1, 2, 3]} />)}
@@ -281,14 +422,18 @@ function ConsultationsView({ data }: { data: Consultations }) {
   );
 }
 
-function LaboratoryView({ data }: { data: Laboratory }) {
+function LaboratoryView({ data, prev }: { data: Laboratory; prev: Laboratory | null }) {
   const { t } = useI18n();
+  const p = prev?.totals;
   return (
     <>
-      <Tiles testId="lab-totals" items={[[t("reports.requested"), String(data.totals.requested)],
-        [t("reports.validated"), String(data.totals.validated)], [t("reports.stillOpen"), String(data.totals.open)],
-        [t("reports.abnormal"), String(data.totals.abnormal)], [t("reports.urgent"), String(data.totals.urgent)],
-        [t("reports.cancelled"), String(data.totals.cancelled)], [t("reports.turnaround"), minutes(t, data.totals.turnaroundMinutes)]]} />
+      <Tiles testId="lab-totals" items={[[t("reports.requested"), String(data.totals.requested), data.totals.requested, p?.requested],
+        [t("reports.validated"), String(data.totals.validated), data.totals.validated, p?.validated],
+        [t("reports.abnormal"), String(data.totals.abnormal), data.totals.abnormal, p?.abnormal],
+        [t("reports.turnaround"), minutes(t, data.totals.turnaroundMinutes), data.totals.turnaroundMinutes, p ? p.turnaroundMinutes : undefined]]} />
+      <p className="text-sm text-muted" data-testid="lab-other">{t("reports.stillOpen")}: {data.totals.open} · {t("reports.urgent")}: {data.totals.urgent} · {t("reports.cancelled")}: {data.totals.cancelled}</p>
+      {data.sections.length > 0 && <BarList title={t("rg.chartSections")} testId="lab-chart" format={(v) => String(v)}
+        rows={data.sections.map((s) => ({ label: t(`lab.section.${s.section}` as TranslationKey), value: s.requested }))} />}
       <Table title={t("reports.perTest")} testId="lab-tests" empty={data.tests.length === 0} right={[2, 3, 4, 5, 6]}
         head={[t("reports.test"), t("reports.section"), t("reports.requested"), t("reports.validated"), t("reports.abnormal"),
           t("reports.cancelled"), t("reports.turnaround")]}>
@@ -299,16 +444,20 @@ function LaboratoryView({ data }: { data: Laboratory }) {
   );
 }
 
-function RevenueView({ data }: { data: Revenue }) {
+function RevenueView({ data, prev }: { data: Revenue; prev: Revenue | null }) {
   const { t } = useI18n();
   const money = useMoney();
   const m = (v: number) => money(v, data.currency);
+  const p = prev?.totals;
   return (
     <>
       <p className="text-sm text-muted">{t("reports.revenueIntro")}</p>
-      <Tiles testId="revenue-totals" items={[[t("reports.billed"), m(data.totals.billedMinor)],
-        [t("reports.discounts"), m(data.totals.discountsMinor)], [t("reports.paidOnThese"), m(data.totals.paidMinor)],
-        [t("reports.invoices"), String(data.totals.invoices)]]} />
+      <Tiles testId="revenue-totals" items={[[t("reports.billed"), m(data.totals.billedMinor), data.totals.billedMinor, p?.billedMinor],
+        [t("reports.discounts"), m(data.totals.discountsMinor), data.totals.discountsMinor, p?.discountsMinor],
+        [t("reports.paidOnThese"), m(data.totals.paidMinor), data.totals.paidMinor, p?.paidMinor],
+        [t("reports.invoices"), String(data.totals.invoices), data.totals.invoices, p?.invoices]]} />
+      {data.byCategory.length > 0 && <BarList title={t("rg.chartCategories")} testId="revenue-chart" format={m}
+        rows={data.byCategory.map((c) => ({ label: t(`services.category.${c.category}` as TranslationKey), value: c.amountMinor }))} />}
       <Table title={t("reports.perService")} testId="revenue-services" empty={data.byService.length === 0} right={[2, 3]}
         head={[t("reports.service"), t("reports.category"), t("reports.quantity"), t("reports.amount")]}>
         {data.byService.map((s) => <Row key={s.name} right={[2, 3]}
@@ -330,15 +479,20 @@ function RevenueView({ data }: { data: Revenue }) {
   );
 }
 
-function ExpensesView({ data }: { data: Expenses }) {
+function ExpensesView({ data, prev }: { data: Expenses; prev: Expenses | null }) {
   const { t } = useI18n();
   const money = useMoney();
   const label = usePeriodLabel();
   const m = (v: number) => money(v, data.currency);
+  const p = prev?.totals;
   return (
     <>
-      <Tiles testId="expense-totals" items={[[t("reports.committed"), m(data.totals.committedMinor)],
-        [t("reports.paidOut"), m(data.totals.paidMinor)], [t("reports.waiting"), m(data.totals.pendingMinor)]]} />
+      <Tiles testId="expense-totals" items={[[t("reports.committed"), m(data.totals.committedMinor), data.totals.committedMinor, p?.committedMinor],
+        [t("reports.paidOut"), m(data.totals.paidMinor), data.totals.paidMinor, p?.paidMinor],
+        [t("reports.waiting"), m(data.totals.pendingMinor), data.totals.pendingMinor, p?.pendingMinor],
+        [t("reports.count"), String(data.totals.count), data.totals.count, p?.count]]} />
+      {data.byCategory.length > 0 && <BarList title={t("rg.chartExpenses")} testId="expense-chart" format={m}
+        rows={data.byCategory.map((c) => ({ label: c.name, value: c.amountMinor }))} />}
       <Table title={t("reports.perCategory")} testId="expense-categories" empty={data.byCategory.length === 0} right={[1, 2]}
         head={[t("reports.category"), t("reports.count"), t("reports.amount")]}>
         {data.byCategory.map((c) => <Row key={c.name} right={[1, 2]} cells={[c.name, c.count, m(c.amountMinor)]} />)}
@@ -366,25 +520,39 @@ function OutstandingView({ data }: { data: { receivables: Receivables; payables:
     <>
       <h2 className="text-lg font-bold">{t("reports.patientsOwe")}</h2>
       <Tiles testId="outstanding-receivables" items={[[t("report.totalOwed", { n: r.count }), money(r.totalMinor, r.currency)],
-        ...RECEIVABLE_BUCKETS.map((b): [string, string] => [t(`report.age.${b}`), money(r.buckets[b], r.currency)])]} />
+        ...RECEIVABLE_BUCKETS.map((b): TileItem => [t(`report.age.${b}`), money(r.buckets[b], r.currency)])]} />
+      {r.totalMinor > 0 && <BarList title={t("rg.chartOwed")} testId="outstanding-chart" format={(v) => money(v, r.currency)} limit={RECEIVABLE_BUCKETS.length}
+        rows={RECEIVABLE_BUCKETS.map((b) => ({ label: t(`report.age.${b}`), value: r.buckets[b] }))} />}
       <h2 className="text-lg font-bold">{t("reports.clinicOwes")}</h2>
       <Tiles testId="outstanding-payables" items={[[t("report.totalToPay", { n: p.count }), money(p.totalMinor, p.currency)],
-        ...PAYABLE_BUCKETS.map((b): [string, string] => [t(`report.late.${b}`), money(p.buckets[b], p.currency)])]} />
+        ...PAYABLE_BUCKETS.map((b): TileItem => [t(`report.late.${b}`), money(p.buckets[b], p.currency)])]} />
       <p className="text-sm text-muted">{t("reports.outstandingDetail")}</p>
     </>
   );
 }
 
-function InventoryView({ data }: { data: Inventory }) {
+function InventoryView({ data, prev }: { data: Inventory & { alerts: StockAlerts }; prev: (Inventory & { alerts: StockAlerts }) | null }) {
   const { t } = useI18n();
   const money = useMoney();
   const qty = useQuantity();
   const signed = (v: number) => (v === 0 ? "—" : `${v > 0 ? "+" : "−"}${qty(Math.abs(v))}`);
   const right = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const used = [...data.items].filter((i) => i.used > 0).sort((a, b) => b.used - a.used);
+  const a = data.alerts;
   return (
     <>
       <Tiles testId="inventory-totals" items={[[t("reports.items"), String(data.items.length)],
-        [t("reports.receivedValue"), money(data.totals.receivedValueMinor, data.currency)]]} />
+        [t("reports.receivedValue"), money(data.totals.receivedValueMinor, data.currency), data.totals.receivedValueMinor, prev?.totals.receivedValueMinor],
+        ...(a ? [[t("rg.stockLow"), String(a.low)], [t("rg.stockExpiring"), String(a.expiring)]] as TileItem[] : [])]} />
+      {used.length > 0 && <BarList title={t("rg.chartUsed")} testId="inventory-chart" format={(v) => qty(v)}
+        rows={used.map((i) => ({ label: `${i.name} (${i.unit})`, value: i.used }))} />}
+      {a && a.lowItems.length > 0 && (
+        <Table title={t("rg.lowItems")} testId="inventory-low" empty={false} right={[2, 3]}
+          head={[t("stock.item"), t("checkin.site"), t("rg.usable"), t("rg.minLevel")]}>
+          {a.lowItems.map((i) => <Row key={`${i.itemId}-${i.facilityId}`} right={[2, 3]}
+            cells={[i.itemName, i.siteName, `${qty(i.usable)} ${i.unit}`, `${qty(i.minLevel)} ${i.unit}`]} />)}
+        </Table>
+      )}
       <Table title={t("reports.perItem")} testId="inventory-items" empty={data.items.length === 0} right={right}
         head={[t("stock.item"), t("reports.category"), t("reports.opening"), t("reports.received"), t("reports.used"),
           t("reports.returned"), t("reports.otherOut"), t("reports.transfers"), t("reports.corrections"), t("reports.closing"),

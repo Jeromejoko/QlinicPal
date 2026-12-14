@@ -171,6 +171,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `report_inventory` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `report_laboratory` | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |  |
 | `report_patient_volume` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `report_patients` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `report_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ |  |  |
 | `request_stock_adjustment` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
@@ -192,6 +193,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ |  | ✓ |  |  |  |
+| `set_lapsed_after_months` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_medicine_price` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
 | `set_member_roles` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |

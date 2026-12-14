@@ -25,7 +25,9 @@ describe("report periods (09.13)", () => {
   it("shows each role only its own reports", () => {
     const set = (...k: string[]) => new Set(k);
     expect(allowedReports(set("reports.operational.read", "clinic.settings.manage", "finance.reports.read", "visit.assign")))
-      .toEqual(["volume", "consultations", "laboratory", "revenue", "expenses", "outstanding", "inventory"]);
+      .toEqual(["patients", "volume", "money", "revenue", "expenses", "outstanding", "consultations", "laboratory", "inventory"]);
+    // Finance only: the money reports, without the Patients report (which needs the full operational view).
+    expect(allowedReports(set("finance.reports.read"))).toEqual(["money", "revenue", "expenses", "outstanding"]);
     expect(allowedReports(set("reports.operational.read", "visit.checkin"))).toEqual(["volume"]);
     expect(allowedReports(set("reports.operational.read", "visit.checkin", "clinical.write", "stock.read"))).toEqual(["consultations"]);
     expect(allowedReports(set("reports.operational.read", "lab.worklist.read", "stock.read"))).toEqual(["laboratory"]);

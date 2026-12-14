@@ -86,8 +86,8 @@ describe("Patients report (backlog task 21)", () => {
     await expect(asUser(c.reception.user, "select public.report_patients($1, null, $2, $2)", [c.org, today])).rejects.toThrow(/PERMISSION_DENIED/);
     await expect(asUser(other.owner, "select public.report_patients($1, null, $2, $2)", [c.org, today])).rejects.toThrow(/PERMISSION_DENIED/);
     await expect(asUser(c.owner, "select public.report_patients($1, null, $2, $3)", [c.org, today, await day(-1)])).rejects.toThrow(/INVALID_DATES/);
-    // Reception still reads the visits report about its own work.
-    await asUser(c.reception.user, "select public.report_patient_volume($1, null, $2, $2)", [c.org, today]);
+    // Task 23: reception has no reports at all now.
+    await expect(asUser(c.reception.user, "select public.report_patient_volume($1, null, $2, $2)", [c.org, today])).rejects.toThrow(/PERMISSION_DENIED/);
 
     for (const report of ["patients", "money"]) {
       await asUser(c.owner, "select public.record_report_export($1, null, $2, $3, $3, 'xlsx', 4)", [c.org, report, today]);

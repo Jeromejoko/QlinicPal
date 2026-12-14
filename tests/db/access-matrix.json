@@ -15,11 +15,11 @@
  ],
  "add_medicine": [
   "owner",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "add_patient_document": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -30,6 +30,7 @@
  ],
  "add_time_off": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -45,12 +46,14 @@
  ],
  "book_appointment": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "book_follow_up": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -67,6 +70,7 @@
  ],
  "cancel_appointment": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -90,12 +94,14 @@
  ],
  "check_in_appointment": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "check_in_patient": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -105,6 +111,7 @@
  ],
  "close_follow_up": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -131,9 +138,7 @@
  ],
  "create_counter_sale": [
   "owner",
-  "nurse",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "create_department": [
   "owner",
@@ -205,9 +210,7 @@
  ],
  "dispense_prescription": [
   "owner",
-  "nurse",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "end_chronic": [
   "doctor"
@@ -232,10 +235,12 @@
   "owner"
  ],
  "find_segment_patients": [
-  "owner"
+  "owner",
+  "clinic_admin"
  ],
  "find_similar_patients": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "cashier",
   "nurse",
@@ -248,6 +253,7 @@
  "get_counter_bill": [],
  "get_day_calendar": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -319,9 +325,7 @@
  ],
  "get_prescription_dispensing": [
   "owner",
-  "nurse",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "get_receipt": [
   "owner",
@@ -368,9 +372,7 @@
  "list_batch_recipients": [
   "owner",
   "clinic_admin",
-  "nurse",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "list_billing_visits": [
   "owner",
@@ -380,6 +382,7 @@
  ],
  "list_calendar_range": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -400,15 +403,11 @@
  ],
  "list_counter_sales": [
   "owner",
-  "nurse",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "list_dispensations": [
   "owner",
-  "nurse",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "list_expense_categories": [
   "owner",
@@ -424,12 +423,14 @@
  ],
  "list_follow_ups": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "list_free_slots": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -464,6 +465,7 @@
  ],
  "list_messages_to_send": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -482,7 +484,8 @@
   "refund_approver"
  ],
  "list_news_broadcasts": [
-  "owner"
+  "owner",
+  "clinic_admin"
  ],
  "list_patient_access": [
   "owner",
@@ -490,6 +493,7 @@
  ],
  "list_patient_appointments": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -504,6 +508,7 @@
  ],
  "list_patient_message_consents": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "cashier",
   "nurse",
@@ -511,6 +516,7 @@
  ],
  "list_patient_notifications": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "cashier",
   "nurse",
@@ -521,10 +527,12 @@
   "doctor"
  ],
  "list_patient_segments": [
-  "owner"
+  "owner",
+  "clinic_admin"
  ],
  "list_patient_visits": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "cashier",
   "nurse",
@@ -532,9 +540,7 @@
  ],
  "list_pharmacy_queue": [
   "owner",
-  "nurse",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "list_possible_duplicates": [
   "owner",
@@ -547,12 +553,14 @@
  ],
  "list_queue": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "list_schedules": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -585,6 +593,7 @@
  ],
  "list_site_clinicians": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -654,6 +663,7 @@
  "mark_message_sent": [],
  "mark_no_show": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -668,6 +678,7 @@
  ],
  "move_visit": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -679,6 +690,7 @@
  "open_patient_document": [],
  "open_patient_record": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "cashier",
   "nurse",
@@ -705,7 +717,8 @@
   "inventory_officer"
  ],
  "preview_news": [
-  "owner"
+  "owner",
+  "clinic_admin"
  ],
  "receive_purchase_order": [
   "owner",
@@ -741,6 +754,7 @@
  ],
  "register_patient": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -762,6 +776,7 @@
  ],
  "remove_time_off": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -784,13 +799,11 @@
  ],
  "report_laboratory": [
   "owner",
-  "clinic_admin",
-  "lab_technician"
+  "clinic_admin"
  ],
  "report_patient_volume": [
   "owner",
-  "clinic_admin",
-  "receptionist"
+  "clinic_admin"
  ],
  "report_patients": [
   "owner",
@@ -810,6 +823,7 @@
  ],
  "reschedule_appointment": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -848,7 +862,8 @@
   "doctor"
  ],
  "save_patient_segment": [
-  "owner"
+  "owner",
+  "clinic_admin"
  ],
  "save_purchase_order": [
   "owner",
@@ -876,6 +891,7 @@
  ],
  "search_patients": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "cashier",
   "nurse",
@@ -892,6 +908,7 @@
  ],
  "set_clinician_schedule": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -909,8 +926,7 @@
  "set_medicine_price": [
   "owner",
   "clinic_admin",
-  "pharmacist",
-  "inventory_officer"
+  "pharmacist"
  ],
  "set_member_roles": [
   "owner",
@@ -927,24 +943,28 @@
  "set_message_sender": [],
  "set_patient_emergency_contacts": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "set_patient_insurance": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "set_patient_message_consent": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
  ],
  "set_patient_news_consent": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -1083,6 +1103,7 @@
  ],
  "update_patient": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"
@@ -1105,6 +1126,7 @@
  ],
  "update_visit_assignment": [
   "owner",
+  "clinic_admin",
   "receptionist",
   "nurse",
   "doctor"

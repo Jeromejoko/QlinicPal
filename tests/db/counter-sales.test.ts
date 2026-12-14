@@ -17,7 +17,8 @@ const call = <T>(user: string, sql: string, args: unknown[]) => asUser<{ r: T }>
 async function clinic(label: string) {
   const c = await createClinic(label);
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
-  const store = await addStaff(c.owner, c.org, ["inventory_officer"], "Pierre Pharmacie");
+  // Task 23: only the pharmacist (and the owner) sells and hands over, so the pharmacy keeper holds both roles.
+  const store = await addStaff(c.owner, c.org, ["pharmacist", "inventory_officer"], "Pierre Pharmacie");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Dr Daniel");
@@ -111,12 +112,12 @@ describe("counter sales (11.01 part 2)", () => {
 
     // Hand over: 8 tablets = the 5 of the early batch, then 3 of the late one. Once only (and safe to retry).
     const idem = key();
-    const given = await handOver(c.nurse.user, c, sale.sale_id, idem);
+    const given = await handOver(c.owner, c, sale.sale_id, idem);
     expect(given.state).toBe("handed_over");
     expect(given.lines[0]!.batches).toEqual([
       expect.objectContaining({ batch_number: "PAR-EARLY", quantity: 5 }),
       expect.objectContaining({ batch_number: "PAR-LATE", quantity: 3 })]);
-    expect(await handOver(c.nurse.user, c, sale.sale_id, idem)).toEqual(given);
+    expect(await handOver(c.owner, c, sale.sale_id, idem)).toEqual(given);
     await expect(handOver(c.store.user, c, sale.sale_id)).rejects.toThrow("ALREADY_HANDED_OVER");
     expect(await onHand(c.pharmacy, c.para)).toBe(17);
     expect(await onHand(c.pharmacy, c.ors)).toBe(8);
@@ -175,7 +176,7 @@ describe("counter sales (11.01 part 2)", () => {
     // Paid in part: the pharmacy cannot cancel.
     const part = await sell(c.store.user, c, [{ item_id: c.ors, quantity: 1 }]);
     await pay(c.cashier.user, c, part.invoice_id, 100);
-    await expect(cancel(c.nurse.user, c, part.sale_id)).rejects.toThrow("NOT_CANCELLABLE");
+    await expect(cancel(c.owner, c, part.sale_id)).rejects.toThrow("NOT_CANCELLABLE");
 
     // Made yesterday (moved back in time for the test): the usual cancel request with approval.
     const old = await sell(c.store.user, c, [{ item_id: c.ors, quantity: 1 }]);
@@ -220,7 +221,7 @@ describe("counter sales (11.01 part 2)", () => {
       where m.location_id = $1 and l.batch_number = 'PAR-LATE'`, [c.pharmacy]);
     expect(Number(late.rows[0]!.q)).toBe(20);
     // 2 thrown away: the bill is still owed back, the stock stays as it is.
-    await bring(c.nurse.user, c, line, 2, false);
+    await bring(c.owner, c, line, 2, false);
     expect(await onHand(c.pharmacy, c.para)).toBe(20);
     await expect(bring(c.store.user, c, line, 4, false)).rejects.toThrow("RETURN_TOO_MUCH");
     // The batch recall lists the counter sale (net of what came back).
@@ -252,9 +253,10 @@ describe("counter sales (11.01 part 2)", () => {
     expect(exported.rows).toEqual([[owed.invoice_number, null, expect.any(String), expect.any(String), 200, 0, 200]]);
   });
 
-  it("is the pharmacy keeper and nurses; the cashier pays; other roles and other clinics are refused; records never change", async () => {
+  it("is the pharmacist and the owner; the cashier pays; nurses and the storekeeper are refused; other roles and other clinics are refused; records never change", async () => {
     const c = await clinic("Sale-Who");
-    for (const u of [c.cashier.user, c.reception.user, c.doctor.user]) {
+    const keeper = await addStaff(c.owner, c.org, ["inventory_officer"], "Ivan Magasin");
+    for (const u of [c.cashier.user, c.reception.user, c.doctor.user, c.nurse.user, keeper.user]) {
       await expect(sell(u, c, [{ item_id: c.para, quantity: 1 }])).rejects.toThrow("PERMISSION_DENIED");
     }
     const sale = await sell(c.store.user, c, [{ item_id: c.para, quantity: 1 }]);

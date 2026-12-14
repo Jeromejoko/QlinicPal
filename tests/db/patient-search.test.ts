@@ -99,11 +99,11 @@ describe("patient directory and search (02.03, 02.04)", () => {
   it("only roles with patient.read can search; other clinics see nothing", async () => {
     const c = await clinicWithPatients("Srch-Perm");
     const other = await clinicWithPatients("Srch-Other");
-    for (const role of ["owner", "cashier", "nurse", "doctor"]) {
+    for (const role of ["owner", "cashier", "nurse", "doctor", "clinic_admin"]) {
       const user = role === "owner" ? c.owner : (await addStaff(c.owner, c.org, [role], role)).user;
       expect(await search(user, c.org)).toHaveLength(4);
     }
-    for (const role of ["lab_technician", "clinic_admin", "inventory_officer"]) {
+    for (const role of ["lab_technician", "inventory_officer"]) {
       const user = (await addStaff(c.owner, c.org, [role], role)).user;
       await expect(search(user, c.org)).rejects.toThrow("PERMISSION_DENIED");
     }

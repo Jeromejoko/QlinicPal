@@ -54,8 +54,10 @@ describe("medicines and their selling price (backlog tasks 11-12)", () => {
     expect(services.rows).toEqual([{ name: "Amoxicilline 500 mg gélule", category: "medication" }]);
 
     // Without a first delivery, nothing is received.
-    const other = await add(c.store.user, c.org, "Métronidazole 250 mg comprimé", 40);
+    const other = await add(c.owner, c.org, "Métronidazole 250 mg comprimé", 40);
     expect(other.price_minor).toBe(40);
+    // Task 23: the storekeeper no longer sets medicine prices, so cannot add a medicine either.
+    await expect(add(c.store.user, c.org, "Zinc 20 mg comprimé", 15)).rejects.toThrow("PERMISSION_DENIED");
   });
 
   it("refuses a medicine without a price, and a price of zero", async () => {

@@ -148,7 +148,7 @@ describe("messaging provider layer (backlog task 17)", () => {
       patient_number: expect.any(String), sent_by: null });
     const asAdmin = await log(admin.user, c.org);
     expect(asAdmin.rows[0]!.patient_number).toBe(asOwner.rows[0]!.patient_number);
-    // The clinic admin does not read patients: number only.
-    expect(asAdmin.rows[0]!.patient_name).toBeNull();
+    // The clinic admin reads patients since task 23, so the name shows.
+    expect(asAdmin.rows[0]!.patient_name).toEqual(expect.any(String));
   });
 });

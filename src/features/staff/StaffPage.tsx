@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -6,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { loadStaff, setMemberStatus, type InviteDelivery, type Specialty, type StaffMember } from "./api";
 import { EditRolesDialog } from "./EditRolesDialog";
@@ -17,6 +18,7 @@ const STATUS_TONE = { active: "success", invited: "brand", suspended: "danger", 
 
 export function StaffPage() {
   const { t } = useI18n();
+  const opsReady = useI18nArea("ops");
   const { session } = useAuth();
   const { clinic } = useClinic();
   const [members, setMembers] = useState<StaffMember[] | null>(null);
@@ -75,7 +77,11 @@ export function StaffPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-bold">{t("staff.title")}</h1>
         {canManage && (
-          <Button onClick={() => { setNotice(null); setInviting(true); }}>{t("staff.add")}</Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Backlog task 23: the read-only roles grid. */}
+            {opsReady && <Link to="/staff/roles" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-brand-hover underline underline-offset-2">{t("roles.link")}</Link>}
+            <Button onClick={() => { setNotice(null); setInviting(true); }}>{t("staff.add")}</Button>
+          </div>
         )}
       </div>
 

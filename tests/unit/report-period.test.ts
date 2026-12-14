@@ -28,9 +28,9 @@ describe("report periods (09.13)", () => {
       .toEqual(["patients", "volume", "money", "revenue", "expenses", "outstanding", "consultations", "laboratory", "inventory"]);
     // Finance only: the money reports, without the Patients report (which needs the full operational view).
     expect(allowedReports(set("finance.reports.read"))).toEqual(["money", "revenue", "expenses", "outstanding"]);
-    expect(allowedReports(set("reports.operational.read", "visit.checkin"))).toEqual(["volume"]);
+    expect(allowedReports(set("reports.operational.read", "visit.checkin"))).toEqual([]);
     expect(allowedReports(set("reports.operational.read", "visit.checkin", "clinical.write", "stock.read"))).toEqual(["consultations"]);
-    expect(allowedReports(set("reports.operational.read", "lab.worklist.read", "stock.read"))).toEqual(["laboratory"]);
+    expect(allowedReports(set("reports.operational.read", "lab.worklist.read", "stock.read"))).toEqual([]);
     expect(allowedReports(set("reports.operational.read", "procurement.manage", "stock.read"))).toEqual(["inventory"]);
     expect(allowedReports(set("cash_session.open"))).toEqual([]);
   });

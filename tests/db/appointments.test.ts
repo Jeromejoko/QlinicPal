@@ -218,7 +218,7 @@ describe("booking, moving and cancelling (03.02-03.04)", () => {
     await expect(book(c.reception.user, c.org, c.facility, c.b, c.doctor.membership, at(await day(2), "09:00"))).rejects.toThrow("PATIENT_MERGED");
   });
 
-  it("roles: the owner books too (ADR 0006); cashier, lab and admin see nothing; other sites and clinics are refused", async () => {
+  it("roles: the owner books too (ADR 0006); the clinic admin books too (task 23); cashier and lab see nothing; other sites and clinics are refused", async () => {
     const c = await withHours("Appt-Roles");
     const d = await day(2);
     const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carl Cashier");
@@ -226,7 +226,9 @@ describe("booking, moving and cancelling (03.02-03.04)", () => {
     const lab = await addStaff(c.owner, c.org, ["lab_technician"], "Luc Lab");
     expect((await calendar(c.owner, c.org, c.facility, d)).clinicians).toHaveLength(2);
     expect((await book(c.owner, c.org, c.facility, c.a, c.doctor.membership, at(d, "09:00"))).status).toBe("booked");
-    for (const who of [cashier, admin, lab]) {
+    expect((await calendar(admin.user, c.org, c.facility, d)).clinicians).toHaveLength(2);
+    expect((await book(admin.user, c.org, c.facility, c.b, c.doctor.membership, at(d, "10:00"))).status).toBe("booked");
+    for (const who of [cashier, lab]) {
       await expect(calendar(who.user, c.org, c.facility, d)).rejects.toThrow("PERMISSION_DENIED");
       await expect(book(who.user, c.org, c.facility, c.a, c.doctor.membership, at(d, "08:00"))).rejects.toThrow("PERMISSION_DENIED");
       await expect(setSchedule(who.user, c.org, c.facility, c.doctor.membership, 1, 20, [])).rejects.toThrow("PERMISSION_DENIED");

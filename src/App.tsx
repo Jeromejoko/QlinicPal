@@ -77,6 +77,7 @@ const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatie
 const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
 const MessagingPage = lazy(() => import("@/features/messages/MessagingPage").then((m) => ({ default: m.MessagingPage })));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const RolesPage = lazy(() => import("@/features/staff/RolesPage").then((m) => ({ default: m.RolesPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
 const TodayPage = lazy(() => import("@/features/dashboard/TodayPage").then((m) => ({ default: m.TodayPage })));
 const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
@@ -158,6 +159,7 @@ export default function App() {
                   <Route path="/stock/setup" element={<SetupPage />} />
                   <Route path="/reports" element={<OperationalReportsPage />} />
                   <Route path="/staff" element={<StaffPage />} />
+                  <Route path="/staff/roles" element={<RolesPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/departments" element={<DepartmentsPage />} />
                   <Route path="/settings/messages" element={<MessagingPage />} />

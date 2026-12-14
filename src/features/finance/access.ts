@@ -1,10 +1,10 @@
 // Who may open which part of Finance, the price list and the lab test catalogue. No imports: the menu uses these on every screen.
 
-/** The full billing view (cashier, owner). Reception's invoice.read only shows "paid / not paid" in the queue. */
+/** The billing view (cashier, owner; the clinic admin read-only, task 23). Reception's invoice.read only shows "paid / not paid" in the queue. */
 export const canViewBilling = (permissions: Set<string> | undefined) =>
   !!permissions?.has("invoice.read") &&
   (permissions.has("invoice.create") || permissions.has("payment.record") || permissions.has("invoice.void")
-    || permissions.has("discount.approve"));
+    || permissions.has("discount.approve") || permissions.has("clinic.settings.manage"));
 
 /** Who may open the service price list (Settings → Services and prices): those who keep it, and billing staff, read-only. */
 export const canSeePrices = (p: Set<string> | undefined) =>

@@ -57,7 +57,7 @@ describe("reports (09.06-09.13)", () => {
     await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Bravo"));
     await checkIn(other.reception.user, other.org, other.facility, await register(other.reception.user, other.org, other.facility, "Echo"));
 
-    const r = await report(c.reception.user, "patient_volume", c.org);
+    const r = await report(c.owner, "patient_volume", c.org);
     expect(r).toMatchObject({ grain: "day", totals: { visits: 2, patients: 2, new_patients: 2, urgent: 1, cancelled: 0 } });
     expect(r.rows).toHaveLength(3);
     expect(r.by_type).toEqual([{ key: "consultation", visits: 2 }]);
@@ -68,6 +68,8 @@ describe("reports (09.06-09.13)", () => {
     expect(await report(c.owner, "patient_volume", c.org, c.facility, daysAgo(120), today)).toMatchObject({ grain: "month" });
     expect((await report(c.owner, "patient_volume", c.org, null, daysAgo(30), daysAgo(10))).totals).toMatchObject({ visits: 0 });
 
+    // Task 23: reception and the lab have no reports.
+    await expect(report(c.reception.user, "patient_volume", c.org)).rejects.toThrow("PERMISSION_DENIED");
     await expect(report(c.lab.user, "patient_volume", c.org)).rejects.toThrow("PERMISSION_DENIED");
     await expect(report(c.doctor.user, "patient_volume", c.org)).rejects.toThrow("PERMISSION_DENIED");
     await expect(report(c.cashier.user, "patient_volume", c.org)).rejects.toThrow("PERMISSION_DENIED");
@@ -114,11 +116,12 @@ describe("reports (09.06-09.13)", () => {
       [c.org, d.items[0]!.id, d.items[0]!.row_version, JSON.stringify({ r: "Positif" }), key()]);
     await call(c.lab.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [c.org, d.items[0]!.id, d.items[0]!.row_version, key()]);
 
-    const r = await report(c.lab.user, "laboratory", c.org);
+    const r = await report(c.owner, "laboratory", c.org);
     expect(r.totals).toMatchObject({ requested: 1, validated: 1, cancelled: 0, open: 0, urgent: 1, abnormal: 1 });
     expect(r.tests).toMatchObject([{ name: "Goutte épaisse", section: "parasitology", requested: 1, validated: 1, abnormal: 1 }]);
     expect(r.sections).toEqual([{ section: "parasitology", requested: 1, validated: 1 }]);
     await expect(report(c.store.user, "laboratory", c.org)).rejects.toThrow("PERMISSION_DENIED");
+    await expect(report(c.lab.user, "laboratory", c.org)).rejects.toThrow("PERMISSION_DENIED"); // task 23
   });
 
   it("gives revenue per service and expenses per category to the owner only", async () => {

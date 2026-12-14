@@ -10,6 +10,7 @@ import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { settingsHome } from "@/features/finance/access";
 import { financeHome } from "@/features/finance/sections";
 import { canOpenReportsMenu } from "@/features/reports/api";
+import { NoticeBell } from "@/features/messages/NoticeBell";
 import { useLogoUrl } from "@/features/settings/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClinic } from "@/lib/clinic-context";
@@ -138,6 +139,7 @@ export function AppShell() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-surface px-4 py-3 md:px-8 print:hidden">
           <div className="flex min-w-0 flex-1 items-center">{canSearch && <PatientSearch />}</div>
           <div className="flex flex-wrap items-center gap-3">
+            <NoticeBell />
             <LanguageSelect />
             <Link to="/account" className="text-sm font-semibold text-ink underline-offset-2 hover:underline" title={t("account.title")}>
               {fullName}

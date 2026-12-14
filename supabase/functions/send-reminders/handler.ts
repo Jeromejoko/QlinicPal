@@ -2,7 +2,7 @@
 // WhatsApp first; a WhatsApp message that fails is sent again by SMS on the next run (the database decides).
 // Free of Deno and Supabase imports so it can be unit-tested (tests/unit/automatic-reminders.test.ts).
 import type { MessagingProvider, WhatsAppTemplate } from "../_shared/messaging/provider.ts";
-import { reminderText, reminderValues, type ReminderType } from "../_shared/messaging/texts.ts";
+import { dayText, dayValues, reminderText, reminderValues, type ReminderType } from "../_shared/messaging/texts.ts";
 import type { RpcResult } from "../send-test-message/handler.ts";
 
 export interface Deps {
@@ -20,6 +20,12 @@ export interface Job {
   message_id: string; notification_id: string; type: ReminderType; channel: "sms" | "whatsapp"; phone: string;
   language: string; first_name: string; target_at: string; clinic_name: string; site_phone: string | null; timezone: string;
   sms_sender_name: string | null; whatsapp_sender: string | null;
+}
+
+/** A doctor's morning summary (backlog task 19). Counts and times only. */
+export interface DayJob {
+  message_id: string; phone: string; language: string; name: string | null; clinic_name: string; timezone: string;
+  count: number; first_at: string; last_at: string; whatsapp_sender: string | null;
 }
 
 /** Parses TWILIO_CONTENT_SIDS; anything unreadable means "no templates" (plain text is sent). */
@@ -68,5 +74,25 @@ export async function handleReminders(deps: Deps, limit = 50): Promise<{ status:
     if (result.ok && !done.error) sent++;
     else failed++;
   }
-  return { status: 200, body: { claimed: jobs.length, sent, failed, provider: provider.name } };
+
+  // Then the doctors' morning summaries (WhatsApp only, one try a day: they are also in the app's bell).
+  const days = await deps.callerRpc("claim_day_summaries", { p_limit: limit });
+  const dayJobs = days.error ? [] : ((days.data ?? []) as DayJob[]);
+  let summaries = 0;
+  for (const job of dayJobs) {
+    const facts = { language: job.language, name: job.name, clinicName: job.clinic_name, count: job.count,
+      firstAt: job.first_at, lastAt: job.last_at, timezone: job.timezone };
+    const sid = deps.templates[`doctor_day_summary:${job.language === "en" ? "en" : "fr"}`];
+    const v = dayValues(facts);
+    const template: WhatsAppTemplate | null = sid
+      ? { contentSid: sid, variables: { 1: v.name, 2: v.clinic, 3: v.count, 4: v.first, 5: v.last } } : null;
+    const result = await provider.sendWhatsApp({ to: job.phone, body: dayText(facts), from: job.whatsapp_sender, template });
+    const done = await deps.adminRpc("finish_message", {
+      p_message_id: job.message_id, p_provider: provider.name,
+      p_provider_message_id: result.ok ? result.providerMessageId : null, p_error_code: result.ok ? null : result.errorCode,
+    });
+    if (result.ok && !done.error) summaries++;
+    else failed++;
+  }
+  return { status: 200, body: { claimed: jobs.length + dayJobs.length, sent, summaries, failed, provider: provider.name } };
 }

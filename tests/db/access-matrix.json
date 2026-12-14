@@ -281,6 +281,19 @@
   "owner",
   "cashier"
  ],
+ "get_my_day_summary": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
  "get_note_document": [
   "nurse",
   "doctor"
@@ -450,6 +463,19 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "list_my_notices": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
  ],
  "list_patient_access": [
   "owner",
@@ -622,6 +648,10 @@
   "nurse",
   "doctor"
  ],
+ "mark_notices_seen": [
+  "nurse",
+  "doctor"
+ ],
  "merge_patients": [
   "owner",
   "doctor"
@@ -783,6 +813,19 @@
  "save_messaging_settings": [
   "owner",
   "clinic_admin"
+ ],
+ "save_my_day_summary": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
  ],
  "save_note_draft": [
   "doctor"

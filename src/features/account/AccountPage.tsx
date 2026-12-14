@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { DaySummarySection } from "./DaySummarySection";
 import { AuthenticatorSteps } from "@/features/auth/SecondFactorPage";
 import { useAuthenticator } from "@/features/auth/use-authenticator";
 import { useAuth } from "@/lib/auth-context";
@@ -22,6 +23,7 @@ export function AccountPage() {
         {name && <p className="text-[17px] font-semibold">{name}</p>}
         <p className="text-muted">{session?.user.email}</p>
       </section>
+      <DaySummarySection />
       <AuthenticatorSection />
     </div>
   );

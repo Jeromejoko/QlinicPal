@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeProvider } from "../../supabase/functions/_shared/messaging/index";
-import { reminderText, type ReminderType } from "../../supabase/functions/_shared/messaging/texts";
-import { handleReminders, parseTemplates, type Deps, type Job } from "../../supabase/functions/send-reminders/handler";
+import { dayText, reminderText, type ReminderType } from "../../supabase/functions/_shared/messaging/texts";
+import { handleReminders, parseTemplates, type DayJob, type Deps, type Job } from "../../supabase/functions/send-reminders/handler";
 import { loadArea } from "../../src/lib/i18n";
 import { messageText } from "../../src/features/messages/text";
 
@@ -37,11 +37,11 @@ describe("reminder texts", () => {
 });
 
 describe("send-reminders", () => {
-  const deps = (jobs: Job[], over: Partial<Deps> = {}) => {
+  const deps = (jobs: Job[], over: Partial<Deps> = {}, dayJobs: DayJob[] = []) => {
     const fake = fakeProvider();
     const finished: Record<string, unknown>[] = [];
     const d: Deps = {
-      callerRpc: async () => ({ data: jobs, error: null }),
+      callerRpc: async (name) => ({ data: name === "claim_due_reminders" ? jobs : dayJobs, error: null }),
       adminRpc: async (_, params) => { finished.push(params); return { data: {}, error: null }; },
       provider: () => fake,
       templates: {},
@@ -54,7 +54,7 @@ describe("send-reminders", () => {
   it("sends WhatsApp and SMS reminders and records each answer", async () => {
     const { d, fake, finished } = deps([job(), job({ message_id: "msg-2", channel: "sms", phone: "+237699000123", language: "en" }),
       job({ message_id: "msg-3", phone: "+237677000000" })]);
-    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 3, sent: 2, failed: 1, provider: "fake" } });
+    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 3, sent: 2, summaries: 0, failed: 1, provider: "fake" } });
     expect(fake.sent.map((s) => [s.channel, s.to, s.from])).toEqual([["whatsapp", "+237677001122", null], ["sms", "+237699000123", "ESPOIR"]]);
     expect(finished.map((f) => [f.p_message_id, f.p_error_code])).toEqual([["msg-1", null], ["msg-2", null], ["msg-3", "FAKE_FAILED"]]);
   });
@@ -77,5 +77,26 @@ describe("send-reminders", () => {
     const { d, fake } = deps([], { callerRpc: async () => ({ data: null, error: { message: "permission denied for function claim_due_reminders" } }) });
     expect(await handleReminders(d)).toEqual({ status: 403, body: { error: "PERMISSION_DENIED" } });
     expect(fake.sent).toEqual([]);
+  });
+
+  it("sends each doctor's morning summary by WhatsApp, with counts and times only", async () => {
+    const day: DayJob = { message_id: "day-1", phone: "+237677009988", language: "fr", name: "Dr Daniel Synth",
+      clinic_name: "Clinique Espoir", timezone: "Africa/Douala", count: 3, first_at: "2027-01-12T07:30:00Z",
+      last_at: "2027-01-12T14:00:00Z", whatsapp_sender: null };
+    const { d, fake, finished } = deps([], { templates: { "doctor_day_summary:fr": "HX9" } }, [day]);
+    expect(await handleReminders(d)).toEqual({ status: 200, body: { claimed: 1, sent: 0, summaries: 1, failed: 0, provider: "fake" } });
+    expect(fake.sent.map((s) => [s.channel, s.to, s.template])).toEqual([["whatsapp", "+237677009988", "HX9"]]);
+    expect(finished[0]).toMatchObject({ p_message_id: "day-1", p_error_code: null });
+  });
+});
+
+describe("morning summary text", () => {
+  const facts = { name: "Dr Daniel Synth", clinicName: "Clinique Espoir", count: 3, firstAt: "2027-01-12T07:30:00Z",
+    lastAt: "2027-01-12T14:00:00Z", timezone: "Africa/Douala" };
+  it("reads well in French and English, for one or several appointments", () => {
+    expect(dayText({ ...facts, language: "fr" }))
+      .toBe("Bonjour Dr Daniel Synth, votre journée à Clinique Espoir : 3 rendez-vous, de 08:30 à 15:00. Détails dans QlinicPal.");
+    expect(dayText({ ...facts, language: "en", count: 1, name: null }))
+      .toBe("Good morning, your day at Clinique Espoir: 1 appointment, at 08:30. Details in QlinicPal.");
   });
 });

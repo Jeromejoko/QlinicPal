@@ -2351,6 +2351,8 @@ export const en = {
   "setup.title": "Set up your clinic",
   "setup.intro": "Each step is ticked by itself once it is done. Click a step to do it.",
   "setup.progress": "{done} of {total} done",
+  "setup.finish": "Finish setting up · {done}/{total}",
+  "setup.fold": "Fold",
   "setup.hide": "Hide this list",
   "setup.done": "Done",
   "setup.task.clinic_details": "Add the clinic's address, phone or logo",

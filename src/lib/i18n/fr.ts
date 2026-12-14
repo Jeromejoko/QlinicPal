@@ -2353,6 +2353,8 @@ export const fr: Record<TranslationKey, string> = {
   "setup.title": "Configurez votre clinique",
   "setup.intro": "Chaque étape se coche toute seule une fois faite. Cliquez sur une étape pour la faire.",
   "setup.progress": "{done} sur {total} terminées",
+  "setup.finish": "Terminer la configuration · {done}/{total}",
+  "setup.fold": "Replier",
   "setup.hide": "Masquer cette liste",
   "setup.done": "Terminé",
   "setup.task.clinic_details": "Ajouter l'adresse, le téléphone ou le logo de la clinique",

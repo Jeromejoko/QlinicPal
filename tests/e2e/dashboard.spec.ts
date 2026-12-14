@@ -196,6 +196,9 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   state.facility.phone = "+237 600 000 000";
   await signIn(page, state);
   const list = page.getByTestId("setup-checklist");
+  // Folded into one small button until clicked (backlog task 5).
+  await expect(list.getByRole("heading", { name: "Configurez votre clinique" })).toHaveCount(0);
+  await list.getByRole("button", { name: "Terminer la configuration · 3/7" }).click();
   await expect(list.getByRole("heading", { name: "Configurez votre clinique" })).toBeVisible();
   // Phone set + prices marked + the mock's team: 3 done.
   await expect(list).toContainText("3 sur 7 terminées");
@@ -206,6 +209,10 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   await expect(page).toHaveURL(/\/appointments\?view=hours$/);
 
   await page.getByRole("link", { name: "Aujourd'hui" }).first().click();
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Terminer la configuration · 3/7" }).click();
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Replier" }).click();
+  await expect(page.getByRole("heading", { name: "Configurez votre clinique" })).toHaveCount(0);
+  await page.getByTestId("setup-checklist").getByRole("button", { name: "Terminer la configuration · 3/7" }).click();
   await page.getByTestId("setup-checklist").getByRole("button", { name: "Masquer cette liste" }).click();
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "dismiss_setup_checklist")).toHaveLength(1);

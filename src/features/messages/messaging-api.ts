@@ -11,19 +11,21 @@ export interface Messaging {
   whatsappSender: string | null;
   monthlyBudgetMinor: number | null;
   rowVersion: number;
+  /** Backlog task 18: reminders go out automatically (WhatsApp, then SMS). */
+  autoSend: boolean;
   prices: Record<MessageChannel, number>;
   month: { spentMinor: number; count: number; leftMinor: number | null };
 }
 
 interface MessagingJson { sms_sender_name: string | null; whatsapp_sender: string | null; monthly_budget_minor: number | null;
-  row_version: number; prices: Record<MessageChannel, number>; month: { spent_minor: number; count: number; left_minor: number | null } }
+  row_version: number; auto_send?: boolean; prices: Record<MessageChannel, number>; month: { spent_minor: number; count: number; left_minor: number | null } }
 
 export async function getMessaging(organizationId: string): Promise<Messaging> {
   const { data, error } = await getSupabase().rpc("get_messaging", { p_organization_id: organizationId });
   if (error) throw error;
   const r = data as MessagingJson;
   return { smsSenderName: r.sms_sender_name, whatsappSender: r.whatsapp_sender, monthlyBudgetMinor: r.monthly_budget_minor,
-    rowVersion: r.row_version, prices: r.prices,
+    rowVersion: r.row_version, autoSend: r.auto_send ?? false, prices: r.prices,
     month: { spentMinor: r.month.spent_minor, count: r.month.count, leftMinor: r.month.left_minor } };
 }
 
@@ -80,4 +82,9 @@ export async function sendTestMessage(organizationId: string, channel: MessageCh
     throw new Error("NETWORK");
   }
   return { id: data!.id, status: data!.status, errorCode: data!.error_code };
+}
+
+export async function setAutoReminders(organizationId: string, on: boolean, key: string) {
+  const { error } = await getSupabase().rpc("set_auto_reminders", { p_organization_id: organizationId, p_on: on, p_idempotency_key: key });
+  if (error) throw error;
 }

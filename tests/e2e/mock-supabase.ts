@@ -48,7 +48,7 @@ export interface MockState {
   messageLog?: Record<string, unknown>;
   /** Backlog task 17: sending settings and the message log (rows as list_message_log returns them). */
   messaging?: { sms_sender_name: string | null; whatsapp_sender: string | null; monthly_budget_minor: number | null;
-    row_version: number; spent_minor: number; log: Record<string, unknown>[] };
+    row_version: number; spent_minor: number; log: Record<string, unknown>[]; auto_send?: boolean };
   /** Visits of the clinic's single site (03.05-03.10). */
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
@@ -384,7 +384,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "get_messaging" || name === "list_message_log") {
         const m = state.messaging ??= { sms_sender_name: null, whatsapp_sender: null, monthly_budget_minor: null, row_version: 0, spent_minor: 0, log: [] };
         if (name === "get_messaging") {
-          return json(route, { ...m, log: undefined, prices: { sms: 100, whatsapp: 20 },
+          return json(route, { ...m, log: undefined, auto_send: m.auto_send ?? false, prices: { sms: 100, whatsapp: 20 },
             month: { spent_minor: m.spent_minor, count: m.log.filter((r) => r.status !== "failed").length,
               left_minor: m.monthly_budget_minor === null ? null : Math.max(m.monthly_budget_minor - m.spent_minor, 0) } });
         }
@@ -396,6 +396,14 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           sent: count((r) => ["sent", "delivered", "read"].includes(String(r.status))),
           delivered: count((r) => ["delivered", "read"].includes(String(r.status))),
           failed: count((r) => ["failed", "undelivered"].includes(String(r.status))) } });
+      }
+      if (name === "set_auto_reminders") {
+        const b = request.postDataJSON() as Record<string, unknown>;
+        state.rpcCalls.push({ name, body: b });
+        const m = state.messaging ??= { sms_sender_name: null, whatsapp_sender: null, monthly_budget_minor: null, row_version: 0, spent_minor: 0, log: [] };
+        m.auto_send = Boolean(b.p_on);
+        m.row_version += 1;
+        return json(route, { auto_send: m.auto_send });
       }
       if (name === "save_messaging_settings") {
         const b = request.postDataJSON() as Record<string, unknown>;

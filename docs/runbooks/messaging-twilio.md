@@ -54,6 +54,22 @@ select public.set_message_price('sms', 100);       -- FCFA per SMS
 select public.set_message_price('whatsapp', 20);   -- FCFA per WhatsApp message
 ```
 
+## 7. Automatic reminders (backlog task 18)
+1. Each clinic turns them on in **Settings → Messages → Automatic reminders** (off by default).
+2. The workflow **Send patient reminders** (`.github/workflows/send-reminders.yml`) calls the `send-reminders`
+   function every 10 minutes, for development and production, with the same GitHub settings as the daily error check
+   (`SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY` in the environments `development` and `production-jobs`).
+   GitHub can start a scheduled run a few minutes late; a booking confirmation can take up to about 20 minutes.
+3. While `MESSAGING_PROVIDER` is not `twilio`, the function sends **nothing** and leaves every reminder on the manual
+   list (Appointments → Reminders to send). On a development project only, `ALLOW_FAKE_REMINDERS=true` lets it run
+   with fake sends (the reminders are then marked as sent although nothing left).
+4. **WhatsApp templates:** WhatsApp only lets a business write first with an approved template. In Twilio's Content
+   Template Builder, create one template per reminder and language, with the numbered values
+   `{{1}}` clinic, `{{2}}` first name, `{{3}}` date, `{{4}}` time, `{{5}}` "call +237 …" (same words as
+   `supabase/functions/_shared/messaging/texts.ts`). Once approved, add the secret `TWILIO_CONTENT_SIDS`, e.g.
+   `{"appointment_confirmation:fr":"HX…","appointment_confirmation:en":"HX…","appointment_day_before:fr":"HX…", …}`.
+   Without a template, WhatsApp usually refuses the message and the reminder goes by SMS instead.
+
 ## Switching provider later
 The code talks to `supabase/functions/_shared/messaging/provider.ts`. A local SMS route (e.g. Camoo, paid by mobile
 money) is a new file next to `twilio.ts` with the same three functions (`sendSms`, `sendWhatsApp`, `parseStatus`), a

@@ -15,7 +15,7 @@ import { amountInput, parseAmount } from "@/features/billing/amount";
 import { settingsHome } from "@/features/finance/access";
 import { SettingsTabs } from "@/features/settings/SettingsTabs";
 import {
-  getMessaging, listMessageLog, saveMessagingSettings, sendTestMessage, type LogRow, type MessageChannel,
+  getMessaging, listMessageLog, saveMessagingSettings, sendTestMessage, setAutoReminders, type LogRow, type MessageChannel,
   type MessageLogPage, type MessageStatus, type Messaging, type TestResult,
 } from "./messaging-api";
 
@@ -67,6 +67,8 @@ export function MessagingPage() {
           {saved && <Alert tone="info">{t("settings.saved")}</Alert>}
           {data && organizationId && (
             <>
+              <AutoSection key={`auto-${data.rowVersion}`} organizationId={organizationId} on={data.autoSend}
+                onSaved={(outcome) => { setSaved(outcome === null); setError(outcome); void refresh(); }} />
               <SendingSection key={data.rowVersion} organizationId={organizationId} data={data}
                 onSaved={(outcome) => { setSaved(outcome === null); setError(outcome); void refresh(); }} />
               <TestSection organizationId={organizationId} onSent={() => { void refresh(); setLogVersion((v) => v + 1); }} />
@@ -76,6 +78,44 @@ export function MessagingPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** Backlog task 18: automatic reminders on or off. Off until the owner turns it on, since messages cost money. */
+function AutoSection({ organizationId, on, onSaved }: {
+  organizationId: string; on: boolean; onSaved: (outcome: TranslationKey | null) => void;
+}) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [value, setValue] = useState(on);
+  async function toggle(next: boolean) {
+    setBusy(true);
+    setValue(next);
+    try {
+      await setAutoReminders(organizationId, next, newIdempotencyKey());
+      onSaved(null);
+    } catch (caught) {
+      setValue(!next);
+      onSaved(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="p-5 sm:p-6">
+      <h2 className="text-lg font-bold">{t("auto.title")}</h2>
+      <label className="mt-3 flex min-h-11 items-start gap-3">
+        <input type="checkbox" className="mt-1 size-5 accent-brand" checked={value} disabled={busy}
+          onChange={(e) => void toggle(e.target.checked)} />
+        <span>
+          <span className="font-semibold">{t("auto.label")}</span>
+          <span className="mt-1 block text-sm text-muted">{t("auto.help")}</span>
+        </span>
+      </label>
+      <p className="mt-3 text-sm">
+        <Badge tone={value ? "success" : "neutral"}>{value ? t("auto.on") : t("auto.off")}</Badge>{" "}
+        <span className="text-muted">{value ? t("auto.onHelp") : t("auto.offHelp")}</span>
+      </p>
+    </Card>
   );
 }
 

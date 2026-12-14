@@ -1,0 +1,47 @@
+name: Send patient reminders
+
+# Backlog task 18: every 10 minutes, ask the send-reminders server function to send the reminders that are due, in the
+# clinics that switched automatic reminders on (Settings → Messages). Nothing is sent while MESSAGING_PROVIDER is not
+# "twilio" (fake sends). Same settings as the daily error check: the project's service key and ID, in the environments
+# `development` and `production-jobs` (docs/runbooks/messaging-twilio.md). The output holds counts only: this
+# repository is public.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: send-reminders
+  cancel-in-progress: false
+
+jobs:
+  send:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: development
+            project: development
+          - environment: production-jobs
+            project: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ matrix.environment }}
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      PROJECT: ${{ matrix.project }}
+    steps:
+      - name: Send due reminders
+        run: |
+          if [ -z "$SUPABASE_PROJECT_REF" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::Reminder sending for $PROJECT not set up yet (docs/runbooks/messaging-twilio.md)."
+            exit 0
+          fi
+          curl -sS --fail-with-body --max-time 120 -X POST "https://$SUPABASE_PROJECT_REF.supabase.co/functions/v1/send-reminders" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" -d '{}'
+          echo

@@ -87,6 +87,13 @@ export const opsEn = {
   "msgset.status.read": "Read",
   "msgset.status.failed": "Failed",
   "msgset.status.undelivered": "Not delivered",
+  "auto.title": "Automatic reminders",
+  "auto.label": "Send reminders automatically",
+  "auto.help": "The booking confirmation and the reminders switched on in Settings → Clinic go out by themselves: by WhatsApp, and by SMS if WhatsApp fails or the patient has no WhatsApp. Only to patients who agreed to reminders. Each message counts against the monthly budget.",
+  "auto.on": "On",
+  "auto.off": "Off",
+  "auto.onHelp": "Reminders that cannot be sent (no number, budget used up) stay in Appointments → Reminders to send.",
+  "auto.offHelp": "Reception sends reminders by hand from Appointments → Reminders to send.",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

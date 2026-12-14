@@ -818,6 +818,10 @@
   "nurse",
   "doctor"
  ],
+ "set_auto_reminders": [
+  "owner",
+  "clinic_admin"
+ ],
  "set_clinic_logo": [
   "owner",
   "clinic_admin"

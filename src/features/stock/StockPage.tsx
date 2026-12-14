@@ -103,7 +103,8 @@ export function StockPage() {
                           <Button size="sm" variant="secondary" aria-expanded={open === r.item.id}
                             aria-label={`${t("stock.batches")} ${r.item.name}`}
                             onClick={() => setOpen(open === r.item.id ? null : r.item.id)}>
-                            {t("stock.batchCount", { n: r.lots.length })}
+                            {/* Every item has one stock record per location; only batch-tracked items have batches. */}
+                            {t(r.item.tracksBatches ? "stock.batchCount" : "stock.locationCount", { n: r.lots.length })}
                           </Button>
                         )}
                       </td>

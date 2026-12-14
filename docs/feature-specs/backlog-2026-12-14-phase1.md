@@ -26,7 +26,7 @@ In scope:
 6. **[Bug] Batch count in Stock.** Cause: two different things were both called "batch". The catalogue column says
    whether an item *tracks batch numbers and expiry dates*; On hand counted the *stock records per place*, which exist
    for every item. Neither number was wrong, the words were. Fix: the catalogue says "Batch and expiry" / "Not tracked";
-   On hand says "N batch(es)" for items that track batches and "N place(s)" for the others. The demo clinic's
+   On hand says "N batch(es)" for items that track batches and "N location(s)" for the others. The demo clinic's
    medicines now track batches with a batch number and an expiry date, as real medicines do.
 7. **Patient volume labels**: "Patients" becomes "Patients seen", "New patients" becomes "New registrations" (screen
    and Excel export).
@@ -47,5 +47,5 @@ Unchanged, except the folded checklist. All strings in English and French.
 - Given an owner with visits today, the Visits number opens Reports → Patient volume for today.
 - Given a clinic with 6 of 7 setup steps done, Today shows "Finish setting up · 6/7" and no list until it is clicked.
 - Given an item without batch tracking with stock in one place, the catalogue says "Not tracked" and On hand says
-  "1 place(s)".
+  "1 location(s)".
 - Patient volume shows "Patients seen" and "New registrations".

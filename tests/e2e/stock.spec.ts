@@ -123,6 +123,7 @@ test("stock comes in with batches and goes out first-to-expire first", async ({ 
   const row = page.getByTestId("on-hand").getByRole("row", { name: /Paracétamol 500 mg/ }).first();
   await expect(row).toContainText("29,5 boîte");
   await expect(row).toContainText("4 périmé(s)");
+  await expect(row.getByRole("button", { name: "Lots Paracétamol 500 mg" })).toHaveText("2 lot(s)");
   await row.getByRole("button", { name: "Lots Paracétamol 500 mg" }).click();
   const lots = page.getByRole("table", { name: "Lots Paracétamol 500 mg" });
   await expect(lots.getByRole("row", { name: /EXP-0/ })).toContainText("Périmé");
@@ -148,4 +149,18 @@ test("a nurse moves stock but does not see the catalogue", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Catalogue", exact: true })).toHaveCount(0);
   await page.goto("/stock/setup");
   await expect(page).toHaveURL(/\/stock$/);
+});
+
+test("backlog task 6: an item without batch tracking says 'not tracked' and counts locations, not batches", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = STORE;
+  state.stockSetup = { ...baseSetup(), items: [{ ...para, tracks_batches: false }], locations: [{ ...store }] };
+  state.stockLots = [{ lot_id: "lot-1", location_id: "loc-1", item_id: "item-1", batch_number: null, expiry_date: null, quantity: 12 }];
+  await signIn(page, state);
+  await page.goto("/stock");
+  const row = page.getByTestId("on-hand").getByRole("row", { name: /Paracétamol 500 mg/ }).first();
+  await expect(row.getByRole("button", { name: "Lots Paracétamol 500 mg" })).toHaveText("1 emplacement(s)");
+  await page.goto("/stock/setup");
+  await expect(page.getByTestId("items").getByRole("row", { name: /Paracétamol 500 mg/ })).toContainText("Non suivi");
 });

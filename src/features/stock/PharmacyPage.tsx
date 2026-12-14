@@ -10,7 +10,7 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { issueStock, loadSetup, needsPrice, parseQuantity, stockOnHand, type Location, type OnHand } from "./api";
-import { canSeeStock, useDay, useQuantity } from "./helpers";
+import { useDay, useQuantity } from "./helpers";
 import { DispenseQueue, GivenOut, RecallPanel } from "./PharmacyDispensing";
 import { CounterSalesList, CounterSell } from "./CounterSales";
 import { AddMedicineForm, MedicinePriceCell } from "./MedicinePricing";
@@ -32,8 +32,11 @@ export function PharmacyPage() {
   const [params] = useSearchParams();
   const organizationId = clinic?.organizationId;
   const canDispense = clinic?.permissions.has("pharmacy.dispense") ?? false;
-  const allowed = canSeeStock(clinic?.permissions) || canDispense;
-  const canSetUp = !!clinic?.permissions.has("procurement.manage") || !!clinic?.permissions.has("clinic.settings.manage");
+  // Backlog task 13: the lab technician (lab items only) has no pharmacy.
+  const allowed = canDispense || !!clinic?.permissions.has("stock.read") || !!clinic?.permissions.has("stock.items.medicine")
+    || !!clinic?.permissions.has("procurement.manage") || !!clinic?.permissions.has("clinic.settings.manage");
+  const canSetUp = !!clinic?.permissions.has("procurement.manage") || !!clinic?.permissions.has("clinic.settings.manage")
+    || !!clinic?.permissions.has("stock.items.medicine");
   const tabs = TABS.filter((x) => x === "stock" || canDispense);
   const asked = params.get("tab") as Tab | null;
   const tab: Tab = asked && tabs.includes(asked) ? asked : tabs[0]!;
@@ -96,7 +99,8 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
   const { t } = useI18n();
   const { clinic } = useClinic();
   const canGive = clinic?.permissions.has("stock.movement.post") ?? false;
-  const canSetUp = !!clinic?.permissions.has("procurement.manage") || !!clinic?.permissions.has("clinic.settings.manage");
+  const canSetUp = !!clinic?.permissions.has("procurement.manage") || !!clinic?.permissions.has("clinic.settings.manage")
+    || !!clinic?.permissions.has("stock.items.medicine");
   const canRecall = !!clinic?.permissions.has("pharmacy.dispense") || !!clinic?.permissions.has("clinic.settings.manage");
   // Tasks 11-12: adding a medicine needs the stock set-up and the medicine price right; the price is required.
   const canPrice = !!clinic?.permissions.has("medicine.price.manage");

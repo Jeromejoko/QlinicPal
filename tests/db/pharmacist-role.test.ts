@@ -9,13 +9,13 @@ afterAll(async () => {
 const call = <T>(user: string, sql: string, args: unknown[]) => asUser<{ r: T }>(user, sql, args).then((r) => r.rows[0]!.r);
 
 describe("the Pharmacist role (backlog task 10)", () => {
-  it("holds exactly the pharmacy keys: give out, sell, add medicines, receive, see stock", async () => {
+  it("holds exactly the pharmacy keys: give out, sell, add and price medicines, receive them", async () => {
     const roles = await asSuperuser<{ key: string; name_fr: string; keys: string[] }>(
       `select r.key, r.name_fr, array_agg(rp.permission_key order by rp.permission_key) as keys
        from roles r join role_permissions rp on rp.role_id = r.id
        where r.organization_id is null and r.key = 'pharmacist' group by r.key, r.name_fr`);
     expect(roles.rows).toEqual([{ key: "pharmacist", name_fr: "Pharmacien",
-      keys: ["medicine.price.manage", "pharmacy.dispense", "procurement.manage", "stock.movement.post", "stock.read"] }]);
+      keys: ["medicine.price.manage", "pharmacy.dispense", "stock.items.medicine", "stock.movement.post"] }]);
   });
 
   it("adds a medicine, receives it and sells it at the counter; the cashier takes the money", async () => {
@@ -28,13 +28,14 @@ describe("the Pharmacist role (backlog task 10)", () => {
     const item = await call<{ id: string }>(pharmacist.user,
       "select public.save_inventory_item($1, null, null, $2, 'Paracétamol 500 mg comprimé', null, 'comprimé', true, 0, false, $3) as r",
       [c.org, medicines, key()]);
-    const pharmacy = await call<{ id: string }>(pharmacist.user,
+    // Store locations are set up by the owner or the store (backlog task 13), not the pharmacist.
+    await expect(call(pharmacist.user, "select public.save_stock_location($1, $2, null, null, 'Pharmacie', 'pharmacy', null, false, $3) as r",
+      [c.org, c.facility, key()])).rejects.toThrow("PERMISSION_DENIED");
+    const pharmacy = await call<{ id: string }>(c.owner,
       "select public.save_stock_location($1, $2, null, null, 'Pharmacie', 'pharmacy', null, false, $3) as r", [c.org, c.facility, key()]);
     await call(pharmacist.user, "select public.receive_stock($1, $2, $3, 20, 'PAR-1', '2031-01-31'::date, null, null, null, null, $4) as r",
       [c.org, pharmacy.id, item.id, key()]);
-    const service = await call<{ id: string }>(c.owner, "select public.create_service($1, 'Paracétamol 500 mg', null, 'medication', 50, $2) as r",
-      [c.org, key()]);
-    await call(pharmacist.user, "select public.link_item_service($1, $2, $3, $4) as r", [c.org, item.id, service.id, key()]);
+    await call(pharmacist.user, "select public.set_medicine_price($1, $2, 50, $3) as r", [c.org, item.id, key()]);
 
     const sale = await call<{ invoice_id: string; total_minor: number }>(pharmacist.user,
       "select public.create_counter_sale($1, $2, $3, null, null, $4) as r",

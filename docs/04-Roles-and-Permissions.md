@@ -24,9 +24,9 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 | **Cashier** | Whoever takes money | Invoices, payments, receipts, own cash session. Sees billed service names, not diagnoses. |
 | **Nurse** | Nurses, nursing aides | Triage and vital signs, allergies, medication list, the clinical record (read), nursing notes. |
 | **Doctor** | Physicians, clinical officers | Full clinical record, consultations, diagnoses, prescriptions, lab requests, referrals, certificates, signing. |
-| **Lab technician** | Laboratory staff | Lab worklist, samples, result entry and validation. Sees only the demographics needed to identify the patient. |
+| **Lab technician** | Laboratory staff | Lab worklist, samples, result entry and validation. Sees only the demographics needed to identify the patient. In stock, lab items and consumables only: adds, receives and records use (`stock.items.lab`); never medicines or prices (task 13). |
 | **Inventory officer** | Store / pharmacy keeper | Items, stock movements, counts, suppliers, purchase orders. |
-| **Pharmacist** | Pharmacy staff (backlog 14 Dec 2026, task 10) | Gives out prescriptions and sells at the counter (`pharmacy.dispense`), adds medicines and receives deliveries (`procurement.manage`, `stock.movement.post`), sees the stock (`stock.read`). **Does not take money**, even for counter sales: the cashier does (separation of duties, product owner 14 Dec 2026). No consultation notes, lab results, bills, finance, expenses, stock counts or adjustments, or reports. |
+| **Pharmacist** | Pharmacy staff (backlog 14 Dec 2026, task 10) | Gives out prescriptions and sells at the counter (`pharmacy.dispense`), adds, prices and receives medicines only (`stock.items.medicine`, `medicine.price.manage`, `stock.movement.post`; task 13). **Does not take money**, even for counter sales: the cashier does (separation of duties, product owner 14 Dec 2026). No consultation notes, lab results, bills, finance, expenses, stock counts or adjustments, or reports. |
 | **Discount approver** | Added on top of someone's job, e.g. a senior nurse or the cashier | Approves discounts above the clinic limit (`discount.approve`) and sees billing to judge them (`invoice.read`). Not cancellations or refunds, not the limit itself. Only owners give it. |
 | **Refund approver** | Added on top of someone's job, e.g. a manager or senior nurse | Approves cancelled invoices, refunds and receipt reversals (`invoice.void`, `refund.issue`) and sees billing (`invoice.read`). Not discounts, not the limit. Only owners give it. Lets a one-owner clinic get the owner's own requests approved. |
 
@@ -108,7 +108,18 @@ Notes:
 - **Role-scoped reports (lim):** each role sees only reports about its own work. A doctor sees their own consultations, the lab sees lab turnaround, and so on.
 
 The *Pharmacist* (migration `20270129000001_pharmacist_role.sql`) is not a column above: it holds `pharmacy.dispense`,
-`stock.read`, `stock.movement.post` and `procurement.manage`, nothing else.
+`stock.movement.post`, `medicine.price.manage` and `stock.items.medicine`, nothing else (`procurement.manage` and
+`stock.read` were removed by task 13).
+
+**Stock by role (backlog task 13, migration `20270131000001_stock_by_role.sql`):** each stock category has a kind
+(medicine, consumable, lab, equipment, other). `stock.items.medicine` lets a person add, receive and move medicines;
+`stock.items.lab` lab items and consumables. Without `stock.read` or a set-up right, a person sees only the kinds their
+keys cover, in every stock list (catalogue, on hand, alerts, movements, consumption). Receiving and moving stock between
+stores needs `procurement.manage` or the key for that kind; `stock.movement.post` alone only records use (the nurse).
+Adding or editing an item needs `procurement.manage`/`clinic.settings.manage`, or the key for its kind. Store locations,
+categories, suppliers and purchase orders stay with `procurement.manage`/`clinic.settings.manage`. Holders: Pharmacist
+(medicine), Lab technician (lab), Inventory officer and Owner (both). Clinic-made roles that had `stock.movement.post`
+were given both keys so they keep receiving.
 
 **Medicine prices (backlog tasks 11-12, migration `20270130000001_medicine_prices.sql`):** `medicine.price.manage` sets a
 medicine's selling price (`set_medicine_price`) and, with the stock set-up keys, adds a medicine with its required price
@@ -269,14 +280,15 @@ revenue and expense statement and the cash flow need `finance.reports.read`. The
 
 ### 5o. Stock catalogue, locations, stock in and out (08.01-08.05, 08.07)
 The item catalogue, stock categories and locations are kept by people with `procurement.manage` (inventory officer) or
-`clinic.settings.manage` (owner, admin). Stock in and stock out need `stock.movement.post` (inventory officer, nurse,
-lab) at the site of the location. Stock on hand and the movements are read with `stock.read` (owner, nurse, doctor,
+`clinic.settings.manage` (owner, admin). Stock out needs `stock.movement.post` (inventory officer, nurse,
+lab, pharmacist) at the site of the location; stock in also needs `procurement.manage` or the item key for its kind (task 13). Stock on hand and the movements are read with `stock.read` (owner, nurse, doctor,
 lab, inventory officer) or by anyone who may move or set up stock, for the sites they can access. Movements are never
 changed or deleted. Audit: `stock.category`, `stock.item`, `stock.location`, `stock.in`, `stock.out` (item, quantity,
 location, batch or reason). No patient data.
 
 ### 5p. Transfers, consumption, lab reagents, adjustments and counts (08.06, 08.08, 08.09, 08.12, 08.13)
-Transfers between two locations of the same site need `stock.movement.post` at that site. Reagents used per lab test
+Transfers between two locations of the same site need `stock.movement.post` at that site, plus `procurement.manage` or
+the item key for the item's kind (task 13: not the nurse). Reagents used per lab test
 are set with `lab.catalog.manage` or `procurement.manage`; they leave the site's laboratory location when a test's first
 result is saved, and what is missing is listed as a shortfall, never blocking the lab. Adjustments (expired, damaged,
 lost, correction) and physical counts are asked and entered with `stock.adjust.request` (inventory officer) and decided

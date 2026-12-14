@@ -30,6 +30,8 @@ export interface Location {
 }
 export interface Setup {
   canManage: boolean; canMove: boolean; categories: StockCategory[]; items: Item[]; locations: Location[];
+  /** Backlog task 13: the item kinds this person sees, adds to the catalogue, and receives or moves between stores. */
+  kinds: CategoryKind[]; addKinds: CategoryKind[]; receiveKinds: CategoryKind[];
   departments: { id: string; facilityId: string; name: string }[]; suppliers: { id: string; name: string }[];
 }
 
@@ -52,11 +54,16 @@ export const needsPrice = (i: Item) => i.categoryKind === "medicine" && !i.archi
 export const toLocation = (l: LocationJson): Location => ({ id: l.id, facilityId: l.facility_id, siteName: l.site_name, name: l.name,
   kind: l.kind, departmentId: l.department_id, departmentName: l.department_name, archived: l.archived, rowVersion: l.row_version });
 
+export const ALL_KINDS: CategoryKind[] = ["medicine", "consumable", "lab", "equipment", "other"];
+
 export const loadSetup = (organizationId: string) =>
   call<{ can_manage: boolean; can_move: boolean; categories: CategoryJson[]; items: ItemJson[]; locations: LocationJson[];
+    kinds?: CategoryKind[]; add_kinds?: CategoryKind[]; receive_kinds?: CategoryKind[];
     departments: { id: string; facility_id: string; name: string }[]; suppliers: { id: string; name: string }[] }>(
     "list_stock_setup", { p_organization_id: organizationId })
     .then((r): Setup => ({ canManage: r.can_manage, canMove: r.can_move, categories: r.categories.map(toCategory),
+      kinds: r.kinds ?? ALL_KINDS, addKinds: r.add_kinds ?? (r.can_manage ? ALL_KINDS : []),
+      receiveKinds: r.receive_kinds ?? (r.can_move ? ALL_KINDS : []),
       items: r.items.map(toItem), locations: r.locations.map(toLocation),
       departments: r.departments.map((d) => ({ id: d.id, facilityId: d.facility_id, name: d.name })), suppliers: r.suppliers }));
 

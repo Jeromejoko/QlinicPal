@@ -185,3 +185,58 @@ test("backlog task 12: a new medicine is added in Pharmacy → Stock, where its 
   await form.getByLabel("Catégorie").selectOption("Consommables");
   await expect(form.getByRole("button", { name: "Enregistrer l'article" })).toBeEnabled();
 });
+
+test("backlog task 13: the lab technician sees, adds and receives lab items only", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.movement.post", "stock.items.lab", "lab.catalog.manage"];
+  state.stockSetup = { ...baseSetup(), categories: [
+      { id: "scat-1", name: "Médicaments", kind: "medicine", archived: false, row_version: 1 },
+      { id: "scat-2", name: "Consommables", kind: "consumable", archived: false, row_version: 1 },
+      { id: "scat-3", name: "Réactifs de laboratoire", kind: "lab", archived: false, row_version: 1 }],
+    items: [{ ...para, category_kind: "medicine" },
+      { ...para, id: "item-2", name: "Bandelettes glycémie", code: null, category_id: "scat-3", category_name: "Réactifs de laboratoire",
+        category_kind: "lab" }],
+    locations: [{ ...store }] };
+  await signIn(page, state);
+  await page.goto("/stock/setup");
+  await expect(page.getByRole("status").filter({ hasText: "seulement les articles de laboratoire" })).toBeVisible();
+  const items = page.getByTestId("items");
+  await expect(items).toContainText("Bandelettes glycémie");
+  await expect(items).not.toContainText("Paracétamol");
+  // No store locations or categories to set up.
+  await expect(page.getByRole("region", { name: "Emplacements" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Nouvel article" }).click();
+  const options = await page.getByLabel("Catégorie").locator("option").allTextContents();
+  expect(options).toEqual(["Choisir…", "Consommables", "Réactifs de laboratoire"]);
+  // Receiving lists lab items only.
+  await page.goto("/stock/move");
+  await expect(page.getByRole("button", { name: "Entrée en stock" })).toBeVisible();
+  const receivable = await page.getByLabel("Article").locator("option").allTextContents();
+  expect(receivable.some((o) => o.includes("Paracétamol"))).toBe(false);
+  expect(receivable.some((o) => o.includes("Bandelettes"))).toBe(true);
+});
+
+test("backlog task 13: the nurse records use only, no receiving and no transfers", async ({ page }) => {
+  const nurse = freshState();
+  nurse.hasClinic = true;
+  nurse.permissions = NURSE;
+  nurse.stockSetup = { ...baseSetup(), items: [{ ...para }], locations: [{ ...store }] };
+  await signIn(page, nurse);
+  await page.goto("/stock/move");
+  await expect(page.getByRole("button", { name: "Sortie de stock" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Entrée en stock" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Transfert" })).toHaveCount(0);
+});
+
+test("backlog task 13: the lab technician has no Pharmacy", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.movement.post", "stock.items.lab", "lab.catalog.manage"];
+  state.stockSetup = { ...baseSetup(), locations: [{ ...store }] };
+  await signIn(page, state);
+  await expect(page.getByRole("link", { name: "Stock" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pharmacie" })).toHaveCount(0);
+  await page.goto("/pharmacy");
+  await expect(page).not.toHaveURL(/\/pharmacy/);
+});

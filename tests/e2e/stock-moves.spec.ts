@@ -4,7 +4,6 @@ import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 // Group 19: transfers, adjustments, counts, lab reagents, consumption (08.06, 08.08, 08.09, 08.12, 08.13). Synthetic data only.
 const STORE = ["stock.read", "stock.movement.post", "stock.adjust.request", "procurement.manage"];
 const OWNER = ["stock.read", "stock.adjust.approve", "clinic.settings.manage", "staff.read"];
-const NURSE = ["stock.read", "stock.movement.post"];
 const LAB = ["stock.read", "stock.movement.post", "lab.catalog.manage"];
 const SOON = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
 const LATER = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10);
@@ -45,8 +44,8 @@ function stocked(permissions: string[]) {
   return state;
 }
 
-test("a nurse transfers stock from the main store to a ward", async ({ page }) => {
-  const state = stocked(NURSE);
+test("the store transfers stock from the main store to a ward (the nurse records use only, backlog task 13)", async ({ page }) => {
+  const state = stocked(STORE);
   await signIn(page, state);
   await page.goto("/stock/move");
   await page.getByRole("button", { name: "Transfert" }).click();
@@ -67,7 +66,12 @@ test("a nurse transfers stock from the main store to a ward", async ({ page }) =
   await expect(done).toContainText("Maintenant en stock ici : 8 ampoule · maintenant à Salle maternité : 6 ampoule");
   expect(state.rpcCalls.find((c) => c.name === "transfer_stock")!.body).toMatchObject({ p_from_location_id: "loc-1",
     p_to_location_id: "loc-2", p_quantity: 6, p_lot_id: null });
-  // A nurse neither adjusts nor counts.
+});
+
+test("a nurse neither adjusts nor counts stock", async ({ page }) => {
+  await signIn(page, stocked(["stock.read", "stock.movement.post"]));
+  await page.goto("/stock/move");
+  await expect(page.getByRole("button", { name: "Sortie de stock" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ajustements" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Inventaires" })).toHaveCount(0);
 });

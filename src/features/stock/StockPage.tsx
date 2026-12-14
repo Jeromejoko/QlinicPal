@@ -9,7 +9,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { loadSetup, stockOnHand, type Location, type OnHand } from "./api";
-import { canSeeStock, useDay, useQuantity } from "./helpers";
+import { canSeeStock, canSetUpStock, useDay, useQuantity } from "./helpers";
 import { StockTabs } from "./StockTabs";
 
 /** 08.07: what is on hand, per item, with its batches per location. */
@@ -61,7 +61,7 @@ export function StockPage() {
       {rows && rows.length === 0 && (
         <p className="rounded-lg border border-dashed border-line p-4 text-muted">
           {t("stock.emptyCatalogue")}{" "}
-          {(clinic?.permissions.has("procurement.manage") || clinic?.permissions.has("clinic.settings.manage")) &&
+          {canSetUpStock(clinic?.permissions) &&
             <Link to="/stock/setup" className="font-semibold text-brand-hover underline">{t("stock.goSetup")}</Link>}
         </p>
       )}

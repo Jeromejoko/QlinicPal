@@ -2090,6 +2090,8 @@ export const en = {
   "stock.tabMove": "In and out",
   "stock.tabMovements": "Movements",
   "stock.tabSetup": "Catalogue",
+  "stock.scopeMedicine": "You see and handle medicines only.",
+  "stock.scopeLab": "You see and handle lab items and consumables only.",
   "stock.onHandIntro": "What is on hand now, per item. Open an item's batches to see where they are and when they expire.",
   "stock.location": "Location",
   "stock.allLocations": "All locations",

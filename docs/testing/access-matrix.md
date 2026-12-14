@@ -63,7 +63,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `dismiss_setup_checklist` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `dispense_prescription` | ✓ |  |  |  | ✓ |  |  | ✓ | ✓ |  |  |  |
 | `end_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
-| `end_purchase_order` | ✓ |  |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `end_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `enter_lab_result` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `export_finance` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -91,7 +91,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `issue_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `issue_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `lab_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
-| `link_item_service` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `link_item_service` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `list_adjustments` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `list_batch_recipients` | ✓ | ✓ |  |  | ✓ |  |  | ✓ | ✓ |  |  |  |
 | `list_billing_visits` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
@@ -104,7 +104,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_expenses` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `list_follow_ups` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_free_slots` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
-| `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
+| `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
 | `list_lab_worklist` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_messages_to_send` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -118,7 +118,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_visits` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `list_pharmacy_queue` | ✓ |  |  |  | ✓ |  |  | ✓ | ✓ |  |  |  |
 | `list_possible_duplicates` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |
-| `list_purchase_orders` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `list_purchase_orders` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `list_queue` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_schedules` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_service_prices` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: prices are shown wherever a service is chosen. |
@@ -129,7 +129,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_stock_movements` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `list_stock_setup` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `list_supplier_bills` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
-| `list_suppliers` | ✓ | ✓ |  | ✓ |  |  |  | ✓ | ✓ |  |  |  |
+| `list_suppliers` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `list_unpaid_invoices` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `list_visit_lab_orders` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_visit_type_services` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
@@ -143,8 +143,8 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `open_visit_notes` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
-| `place_purchase_order` | ✓ |  |  |  |  |  |  | ✓ | ✓ |  |  |  |
-| `receive_purchase_order` | ✓ |  |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `place_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `receive_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
@@ -170,17 +170,17 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `return_counter_sale` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `save_inventory_item` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `save_inventory_item` | ✓ | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |
 | `save_note_draft` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
-| `save_purchase_order` | ✓ |  |  |  |  |  |  | ✓ | ✓ |  |  |  |
-| `save_stock_category` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `save_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `save_stock_category` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
-| `save_stock_location` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
-| `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  | ✓ | ✓ |  |  |  |
+| `save_stock_location` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
+| `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `search_patients` | ✓ |  | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ |  | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
-| `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |
+| `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ |  | ✓ |  |  |  |
 | `set_medicine_price` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
 | `set_member_roles` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -201,7 +201,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_on_hand` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
-| `stock_valuation` | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `stock_valuation` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `strike_vital_signs` |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `today_trends` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`). |
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |  |

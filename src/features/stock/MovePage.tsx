@@ -29,8 +29,10 @@ export function MovePage() {
   const allowed = clinic?.permissions.has("stock.movement.post") ?? false;
   const [params, setParams] = useSearchParams();
   const asked = params.get("mode");
-  const mode: Mode = asked === "out" || asked === "transfer" ? asked : "in";
   const [setup, setSetup] = useState<Setup | null>(null);
+  // Backlog task 13: the nurse records use only; receiving and moving between stores are for those who handle the kind.
+  const canBringIn = !setup || setup.receiveKinds.length > 0;
+  const mode: Mode = !canBringIn ? "out" : asked === "out" || asked === "transfer" ? asked : "in";
   const [done, setDone] = useState<{ mode: Mode; moved: Moved; to?: { name: string; onHand: number } } | null>(null);
 
   useEffect(() => {
@@ -46,12 +48,16 @@ export function MovePage() {
       <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>
       <StockTabs />
       <div className="flex gap-2" role="group" aria-label={t("stock.tabMove")}>
-        <Button size="sm" variant={mode === "in" ? "primary" : "secondary"} aria-pressed={mode === "in"} onClick={() => choose("in")}>
-          {t("stock.in")}</Button>
+        {canBringIn && (
+          <Button size="sm" variant={mode === "in" ? "primary" : "secondary"} aria-pressed={mode === "in"} onClick={() => choose("in")}>
+            {t("stock.in")}</Button>
+        )}
         <Button size="sm" variant={mode === "out" ? "primary" : "secondary"} aria-pressed={mode === "out"} onClick={() => choose("out")}>
           {t("stock.out")}</Button>
-        <Button size="sm" variant={mode === "transfer" ? "primary" : "secondary"} aria-pressed={mode === "transfer"}
-          onClick={() => choose("transfer")}>{t("stock.transfer")}</Button>
+        {canBringIn && (
+          <Button size="sm" variant={mode === "transfer" ? "primary" : "secondary"} aria-pressed={mode === "transfer"}
+            onClick={() => choose("transfer")}>{t("stock.transfer")}</Button>
+        )}
       </div>
       {setup && setup.items.filter((i) => !i.archived).length === 0 && <Alert>{t("stock.noItems")}</Alert>}
       {setup && setup.locations.filter((l) => !l.archived).length === 0 && <Alert>{t("stock.noLocations")}</Alert>}
@@ -67,9 +73,9 @@ export function MovePage() {
   );
 }
 
-function useLocationItem(setup: Setup) {
+function useLocationItem(setup: Setup, bringIn = false) {
   const locations = setup.locations.filter((l) => !l.archived);
-  const items = setup.items.filter((i) => !i.archived);
+  const items = setup.items.filter((i) => !i.archived && (!bringIn || setup.receiveKinds.includes(i.categoryKind)));
   const [locationId, setLocationId] = useState(locations.length === 1 ? locations[0]!.id : "");
   const [itemId, setItemId] = useState("");
   return { locations, items, locationId, setLocationId, itemId, setItemId, item: items.find((i) => i.id === itemId),
@@ -96,7 +102,7 @@ function ReceiveForm({ organizationId, setup, currency, onDone }: {
   organizationId: string; setup: Setup; currency: CurrencyCode; onDone: (m: Moved) => void;
 }) {
   const { t } = useI18n();
-  const f = useLocationItem(setup);
+  const f = useLocationItem(setup, true);
   const [quantity, setQuantity] = useState("");
   const [batch, setBatch] = useState("");
   const [expiry, setExpiry] = useState("");
@@ -269,7 +275,7 @@ function TransferForm({ organizationId, setup, onDone }: {
   const { t } = useI18n();
   const qty = useQuantity();
   const day = useDay();
-  const f = useLocationItem(setup);
+  const f = useLocationItem(setup, true);
   const [toId, setToId] = useState("");
   const [lots, setLots] = useState<Lot[] | null>(null);
   const [quantity, setQuantity] = useState("");

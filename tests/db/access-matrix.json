@@ -209,7 +209,6 @@
  ],
  "end_purchase_order": [
   "owner",
-  "pharmacist",
   "inventory_officer"
  ],
  "enrol_chronic": [
@@ -333,7 +332,6 @@
  "link_item_service": [
   "owner",
   "clinic_admin",
-  "pharmacist",
   "inventory_officer"
  ],
  "list_adjustments": [
@@ -411,7 +409,6 @@
   "nurse",
   "doctor",
   "lab_technician",
-  "pharmacist",
   "inventory_officer"
  ],
  "list_lab_tests": [
@@ -492,7 +489,6 @@
  "list_purchase_orders": [
   "owner",
   "clinic_admin",
-  "pharmacist",
   "inventory_officer"
  ],
  "list_queue": [
@@ -575,7 +571,6 @@
   "owner",
   "clinic_admin",
   "cashier",
-  "pharmacist",
   "inventory_officer"
  ],
  "list_unpaid_invoices": [
@@ -649,12 +644,10 @@
  ],
  "place_purchase_order": [
   "owner",
-  "pharmacist",
   "inventory_officer"
  ],
  "receive_purchase_order": [
   "owner",
-  "pharmacist",
   "inventory_officer"
  ],
  "receive_stock": [
@@ -762,6 +755,7 @@
  "save_inventory_item": [
   "owner",
   "clinic_admin",
+  "lab_technician",
   "pharmacist",
   "inventory_officer"
  ],
@@ -770,13 +764,11 @@
  ],
  "save_purchase_order": [
   "owner",
-  "pharmacist",
   "inventory_officer"
  ],
  "save_stock_category": [
   "owner",
   "clinic_admin",
-  "pharmacist",
   "inventory_officer"
  ],
  "save_stock_count": [
@@ -786,14 +778,12 @@
  "save_stock_location": [
   "owner",
   "clinic_admin",
-  "pharmacist",
   "inventory_officer"
  ],
  "save_supplier": [
   "owner",
   "clinic_admin",
   "cashier",
-  "pharmacist",
   "inventory_officer"
  ],
  "search_patients": [
@@ -817,7 +807,6 @@
   "owner",
   "clinic_admin",
   "lab_technician",
-  "pharmacist",
   "inventory_officer"
  ],
  "set_medicine_price": [
@@ -921,7 +910,6 @@
  "stock_valuation": [
   "owner",
   "clinic_admin",
-  "pharmacist",
   "inventory_officer"
  ],
  "strike_vital_signs": [

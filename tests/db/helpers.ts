@@ -4,6 +4,13 @@ import pg from "pg";
 const adminUrl = new URL(process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres@127.0.0.1:54329/postgres");
 adminUrl.pathname = "/qlinicpal_test";
 
+/**
+ * The clinic's calendar day (YYYY-MM-DD), `offset` days from today. Test clinics are in Africa/Douala (UTC+1), so between
+ * 23:00 and 00:00 UTC this is already the next day: never use the UTC date for "today" in a test.
+ */
+export const clinicDay = (offset = 0) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala" }).format(new Date(Date.now() + offset * 86400000));
+
 export const pool = new pg.Pool({ connectionString: adminUrl.toString(), max: 4 });
 
 /** Run SQL as the database owner (bypasses RLS). Only for test setup and inspection. */

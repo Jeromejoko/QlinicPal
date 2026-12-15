@@ -55,19 +55,22 @@ const PATIENTS = [
 
 let counter = 0;
 const key = () => `demo-${Date.now().toString(36)}-${(counter++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+/** The clinic's day in Douala (UTC+1, no daylight saving), `offset` days from today. Never the UTC date: after 23:00 UTC
+ * Douala is already on the next day, and "today's" appointments would be in the past. */
+const day = (offset: number) => new Date(Date.now() + 60 * 60000 + offset * 86400000).toISOString().slice(0, 10);
 
 /** A time in Douala (UTC+1, no daylight saving) on day `offset`, as UTC ISO; hh:mm local. */
 function doualaAt(offset: number, hh: number, mm: number): string {
   const date = day(offset);
   return new Date(`${date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+01:00`).toISOString();
 }
-/** The next 20-minute slot at least `ahead` minutes from now in Douala today, or null if the day is over. */
+/** The next 20-minute slot at least `ahead` minutes from now in Douala today, or null if outside the demo hours. */
 function slotToday(ahead: number): string | null {
   const now = new Date(Date.now() + 60 * 60000);
   const minutes = now.getUTCHours() * 60 + now.getUTCMinutes() + ahead;
   const slot = Math.ceil(minutes / 20) * 20;
-  return slot > 23 * 60 + 20 ? null : doualaAt(0, Math.floor(slot / 60), slot % 60);
+  // Inside the doctors' demo hours (07:00-23:40): just after midnight there is no slot left "later today".
+  return slot < 7 * 60 || slot > 23 * 60 + 20 ? null : doualaAt(0, Math.floor(slot / 60), slot % 60);
 }
 
 export interface DemoClinic {

@@ -15,7 +15,7 @@ const saveSupplier = (user: string, org: string, name: string, s: Partial<Suppli
   call<Supplier>(user, "select public.save_supplier($1, $2, $3, $4, '+237 699 00 00 00', null, $5, $6) as r",
     [org, s.id ?? null, s.row_version ?? null, name, s.archived ?? false, key()]);
 const createBill = (user: string, org: string, facility: string, supplier: string, category: string, amount: number,
-  billDate = "current_date", dueDate = "current_date + 30") =>
+  billDate = "(now() at time zone 'Africa/Douala')::date", dueDate = "(now() at time zone 'Africa/Douala')::date + 30") =>
   call<Bill>(user, `select public.create_supplier_bill($1, $2, $3, 'FAC-881', $4, 'Gants et compresses', $5, ${billDate}, ${dueDate}, $6) as r`,
     [org, facility, supplier, category, amount, key()]);
 const decide = (user: string, org: string, b: Bill, approve: boolean, note: string | null = null) =>
@@ -44,7 +44,7 @@ describe("suppliers, bills and payments (07.10, 07.11)", () => {
     const old = await saveSupplier(c.stock.user, c.org, "Ancien fournisseur");
     await saveSupplier(c.stock.user, c.org, old.name, { ...old, archived: true });
     await expect(createBill(c.stock.user, c.org, c.facility, old.id, c.supplies, 1000)).rejects.toThrow("SUPPLIER_UNAVAILABLE");
-    await expect(createBill(c.stock.user, c.org, c.facility, s.id, c.supplies, 1000, "current_date", "current_date - 1"))
+    await expect(createBill(c.stock.user, c.org, c.facility, s.id, c.supplies, 1000, "(now() at time zone 'Africa/Douala')::date", "(now() at time zone 'Africa/Douala')::date - 1"))
       .rejects.toThrow("INVALID_DATE");
 
     const bill = await createBill(c.stock.user, c.org, c.facility, s.id, c.supplies, 50000);
@@ -123,13 +123,13 @@ describe("reports and export (07.09, 07.10, 07.12, 07.13, 07.14)", () => {
     await asSuperuser("alter table invoices enable trigger invoices_protect_issued");
     // An expense paid in cash (1 500, rent) and a supplier bill 40 days late, unpaid (12 000).
     const e = await call<{ id: string; row_version: number }>(c.cashier.user,
-      "select public.create_expense($1, $2, $3, 'Avance sur loyer', 1500, current_date, null, $4) as r", [c.org, c.facility, c.rent, key()]);
+      "select public.create_expense($1, $2, $3, 'Avance sur loyer', 1500, (now() at time zone 'Africa/Douala')::date, null, $4) as r", [c.org, c.facility, c.rent, key()]);
     const ea = await call<{ id: string; row_version: number }>(c.owner, "select public.decide_expense($1, $2, $3, true, null, $4) as r",
       [c.org, e.id, e.row_version, key()]);
     await call(c.cashier.user, "select public.pay_expense($1, $2, $3, 'cash', null, null, $4) as r", [c.org, ea.id, ea.row_version, key()]);
     const s = await saveSupplier(c.stock.user, c.org, "Labo Réactifs");
     const late = await decide(c.owner, c.org,
-      await createBill(c.stock.user, c.org, c.facility, s.id, c.supplies, 12000, "current_date - 60", "current_date - 40"), true);
+      await createBill(c.stock.user, c.org, c.facility, s.id, c.supplies, 12000, "(now() at time zone 'Africa/Douala')::date - 60", "(now() at time zone 'Africa/Douala')::date - 40"), true);
     expect(late.status).toBe("approved");
 
     const ar = await call<{ total_minor: number; count: number; buckets: Record<string, number>;
@@ -144,7 +144,7 @@ describe("reports and export (07.09, 07.10, 07.12, 07.13, 07.14)", () => {
     expect(ap).toMatchObject({ total_minor: 12000, buckets: { not_due: 0, d31_60: 12000 } });
     expect(ap.suppliers).toEqual([expect.objectContaining({ supplier_name: "Labo Réactifs", overdue_minor: 12000 })]);
 
-    const st = await call<Record<string, unknown>>(c.owner, "select public.finance_statement($1, null, current_date - 1, current_date) as r", [c.org]);
+    const st = await call<Record<string, unknown>>(c.owner, "select public.finance_statement($1, null, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(st).toMatchObject({ received_minor: 10000, reversed_minor: 0, refunded_minor: 0, net_revenue_minor: 10000,
       expenses_minor: 1500, result_minor: 8500, discounts_minor: 0,
       expenses: [{ category_name: "Loyer", amount_minor: 1500 }] });
@@ -154,23 +154,23 @@ describe("reports and export (07.09, 07.10, 07.12, 07.13, 07.14)", () => {
 
     const cf = await call<{ grain: string; rows: { in_minor: number; out_minor: number; net_minor: number; running_minor: number;
       methods: Record<string, { in_minor: number; out_minor: number }> }[] }>(c.owner,
-      "select public.cash_flow($1, null, current_date - 6, current_date) as r", [c.org]);
+      "select public.cash_flow($1, null, (now() at time zone 'Africa/Douala')::date - 6, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(cf.grain).toBe("day");
     expect(cf.rows).toHaveLength(1);
     expect(cf.rows[0]).toMatchObject({ in_minor: 10000, out_minor: 1500, net_minor: 8500, running_minor: 8500,
       methods: { cash: { in_minor: 8000, out_minor: 1500 }, mobile_money: { in_minor: 2000, out_minor: 0 } } });
-    expect((await call<{ grain: string }>(c.owner, "select public.cash_flow($1, null, current_date - 200, current_date) as r", [c.org])).grain)
+    expect((await call<{ grain: string }>(c.owner, "select public.cash_flow($1, null, (now() at time zone 'Africa/Douala')::date - 200, (now() at time zone 'Africa/Douala')::date) as r", [c.org])).grain)
       .toBe("month");
 
     const ex = await call<{ columns: string[]; rows: unknown[][] }>(c.owner,
-      "select public.export_finance($1, 'transactions', null, current_date - 1, current_date) as r", [c.org]);
+      "select public.export_finance($1, 'transactions', null, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(ex.columns).toEqual(["date", "site", "type", "reference", "account", "category", "debit", "credit"]);
     expect(ex.rows).toHaveLength(6); // 2 payments + 1 expense, 2 lines each
-    const bills = await call<{ rows: unknown[][] }>(c.owner, "select public.export_finance($1, 'supplier_bills', null, current_date - 1, current_date) as r", [c.org]);
+    const bills = await call<{ rows: unknown[][] }>(c.owner, "select public.export_finance($1, 'supplier_bills', null, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(bills.rows[0]).toEqual(expect.arrayContaining(["Labo Réactifs", 12000, 0, "approved"]));
-    const rec = await call<{ rows: unknown[][] }>(c.owner, "select public.export_finance($1, 'receivables', null, current_date - 60, current_date) as r", [c.org]);
+    const rec = await call<{ rows: unknown[][] }>(c.owner, "select public.export_finance($1, 'receivables', null, (now() at time zone 'Africa/Douala')::date - 60, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(rec.rows).toHaveLength(2);
-    await expect(call(c.owner, "select public.export_finance($1, 'patients', null, current_date, current_date) as r", [c.org]))
+    await expect(call(c.owner, "select public.export_finance($1, 'patients', null, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("INVALID_REQUEST");
     const audit = await asSuperuser<{ summary: { kind: string; rows: number } }>(
       "select summary from audit_events where organization_id = $1 and action = 'finance.export' order by seq", [c.org]);
@@ -180,13 +180,13 @@ describe("reports and export (07.09, 07.10, 07.12, 07.13, 07.14)", () => {
     for (const fn of ["accounts_receivable($1, null)", "accounts_payable($1, null)"]) {
       await expect(call(c.cashier.user, `select public.${fn} as r`, [c.org])).rejects.toThrow("PERMISSION_DENIED");
     }
-    await expect(call(c.cashier.user, "select public.finance_statement($1, null, current_date, current_date) as r", [c.org]))
+    await expect(call(c.cashier.user, "select public.finance_statement($1, null, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");
-    await expect(call(c.cashier.user, "select public.export_finance($1, 'expenses', null, current_date, current_date) as r", [c.org]))
+    await expect(call(c.cashier.user, "select public.export_finance($1, 'expenses', null, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");
     const other = await createClinic("Pay-Reports-Other");
     expect(await call(other.owner, "select public.accounts_receivable($1, null) as r", [other.org])).toMatchObject({ total_minor: 0, count: 0 });
-    await expect(call(other.owner, "select public.cash_flow($1, $2, current_date, current_date) as r", [other.org, c.facility]))
+    await expect(call(other.owner, "select public.cash_flow($1, $2, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [other.org, c.facility]))
       .rejects.toThrow("NOT_FOUND");
   });
 });

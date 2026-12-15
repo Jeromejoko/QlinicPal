@@ -67,8 +67,8 @@ describe("transfers (08.06)", () => {
   it("moves the first batches to expire, keeps batch numbers and totals, and stays inside one site", async () => {
     const c = await clinic("Moves-Transfer");
     const item = await saveItem(c.store.user, c.org, c.medicines, "Ocytocine 10 UI");
-    await receive(c.store.user, c.org, c.main.id, item.id, 10, "LATE", "current_date + 700");
-    await receive(c.store.user, c.org, c.main.id, item.id, 4, "SOON", "current_date + 300");
+    await receive(c.store.user, c.org, c.main.id, item.id, 10, "LATE", "(now() at time zone 'Africa/Douala')::date + 700");
+    await receive(c.store.user, c.org, c.main.id, item.id, 4, "SOON", "(now() at time zone 'Africa/Douala')::date + 300");
 
     const moved = await transfer(c.store.user, c.org, c.main.id, c.ward.id, item.id, 6);
     expect(moved.moved.map((m) => [m.batch_number, n(m.quantity)])).toEqual([["SOON", -4], ["LATE", -2]]);
@@ -106,7 +106,7 @@ describe("lab reagents (08.09)", () => {
     const strip = await saveItem(c.store.user, c.org, c.reagents, "Bandelette glycémie");
     const lancet = await saveItem(c.store.user, c.org, c.reagents, "Lancette");
     const labLoc = await saveLocation(c.store.user, c.org, c.facility, "Paillasse", "laboratory");
-    await receive(c.store.user, c.org, labLoc.id, strip.id, 5, "BG-1", "current_date + 400");
+    await receive(c.store.user, c.org, labLoc.id, strip.id, 5, "BG-1", "(now() at time zone 'Africa/Douala')::date + 400");
     // No lancets in stock at all.
 
     const test = await call<{ id: string }>(c.lab.user, "select public.create_lab_test($1, $2, $3) as r", [c.org, JSON.stringify(
@@ -163,7 +163,7 @@ describe("adjustments and wastage (08.12)", () => {
   it("needs someone else's approval, posts on approval, and never goes below zero", async () => {
     const c = await clinic("Moves-Adjust");
     const item = await saveItem(c.store.user, c.org, c.medicines, "Amoxicilline 500 mg");
-    const got = await receive(c.store.user, c.org, c.main.id, item.id, 10, "AMX-1", "current_date + 500");
+    const got = await receive(c.store.user, c.org, c.main.id, item.id, 10, "AMX-1", "(now() at time zone 'Africa/Douala')::date + 500");
     const lot = got.lots[0]!.lot_id;
 
     await expect(request(c.nurse.user, c.org, c.main.id, lot, -1, "damaged")).rejects.toThrow("PERMISSION_DENIED");
@@ -200,14 +200,14 @@ describe("adjustments and wastage (08.12)", () => {
     const rejected = await decide(c.owner, c.org, big, false, "Retrouvé au fond");
     expect(rejected.status).toBe("rejected");
 
-    const { adjustments: list } = await call<{ adjustments: Adjustment[] }>(c.owner, "select public.list_stock_adjustments($1, null, current_date - 1, current_date) as r", [c.org]);
+    const { adjustments: list } = await call<{ adjustments: Adjustment[] }>(c.owner, "select public.list_stock_adjustments($1, null, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(list.map((a) => a.status).sort()).toEqual(
       // Two cancelled: the broken one and the owner's own request (ADR 0006).
       ["approved", "approved", "cancelled", "cancelled", "rejected"]);
     await expect(asSuperuser("update stock_adjustments set quantity = -1 where id = $1", [broken.id])).rejects.toThrow("IMMUTABLE_RECORD");
 
     const stranger = await createClinic("Moves-Adjust-Stranger");
-    await expect(call(stranger.owner, "select public.list_stock_adjustments($1, null, current_date, current_date) as r", [c.org]))
+    await expect(call(stranger.owner, "select public.list_stock_adjustments($1, null, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");
     await expect(decide(stranger.owner, stranger.org, big, true)).rejects.toThrow(/NOT_FOUND|PERMISSION_DENIED/);
   });
@@ -218,8 +218,8 @@ describe("physical counts (08.13)", () => {
     const c = await clinic("Moves-Count");
     const a = await saveItem(c.store.user, c.org, c.medicines, "Ibuprofène 400 mg");
     const b = await saveItem(c.store.user, c.org, c.medicines, "Métronidazole 250 mg");
-    await receive(c.store.user, c.org, c.main.id, a.id, 10, "IBU-1", "current_date + 500");
-    await receive(c.store.user, c.org, c.main.id, b.id, 5, "MET-1", "current_date + 500");
+    await receive(c.store.user, c.org, c.main.id, a.id, 10, "IBU-1", "(now() at time zone 'Africa/Douala')::date + 500");
+    await receive(c.store.user, c.org, c.main.id, b.id, 5, "MET-1", "(now() at time zone 'Africa/Douala')::date + 500");
 
     await expect(startCount(c.nurse.user, c.org, c.main.id)).rejects.toThrow("PERMISSION_DENIED");
     let count = await startCount(c.store.user, c.org, c.main.id);
@@ -261,7 +261,7 @@ describe("physical counts (08.13)", () => {
     const cancelled = await call<Count>(c.store.user, "select public.cancel_stock_count($1, $2, $3, $4) as r",
       [c.org, open.id, open.row_version, key()]);
     expect(cancelled.status).toBe("cancelled");
-    const { counts: list } = await call<{ counts: Count[] }>(c.owner, "select public.list_stock_counts($1, current_date - 1, current_date) as r", [c.org]);
+    const { counts: list } = await call<{ counts: Count[] }>(c.owner, "select public.list_stock_counts($1, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(list.map((x) => x.status).sort()).toEqual(["approved", "cancelled", "rejected"]);
 
     const stranger = await createClinic("Moves-Count-Stranger");
@@ -273,7 +273,7 @@ describe("consumption (08.08)", () => {
   it("adds up what left stock per item, reason and department; transfers are not consumption", async () => {
     const c = await clinic("Moves-Use");
     const item = await saveItem(c.store.user, c.org, c.medicines, "Sérum salé 0,9 %");
-    const got = await receive(c.store.user, c.org, c.main.id, item.id, 20, "NACL-1", "current_date + 500");
+    const got = await receive(c.store.user, c.org, c.main.id, item.id, 20, "NACL-1", "(now() at time zone 'Africa/Douala')::date + 500");
     await asUser(c.nurse.user, "select public.issue_stock($1, $2, $3, 3, null, 'department', $4, null, $5)",
       [c.org, c.main.id, item.id, c.department, key()]);
     await asUser(c.nurse.user, "select public.issue_stock($1, $2, $3, 2, null, 'care', null, null, $4)", [c.org, c.main.id, item.id, key()]);
@@ -283,7 +283,7 @@ describe("consumption (08.08)", () => {
 
     interface Use { items: { item_name: string; reasons: Record<string, number>; used: number; written_off: number }[];
       departments: { department_name: string; quantity: number }[] }
-    const use = await call<Use>(c.owner, "select public.stock_consumption($1, null, current_date - 1, current_date) as r", [c.org]);
+    const use = await call<Use>(c.owner, "select public.stock_consumption($1, null, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(use.items).toHaveLength(1);
     expect(use.items[0]).toMatchObject({ item_name: "Sérum salé 0,9 %" });
     expect(n(use.items[0]!.used)).toBe(5);
@@ -291,10 +291,10 @@ describe("consumption (08.08)", () => {
     expect(Object.fromEntries(Object.entries(use.items[0]!.reasons).map(([k, v]) => [k, n(v)]))).toEqual({ department: 3, care: 2, lost: 1 });
     expect(use.departments.map((d) => [d.department_name, n(d.quantity)])).toEqual([["Maternité", 3]]);
 
-    await expect(call(c.cashier.user, "select public.stock_consumption($1, null, current_date, current_date) as r", [c.org]))
+    await expect(call(c.cashier.user, "select public.stock_consumption($1, null, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");
     const stranger = await createClinic("Moves-Use-Stranger");
-    await expect(call(stranger.owner, "select public.stock_consumption($1, null, current_date, current_date) as r", [c.org]))
+    await expect(call(stranger.owner, "select public.stock_consumption($1, null, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");
   });
 });

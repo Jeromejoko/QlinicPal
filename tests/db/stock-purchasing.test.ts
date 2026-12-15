@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, clinicDay, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -73,7 +73,7 @@ describe("purchase orders and goods received (08.15, 08.16)", () => {
     await expect(saveOrder(c.store.user, c.org, c.facility, c.supplier.id, [])).rejects.toThrow("ORDER_EMPTY");
     let o = await saveOrder(c.store.user, c.org, c.facility, c.supplier.id, [{ item_id: amox.id, quantity: 10, unit_cost_minor: 2500 }]);
     const code = (await asSuperuser<{ code: string }>("select code from facilities where id = $1", [c.facility])).rows[0]!.code;
-    expect(o).toMatchObject({ status: "draft", order_number: `${code}-PO-${new Date().getFullYear()}-000001`, can_edit: true });
+    expect(o).toMatchObject({ status: "draft", order_number: `${code}-PO-${clinicDay().slice(0, 4)}-000001`, can_edit: true });
     expect(n(o.total_minor)).toBe(25000);
     o = await saveOrder(c.store.user, c.org, c.facility, c.supplier.id,
       [{ item_id: amox.id, quantity: 10, unit_cost_minor: 2500 }, { item_id: gloves.id, quantity: 2.5, unit_cost_minor: 333 }], o);
@@ -95,7 +95,7 @@ describe("purchase orders and goods received (08.15, 08.16)", () => {
       { line_id: amoxLine.id, quantity: 4, batch_number: "amx-1", expiry_date: "2028-06-30", unit_cost_minor: 2400 },
       { line_id: glovesLine.id, quantity: 2.5 }], idem);
     expect(o.status).toBe("partially_received");
-    expect(o.receipts.map((r) => [r.receipt_number, n(r.value_minor)])).toEqual([[`${code}-GRN-${new Date().getFullYear()}-000001`, 9600 + 833]]);
+    expect(o.receipts.map((r) => [r.receipt_number, n(r.value_minor)])).toEqual([[`${code}-GRN-${clinicDay().slice(0, 4)}-000001`, 9600 + 833]]);
     expect((await receiveOrder(c.store.user, c.org, { ...o, row_version: o.row_version - 1 }, c.main.id, [
       { line_id: amoxLine.id, quantity: 4, batch_number: "amx-1", expiry_date: "2028-06-30", unit_cost_minor: 2400 },
       { line_id: glovesLine.id, quantity: 2.5 }], idem)).receipts).toHaveLength(1); // same key, same answer
@@ -131,13 +131,13 @@ describe("purchase orders and goods received (08.15, 08.16)", () => {
     expect(o.status).toBe("closed");
 
     // The owner reads and may manage orders (ADR 0006); another clinic sees nothing and changes nothing.
-    const list = await call<{ can_manage: boolean; orders: Order[] }>(c.owner, "select public.list_purchase_orders($1, current_date - 1, current_date) as r", [c.org]);
+    const list = await call<{ can_manage: boolean; orders: Order[] }>(c.owner, "select public.list_purchase_orders($1, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [c.org]);
     expect(list.can_manage).toBe(true);
     expect(list.orders.map((x) => x.status).sort()).toEqual(["cancelled", "closed"]);
-    await expect(call(c.nurse.user, "select public.list_purchase_orders($1, current_date, current_date) as r", [c.org]))
+    await expect(call(c.nurse.user, "select public.list_purchase_orders($1, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");
     const stranger = await createClinic("Purch-Stranger");
-    await expect(call(stranger.owner, "select public.list_purchase_orders($1, current_date, current_date) as r", [c.org]))
+    await expect(call(stranger.owner, "select public.list_purchase_orders($1, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org]))
       .rejects.toThrow("PERMISSION_DENIED");
     await expect(saveOrder(stranger.owner, stranger.org, c.facility, c.supplier.id, [{ item_id: item.id, quantity: 1, unit_cost_minor: 1 }]))
       .rejects.toThrow(/PERMISSION_DENIED|NOT_FOUND/);
@@ -149,10 +149,10 @@ describe("alerts and valuation (08.10, 08.11, 08.17)", () => {
     const c = await clinic("Purch-Alerts");
     const amox = await saveItem(c.store.user, c.org, c.medicines, "Amoxicilline 500 mg", 20);
     const para = await saveItem(c.store.user, c.org, c.medicines, "Paracétamol 500 mg", 5);
-    await receive(c.store.user, c.org, c.main.id, amox.id, 10, "AMX-OLD", "current_date - 2", 1000, "Reçu pour retour");
-    await receive(c.store.user, c.org, c.main.id, amox.id, 6, "AMX-NEW", "current_date + 45", 1000);
-    await receive(c.store.user, c.org, c.main.id, amox.id, 4, "AMX-NEW", "current_date + 45", 1500);
-    await receive(c.store.user, c.org, c.main.id, para.id, 8, "PARA-1", "current_date + 400", null);
+    await receive(c.store.user, c.org, c.main.id, amox.id, 10, "AMX-OLD", "(now() at time zone 'Africa/Douala')::date - 2", 1000, "Reçu pour retour");
+    await receive(c.store.user, c.org, c.main.id, amox.id, 6, "AMX-NEW", "(now() at time zone 'Africa/Douala')::date + 45", 1000);
+    await receive(c.store.user, c.org, c.main.id, amox.id, 4, "AMX-NEW", "(now() at time zone 'Africa/Douala')::date + 45", 1500);
+    await receive(c.store.user, c.org, c.main.id, para.id, 8, "PARA-1", "(now() at time zone 'Africa/Douala')::date + 400", null);
     const o = await place(c.store.user, c.org,
       await saveOrder(c.store.user, c.org, c.facility, c.supplier.id, [{ item_id: amox.id, quantity: 30, unit_cost_minor: 1000 }]));
     expect(o.status).toBe("ordered");

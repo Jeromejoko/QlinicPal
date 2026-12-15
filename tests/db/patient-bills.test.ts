@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, clinicDay, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -89,7 +89,7 @@ describe("a bill for a patient without a visit (backlog task 9)", () => {
     const issued = await issue(c.cashier.user, c.org, await add(c.cashier.user, c.org,
       await start(c.cashier.user, c.org, c.facility, c.patient), c.certificate));
     await pay(c.cashier.user, c.org, issued, 1000);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDay();
     const revenue = await call<{ totals: Record<string, number>; by_department: unknown[] }>(c.owner,
       "select public.report_revenue($1, null, $2, $3) as r", [c.org, today, today]);
     expect(revenue.totals).toMatchObject({ invoices: 1, billed_minor: 3000, paid_minor: 1000 });

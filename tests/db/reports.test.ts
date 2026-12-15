@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, clinicDay, asUser, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -12,8 +12,8 @@ interface Visit { id: string; row_version: number }
 interface Note { id: string; row_version: number }
 
 const call = <T>(user: string, sql: string, args: unknown[]) => asUser<{ r: T }>(user, sql, args).then((r) => r.rows[0]!.r);
-const today = new Date().toISOString().slice(0, 10);
-const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const today = clinicDay();
+const daysAgo = (n: number) => clinicDay(-n);
 const report = (user: string, name: string, org: string, facility: string | null = null, from = daysAgo(1), to = daysAgo(-1)) =>
   call<Report>(user, `select public.report_${name}($1, $2, $3, $4) as r`, [org, facility, from, to]);
 const register = (user: string, org: string, facility: string, given: string) =>
@@ -141,7 +141,7 @@ describe("reports (09.06-09.13)", () => {
 
     const [category] = await call<{ id: string; name: string }[]>(c.owner, "select public.list_expense_categories($1) as r", [c.org]);
     const spend = (amount: number) => call<{ id: string; row_version: number }>(c.cashier.user,
-      "select public.create_expense($1, $2, $3, 'Carburant du groupe électrogène', $4, current_date, null, $5) as r",
+      "select public.create_expense($1, $2, $3, 'Carburant du groupe électrogène', $4, (now() at time zone 'Africa/Douala')::date, null, $5) as r",
       [c.org, c.facility, category!.id, amount, key()]);
     const e = await spend(3000);
     await spend(700);

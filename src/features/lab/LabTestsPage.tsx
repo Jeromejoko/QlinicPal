@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -8,22 +8,54 @@ import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { canSeeLab, createLabTest, listLabTests, SECTIONS, type LabTest } from "./api";
+import { canSeeLab, canSetLabPrices, createLabTest, listLabTests, SECTIONS, setLabTestPrice, type LabTest } from "./api";
+import { LabTabs } from "./LabTabs";
 import { SettingsTabs } from "@/features/settings/SettingsTabs";
 import { LAB_STARTER, starterDefinition, type StarterTest } from "./lab-starter";
 
 const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** 06.01 / 06.02: the laboratory's tests by section, with price. The lab, owner and admin change them. */
+/** 06.01 / 06.02: the catalogue in Settings → Lab tests. */
 export function LabTestsPage() {
+  const { t } = useI18n();
+  const { clinic } = useClinic();
+  if (clinic && !canSeeLab(clinic.permissions) && !canSetLabPrices(clinic.permissions)) return <Navigate to="/today" replace />;
+  return (
+    <div className="flex max-w-4xl flex-col gap-6">
+      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
+      <SettingsTabs />
+      <LabCatalogue base="/settings/lab-tests" />
+    </div>
+  );
+}
+
+/** Lab redesign: the same catalogue as a tab of the Laboratory, so the lab works without Settings. */
+export function LabCatalogPage() {
+  const { clinic } = useClinic();
+  const ready = useI18nArea("ops");
+  if (clinic && !canSeeLab(clinic.permissions) && !canSetLabPrices(clinic.permissions)) return <Navigate to="/today" replace />;
+  if (!ready) return null;
+  return (
+    <div className="flex max-w-4xl flex-col gap-6">
+      <LabTabs />
+      <LabCatalogue base="/lab/catalog" />
+    </div>
+  );
+}
+
+/** The laboratory's tests by section, with price. The lab, owner and admin change them; Lab prices sets prices. */
+function LabCatalogue({ base }: { base: string }) {
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
   const canManage = clinic?.permissions.has("lab.catalog.manage") ?? false;
+  const canPrice = canSetLabPrices(clinic?.permissions);
+  const ops = useI18nArea("ops");
+  const [pricing, setPricing] = useState<string | null>(null);
   const [tests, setTests] = useState<LabTest[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [filter, setFilter] = useState("");
@@ -44,7 +76,6 @@ export function LabTestsPage() {
     void refresh();
   }, [refresh]);
 
-  if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/today" replace />;
   const query = fold(filter.trim());
   const active = (tests ?? []).filter((x) => !x.archived && (!query || fold(`${x.name} ${x.code ?? ""}`).includes(query)));
   const archived = (tests ?? []).filter((x) => x.archived);
@@ -52,9 +83,7 @@ export function LabTestsPage() {
     : format(money(x.amountMinor, x.currency ?? clinic?.defaultCurrency ?? "XAF"), locale === "fr" ? "fr-CM" : "en-CM");
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
-      <SettingsTabs />
+    <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">{t("lab.tests.title")}</h2>
@@ -63,7 +92,7 @@ export function LabTestsPage() {
         {canManage && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setShowStarter(!showStarter)}>{t("lab.tests.fromStarter")}</Button>
-            <Link to="/settings/lab-tests/new" className={buttonClass("primary", "md")}>
+            <Link to={`${base}/new`} className={buttonClass(base === "/lab/catalog" ? "secondary" : "primary", "md")}>
               {t("lab.tests.add")}
             </Link>
           </div>
@@ -94,14 +123,24 @@ export function LabTestsPage() {
                       <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-3 first:border-t-0"
                         data-testid="lab-test">
                         <div>
-                          <Link to={`/settings/lab-tests/${x.id}`} className="font-semibold text-brand-hover underline">{x.name}</Link>
+                          <Link to={`${base}/${x.id}`} className="font-semibold text-brand-hover underline">{x.name}</Link>
                           {x.code && <span className="font-mono text-sm text-muted"> {x.code}</span>}
                           <div className="text-sm text-muted">
                             {t(`lab.sample.${x.sampleType}`)} · {t("lab.tests.results", { count: x.parameters.length })}
                             {x.turnaroundHours && <> · {t("lab.tests.hours", { hours: x.turnaroundHours })}</>}
                           </div>
                         </div>
-                        {price(x) ? <span className="font-semibold tabular-nums">{price(x)}</span> : <Badge tone="neutral">{t("lab.tests.noPrice")}</Badge>}
+                        <span className="flex flex-wrap items-center gap-2">
+                          {price(x) ? <span className="font-semibold tabular-nums">{price(x)}</span> : <Badge tone="neutral">{t("lab.tests.noPrice")}</Badge>}
+                          {canPrice && ops && organizationId && pricing !== x.id && (
+                            <Button size="sm" variant="secondary" aria-label={t("labx.setPriceOf", { name: x.name })}
+                              onClick={() => setPricing(x.id)}>{t("labx.setPrice")}</Button>
+                          )}
+                        </span>
+                        {pricing === x.id && organizationId && (
+                          <PriceForm organizationId={organizationId} test={x} onCancel={() => setPricing(null)}
+                            onSaved={(saved) => { setPricing(null); setTests((tests ?? []).map((v) => (v.id === saved.id ? saved : v))); }} />
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -116,7 +155,7 @@ export function LabTestsPage() {
                 <h2 id="archived-tests" className="text-lg font-bold">{t("lab.tests.archived")}</h2>
                 <ul className="flex flex-col gap-1">
                   {archived.map((x) => (
-                    <li key={x.id}><Link to={`/settings/lab-tests/${x.id}`} className="text-muted underline">{x.name}</Link></li>
+                    <li key={x.id}><Link to={`${base}/${x.id}`} className="text-muted underline">{x.name}</Link></li>
                   ))}
                 </ul>
               </section>
@@ -128,7 +167,45 @@ export function LabTestsPage() {
           )}
         </>
       )}
-    </div>
+    </>
+  );
+}
+
+/** Lab redesign: a test's price from now on, in whole francs (XAF has no decimals). */
+function PriceForm({ organizationId, test, onSaved, onCancel }: {
+  organizationId: string; test: LabTest; onSaved: (t: LabTest) => void; onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [amount, setAmount] = useState(test.amountMinor === null ? "" : String(test.amountMinor));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [requestKey, setRequestKey] = useState(newIdempotencyKey);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const n = Number(amount.replace(/\s/g, ""));
+    if (!/^\d{1,12}$/.test(amount.replace(/\s/g, "")) || !Number.isSafeInteger(n)) { setError("error.INVALID_AMOUNT"); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await setLabTestPrice(organizationId, test.id, n, requestKey));
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+      setRequestKey(newIdempotencyKey());
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} aria-label={t("labx.setPriceOf", { name: test.name })}
+      className="flex w-full flex-wrap items-end gap-2 rounded-lg bg-canvas p-3">
+      {error && <p className="w-full text-[13px] text-danger" role="alert">{t(error)}</p>}
+      <div className="w-48">
+        <TextField label={t("labx.newPrice")} inputMode="numeric" value={amount} maxLength={14} onChange={(e) => setAmount(e.target.value)} />
+      </div>
+      <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>
+      <Button type="submit" size="sm" disabled={busy}>{t("labx.savePrice")}</Button>
+    </form>
   );
 }
 

@@ -90,6 +90,8 @@ export interface MockState {
   /** Lab orders (06.03-06.05), in the shape list_visit_lab_orders returns. */
   labOrders: { id: string; order_number: string; visit_id: string; source: string; urgent: boolean; clinical_info: string | null;
     prescriber: string | null; requested_by_me: boolean; created_at: string; row_version: number;
+    delivered_at?: string | null; cancelled_at?: string | null;
+    deliveries?: { method: string; status: string; delivered_at: string; delivered_by_name: string }[];
     items: { id: string; test_id: string; test_name: string; note: string | null; status: string; price_minor: number | null;
       billing: string; cancel_reason: string | null; row_version: number; specimen_id?: string | null; specimen_number?: string | null;
       result_flag?: string | null; result_version?: number; validated_version?: number; validated_at?: string | null;
@@ -206,7 +208,7 @@ export interface MockState {
     message_evening_time?: string; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
-    merged_into_number?: string | null }[];
+    merged_into_number?: string | null; registered_at_lab?: boolean }[];
   facility: { id: string; name: string; code: string; timezone: string; address: string | null; phone: string | null; email: string | null; row_version: number };
   /** Error code the next settings command should fail with, if any. */
   failNextSettings?: string;
@@ -841,7 +843,25 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const labPatient = (patientId: string) => {
         const p = state.patients.find((x) => x.id === patientId)!;
         return { patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
-          date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated };
+          date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated, phone_primary: p.phone_primary,
+          registered_at_lab: p.registered_at_lab ?? false };
+      };
+      // Lab redesign: the stage, pay-before-sample and the bill, as private.lab_order_json adds them.
+      const labStage = (o: MockState["labOrders"][number]) => {
+        const live = o.items.filter((i) => i.status !== "cancelled").map((i) => i.status);
+        if (live.length === 0) return "cancelled";
+        if (live.includes("requested")) return "to_sample";
+        if (live.includes("collected")) return "in_progress";
+        if (live.includes("resulted")) return "to_validate";
+        return "done";
+      };
+      const unpaid = (o: MockState["labOrders"][number]) => o.items.filter((i) => i.status !== "cancelled" && ["draft", "to_pay"].includes(i.billing));
+      const enrich = (o: MockState["labOrders"][number]) => {
+        const v = state.visits.find((x) => x.id === o.visit_id);
+        return { ...o, stage: labStage(o), delivered_at: o.delivered_at ?? null,
+          pay_first: !o.urgent && state.org.payment_timing === "before_doctor" && billingInUse(state) && unpaid(o).length > 0,
+          bill: { lab_visit: v?.visit_type === "lab_only", state: unpaid(o).length ? "to_pay" : "paid",
+            due_minor: unpaid(o).reduce((sum, i) => sum + (i.price_minor ?? 0), 0), currency: state.org.default_currency } };
       };
       const addLabOrder = (visitId: string, source: string, tests: { id: string; note: string | null }[], extra: {
         urgent: boolean; clinical_info: string | null; prescriber: string | null }) => {
@@ -861,17 +881,20 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const perms = state.permissions ?? [];
         if (!perms.includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
         const visitOf = (id: string) => state.visits.find((v) => v.id === id)!;
-        const orders = state.labOrders.filter((o) => o.items.some((i) => ["requested", "collected", "resulted"].includes(i.status)))
+        const today = new Date().toISOString().slice(0, 10);
+        const orders = state.labOrders.filter((o) => labStage(o) !== "cancelled" && (!o.delivered_at || o.delivered_at.startsWith(today)))
           .sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.created_at.localeCompare(b.created_at))
-          .map((o) => ({ ...o, requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id) }));
+          .map((o) => ({ ...enrich(o), requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id) }));
+        const counts = Object.fromEntries(["to_sample", "in_progress", "to_validate", "done"]
+          .map((k) => [k, orders.filter((o) => o.stage === k).length]));
         const waiting = state.visits.filter((v) => v.visit_type === "lab_only" && ["checked_in", "in_care"].includes(v.status)
           && !state.labOrders.some((o) => o.visit_id === v.id))
           .map((v) => ({ visit_id: v.id, ticket_number: v.ticket_number, checked_in_at: v.checked_in_at, priority: v.priority,
             ...labPatient(v.patient_id) }));
-        return json(route, { orders, waiting });
+        return json(route, { orders, waiting, counts });
       }
       if (name === "list_visit_lab_orders") {
-        return json(route, state.labOrders.filter((o) => o.visit_id === body.p_visit_id).map((o) => ({ ...o, results: validatedOf(o) })));
+        return json(route, state.labOrders.filter((o) => o.visit_id === body.p_visit_id).map((o) => ({ ...enrich(o), results: validatedOf(o) })));
       }
       if (name === "create_lab_order") {
         const perms = state.permissions ?? [];
@@ -900,7 +923,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       const labDetail = (o: MockState["labOrders"][number]) => {
         const v = state.visits.find((x) => x.id === o.visit_id)!;
-        return { ...o, requested_by_me: null, ...labPatient(v.patient_id), timezone: state.facility.timezone, facility_name: state.facility.name,
+        return { ...enrich(o), requested_by_me: o.requested_by_me || null, ...labPatient(v.patient_id), deliveries: o.deliveries ?? [], timezone: state.facility.timezone, facility_name: state.facility.name,
           second_validation: state.org.lab_second_validation ?? false,
           specimens: state.labSpecimens.filter((x) => x.order_id === o.id),
           results: o.items.filter((i) => i.status !== "cancelled").map((i) => {
@@ -939,6 +962,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!ids.length) return fail("INVALID_TESTS");
         const items = o.items.filter((i) => ids.includes(i.id));
         if (items.some((i) => i.status !== "requested")) return fail("INVALID_TRANSITION");
+        if (enrich(o).pay_first) return fail("NOT_PAID");
         const types = [...new Set(items.map((i) => state.labTests.find((t) => t.id === i.test_id)!.sample_type))];
         for (const type of types) {
           const mine = items.filter((i) => state.labTests.find((t) => t.id === i.test_id)!.sample_type === type);
@@ -1027,6 +1051,129 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, { ...o, ...labPatient(v.patient_id), results: validatedOf(o), clinic: { name: state.org.name },
           site: { name: state.facility.name, address: null, phone: null, timezone: state.facility.timezone },
           pending: o.items.filter((i) => !(i.validated_version ?? 0) && i.status !== "cancelled").map((i) => i.test_name) });
+      }
+      // Lab redesign: the lab on its own.
+      if (name === "search_lab_patients") {
+        if (!(state.permissions ?? []).includes("lab.walk_in")) return fail("PERMISSION_DENIED");
+        const q = String(body.p_query ?? "").trim().toLowerCase();
+        const digits = q.replace(/\D/g, "");
+        const hits = state.patients.filter((x) => x.status !== "merged").map((x) => {
+          const m = x.patient_number.toLowerCase() === q ? "number"
+            : digits.length >= 6 && (x.phone_primary ?? "").includes(digits) ? "phone"
+            : q.split(/\s+/).every((w) => `${x.family_name} ${x.given_names}`.toLowerCase().includes(w)) ? "name" : null;
+          return m ? { ...labPatient(x.id), match: m } : null;
+        }).filter(Boolean).slice(0, Number(body.p_limit ?? 10));
+        return json(route, hits);
+      }
+      if (name === "create_walk_in_lab_request") {
+        if (!(state.permissions ?? []).includes("lab.walk_in")) return fail("PERMISSION_DENIED");
+        const ids = (body.p_test_ids ?? []) as string[];
+        if (!ids.length || ids.some((id) => !state.labTests.some((t) => t.id === id && !t.archived))) return fail("INVALID_TESTS");
+        let patientId = body.p_patient_id as string | null;
+        let created = false;
+        if (!patientId) {
+          const n = body.p_new_patient as Record<string, unknown>;
+          const family = String(n.family_name ?? "").trim();
+          const given = String(n.given_names ?? "").trim();
+          if (!family || !given) return fail("INVALID_NAME");
+          if (state.org.require_date_of_birth && !n.date_of_birth) return fail("DATE_OF_BIRTH_REQUIRED");
+          if (!body.p_confirm_new_patient && state.patients.some((x) => x.family_name.toLowerCase() === family.toLowerCase()
+            && x.given_names.toLowerCase() === given.toLowerCase())) return fail("POSSIBLE_DUPLICATE");
+          const age = n.estimated_age_years as number | null;
+          const number = `${state.facility.code}-${String(state.patients.length + 1).padStart(6, "0")}`;
+          patientId = `p-${state.patients.length + 1}`;
+          state.patients.push({ id: patientId, patient_number: number, family_name: family, given_names: given, sex: String(n.sex),
+            date_of_birth: (n.date_of_birth as string | null) ?? (age !== null && age !== undefined ? `${new Date().getFullYear() - age}-01-01` : null),
+            dob_is_estimated: !n.date_of_birth && age !== null && age !== undefined, phone_primary: (n.phone as string | null) ?? null,
+            created_at: new Date().toISOString(), status: "active", ids: [], registered_at_lab: true });
+          created = true;
+        }
+        let visit = state.visits.find((v) => v.patient_id === patientId && ["checked_in", "in_care"].includes(v.status));
+        if (!visit) {
+          visit = { id: `v-lab-${state.visits.length + 1}`, patient_id: patientId, ticket_number: state.visits.length + 1, visit_type: "lab_only",
+            priority: body.p_urgent ? "urgent" : "normal", status: "checked_in", waiting_for: "lab", checked_in_at: new Date().toISOString(),
+            called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null };
+          state.visits.push(visit);
+        }
+        const prescriber = String(body.p_prescriber ?? "").trim() || null;
+        const o = addLabOrder(visit.id, prescriber ? "external" : "walk_in", ids.map((id) => ({ id, note: null })),
+          { urgent: Boolean(body.p_urgent), clinical_info: null, prescriber });
+        o.requested_by_me = true;
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_walk_in", section: "lab", fields: [] });
+        return json(route, { ...labDetail(o), patient_created: created, visit_id: visit.id });
+      }
+      if (name === "cancel_lab_order") {
+        const o = state.labOrders.find((x) => x.id === body.p_order_id);
+        if (!o) return fail("NOT_FOUND");
+        if (o.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (o.items.some((i) => !["requested", "cancelled"].includes(i.status))) return fail("INVALID_TRANSITION");
+        const reason = String(body.p_reason ?? "").trim();
+        if (reason.length < 3) return fail("REASON_REQUIRED");
+        for (const i of o.items.filter((x) => x.status === "requested")) {
+          Object.assign(i, { status: "cancelled", cancel_reason: reason, billing: i.billing === "draft" ? "removed" : i.billing, row_version: i.row_version + 1 });
+        }
+        Object.assign(o, { cancelled_at: new Date().toISOString(), row_version: o.row_version + 1 });
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_cancel", section: "lab", fields: [] });
+        return json(route, labDetail(o));
+      }
+      if (name === "record_lab_delivery") {
+        if (!(state.permissions ?? []).includes("lab.specimen.manage")) return fail("PERMISSION_DENIED");
+        const o = state.labOrders.find((x) => x.id === body.p_order_id);
+        if (!o) return fail("NOT_FOUND");
+        if (labStage(o) !== "done") return fail("NOT_VALIDATED");
+        const method = String(body.p_method);
+        if (method !== "print" && !state.patients.find((x) => x.id === state.visits.find((v) => v.id === o.visit_id)!.patient_id)!.phone_primary) {
+          return fail("NO_PHONE");
+        }
+        const at = new Date().toISOString();
+        (o.deliveries ??= []).push({ method, status: method === "print" ? "done" : "queued", delivered_at: at, delivered_by_name: "Aline Mbarga" });
+        o.delivered_at ??= at;
+        const v = state.visits.find((x) => x.id === o.visit_id)!;
+        if (v.visit_type === "lab_only" && v.waiting_for === "lab") Object.assign(v, { status: "completed", outcome: "completed", closed_at: at });
+        return json(route, labDetail(o));
+      }
+      if (name === "take_lab_payment") {
+        const perms = state.permissions ?? [];
+        if (!perms.includes("lab.payment.record") && !perms.includes("payment.record")) return fail("PERMISSION_DENIED");
+        const o = state.labOrders.find((x) => x.id === body.p_order_id);
+        if (!o) return fail("NOT_FOUND");
+        if (state.visits.find((v) => v.id === o.visit_id)?.visit_type !== "lab_only") return fail("NOT_LAB_VISIT");
+        const due = unpaid(o).reduce((sum, i) => sum + (i.price_minor ?? 0), 0);
+        if (due === 0) return fail("NOTHING_TO_PAY");
+        const parts = body.p_parts as { amount_minor: number }[];
+        if (parts.reduce((sum, x) => sum + x.amount_minor, 0) !== due) return fail("INVALID_AMOUNT");
+        for (const i of unpaid(o)) i.billing = "paid";
+        o.row_version += 1;
+        const number = `KIN-RC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`;
+        return json(route, { ...labDetail(o), receipt: { receipt_id: `rc-lab-${state.receipts.length + 1}`, receipt_number: number } });
+      }
+      if (name === "list_lab_history") {
+        if (!(state.permissions ?? []).includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
+        const q = String(body.p_query ?? "").trim().toLowerCase();
+        const found = state.labOrders.filter((o) => labStage(o) === "done").map((o) => ({ ...enrich(o), requested_by_me: null,
+          ...labPatient(state.visits.find((v) => v.id === o.visit_id)!.patient_id) }))
+          .filter((o) => !q || `${o.family_name} ${o.given_names} ${o.patient_number} ${o.order_number} ${o.items.map((i) => i.test_name).join(" ")}`
+            .toLowerCase().includes(q))
+          .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const offset = Number(body.p_offset ?? 0);
+        return json(route, { orders: found.slice(offset, offset + Number(body.p_limit ?? 50)), total: found.length, timezone: state.facility.timezone });
+      }
+      if (name === "set_lab_test_price") {
+        const perms = state.permissions ?? [];
+        if (!perms.includes("lab.price.manage") && !perms.includes("price.manage")) return fail("PERMISSION_DENIED");
+        const test = state.labTests.find((x) => x.id === body.p_test_id);
+        if (!test) return fail("NOT_FOUND");
+        const price = Number(body.p_price_minor);
+        if (!Number.isInteger(price) || price < 0) return fail("INVALID_PRICE");
+        let svc = state.services.find((v) => v.id === test.service_id);
+        if (!svc) {
+          svc = { ...(state.services[0] ?? {}), id: `svc-lab-${state.services.length + 1}`, name: test.name, category: "laboratory",
+            archived: false, prices: [] } as unknown as MockState["services"][number];
+          state.services.push(svc);
+          test.service_id = svc.id;
+        }
+        svc.prices.unshift({ amount_minor: price, valid_from: new Date().toISOString(), set_by: "Aline Mbarga" });
+        return json(route, labJson(test));
       }
       if (name === "list_patient_lab_results") {
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_results_open", section: "lab", fields: [] });

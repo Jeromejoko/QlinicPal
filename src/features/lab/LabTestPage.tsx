@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -72,8 +72,12 @@ function withKeys(params: ParamDraft[]): ParamDraft[] {
 }
 
 /** 06.01 / 06.02 / 06.09: add or change a test, what it measures, units, reference ranges and billing service. */
+/** The list this editor belongs to: the Laboratory's catalogue tab or Settings → Lab tests. */
+const useCatalogueBase = () => (useLocation().pathname.startsWith("/lab/catalog") ? "/lab/catalog" : "/settings/lab-tests");
+
 export function LabTestPage() {
   const { t } = useI18n();
+  const base = useCatalogueBase();
   const { testId } = useParams();
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
@@ -96,7 +100,7 @@ export function LabTestPage() {
   if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/today" replace />;
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <Link to="/settings/lab-tests" className="inline-flex min-h-11 items-center self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>
+      <Link to={base} className="inline-flex min-h-11 items-center self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>
       {error && <Alert>{t(error)}</Alert>}
       {test === undefined && !error && <p className="text-muted">{t("common.loading")}</p>}
       {test !== undefined && organizationId && (
@@ -114,6 +118,7 @@ function TestForm({ organizationId, test, services, canManage, justSaved, onSave
 }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
+  const base = useCatalogueBase();
   const [name, setName] = useState(test?.name ?? "");
   const [code, setCode] = useState(test?.code ?? "");
   const [section, setSection] = useState<Section>(test?.section ?? "haematology");
@@ -151,7 +156,7 @@ function TestForm({ organizationId, test, services, canManage, justSaved, onSave
       const result = test ? await updateLabTest(organizationId, test, d, archived, requestKey)
         : await createLabTest(organizationId, d, requestKey);
       setSaved(true);
-      if (test) onSaved(result); else void navigate(`/settings/lab-tests/${result.id}`, { replace: true });
+      if (test) onSaved(result); else void navigate(`${base}/${result.id}`, { replace: true });
     } catch (caught) {
       setError(errorMessageKey(caught));
       setRequestKey(newIdempotencyKey());

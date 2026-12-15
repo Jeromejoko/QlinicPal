@@ -7,13 +7,15 @@ import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { ExtraUse } from "./ExtraUse";
 import { FlagBadge } from "./FlagBadge";
 import { ValuesTable } from "./ResultValues";
 import { PatientLine } from "./LabWorklistPage";
+import { CancelPanel, DeliverPanel, Lifecycle, PayPanel } from "./LabOrderPanels";
+import { requesterLabel } from "./lab-helpers";
 import {
   collectLabSamples, enterLabResult, getLabOrder, rejectLabSample, validateLabResult,
   type ItemResult, type LabOrderDetail, type LabOrderItem, type Specimen,
@@ -25,6 +27,7 @@ const sampleKey = (type: string) => `lab.sample.${type}` as TranslationKey;
 export function LabOrderPage() {
   const { orderId = "" } = useParams();
   const { t, locale } = useI18n();
+  const ready = useI18nArea("ops");
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
   const canCollect = clinic?.permissions.has("lab.specimen.manage") ?? false;
@@ -39,7 +42,7 @@ export function LabOrderPage() {
   }, [organizationId, orderId]);
 
   if (error && !order) return <Alert>{t(error)}</Alert>;
-  if (!order || !organizationId) return <p className="text-muted">{t("common.loading")}</p>;
+  if (!order || !organizationId || !ready) return <p className="text-muted">{t("common.loading")}</p>;
 
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
   const when = (iso: string) => new Intl.DateTimeFormat(fmt, { dateStyle: "medium", timeStyle: "short", timeZone: order.timezone })
@@ -53,24 +56,26 @@ export function LabOrderPage() {
   return (
     <>
       <div className="flex flex-col gap-5 print:hidden">
-        <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("lab.tabWorklist")}</Link>
+        <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.tabWorklist")}</Link>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono text-2xl font-bold">{order.orderNumber}</h1>
             {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
           </div>
           <p className="text-sm text-muted">
-            {t(`labOrder.source.${order.source}`)}{order.prescriber && <> · {order.prescriber}</>} · {when(order.createdAt)}
+            {requesterLabel(t, order)} · {when(order.createdAt)}
           </p>
           <PatientLine patient={order} />
           {order.clinicalInfo && <p className="text-sm"><span className="text-muted">{t("labOrder.clinicalInfo")} : </span>{order.clinicalInfo}</p>}
         </div>
+        <Lifecycle order={order} />
         {critical && <Alert>{t("labResult.criticalAlert")}</Alert>}
+        <PayPanel organizationId={organizationId} order={order} onPaid={setOrder} />
 
         {requested.length > 0 && (
           <section aria-labelledby="collect-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
             <h2 id="collect-title" className="text-lg font-bold">{t("labSample.toCollect")}</h2>
-            {canCollect
+            {canCollect && !order.payFirst
               ? <CollectForm organizationId={organizationId} order={order} items={requested} onSaved={setOrder} />
               : <ul>{requested.map((i) => <li key={i.id}>{i.testName}</li>)}</ul>}
           </section>
@@ -96,7 +101,7 @@ export function LabOrderPage() {
           <section aria-labelledby="results-title" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="results-title" className="text-lg font-bold">{t("labResult.title")}</h2>
-              {order.items.some((i) => i.validatedVersion > 0 && i.status !== "cancelled") && (
+              {order.stage !== "done" && order.items.some((i) => i.validatedVersion > 0 && i.status !== "cancelled") && (
                 <Link to={`/lab/orders/${order.id}/report`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
                   {t("labReport.open")}
                 </Link>
@@ -109,6 +114,10 @@ export function LabOrderPage() {
                 extra={canEnter && i.status !== "cancelled" ? <ExtraUse organizationId={organizationId} item={i} /> : null} />
             ))}
           </section>
+        )}
+        {order.stage === "done" && <DeliverPanel organizationId={organizationId} order={order} when={when} onDelivered={setOrder} />}
+        {order.stage === "to_sample" && (canCollect || order.requestedByMe) && (
+          <CancelPanel organizationId={organizationId} order={order} onCancelled={setOrder} />
         )}
       </div>
       <Labels order={order} when={when} />

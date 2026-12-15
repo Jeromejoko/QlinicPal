@@ -11,6 +11,8 @@ export const ROLE_KEYS = [
   "nurse",
   "doctor",
   "lab_technician",
+  "lab_payments",
+  "lab_prices",
   "pharmacist",
   "inventory_officer",
 ] as const;

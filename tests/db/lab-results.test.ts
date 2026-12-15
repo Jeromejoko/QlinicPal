@@ -65,7 +65,9 @@ describe("samples and results (06.06-06.08, 06.10)", () => {
     const c = await clinic("LabResults-Samples");
     let d = await detail(c.lab.user, c.org, c.order.id);
     expect(d.family_name).toBe("Bravo");
-    expect(d.phone_primary).toBeUndefined();
+    // The lab sees the phone (to reach the patient) but not the address or anything clinical (lab redesign).
+    expect(d.phone_primary).toBe("+237699000002");
+    expect(Object.keys(d)).not.toContain("address_text");
     expect(d.items.map((i) => i.status)).toEqual(["requested", "requested", "requested"]);
 
     const idem = key();

@@ -24,11 +24,13 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 | **Cashier** | Whoever takes money | Invoices, payments, receipts, own cash session. Sees billed service names, not diagnoses. |
 | **Nurse** | Nurses, nursing aides | Triage and vital signs, allergies, medication list, the clinical record (read), nursing notes, recording stock use. Does not give out medicine (task 23). |
 | **Doctor** | Physicians, clinical officers | Full clinical record, consultations, diagnoses, prescriptions, lab requests, referrals, certificates, signing. |
-| **Lab technician** | Laboratory staff | Lab worklist, samples, result entry and validation. Sees only the demographics needed to identify the patient. No reports (task 23). In stock, lab items and consumables only: adds, receives and records use (`stock.items.lab`); never medicines or prices (task 13). |
+| **Lab technician** | Laboratory staff | Lab worklist, walk-ins (finds or adds a patient with name, sex, age and phone only), samples, result entry and validation, delivery, the test catalogue. Sees only the demographics needed to identify and reach the patient; never the clinical file (lab redesign). No reports (task 23). In stock, lab items and consumables only: adds, receives and records use (`stock.items.lab`); never medicines or prices (task 13). |
 | **Inventory officer** | Storekeeper | Items, stock movements, counts, suppliers, purchase orders, the stock report. Does not give out or sell medicine and does not set medicine prices: the pharmacist does (task 23). |
 | **Pharmacist** | Pharmacy staff (backlog 14 Dec 2026, task 10) | Gives out prescriptions and sells at the counter (`pharmacy.dispense`), adds, prices and receives medicines only (`stock.items.medicine`, `medicine.price.manage`, `stock.movement.post`; task 13). **Does not take money**, even for counter sales: the cashier does (separation of duties, product owner 14 Dec 2026). No consultation notes, lab results, bills, finance, expenses, stock counts or adjustments, or reports. |
 | **Discount approver** | Added on top of someone's job, e.g. a senior nurse or the cashier | Approves discounts above the clinic limit (`discount.approve`) and sees billing to judge them (`invoice.read`). Not cancellations or refunds, not the limit itself. Only owners give it. |
 | **Refund approver** | Added on top of someone's job, e.g. a manager or senior nurse | Approves cancelled invoices, refunds and receipt reversals (`invoice.void`, `refund.issue`) and sees billing (`invoice.read`). Not discounts, not the limit. Only owners give it. Lets a one-owner clinic get the owner's own requests approved. |
+| **Lab payments** (*Encaissement labo*) | Added on top of someone's job, usually a lab technician (lab redesign) | Takes payment for "lab only" visits, so every walk-in (`lab.payment.record`), with their own cash register (`cash_session.open`, `cash_session.close`) and receipts (`receipt.print`). Lab lines on a consultation bill stay with the cashier. Only owners give it. |
+| **Lab prices** (*Tarifs du labo*) | Added on top of someone's job (lab redesign) | Sets the price of lab tests only (`lab.price.manage`). Not other prices, not the catalogue. Only owners give it. |
 
 **Platform roles** belong to the QlinicPal company, not to clinics:
 - **Platform operator:** creates clinics and manages subscriptions. Has **no** access to clinic data.
@@ -65,7 +67,7 @@ Legend:
 | `visit.close_clinical` | | | | | | ✓ | | |
 | **Clinical** | | | | | | | | |
 | `triage.record` (vital signs) | | | | | ✓ | ✓ | | |
-| `clinical.read` | | | | | ✓ | ✓ | lim | |
+| `clinical.read` | | | | | ✓ | ✓ | | |
 | `clinical.write` (draft notes) | | | | | own | ✓ | | |
 | `clinical.sign` | | | | | own | ✓ | | |
 | `clinical.amend` | | | | | own | own | | |
@@ -76,6 +78,9 @@ Legend:
 | `lab.result.validate` | | | | | | | ✓ | |
 | `lab.result.read` | | | | | ✓ | ✓ | ✓ | |
 | `lab.catalog.manage` | ✓ | ✓ | | | | | ✓ | |
+| `lab.walk_in` (find or add a patient at the lab, walk-in request) | | | | | | | ✓ | |
+| `lab.payment.record` (pay "lab only" visits; also the *Lab payments* add-on) | | | | | | | | |
+| `lab.price.manage` (lab test prices; also the *Lab prices* add-on) | ✓ | | | | | | | |
 | **Billing** | | | | | | | | |
 | `invoice.read` | ✓ | ✓ | lim | ✓ | | | | |
 | `invoice.create`, `payment.record`, `receipt.print` | ✓ | | | ✓ | | | | |
@@ -104,7 +109,7 @@ Notes:
 - **Lab `patient.read` lim:** name, patient number, sex and age only. Implemented as a separate key,
   `patient.read_basic`, so lab technicians cannot read the full `patients` table; their limited view is
   added with Epic 06 (migration `20261210000001_patient_registration.sql`).
-- **Lab `clinical.read` lim:** only the clinical information written on the lab request.
+- **Lab:** no `clinical.read` (removed by the lab redesign: it never opened the clinical file on its own). The lab sees the clinical information written on the lab request through the lab's own functions.
 - **Role-scoped reports (lim):** each role sees only reports about its own work: a doctor their own consultations, the
   inventory officer the stock report. Since task 23 reception and the lab have no reports (they may still hold the key
   for their Today page; `private.report_access` no longer offers them a report).
@@ -261,6 +266,32 @@ it must then be validated again, and readers keep the last validated version mea
 `clinical.read`, `clinical.write`); the patient's list of results (`list_patient_lab_results`) for nurses and doctors
 only. Lab revenue needs `finance.reports.read` (owner) and holds no patient data. Audit: `patient.lab_validate`,
 `patient.lab_report`, `patient.lab_results_open`, `clinic.lab_settings`.
+
+### 5k-bis. The lab on its own: walk-ins, payment, delivery (lab redesign, Dec 2026)
+The Laboratory section works without the Patients list, so a clinic can run its lab separately.
+- **Walk-in** (`create_walk_in_lab_request`, `lab.walk_in`, the site): picks a patient found with `search_lab_patients`
+  (name, number or phone; returns name, number, sex, age, phone and the "registered at lab" flag only) or adds a minimal
+  one (name, sex, age or date of birth, phone; the clinic's date-of-birth setting applies; a likely duplicate needs a
+  confirmation). It opens a "lab only" visit that waits for the lab (`waiting_for = 'lab'`, never the nurse or the
+  doctor), or joins the patient's open visit at the site, then the request and its bill. Audit: `patient.register`
+  (source lab), `visit.check_in` (source lab), `patient.lab_order`.
+- **Pay first:** when the clinic asks patients to pay first, a test with an unpaid bill line cannot be sampled
+  (`NOT_PAID`), walk-in or doctor-ordered alike. **Never for an urgent request.**
+- **Lab payment** (`take_lab_payment`): `lab.payment.record` (the *Lab payments* add-on) or `payment.record`, for
+  "lab only" visits only (`NOT_LAB_VISIT` otherwise). Issues the draft bill and takes the payment (same checks, receipt
+  and audit as `record_payment`: `invoice.issue`, `payment.record`). The receipt joins the person's own open register.
+- **Cancel a whole request** (`cancel_lab_order`): before any sample, with a reason; the lab or the doctor who asked.
+  Audit `patient.lab_cancel`.
+- **Delivery** (`record_lab_delivery`, `lab.specimen.manage`): once every test is validated or cancelled; printed, or
+  sent by SMS or WhatsApp (recorded as queued; nothing is sent yet, TD-217). Audit `patient.lab_deliver` (method
+  only). A walk-in's own visit closes when its requests are delivered or cancelled (`visit.closed`, source lab).
+- **History** (`list_lab_history`, `lab.worklist.read`, the site): finished requests, by patient, test, number or date.
+- **Lab prices** (`set_lab_test_price`): `lab.price.manage` (*Lab prices* add-on, owner) or `price.manage`. A test
+  without a billing service gets one named after it. Audit `lab.test_price`.
+- The lab still cannot open the clinical file, the Patients list or the patient record (`patient.read`), or register
+  a full patient (`patient.create`). Reception completing the record (address, city, occupation or language) clears
+  the "registered at lab" flag.
+- Only owners give or take away *Lab payments* and *Lab prices* (`OWNER_ONLY`), like the two approver roles.
 
 ### 5l. Cash registers (07.05-07.08)
 A cashier (`cash_session.open`, `cash_session.close`) opens one register per site with the starting cash, and closes

@@ -35,6 +35,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `cancel_counter_sale` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `cancel_expense` |  |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `cancel_lab_item` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `cancel_lab_order` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `cancel_stock_adjustment` |  |  |  |  |  |  |  |  |  |  |  | Only the person who asked; here that was the suspended colleague, so nobody may. |
 | `cancel_stock_count` |  |  |  |  |  |  |  |  |  |  |  | Only the person who started it; here that was the suspended colleague, so nobody may. |
 | `cancel_supplier_bill` |  |  |  |  |  |  |  |  |  |  |  | Only the person who asked; here that was the suspended colleague, so nobody may. |
@@ -55,6 +56,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `create_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `create_specialty` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `create_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
+| `create_walk_in_lab_request` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `dashboard_summary` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each sees only the tiles of their own role (`dashboard.test.ts`). |
 | `decide_adjustment` | ✓ |  |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `decide_expense` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -110,6 +112,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_expenses` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `list_follow_ups` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_free_slots` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `list_lab_history` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
 | `list_lab_worklist` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -159,6 +162,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `receive_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `record_lab_delivery` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `record_lab_extra_use` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `record_receipt_shared` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
@@ -194,11 +198,13 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `save_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_stock_location` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
+| `search_lab_patients` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `set_lab_test_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ |  | ✓ |  |  |  |
 | `set_lapsed_after_months` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_medicine_price` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |
@@ -224,6 +230,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `stock_on_hand` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_valuation` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `strike_vital_signs` |  |  |  |  | ✓ |  |  |  |  |  |  |  |
+| `take_lab_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `today_trends` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`). |
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `transfer_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |

@@ -82,6 +82,7 @@ const MessagingPage = lazy(() => import("@/features/messages/MessagingPage").the
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const RolesPage = lazy(() => import("@/features/staff/RolesPage").then((m) => ({ default: m.RolesPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
+const StaffPersonPage = lazy(() => import("@/features/staff/StaffPersonPage").then((m) => ({ default: m.StaffPersonPage })));
 const TodayPage = lazy(() => import("@/features/dashboard/TodayPage").then((m) => ({ default: m.TodayPage })));
 const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
 const OperationalReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
@@ -168,6 +169,7 @@ export default function App() {
                   <Route path="/reports" element={<OperationalReportsPage />} />
                   <Route path="/staff" element={<StaffPage />} />
                   <Route path="/staff/roles" element={<RolesPage />} />
+                  <Route path="/staff/:memberId" element={<StaffPersonPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/departments" element={<DepartmentsPage />} />
                   <Route path="/settings/messages" element={<MessagingPage />} />

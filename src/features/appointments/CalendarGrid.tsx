@@ -6,14 +6,19 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  addDays, gridStatus, hhmm, rescheduleAppointment, siteDate, siteMinutes, siteTime, toHhmm, type RangeAppointment,
+  addDays, gridStatus, hhmm, rescheduleAppointment, siteDate, siteMinutes, siteTime, toHhmm, type OpeningHours, type RangeAppointment,
+  type WalkIn,
 } from "./api";
-import { STATUS_CLASS, statusLabel, type GridColumn } from "./grid";
+import {
+  closedOn, hourRange, layoutLanes, monthTotals, OTHER_COLOUR, OTHER_SWATCH, PERSON_COLOURS, PERSON_SWATCHES, personColour,
+  STATUS_CLASS, statusLabel, walkInLook, type GridColumn,
+} from "./grid";
 
 /**
  * Backlog task 16: the calendar as a grid, time down the left. Day: one column per doctor or nurse. Week: one column per
- * day for one person. Shaded outside working hours; a free slot books, a booked appointment can be dragged to a free slot
- * (after a confirmation). Phones keep the list (AppointmentsPage).
+ * day (one person, or everybody in their colours). Shaded outside working hours; a free slot books, a booked appointment
+ * can be dragged to a free slot (after a confirmation). Appointments v2: walk-ins at their check-in time, the hours shown
+ * follow the site's opening hours, closed days say so. Phones keep the list (AppointmentsPage).
  */
 
 const PX = 1.6; // pixels per minute: a 20-minute appointment is 32 px high
@@ -29,10 +34,37 @@ export function Legend() {
   );
 }
 
+/** Week with all doctors: whose colour is whose. The name is also written on every block. */
+export function PeopleLegend({ people, order }: { people: { membershipId: string; name: string }[]; order: string[] }) {
+  const { t } = useI18n();
+  // The same order as the grid's colours, so a person keeps their colour whoever else is shown.
+  const coloured = people.filter((p) => personColour(order, p.membershipId) !== null)
+    .sort((a, b) => order.indexOf(a.membershipId) - order.indexOf(b.membershipId));
+  const others = coloured.length < people.length;
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]" aria-label={t("cal.peopleLegend")} data-testid="people-legend">
+      {coloured.map((p) => (
+        <li key={p.membershipId} className="flex items-center gap-1.5">
+          <span aria-hidden="true" className={`size-3 rounded-sm ${PERSON_SWATCHES[personColour(order, p.membershipId)!]}`} />{p.name}
+        </li>
+      ))}
+      {others && (
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className={`size-3 rounded-sm ${OTHER_SWATCH}`} />{t("cal.others")}</li>
+      )}
+    </ul>
+  );
+}
+
 interface Move { appointment: RangeAppointment; column: GridColumn; startsAt: string }
 
-export function TimeGrid({ organizationId, timezone, columns, appointments, canManage, selected, onSelect, onBook, onMoved }: {
-  organizationId: string; timezone: string; columns: GridColumn[]; appointments: RangeAppointment[]; canManage: boolean;
+interface Placed { key: string; start: number; end: number; appointment?: RangeAppointment; walkIn?: WalkIn }
+
+export function TimeGrid({ organizationId, timezone, columns, appointments, walkIns, opening, canManage, colourOrder, selected,
+  onSelect, onBook, onMoved }: {
+  organizationId: string; timezone: string; columns: GridColumn[]; appointments: RangeAppointment[]; walkIns: WalkIn[];
+  opening: OpeningHours; canManage: boolean;
+  /** Week with all doctors: people in colour order; each block then shows its person's colour and name. */
+  colourOrder?: string[];
   selected: string | null; onSelect: (id: string) => void; onBook: (column: GridColumn, startsAt: string) => void;
   onMoved: () => void;
 }) {
@@ -40,15 +72,25 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, canM
   const [move, setMove] = useState<Move | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const placed = (c: GridColumn) => appointments.filter((a) => a.membershipId === c.membershipId && siteDate(a.startsAt, timezone) === c.date);
+  const mine = (c: GridColumn, membershipId: string | null) => (c.match ?? "person") === "everyone" ? true
+    : c.match === "unassigned" ? membershipId === null : membershipId === c.membershipId;
+  const placed = (c: GridColumn): Placed[] => [
+    ...appointments.filter((a) => mine(c, a.membershipId) && siteDate(a.startsAt, timezone) === c.date).map((a) => {
+      const start = siteMinutes(a.startsAt, timezone);
+      return { key: a.id, start, end: Math.max(start + 15, siteMinutes(a.endsAt, timezone) || 24 * 60), appointment: a };
+    }),
+    // A walk-in takes one appointment length (20 minutes when the column has none) from its check-in time.
+    ...walkIns.filter((w) => mine(c, w.membershipId) && siteDate(w.checkedInAt, timezone) === c.date).map((w) => {
+      const start = siteMinutes(w.checkedInAt, timezone);
+      return { key: `w-${w.visitId}`, start, end: Math.min(24 * 60, start + (c.match === "person" || !c.match ? c.slotMinutes : 20)), walkIn: w };
+    }),
+  ];
 
-  // The hours shown: 07:00-19:00 at least, stretched to every working block and appointment.
-  const starts = [7 * 60, ...columns.flatMap((c) => c.blocks.map((b) => hhmm(b.start))),
-    ...appointments.map((a) => siteMinutes(a.startsAt, timezone))];
-  const ends = [19 * 60, ...columns.flatMap((c) => c.blocks.map((b) => hhmm(b.end))),
-    ...appointments.map((a) => siteMinutes(a.endsAt, timezone) || 24 * 60)];
-  const from = Math.floor(Math.min(...starts) / 60) * 60;
-  const to = Math.min(24 * 60, Math.ceil(Math.max(...ends) / 60) * 60);
+  // The hours shown: the opening hours of the days shown (07:00-19:00 when not set), stretched to fit everything placed.
+  const all = columns.flatMap(placed);
+  const { from, to } = hourRange(opening, columns.map((c) => c.date),
+    [...columns.flatMap((c) => c.blocks.map((b) => hhmm(b.start))), ...all.map((x) => x.start)],
+    [...columns.flatMap((c) => c.blocks.map((b) => hhmm(b.end))), ...all.map((x) => x.end)]);
   const hours = Array.from({ length: (to - from) / 60 }, (_, i) => from + i * 60);
   const top = (m: number) => (m - from) * PX;
   const day = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -73,6 +115,12 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, canM
     const a = appointments.find((x) => x.id === event.dataTransfer.getData("text/plain"));
     if (a && a.startsAt !== startsAt) { setError(null); setMove({ appointment: a, column, startsAt }); }
   };
+  const colourOf = (membershipId: string | null) => {
+    if (!colourOrder) return "";
+    const i = personColour(colourOrder, membershipId);
+    return i === null ? OTHER_COLOUR : PERSON_COLOURS[i];
+  };
+  const short = (name: string | null) => (name ?? "").split(/\s+/).slice(0, 2).join(" ");
 
   return (
     <div className="flex flex-col gap-3">
@@ -102,66 +150,95 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, canM
               ))}
             </div>
           </div>
-          {columns.map((c) => (
-            <div key={c.key} className="w-40 shrink-0 border-r border-line last:border-r-0 lg:w-auto lg:min-w-32 lg:flex-1"
-              role="group" aria-label={c.label} data-testid="grid-column">
-              <div className="flex h-12 flex-col justify-center border-b border-line px-2">
-                <span className="truncate font-bold first-letter:uppercase">{c.label}</span>
-                {c.sub && <span className="truncate text-[12px] text-muted">{c.sub}</span>}
+          {columns.map((c) => {
+            const items = placed(c);
+            const active = items.filter((x) => x.appointment?.status !== "cancelled");
+            const lanes = layoutLanes(active);
+            return (
+              <div key={c.key} className="w-40 shrink-0 border-r border-line last:border-r-0 lg:w-auto lg:min-w-32 lg:flex-1"
+                role="group" aria-label={c.label} data-testid="grid-column">
+                <div className="flex h-12 flex-col justify-center border-b border-line px-2">
+                  <span className="truncate font-bold first-letter:uppercase">{c.label}</span>
+                  {(c.closed || c.sub) && <span className="truncate text-[12px] text-muted">{c.closed ? t("cal.closed") : c.sub}</span>}
+                </div>
+                {/* Outside working hours is shaded; working blocks are white. */}
+                <div className="relative bg-line-soft" style={{ height: (to - from) * PX }} title={c.closed ? t("cal.closed") : t("cal.outside")}>
+                  {c.blocks.map((b) => (
+                    <div key={b.start} className="absolute inset-x-0 bg-surface" style={{ top: top(hhmm(b.start)), height: (hhmm(b.end) - hhmm(b.start)) * PX }} />
+                  ))}
+                  {hours.map((h) => <div key={h} className="absolute inset-x-0 border-t border-line" style={{ top: top(h) }} />)}
+                  {c.closed && items.length === 0 && (
+                    <p className="absolute inset-x-0 top-4 text-center text-[13px] font-semibold text-muted" data-testid="closed-day">{t("cal.closed")}</p>
+                  )}
+                  {canManage && c.free.map((f) => {
+                    const m = siteMinutes(f, timezone);
+                    return (
+                      <button key={f} type="button" onClick={() => onBook(c, f)} onDragOver={(e) => e.preventDefault()} onDrop={drop(c, f)}
+                        aria-label={t("calendar.bookAt", { time: siteTime(f, timezone), name: c.label })} data-testid="free-slot"
+                        className="absolute inset-x-1 rounded border border-dashed border-transparent text-left text-[12px] text-transparent hover:border-brand hover:text-brand-hover focus-visible:border-brand focus-visible:text-brand-hover"
+                        style={{ top: top(m) + 1, height: c.slotMinutes * PX - 2 }}>
+                        <span className="px-1">{siteTime(f, timezone)} · {t("calendar.free")}</span>
+                      </button>
+                    );
+                  })}
+                  {items.map((x) => {
+                    const height = Math.max(22, (x.end - x.start) * PX - 2);
+                    const k = active.indexOf(x);
+                    const lane = k >= 0 ? lanes[k]! : null;
+                    // Cancelled appointments sit on the right third, over whatever else is there.
+                    const place = lane ? { top: top(x.start) + 1, height, left: `calc(${(lane.lane / lane.lanes) * 100}% + 2px)`,
+                      width: `calc(${100 / lane.lanes}% - 4px)` } : { top: top(x.start) + 1, height };
+                    if (x.walkIn) {
+                      const w = x.walkIn;
+                      const look = walkInLook(w);
+                      const name = `${w.patient.familyName.toUpperCase()} ${w.patient.givenNames}`;
+                      return (
+                        <div key={x.key} data-testid="grid-walk-in" role="note"
+                          aria-label={`${siteTime(w.checkedInAt, timezone)} ${t("cal.walkIn")} ${name} · ${t(look.label)}`}
+                          className={`absolute overflow-hidden rounded border border-l-4 border-dashed px-1.5 text-[12px] leading-tight ${STATUS_CLASS[look.status]} ${colourOf(w.membershipId)}`}
+                          style={place}>
+                          <span className="block truncate"><span className="font-semibold tabular-nums">{siteTime(w.checkedInAt, timezone)}</span> · {t("cal.walkIn")} · {t(look.label)}</span>
+                          <span className="block truncate font-semibold">{name}</span>
+                          {colourOrder && w.clinicianName && <span className="block truncate text-muted">{short(w.clinicianName)}</span>}
+                        </div>
+                      );
+                    }
+                    const a = x.appointment!;
+                    const s = gridStatus(a);
+                    const movable = canManage && a.status === "booked";
+                    const name = `${a.patient.familyName.toUpperCase()} ${a.patient.givenNames}`;
+                    return (
+                      <button key={x.key} type="button" draggable={movable} data-testid="grid-appointment"
+                        onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; }}
+                        onClick={() => onSelect(a.id)} aria-pressed={selected === a.id}
+                        aria-label={`${siteTime(a.startsAt, timezone)} ${name} · ${t(statusLabel(s))}${colourOrder ? ` · ${a.clinicianName}` : ""}`}
+                        className={`absolute overflow-hidden rounded border-l-4 border px-1.5 text-left text-[12px] leading-tight ${STATUS_CLASS[s]} ${colourOf(a.membershipId)} ${s === "cancelled" ? "right-1 w-1/3 opacity-80" : ""} ${selected === a.id ? "ring-2 ring-brand" : ""} ${movable ? "cursor-grab" : ""}`}
+                        style={place}>
+                        <span className="block truncate"><span className="font-semibold tabular-nums">{siteTime(a.startsAt, timezone)}</span> · {t(statusLabel(s))}</span>
+                        <span className="block truncate font-semibold">{name}</span>
+                        {colourOrder && <span className="block truncate text-muted">{short(a.clinicianName)}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              {/* Outside working hours is shaded; working blocks are white. */}
-              <div className="relative bg-line-soft" style={{ height: (to - from) * PX }} title={t("cal.outside")}>
-                {c.blocks.map((b) => (
-                  <div key={b.start} className="absolute inset-x-0 bg-surface" style={{ top: top(hhmm(b.start)), height: (hhmm(b.end) - hhmm(b.start)) * PX }} />
-                ))}
-                {hours.map((h) => <div key={h} className="absolute inset-x-0 border-t border-line" style={{ top: top(h) }} />)}
-                {canManage && c.free.map((f) => {
-                  const m = siteMinutes(f, timezone);
-                  return (
-                    <button key={f} type="button" onClick={() => onBook(c, f)} onDragOver={(e) => e.preventDefault()} onDrop={drop(c, f)}
-                      aria-label={t("calendar.bookAt", { time: siteTime(f, timezone), name: c.label })} data-testid="free-slot"
-                      className="absolute inset-x-1 rounded border border-dashed border-transparent text-left text-[12px] text-transparent hover:border-brand hover:text-brand-hover focus-visible:border-brand focus-visible:text-brand-hover"
-                      style={{ top: top(m) + 1, height: c.slotMinutes * PX - 2 }}>
-                      <span className="px-1">{siteTime(f, timezone)} · {t("calendar.free")}</span>
-                    </button>
-                  );
-                })}
-                {placed(c).map((a) => {
-                  const s = gridStatus(a);
-                  const start = siteMinutes(a.startsAt, timezone);
-                  const height = Math.max(22, ((siteMinutes(a.endsAt, timezone) || 24 * 60) - start) * PX - 2);
-                  const movable = canManage && a.status === "booked";
-                  const name = `${a.patient.familyName.toUpperCase()} ${a.patient.givenNames}`;
-                  return (
-                    <button key={a.id} type="button" draggable={movable} data-testid="grid-appointment"
-                      onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; }}
-                      onClick={() => onSelect(a.id)} aria-pressed={selected === a.id}
-                      aria-label={`${siteTime(a.startsAt, timezone)} ${name} · ${t(statusLabel(s))}`}
-                      className={`absolute overflow-hidden rounded border-l-4 border px-1.5 text-left text-[12px] leading-tight ${STATUS_CLASS[s]} ${s === "cancelled" ? "right-1 w-1/3 opacity-80" : "inset-x-1"} ${selected === a.id ? "ring-2 ring-brand" : ""} ${movable ? "cursor-grab" : ""}`}
-                      style={{ top: top(start) + 1, height }}>
-                      <span className="block truncate"><span className="font-semibold tabular-nums">{siteTime(a.startsAt, timezone)}</span> · {t(statusLabel(s))}</span>
-                      <span className="block truncate font-semibold">{name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
   );
 }
 
-/** Month: a 6-week grid of days with how many appointments each has; a day opens the day view. */
-export function MonthGrid({ first, month, timezone, appointments, today, onOpen }: {
-  first: string; month: string; timezone: string; appointments: RangeAppointment[]; today: string; onOpen: (date: string) => void;
+/** Month: a 6-week grid of days with how many patients each has (appointments and walk-ins); a day opens the day view. */
+export function MonthGrid({ first, month, timezone, appointments, walkIns, opening, today, onOpen }: {
+  first: string; month: string; timezone: string; appointments: RangeAppointment[]; walkIns: WalkIn[]; opening: OpeningHours;
+  today: string; onOpen: (date: string) => void;
 }) {
   const { t, locale } = useI18n();
   const weekday = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { weekday: "short", timeZone: "UTC" });
   const days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
-  const count = (date: string, cancelled: boolean) => appointments.filter((a) => siteDate(a.startsAt, timezone) === date
-    && (a.status === "cancelled") === cancelled).length;
+  const totals = monthTotals(appointments, walkIns, timezone);
   return (
     <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface" data-testid="calendar-month">
       <div className="grid min-w-[640px] grid-cols-7">
@@ -171,16 +248,18 @@ export function MonthGrid({ first, month, timezone, appointments, today, onOpen 
           </div>
         ))}
         {days.map((d) => {
-          const n = count(d, false);
-          const x = count(d, true);
+          const n = totals.get(d) ?? { total: 0, walkIns: 0, cancelled: 0 };
           const inMonth = d.slice(0, 7) === month;
+          const closed = closedOn(opening, d);
           return (
             <button key={d} type="button" onClick={() => onOpen(d)} data-testid="month-day"
-              aria-label={`${d}${n ? ` · ${t("cal.count", { count: n })}` : ""}`}
-              className={`flex min-h-20 flex-col items-start gap-1 border-b border-r border-line-soft p-2 text-left hover:bg-brand-soft ${inMonth ? "" : "text-muted"} ${d === today ? "bg-brand-soft" : ""}`}>
+              aria-label={`${d}${n.total ? ` · ${t("cal.count", { count: n.total })}` : ""}`}
+              className={`flex min-h-20 flex-col items-start gap-1 border-b border-r border-line-soft p-2 text-left hover:bg-brand-soft ${inMonth ? "" : "text-muted"} ${d === today ? "bg-brand-soft" : closed ? "bg-line-soft" : ""}`}>
               <span className="font-semibold tabular-nums">{Number(d.slice(8))}</span>
-              {n > 0 && <span className="rounded bg-brand px-1.5 text-[12px] font-semibold text-surface">{t("cal.count", { count: n })}</span>}
-              {x > 0 && <span className="text-[12px] text-muted">{t("cal.cancelledCount", { count: x })}</span>}
+              {n.total > 0 && <span className="rounded bg-brand px-1.5 text-[12px] font-semibold text-surface">{t("cal.count", { count: n.total })}</span>}
+              {n.walkIns > 0 && <span className="text-[12px] text-muted">{t("cal.walkInCount", { count: n.walkIns })}</span>}
+              {n.cancelled > 0 && <span className="text-[12px] text-muted">{t("cal.cancelledCount", { count: n.cancelled })}</span>}
+              {closed && n.total === 0 && <span className="text-[12px] text-muted">{t("cal.closed")}</span>}
             </button>
           );
         })}

@@ -213,7 +213,9 @@ export interface MockState {
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null; registered_at_lab?: boolean }[];
-  facility: { id: string; name: string; code: string; timezone: string; address: string | null; phone: string | null; email: string | null; row_version: number };
+  facility: { id: string; name: string; code: string; timezone: string; address: string | null; phone: string | null; email: string | null; row_version: number;
+    /** Appointments v2: one block per open weekday; null when not set. */
+    opening_hours?: { day: number; start: string; end: string }[] | null };
   /** Error code the next settings command should fail with, if any. */
   failNextSettings?: string;
   uploads: string[];
@@ -1609,9 +1611,19 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             time_off: sc?.time_off ?? [] };
         }));
       }
+      if (name === "set_opening_hours") {
+        if (body.p_row_version !== state.facility.row_version) return fail("CONFLICT");
+        const hours = body.p_hours as { day: number; start: string; end: string }[];
+        if (!hours.length || hours.some((h) => h.start >= h.end)) return fail("INVALID_OPENING_HOURS");
+        if (state.schedules.some((sc) => !withinOpening(sc.blocks, hours))) return fail("STAFF_OUTSIDE_OPENING");
+        state.facility.opening_hours = [...hours].sort((a, b) => a.day - b.day);
+        state.facility.row_version += 1;
+        return json(route, { facility_id: state.facility.id, opening_hours: state.facility.opening_hours, row_version: state.facility.row_version });
+      }
       if (name === "set_clinician_schedule") {
         const blocks = body.p_blocks as { day: number; start: string; end: string }[];
         if (blocks.some((b) => b.start >= b.end)) return fail("INVALID_SCHEDULE");
+        if (!withinOpening(blocks, state.facility.opening_hours ?? null)) return fail("HOURS_OUTSIDE_OPENING");
         let sc = state.schedules.find((x) => x.membership_id === body.p_membership_id);
         if ((sc?.row_version ?? null) !== body.p_row_version) return fail("CONFLICT");
         if (!sc) {
@@ -1640,8 +1652,21 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const who = (body.p_membership_id as string | null) ?? null;
         const rows = state.appointments.filter((a) => localDate(a.starts_at) >= from && localDate(a.starts_at) <= to
           && (!who || a.membership_id === who)).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+        // Appointments v2: visits that did not come from an appointment, by check-in time.
+        const linked = new Set(state.appointments.map((a) => a.visit_id).filter(Boolean));
+        const walkIns = state.visits.filter((v) => !linked.has(v.id) && v.status !== "cancelled"
+          && localDate(v.checked_in_at) >= from && localDate(v.checked_in_at) <= to)
+          .map((v) => ({ v, who: v.assigned_membership_id ?? (v.with_name ? "m-me" : null) }))
+          .filter((x) => !who || x.who === who);
         return json(route, {
           timezone: state.facility.timezone,
+          opening_hours: state.facility.opening_hours ?? null,
+          walk_ins: walkIns.map(({ v, who: m }) => {
+            const pt = state.patients.find((x) => x.id === v.patient_id)!;
+            return { visit_id: v.id, ticket_number: v.ticket_number, checked_in_at: v.checked_in_at, status: v.status,
+              patient_number: pt.patient_number, family_name: pt.family_name, given_names: pt.given_names, membership_id: m,
+              clinician_name: state.clinicians.find((c) => c.membership_id === m)?.full_name ?? null };
+          }),
           appointments: rows.map((a) => {
             const pt = state.patients.find((x) => x.id === a.patient_id)!;
             return { ...appointmentJson(state, a), patient_number: pt.patient_number, family_name: pt.family_name, given_names: pt.given_names,
@@ -2181,6 +2206,11 @@ const isoDay = (date: string) => ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** The free times of a person on a local date, as the server computes them. */
+/** Appointments v2: every block inside the opening hours of its day (always true when they are not set). */
+function withinOpening(blocks: { day: number; start: string; end: string }[], opening: { day: number; start: string; end: string }[] | null) {
+  return !opening || blocks.every((b) => opening.some((o) => o.day === b.day && o.start <= b.start && b.end <= o.end));
+}
+
 function freeSlots(state: MockState, membershipId: string, date: string): string[] {
   const sc = state.schedules.find((x) => x.membership_id === membershipId);
   if (!sc || sc.time_off.some((o) => date >= o.starts_on && date <= o.ends_on)) return [];

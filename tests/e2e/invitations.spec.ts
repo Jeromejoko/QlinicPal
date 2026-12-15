@@ -61,7 +61,7 @@ test("an owner invites a staff member by email, then cancels another invitation"
   page.once("dialog", (confirm) => void confirm.accept());
   await samuel.getByRole("button", { name: "Annuler l'invitation" }).click();
   await expect(samuel).toBeHidden();
-  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "set_member_status", body: { p_status: "removed" } });
+  expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({ name: "set_member_status", body: { p_status: "removed" } });
 });
 
 test("an invited person accepts an invitation and lands in the clinic", async ({ page }) => {
@@ -77,7 +77,7 @@ test("an invited person accepts an invitation and lands in the clinic", async ({
   await card.getByRole("button", { name: "Accepter" }).click();
 
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
-  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "respond_to_invitation", body: { p_membership_id: "m-inv", p_accept: true } });
+  expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({ name: "respond_to_invitation", body: { p_membership_id: "m-inv", p_accept: true } });
 });
 
 test("a new staff member chooses a password from the invitation link", async ({ page }) => {

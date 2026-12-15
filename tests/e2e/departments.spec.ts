@@ -26,7 +26,7 @@ test("an owner sets up departments: suggestion, own name, rename, archive and re
   await departments.getByRole("button", { name: "+ Laboratoire" }).click();
   await expect(departments.getByRole("listitem").filter({ hasText: "Laboratoire" })).toBeVisible();
   await expect(departments.getByRole("button", { name: "+ Laboratoire" })).toHaveCount(0);
-  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "create_department", body: { p_organization_id: ORG_ID, p_facility_id: "f-1", p_name: "Laboratoire" } });
+  expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({ name: "create_department", body: { p_organization_id: ORG_ID, p_facility_id: "f-1", p_name: "Laboratoire" } });
 
   await departments.getByLabel("Nouveau département").fill("Échographie");
   await departments.getByRole("button", { name: "Ajouter", exact: true }).click();
@@ -41,13 +41,13 @@ test("an owner sets up departments: suggestion, own name, rename, archive and re
   await departments.getByLabel("Nouveau nom pour Échographie").fill("Imagerie");
   await departments.getByRole("button", { name: "Enregistrer" }).click();
   await expect(departments.getByRole("listitem").filter({ hasText: "Imagerie" })).toBeVisible();
-  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "update_department", body: { p_name: "Imagerie", p_archived: false, p_row_version: 1 } });
+  expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({ name: "update_department", body: { p_name: "Imagerie", p_archived: false, p_row_version: 1 } });
 
   await departments.getByRole("button", { name: "Archiver Imagerie" }).click();
   await departments.getByRole("button", { name: "Archivés (1)" }).click();
   await departments.getByRole("button", { name: "Restaurer Imagerie" }).click();
   await expect(departments.getByRole("button", { name: "Archiver Imagerie" })).toBeVisible();
-  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "update_department", body: { p_archived: false, p_row_version: 3 } });
+  expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({ name: "update_department", body: { p_archived: false, p_row_version: 3 } });
 });
 
 test("an owner adds a specialty and gives it to a doctor from the Staff page", async ({ page }) => {
@@ -69,6 +69,6 @@ test("an owner adds a specialty and gives it to a doctor from the Staff page", a
   await expect(dialog).toBeHidden();
   await expect(grace).toContainText("Pédiatrie");
   // Roles were not changed, so only the specialties command was sent.
-  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "set_member_specialties", body: { p_membership_id: "m-grace", p_specialty_ids: ["s-1"] } });
+  expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({ name: "set_member_specialties", body: { p_membership_id: "m-grace", p_specialty_ids: ["s-1"] } });
   expect(state.rpcCalls.some((c) => c.name === "set_member_roles")).toBe(false);
 });

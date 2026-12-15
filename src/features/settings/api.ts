@@ -42,6 +42,8 @@ export interface Facility {
   address: string | null;
   phone: string | null;
   email: string | null;
+  /** Appointments v2: one block per open weekday (Monday = 1); null when not set. */
+  openingHours: { day: number; start: string; end: string }[] | null;
   rowVersion: number;
 }
 
@@ -55,7 +57,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
       .single(),
     supabase
       .from("facilities")
-      .select("id, name, code, timezone, address, phone, email, row_version")
+      .select("id, name, code, timezone, address, phone, email, opening_hours, row_version")
       .eq("organization_id", organizationId)
       .is("archived_at", null)
       .order("created_at"),
@@ -81,7 +83,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
     },
     facilities: (facilities.data ?? []).map((f) => ({
       id: f.id, name: f.name, code: f.code, timezone: f.timezone, address: f.address, phone: f.phone,
-      email: f.email, rowVersion: f.row_version,
+      email: f.email, openingHours: f.opening_hours ?? null, rowVersion: f.row_version,
     })),
   };
 }
@@ -120,7 +122,7 @@ export async function updatePatientSettings(
 export async function updateFacility(
   organizationId: string,
   facility: Facility,
-  changes: Omit<Facility, "id" | "rowVersion">,
+  changes: Omit<Facility, "id" | "rowVersion" | "openingHours">,
   idempotencyKey: string,
 ) {
   const { error } = await getSupabase().rpc("update_facility", {

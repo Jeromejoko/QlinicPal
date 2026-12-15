@@ -478,6 +478,17 @@ that site. The sending log (`get_message_log`: counts and failure reasons, no pa
 with the service key only. Audit: `notification.sent`, `notification.undo` (type, channel, outcome; never a number or
 a message). **Tests:** `tests/db/message-sending.test.ts`, `tests/e2e/reminders-to-send.spec.ts`.
 
+### 5z-bis. Opening hours, working hours on the Staff page, walk-ins on the calendar (Appointments v2)
+Spec: `docs/feature-specs/appointments-v2.md`. A site's opening hours (`set_opening_hours`) need `clinic.settings.manage`
+(owner, admin). Working hours, appointment length and days off are unchanged (`set_clinician_schedule`, `add_time_off`,
+`remove_time_off`: `appointment.manage`), now shown on each person's Staff page (`/staff/:id`, read-only without
+`appointment.manage`). Staff hours must fall inside the site's opening hours, whoever writes them (database trigger,
+`HOURS_OUTSIDE_OPENING`); opening hours cannot shrink under someone's hours (`STAFF_OUTSIDE_OPENING`). Walk-ins and opening
+hours come with the calendar (`list_calendar_range`) under the calendar's rights (`appointment.manage` or
+`visit.assign`, member of the site): patient name and number, ticket, check-in time, status; no clinical content.
+Audit: `facility.opening_hours` (number of open days). **Tests:** `tests/db/appointments-v2.test.ts`,
+`tests/e2e/appointments.spec.ts` ("appointments v2").
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

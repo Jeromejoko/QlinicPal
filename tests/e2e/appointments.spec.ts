@@ -33,14 +33,21 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("reception sets a doctor's working hours and a day off", async ({ page }) => {
+test("reception sets a doctor's working hours and a day off on the doctor's Staff page", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
+  state.members.push({ id: "m-doctor", user_id: "u-doctor", status: "active", job_title: null, full_name: "Dr Daniel", roles: ["doctor"] });
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rendez-vous", exact: true }).click();
   await expect(page.getByText("Aucune heure de travail n'est encore définie sur ce site")).toBeVisible();
-  await page.getByRole("button", { name: "Définir les heures de travail" }).click();
-  await page.getByLabel("Infirmier ou médecin").selectOption("m-doctor");
+  // Appointments v2: no Working hours tab any more; the link goes to Staff, where the doctor is marked as not bookable.
+  await expect(page.getByRole("button", { name: "Heures de travail" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Définir les heures de travail (page Personnel)" }).click();
+  await expect(page).toHaveURL(/\/staff$/);
+  const row = page.getByRole("row", { name: /Dr Daniel/ });
+  await expect(row.getByTestId("not-bookable-badge")).toContainText("Pas réservable : définir les heures");
+  await row.getByRole("link", { name: "Dr Daniel" }).click();
+  await expect(page.getByRole("heading", { name: "Dr Daniel", level: 1 })).toBeVisible();
   const week = page.getByRole("form", { name: "Heures de travail de la semaine" });
   await week.getByLabel("Durée d'un rendez-vous").selectOption("30");
   await page.getByTestId("day-1").getByRole("button", { name: "Ajouter des heures" }).click();
@@ -308,7 +315,9 @@ test.describe("calendar grid", () => {
     await page.goto(`/appointments?date=${day(1)}`);
     await page.getByRole("group", { name: "Vue du calendrier" }).getByRole("button", { name: "Semaine" }).click();
     await expect(page.getByTestId("calendar-heading")).toContainText("Semaine du");
-    await expect(page.getByLabel("Médecin ou infirmier")).toHaveValue("m-doctor");
+    // Reception starts on all doctors; choosing one shows that person's week.
+    await expect(page.getByLabel("Médecin ou infirmier")).toHaveValue("all");
+    await page.getByLabel("Médecin ou infirmier").selectOption("m-doctor");
     const grid = page.getByTestId("calendar-grid");
     await expect(grid.getByTestId("grid-column")).toHaveCount(7);
     await expect(grid.getByRole("button", { name: "09:00 NGO TESTA Hélène · Réservé" })).toBeVisible();
@@ -317,7 +326,7 @@ test.describe("calendar grid", () => {
 
     await page.getByRole("group", { name: "Vue du calendrier" }).getByRole("button", { name: "Mois" }).click();
     const month = page.getByTestId("calendar-month");
-    await expect(page.getByRole("button", { name: "Mois" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Mois", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(month.getByTestId("month-day")).toHaveCount(42);
     const cell = month.getByRole("button", { name: `${day(1)} · 1 RDV` });
     await expect(cell).toContainText("1 annulé(s)");
@@ -336,5 +345,172 @@ test.describe("calendar grid", () => {
     const grid = page.getByTestId("calendar-grid");
     await expect(grid.getByRole("button", { name: "09:00 NGO TESTA Hélène · Réservé" })).toHaveAttribute("draggable", "false");
     await expect(grid.getByTestId("free-slot")).toHaveCount(0);
+  });
+});
+
+// Appointments v2 (docs/feature-specs/appointments-v2.md): one picker for Day/Week/Month, walk-ins, opening hours.
+const twoDoctors = (state: MockState) => {
+  withHours(state);
+  state.clinicians.push({ membership_id: "m-eto", full_name: "Dr Eto Fictif", roles: ["doctor"] });
+  state.schedules.push({ membership_id: "m-eto", slot_minutes: 20, row_version: 1, time_off: [],
+    blocks: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, start: "08:00", end: "18:00" })) });
+};
+const walkIn = (state: MockState, when: string, who: string | null) => state.visits.push({ id: `v-w${state.visits.length + 1}`,
+  patient_id: "p-2", ticket_number: 5, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
+  checked_in_at: when, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: who });
+
+test.describe("appointments v2", () => {
+  test.use({ viewport: { width: 1280, height: 1400 } });
+
+  test("one picker for day, week and month: all doctors, walk-ins, totals, kept when switching and coming back", async ({ page }) => {
+    const state = freshState();
+    seed(state, RECEPTION);
+    twoDoctors(state);
+    appointment(state, at(day(1), "09:00"));
+    appointment(state, at(day(1), "10:00"), "p-2");
+    state.appointments[1]!.membership_id = "m-eto";
+    walkIn(state, at(day(1), "11:10"), "m-doctor");
+    await signIn(page, state);
+    await page.goto(`/appointments?date=${day(1)}`);
+    await expect(page.getByRole("button", { name: "Calendrier" })).toHaveAttribute("aria-current", "page");
+    const picker = page.getByLabel("Médecin ou infirmier");
+    await expect(picker).toHaveValue("all");
+    // Nadia has no hours: offered greyed out, with a link to her Staff page.
+    await expect(picker.locator("option[value='m-nurse']")).toBeDisabled();
+    await expect(picker.locator("option[value='m-nurse']")).toHaveText("Nadia Nurse (Pas réservable : définir les heures)");
+    await expect(page.getByTestId("not-bookable").getByRole("link", { name: "Nadia Nurse" })).toHaveAttribute("href", "/staff/m-nurse");
+
+    // Day, all doctors: one column each, the walk-in at its check-in time.
+    const grid = page.getByTestId("calendar-grid");
+    await expect(grid.getByTestId("grid-column")).toHaveCount(2);
+    await expect(grid.getByRole("group", { name: "Dr Daniel" }).getByTestId("grid-walk-in")).toHaveAccessibleName("11:10 Sans RDV MBALLA Paul · En attente");
+    await expect(page.getByRole("button", { name: "Jour suivant" })).toHaveAttribute("title", "Jour suivant");
+
+    // Month, all doctors: both doctors' appointments plus the walk-in.
+    await page.getByRole("group", { name: "Vue du calendrier" }).getByRole("button", { name: "Mois" }).click();
+    const cell = page.getByTestId("calendar-month").getByRole("button", { name: `${day(1)} · 3 RDV` });
+    await expect(cell).toContainText("dont 1 sans RDV");
+    await expect(page.getByRole("button", { name: "Mois précédent" })).toBeVisible();
+
+    // One doctor: only theirs, and the choice stays across views.
+    await picker.selectOption("m-eto");
+    await expect(page.getByTestId("calendar-month").getByRole("button", { name: `${day(1)} · 1 RDV` })).toBeVisible();
+    await page.getByRole("group", { name: "Vue du calendrier" }).getByRole("button", { name: "Semaine" }).click();
+    await expect(picker).toHaveValue("m-eto");
+    await expect(page.getByRole("button", { name: "Semaine suivante" })).toHaveAttribute("title", "Semaine suivante");
+    await expect(grid.getByRole("button", { name: "10:00 MBALLA Paul · Réservé" })).toBeVisible();
+    await expect(grid.getByRole("button", { name: "09:00 NGO TESTA Hélène · Réservé" })).toHaveCount(0);
+    await page.getByRole("group", { name: "Vue du calendrier" }).getByRole("button", { name: "Jour" }).click();
+    await expect(picker).toHaveValue("m-eto");
+    await expect(grid.getByTestId("grid-column")).toHaveCount(1);
+    await expect(page).toHaveURL(/who=m-eto/);
+
+    // Away and back (no "who" in the link): remembered.
+    await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
+    await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rendez-vous", exact: true }).click();
+    await expect(page).not.toHaveURL(/who=/);
+    await expect(picker).toHaveValue("m-eto");
+  });
+
+  test("week with all doctors: each doctor in their colour, with a legend; no booking from there", async ({ page }) => {
+    const state = freshState();
+    seed(state, RECEPTION);
+    twoDoctors(state);
+    appointment(state, at(day(1), "09:00"));
+    appointment(state, at(day(1), "09:00"), "p-2");
+    state.appointments[1]!.membership_id = "m-eto";
+    await signIn(page, state);
+    await page.goto(`/appointments?date=${day(1)}&span=week`);
+    const legend = page.getByTestId("people-legend");
+    await expect(legend).toContainText("Dr Daniel");
+    await expect(legend).toContainText("Dr Eto Fictif");
+    const grid = page.getByTestId("calendar-grid");
+    await expect(grid.getByTestId("grid-column")).toHaveCount(7);
+    const daniel = grid.getByRole("button", { name: "09:00 NGO TESTA Hélène · Réservé · Dr Daniel" });
+    const eto = grid.getByRole("button", { name: "09:00 MBALLA Paul · Réservé · Dr Eto Fictif" });
+    // Each person keeps one colour, the same in the legend and on the grid (Nadia, without hours, comes after them).
+    await expect(daniel).toHaveClass(/border-l-chart-1/);
+    await expect(eto).toHaveClass(/border-l-chart-2/);
+    await expect(legend.getByRole("listitem").filter({ hasText: "Dr Daniel" }).locator("span")).toHaveClass(/bg-chart-1/);
+    await expect(legend.getByRole("listitem").filter({ hasText: "Dr Eto Fictif" }).locator("span")).toHaveClass(/bg-chart-2/);
+    // Same time: side by side, not on top of each other.
+    const [a, b] = [await daniel.boundingBox(), await eto.boundingBox()];
+    expect(Math.abs(a!.x - b!.x)).toBeGreaterThan(20);
+    await expect(grid.getByTestId("free-slot")).toHaveCount(0);
+    await expect(daniel).toHaveAttribute("draggable", "false");
+  });
+
+  test("a doctor who signs in sees their own schedule first", async ({ page }) => {
+    const state = freshState();
+    seed(state, ["visit.assign", "patient.read"]);
+    twoDoctors(state);
+    state.clinicians.push({ membership_id: "m-owner", full_name: "Aline Mbarga", roles: ["doctor"] });
+    state.schedules.push({ membership_id: "m-owner", slot_minutes: 20, row_version: 1, time_off: [],
+      blocks: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, start: "08:00", end: "12:00" })) });
+    await signIn(page, state);
+    await page.goto(`/appointments?date=${day(1)}`);
+    await expect(page.getByLabel("Médecin ou infirmier")).toHaveValue("m-owner");
+    await expect(page.getByTestId("calendar-grid").getByTestId("grid-column")).toHaveCount(1);
+  });
+
+  test("opening hours in Settings: staff hours must fit inside; the calendar shows closed days", async ({ page }) => {
+    const state = freshState();
+    seed(state, [...RECEPTION, "clinic.settings.manage", "staff.manage"]);
+    withHours(state); // Dr Daniel: every day 08:00-18:00
+    state.members.push({ id: "m-doctor", user_id: "u-doctor", status: "active", job_title: null, full_name: "Dr Daniel", roles: ["doctor"] });
+    await signIn(page, state);
+    await page.goto("/settings");
+    const form = page.getByRole("form", { name: "Horaires d'ouverture" });
+    await expect(form).toContainText("Pas encore définis");
+    // Monday to Friday 08:00-17:00 would leave Dr Daniel's hours outside: refused.
+    await form.getByRole("button", { name: "Enregistrer les horaires" }).click();
+    await expect(form).toContainText("Du personnel travaille en dehors de ces horaires");
+    for (const d of [1, 2, 3, 4, 5, 6]) {
+      const row = form.getByTestId(`open-day-${d}`);
+      await row.getByRole("checkbox").check();
+      await row.getByLabel("Ferme à").fill("18:00");
+    }
+    await form.getByTestId("open-day-7").getByRole("checkbox").uncheck();
+    // Sunday closed would still leave Dr Daniel's Sunday outside.
+    await form.getByRole("button", { name: "Enregistrer les horaires" }).click();
+    await expect(form).toContainText("Du personnel travaille en dehors de ces horaires");
+    state.schedules[0]!.blocks = state.schedules[0]!.blocks.filter((b) => b.day !== 7);
+    await form.getByRole("button", { name: "Enregistrer les horaires" }).click();
+    await expect.poll(() => state.facility.opening_hours?.length).toBe(6);
+    expect(state.facility.opening_hours![0]).toEqual({ day: 1, start: "08:00", end: "18:00" });
+
+    // On the Staff page, hours outside the opening hours are refused.
+    await page.goto("/staff/m-doctor");
+    const week = page.getByRole("form", { name: "Heures de travail de la semaine" });
+    await page.getByTestId("day-1").getByLabel("De").first().fill("07:00");
+    await week.getByRole("button", { name: "Enregistrer la semaine" }).click();
+    await expect(page.getByText("Ces heures sont en dehors des horaires d'ouverture du site")).toBeVisible();
+
+    // The calendar: Sunday is closed.
+    const sunday = (() => { for (let n = 0; n < 8; n++) if (new Date(`${day(n)}T00:00:00Z`).getUTCDay() === 0) return day(n); return day(0); })();
+    await page.goto(`/appointments?date=${sunday}&span=week&who=all`);
+    await expect(page.getByTestId("calendar-grid").getByTestId("grid-column").last()).toContainText("Fermé");
+  });
+});
+
+test.describe("appointments v2 on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("day view shows one doctor per screen, with the same picker", async ({ page }) => {
+    const state = freshState();
+    seed(state, RECEPTION);
+    twoDoctors(state);
+    await signIn(page, state);
+    await page.goto(`/appointments?date=${day(1)}`);
+    const columns = page.getByTestId("calendar-column");
+    await expect(columns).toHaveCount(2);
+    const box = await columns.first().boundingBox();
+    expect(box!.width).toBeGreaterThan(320);
+    await expect(columns.nth(1)).not.toBeInViewport();
+    await page.getByLabel("Médecin ou infirmier").selectOption("m-eto");
+    await expect(columns).toHaveCount(1);
+    await expect(columns.first()).toHaveAccessibleName("Dr Eto Fictif");
+    // No page-wide sideways scrolling.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   });
 });

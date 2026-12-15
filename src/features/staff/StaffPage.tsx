@@ -9,6 +9,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import { notBookableIds } from "./bookable";
 import { loadStaff, setMemberStatus, type InviteDelivery, type Specialty, type StaffMember } from "./api";
 import { EditRolesDialog } from "./EditRolesDialog";
 import { InviteDialog } from "./InviteDialog";
@@ -29,6 +30,8 @@ export function StaffPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [notice, setNotice] = useState<{ name: string; email: string; delivery: InviteDelivery } | null>(null);
+  // Appointments v2: doctors and nurses with no working hours anywhere cannot be booked.
+  const [unbookable, setUnbookable] = useState<Set<string>>(new Set());
 
   const organizationId = clinic?.organizationId;
   const canManage = clinic?.permissions.has("staff.manage") ?? false;
@@ -46,6 +49,13 @@ export function StaffPage() {
       setError(errorMessageKey(caught));
     }
   }, [organizationId]);
+
+  useEffect(() => {
+    if (!organizationId || !opsReady) return;
+    let live = true;
+    notBookableIds(organizationId).then((ids) => { if (live) setUnbookable(ids); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, opsReady]);
 
   useEffect(() => {
     // Load once the clinic is known; refresh() only sets state after the request returns.
@@ -123,8 +133,14 @@ export function StaffPage() {
                 <tr key={member.id}>
                   <td className="border-b border-line-soft px-5 py-3.5">
                     <div className="font-semibold text-[15px]">
-                      {member.fullName} {isSelf && <span className="font-normal text-muted">{t("staff.you")}</span>}
+                      <Link to={`/staff/${member.id}`} className="underline-offset-2 hover:underline">{member.fullName}</Link>{" "}
+                      {isSelf && <span className="font-normal text-muted">{t("staff.you")}</span>}
                     </div>
+                    {unbookable.has(member.id) && opsReady && (
+                      <Link to={`/staff/${member.id}`} className="mt-1 inline-flex" data-testid="not-bookable-badge">
+                        <Badge tone="warning">{t("cal.notBookable")}</Badge>
+                      </Link>
+                    )}
                     {member.jobTitle && <div className="text-[13px] text-muted">{member.jobTitle}</div>}
                     {member.specialtyIds.length > 0 && (
                       <div className="text-[13px] text-muted">

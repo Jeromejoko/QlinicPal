@@ -92,7 +92,7 @@ test("doctors without appointment rights see no reminders tab", async ({ page })
   state.permissions = ["patient.read", "visit.assign"];
   await signIn(page, state);
   await page.goto("/appointments?view=reminders");
-  await expect(page.getByRole("button", { name: "Journée" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Calendrier" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Rappels à envoyer/ })).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name.includes("message"))).toBe(false);
 });

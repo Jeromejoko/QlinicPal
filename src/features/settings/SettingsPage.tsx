@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { FACILITY_CODE_PATTERN } from "@/lib/slug";
 import { newIdempotencyKey } from "@/lib/supabase";
@@ -25,6 +25,7 @@ import { SettingsTabs } from "./SettingsTabs";
 import { getMessageSender, SUPPORT_EMAIL, type MessageSender } from "@/features/patients/messages-api";
 import { MessageLog } from "@/features/messages/MessageLog";
 import { buttonClass } from "@/components/ui/styles";
+import { setOpeningHours } from "@/features/appointments/api";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
 
@@ -85,13 +86,17 @@ export function SettingsPage() {
             <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           )}
           {data.facilities.map((facility) => (
-            <FacilitySection
-              key={`${facility.id}-${facility.rowVersion}`}
-              organizationId={data.clinic.id}
-              facility={facility}
-              single={data.facilities.length === 1}
-              onSaved={afterSave}
-            />
+            <Fragment key={facility.id}>
+              <FacilitySection
+                key={`${facility.id}-${facility.rowVersion}`}
+                organizationId={data.clinic.id}
+                facility={facility}
+                single={data.facilities.length === 1}
+                onSaved={afterSave}
+              />
+              <OpeningHoursSection key={`open-${facility.id}-${facility.rowVersion}`} organizationId={data.clinic.id}
+                facility={facility} single={data.facilities.length === 1} onSaved={afterSave} />
+            </Fragment>
           ))}
         </>
       )}
@@ -542,6 +547,59 @@ function FacilitySection({ organizationId, facility, single, onSaved }: {
         <TextField label={t("auth.email")} type="email" autoComplete="off" value={email} maxLength={254}
           onChange={(e) => setEmail(e.target.value)} />
         <SaveRow busy={busy} />
+      </form>
+    </Section>
+  );
+}
+
+/**
+ * Appointments v2: when a site is open, per weekday (one block a day, or closed). The calendar shows these hours and staff
+ * working hours must fall inside them (checked on the server).
+ */
+function OpeningHoursSection({ organizationId, facility, single, onSaved }: {
+  organizationId: string; facility: Facility; single: boolean; onSaved: (o: TranslationKey | null) => void;
+}) {
+  const { t } = useI18n();
+  const opsText = useI18nArea("ops");
+  const [days, setDays] = useState(() => [1, 2, 3, 4, 5, 6, 7].map((day) => {
+    const o = facility.openingHours?.find((x) => x.day === day);
+    return { day, open: !!o || (!facility.openingHours && day <= 5), start: o?.start ?? "08:00", end: o?.end ?? "17:00" };
+  }));
+  const { busy, error, setError, run } = useSave(onSaved);
+  if (!opsText) return null;
+  const change = (day: number, patch: Partial<(typeof days)[number]>) => setDays(days.map((d) => (d.day === day ? { ...d, ...patch } : d)));
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const hours = days.filter((d) => d.open).map(({ day, start, end }) => ({ day, start, end }));
+    if (hours.length === 0 || hours.some((h) => !/^\d\d:\d\d$/.test(h.start) || !/^\d\d:\d\d$/.test(h.end) || h.end <= h.start)) {
+      return setError("error.INVALID_OPENING_HOURS");
+    }
+    void run(async (key) => { await setOpeningHours(organizationId, facility.id, facility.rowVersion, hours, key); });
+  }
+
+  return (
+    <Section title={single ? t("open.title") : t("open.titleNamed", { name: facility.name })} intro={t("open.intro")}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-3" aria-label={t("open.title")} data-testid={`opening-${facility.id}`}>
+        {error && <Alert>{t(error)}</Alert>}
+        {!facility.openingHours && <Alert tone="info">{t("open.notSet")}</Alert>}
+        {days.map((d) => (
+          <div key={d.day} className="flex flex-wrap items-end gap-3" data-testid={`open-day-${d.day}`}>
+            <label className="flex min-h-11 w-40 items-center gap-2 font-semibold">
+              <input type="checkbox" className="size-5" checked={d.open} onChange={(e) => change(d.day, { open: e.target.checked })} />
+              {t(`weekday.${d.day}` as TranslationKey)}
+            </label>
+            {d.open ? (
+              <>
+                <div className="w-40"><TextField label={t("open.from")} type="time" step={300} value={d.start}
+                  onChange={(e) => change(d.day, { start: e.target.value })} /></div>
+                <div className="w-40"><TextField label={t("open.to")} type="time" step={300} value={d.end}
+                  onChange={(e) => change(d.day, { end: e.target.value })} /></div>
+              </>
+            ) : <span className="pb-2.5 text-muted">{t("cal.closed")}</span>}
+          </div>
+        ))}
+        <div><Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("open.save")}</Button></div>
       </form>
     </Section>
   );

@@ -8,6 +8,8 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
+  // Wait for the sign-in to finish before navigating, or a slow runner lands on /staff signed out.
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
 test("a manager opens the roles grid from Staff and sees what each role can do", async ({ page }) => {

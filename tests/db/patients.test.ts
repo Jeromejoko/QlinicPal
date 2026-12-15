@@ -135,7 +135,7 @@ describe("who can see and register patients", () => {
     expect(await can(["cashier"])).toMatchObject({ read: true, create: false });
     expect(await can(["lab_technician"])).toMatchObject({ read: false, create: false });
     expect(await can(["inventory_officer"])).toMatchObject({ read: false, create: false });
-    expect(await can(["clinic_admin"])).toMatchObject({ read: false, create: false });
+    expect(await can(["clinic_admin"])).toMatchObject({ read: true, create: true }); // task 23
     // The owner sees demographics and registers patients too (ADR 0006).
     expect((await asUser(c.owner, "select * from public.search_patients($1)", [c.org])).rowCount).toBeGreaterThan(0);
     await register(c.owner, c.org, c.facility);

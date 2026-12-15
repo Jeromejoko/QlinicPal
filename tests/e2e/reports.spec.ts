@@ -166,27 +166,16 @@ test("the owner exports a report to Excel and prints another; each export is rec
   await expect(page.getByRole("button", { name: "Ce mois-ci" })).toBeHidden();
 });
 
-test("the lab sees only the laboratory report", async ({ page }) => {
+test("the lab has no reports since task 23", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   state.permissions = LAB;
-  state.reports = { report_laboratory: { totals: { requested: 20, validated: 17, cancelled: 1, open: 2, urgent: 3, abnormal: 5,
-    turnaround_minutes: 95 }, tests: [{ name: "Goutte épaisse", section: "parasitology", requested: 12, validated: 11, cancelled: 0,
-    abnormal: 4, turnaround_minutes: 60 }], sections: [{ section: "parasitology", requested: 12, validated: 11 }] } };
   await signIn(page, state);
-  // Reports is in the menu for the owner and the clinic admin only; the lab's own report still opens by its address.
+  // The roles grid gives the lab no reports: no menu, and the address sends it back to Today.
   await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rapports", exact: true })).toHaveCount(0);
   await page.goto("/reports");
-  await expect(page.getByTestId("lab-totals")).toContainText("Demandés20");
-  await expect(page.getByTestId("lab-totals")).toContainText("Délai moyen de validation95 min");
-  await expect(page.getByTestId("lab-tests")).toContainText("Goutte épaisseParasitologie12114060 min");
-  await expect(page.getByRole("button", { name: "Fréquentation" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Groupe de rapports" })).toHaveCount(0);
-  await expect(page.getByTestId("lab-chart")).toContainText("Parasitologie");
-  // Exports need the export permission (the owner's).
-  await expect(page.getByRole("button", { name: "Excel" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Imprimer ou PDF" })).toHaveCount(0);
-  expect(state.rpcCalls.some((c) => c.name.startsWith("report_") && c.name !== "report_laboratory")).toBe(false);
+  await expect(page).toHaveURL(/\/today$/);
+  expect(state.rpcCalls.some((c) => c.name.startsWith("report_"))).toBe(false);
 });
 
 test("people without reports have no Reports menu", async ({ page }) => {

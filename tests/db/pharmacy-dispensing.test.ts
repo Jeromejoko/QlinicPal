@@ -25,7 +25,9 @@ async function clinic(label: string) {
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Dr Daniel");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
-  const store = await addStaff(c.owner, c.org, ["inventory_officer"], "Pierre Pharmacie");
+  // Task 23: only the pharmacist (and the owner) gives out medicine, so the pharmacy keeper holds both roles.
+  const store = await addStaff(c.owner, c.org, ["pharmacist", "inventory_officer"], "Pierre Pharmacie");
+  const keeper = await addStaff(c.owner, c.org, ["inventory_officer"], "Ivan Magasin");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const lab = await addStaff(c.owner, c.org, ["lab_technician"], "Luc Labo");
   const setup = await call<{ categories: { id: string; name: string }[] }>(store.user, "select public.list_stock_setup($1) as r", [c.org]);
@@ -61,7 +63,7 @@ async function clinic(label: string) {
     [c.org, visit, key()]);
   const signed = await call<{ id: string; row_version: number }>(doctor.user, "select public.sign_note($1, $2, $3, $4, $5) as r",
     [c.org, started.id, started.row_version, JSON.stringify({ ...NOTE, prescriptions: [AMOX, PARA, VITC] }), key()]);
-  return { ...c, reception, doctor, nurse, store, cashier, lab, pharmacy, amox, para, service: service.id, patient, visit,
+  return { ...c, reception, doctor, nurse, store, keeper, cashier, lab, pharmacy, amox, para, service: service.id, patient, visit,
     note: signed.id, location };
 }
 
@@ -111,7 +113,7 @@ describe("dispensing against a prescription (11.01)", () => {
       .rejects.toThrow("ALREADY_DISPENSED");
     await expect(dispense(c.store.user, c.org, c.note, c.pharmacy, [{ index: 2, outcome: "declined" }]))
       .rejects.toThrow("ALREADY_DISPENSED");
-    const done = await dispense(c.nurse.user, c.org, c.note, c.pharmacy, [{ index: 1, outcome: "full", item_id: c.para, quantity: 6 }]);
+    const done = await dispense(c.owner, c.org, c.note, c.pharmacy, [{ index: 1, outcome: "full", item_id: c.para, quantity: 6 }]);
     expect(done.state).toBe("done");
     expect(done.lines[1]!.given.map((g) => [g.outcome, g.quantity])).toEqual([["partial", 4], ["full", 6]]);
     expect(await queue(c.store.user, c.org, c.facility)).toEqual([]);
@@ -211,15 +213,14 @@ describe("dispensing against a prescription (11.01)", () => {
 });
 
 describe("who may dispense, and other clinics (11.01)", () => {
-  it("is the pharmacy keeper, nurses and the owner (ADR 0006); other roles and other clinics are refused", async () => {
+  it("is the pharmacist and the owner (ADR 0006); nurses, the storekeeper, other roles and other clinics are refused", async () => {
     const a = await clinic("Rx-Who-A");
     const b = await clinic("Rx-Who-B");
     expect(await queue(a.owner, a.org, a.facility)).toHaveLength(1);
-    for (const u of [a.doctor.user, a.cashier.user, a.reception.user, a.lab.user]) {
+    for (const u of [a.doctor.user, a.cashier.user, a.reception.user, a.lab.user, a.nurse.user, a.keeper.user]) {
       await expect(queue(u, a.org, a.facility)).rejects.toThrow("PERMISSION_DENIED");
       await expect(dispense(u, a.org, a.note, a.pharmacy, [{ index: 2, outcome: "declined" }])).rejects.toThrow("PERMISSION_DENIED");
     }
-    expect(await queue(a.nurse.user, a.org, a.facility)).toHaveLength(1);
     // Clinic B's pharmacy keeper cannot read or give out clinic A's prescription, by either clinic's id.
     await expect(queue(b.store.user, a.org, a.facility)).rejects.toThrow("PERMISSION_DENIED");
     await expect(dispense(b.store.user, b.org, a.note, b.pharmacy, [{ index: 2, outcome: "declined" }])).rejects.toThrow("NOT_FOUND");
@@ -227,7 +228,7 @@ describe("who may dispense, and other clinics (11.01)", () => {
     // Nor use clinic A's stock item in clinic B.
     await expect(dispense(b.store.user, b.org, b.note, b.pharmacy, [{ index: 0, outcome: "full", item_id: a.amox, quantity: 1 }]))
       .rejects.toThrow("ITEM_UNAVAILABLE");
-    // Only the storekeeper or the owner sets a medicine's price.
+    // Only the pharmacist or the owner sets a medicine's price.
     await expect(call(a.nurse.user, "select public.link_item_service($1, $2, null, $3) as r", [a.org, a.amox, key()]))
       .rejects.toThrow("PERMISSION_DENIED");
     await expect(call(b.store.user, "select public.link_item_service($1, $2, $3, $4) as r", [b.org, b.amox, a.service, key()]))

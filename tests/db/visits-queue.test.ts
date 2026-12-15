@@ -149,7 +149,7 @@ describe("check-in and the queue (03.05-03.09)", () => {
 describe("who can see and run the queue", () => {
   it("roles follow the permission table", async () => {
     const c = await clinic("Q-Roles");
-    for (const role of ["cashier", "lab_technician", "clinic_admin", "inventory_officer"]) {
+    for (const role of ["cashier", "lab_technician", "inventory_officer"]) {
       const s = await addStaff(c.owner, c.org, [role], role);
       await expect(checkIn(s.user, c.org, c.facility, c.patients.a)).rejects.toThrow("PERMISSION_DENIED");
       await expect(queue(s.user, c.org, c.facility)).rejects.toThrow("PERMISSION_DENIED");
@@ -157,6 +157,9 @@ describe("who can see and run the queue", () => {
     // ADR 0006: the owner checks patients in too.
     expect((await checkIn(c.owner, c.org, c.facility, c.patients.d)).ticket_number).toBeGreaterThan(0);
     expect(await queue(c.owner, c.org, c.facility)).toHaveLength(1);
+    // Task 23: the clinic admin sees the queue and checks patients in.
+    const admin = await addStaff(c.owner, c.org, ["clinic_admin"], "Ada Admin");
+    expect(await queue(admin.user, c.org, c.facility)).toHaveLength(1);
     for (const s of [c.nurse, c.doctor]) {
       const v = await checkIn(s.user, c.org, c.facility, s === c.nurse ? c.patients.a : c.patients.b);
       expect(v.ticket_number).toBeGreaterThan(0);

@@ -19,13 +19,13 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 | Role | Who | Default access |
 |---|---|---|
 | **Owner** | Clinic owner / manager | Everything that is not clinical: front desk, billing and cash, pharmacy and stock, reports, approvals, staff, audit log (ADR 0006). No clinical notes, prescriptions or lab work unless also given *Doctor*, *Nurse* or *Lab technician*. |
-| **Clinic admin** | Office manager / IT person | Staff accounts, roles, clinic settings, service catalogue. No clinical notes. No money approvals. |
-| **Receptionist** | Front desk | Register and find patients, appointments, check-in, queue. Sees no clinical content. |
+| **Clinic admin** | Office manager / IT person | Staff accounts, roles, clinic settings, service catalogue. Registers, books and checks in patients; reads bills and stock (task 23). No clinical notes. No money approvals. |
+| **Receptionist** | Front desk | Register and find patients, appointments, check-in, queue, appointment reminders. Sees no clinical content. No reports (task 23). |
 | **Cashier** | Whoever takes money | Invoices, payments, receipts, own cash session. Sees billed service names, not diagnoses. |
-| **Nurse** | Nurses, nursing aides | Triage and vital signs, allergies, medication list, the clinical record (read), nursing notes. |
+| **Nurse** | Nurses, nursing aides | Triage and vital signs, allergies, medication list, the clinical record (read), nursing notes, recording stock use. Does not give out medicine (task 23). |
 | **Doctor** | Physicians, clinical officers | Full clinical record, consultations, diagnoses, prescriptions, lab requests, referrals, certificates, signing. |
-| **Lab technician** | Laboratory staff | Lab worklist, samples, result entry and validation. Sees only the demographics needed to identify the patient. In stock, lab items and consumables only: adds, receives and records use (`stock.items.lab`); never medicines or prices (task 13). |
-| **Inventory officer** | Store / pharmacy keeper | Items, stock movements, counts, suppliers, purchase orders. |
+| **Lab technician** | Laboratory staff | Lab worklist, samples, result entry and validation. Sees only the demographics needed to identify the patient. No reports (task 23). In stock, lab items and consumables only: adds, receives and records use (`stock.items.lab`); never medicines or prices (task 13). |
+| **Inventory officer** | Storekeeper | Items, stock movements, counts, suppliers, purchase orders, the stock report. Does not give out or sell medicine and does not set medicine prices: the pharmacist does (task 23). |
 | **Pharmacist** | Pharmacy staff (backlog 14 Dec 2026, task 10) | Gives out prescriptions and sells at the counter (`pharmacy.dispense`), adds, prices and receives medicines only (`stock.items.medicine`, `medicine.price.manage`, `stock.movement.post`; task 13). **Does not take money**, even for counter sales: the cashier does (separation of duties, product owner 14 Dec 2026). No consultation notes, lab results, bills, finance, expenses, stock counts or adjustments, or reports. |
 | **Discount approver** | Added on top of someone's job, e.g. a senior nurse or the cashier | Approves discounts above the clinic limit (`discount.approve`) and sees billing to judge them (`invoice.read`). Not cancellations or refunds, not the limit itself. Only owners give it. |
 | **Refund approver** | Added on top of someone's job, e.g. a manager or senior nurse | Approves cancelled invoices, refunds and receipt reversals (`invoice.void`, `refund.issue`) and sees billing (`invoice.read`). Not discounts, not the limit. Only owners give it. Lets a one-owner clinic get the owner's own requests approved. |
@@ -53,15 +53,15 @@ Legend:
 | `audit.read` | ✓ | ✓ | | | | | | |
 | `data.export` | ✓ | | | | | | | |
 | **Patients** | | | | | | | | |
-| `patient.read` (demographics) | ✓ | | ✓ | ✓ | ✓ | ✓ | lim | |
-| `patient.create`, `patient.update` | ✓ | | ✓ | | ✓ | ✓ | | |
+| `patient.read` (demographics) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | lim | |
+| `patient.create`, `patient.update` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
 | `patient.merge` | ✓ | | | | | ✓ | | |
-| `patient.documents.read` / `.upload` | upload | | upload | | ✓ | ✓ | | |
+| `patient.documents.read` / `.upload` | upload | upload | upload | | ✓ | ✓ | | |
 | `patient.record.export` (print the whole record, TD-171) | | | | | | ✓ | | |
 | **Visits** | | | | | | | | |
-| `appointment.manage` | ✓ | | ✓ | | ✓ | ✓ | | |
-| `visit.checkin`, `queue.manage` | ✓ | | ✓ | | ✓ | ✓ | | |
-| `visit.assign` | ✓ | | ✓ | | ✓ | ✓ | | |
+| `appointment.manage` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
+| `visit.checkin`, `queue.manage` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
+| `visit.assign` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
 | `visit.close_clinical` | | | | | | ✓ | | |
 | **Clinical** | | | | | | | | |
 | `triage.record` (vital signs) | | | | | ✓ | ✓ | | |
@@ -77,7 +77,7 @@ Legend:
 | `lab.result.read` | | | | | ✓ | ✓ | ✓ | |
 | `lab.catalog.manage` | ✓ | ✓ | | | | | ✓ | |
 | **Billing** | | | | | | | | |
-| `invoice.read` | ✓ | | lim | ✓ | | | | |
+| `invoice.read` | ✓ | ✓ | lim | ✓ | | | | |
 | `invoice.create`, `payment.record`, `receipt.print` | ✓ | | | ✓ | | | | |
 | `discount.apply` (up to threshold) | ✓ | | | ✓ | | | | |
 | `discount.approve` (above threshold; also the *Discount approver* role) | ✓ | | | req | | | | |
@@ -90,14 +90,14 @@ Legend:
 | `expense.approve` | ✓ | | | | | | | |
 | `finance.reports.read` | ✓ | | | | | | | |
 | **Inventory** | | | | | | | | |
-| `stock.read` | ✓ | | | | ✓ | ✓ | ✓ | ✓ |
+| `stock.read` | ✓ | ✓ | | | ✓ | ✓ | ✓ | ✓ |
 | `stock.movement.post` (in, out, consumption) | ✓ | | | | ✓ | | ✓ | ✓ |
 | `stock.adjust` (wastage, count corrections) | req | | | | | | | req |
 | `stock.adjust.approve` | ✓ | | | | | | | |
-| `pharmacy.dispense` (give out against a prescription, sell at the counter, hand over, take back) | ✓ | | | | ✓ | | | ✓ |
+| `pharmacy.dispense` (give out against a prescription, sell at the counter, hand over, take back) | ✓ | | | | | | | |
 | `procurement.manage` (suppliers, POs, receiving) | ✓ | | | | | | | ✓ |
 | **Reports** | | | | | | | | |
-| `reports.operational.read` | ✓ | ✓ | lim | | | lim | lim | lim |
+| `reports.operational.read` | ✓ | ✓ | | | | lim | | lim |
 
 Notes:
 - **Receptionist `invoice.read` lim:** can see whether a visit is paid, not the line amounts.
@@ -105,7 +105,11 @@ Notes:
   `patient.read_basic`, so lab technicians cannot read the full `patients` table; their limited view is
   added with Epic 06 (migration `20261210000001_patient_registration.sql`).
 - **Lab `clinical.read` lim:** only the clinical information written on the lab request.
-- **Role-scoped reports (lim):** each role sees only reports about its own work. A doctor sees their own consultations, the lab sees lab turnaround, and so on.
+- **Role-scoped reports (lim):** each role sees only reports about its own work: a doctor their own consultations, the
+  inventory officer the stock report. Since task 23 reception and the lab have no reports (they may still hold the key
+  for their Today page; `private.report_access` no longer offers them a report).
+- **Admin `invoice.read`:** read-only; the bill actions need their own keys, which the admin does not hold. Money
+  reports still need `finance.reports.read` (owner only).
 
 The *Pharmacist* (migration `20270129000001_pharmacist_role.sql`) is not a column above: it holds `pharmacy.dispense`,
 `stock.movement.post`, `medicine.price.manage` and `stock.items.medicine`, nothing else (`procurement.manage` and
@@ -123,8 +127,8 @@ were given both keys so they keep receiving.
 
 **Medicine prices (backlog tasks 11-12, migration `20270130000001_medicine_prices.sql`):** `medicine.price.manage` sets a
 medicine's selling price (`set_medicine_price`) and, with the stock set-up keys, adds a medicine with its required price
-(`add_medicine`; its first delivery also needs `stock.movement.post`). Held by Owner, Clinic admin, Pharmacist and
-Inventory officer (the store already added medicines and keeps doing so). It changes only the price of that medicine's own
+(`add_medicine`; its first delivery also needs `stock.movement.post`). Held by Owner, Clinic admin and Pharmacist (the
+inventory officer lost it in task 23, migration `20270209000001_roles_grid.sql`). It changes only the price of that medicine's own
 service, never the rest of the price list (`price.manage`). Audit: `stock.item_price` (amounts, not names of patients).
 
 The exact permission keys are listed in `supabase/migrations/20261206000001_tenant_foundation.sql`. Rows that combine several keys above are split there (e.g. `patient.documents.read` and `patient.documents.upload`). Cells marked **req** are a separate request permission: `billing.adjustment.request` for the cashier, and `stock.adjust.request` for the inventory officer.
@@ -136,6 +140,13 @@ notes, vital signs, prescriptions, lab requests and results, certificates, refer
 visit clinically and the whole-record printout. An owner who also consults adds *Doctor* (or *Nurse*) to themselves.
 Separation of duties is unchanged: an owner can still not approve their own request (discount, refund, stock adjustment,
 count, expense, supplier bill, cash shortfall): another owner or an approver role must (`SELF_APPROVAL`).
+
+**The roles grid (backlog 14 Dec 2026, task 23, migration `20270209000001_roles_grid.sql`).** Staff → *What each role
+can do* (`/staff/roles`, `staff.manage` only) shows the grid read-only, and the role pickers show a "Can: … / Can't: …"
+line under each role. The changes above are the ones that grid required. One cell is **not** applied: the grid shows the
+owner reading consultation notes, prescriptions and lab results and recording vital signs, but ADR 0006 keeps clinical
+work with clinical roles, and the product owner confirmed it stays that way (14 Dec 2026): the page marks those cells
+"✗ *" with a footnote.
 
 ### 4. Rules that cut across roles
 1. **No self-approval.** The person who requests a discount above the threshold, a void, a refund, an expense or a stock adjustment cannot approve it. This holds even if they hold the approving role, for example an owner who is also the cashier.
@@ -373,21 +384,21 @@ Other roles and other clinics get `PERMISSION_DENIED`. **Tests:** `tests/db/setu
 `tests/e2e/dashboard.spec.ts`.
 
 ### 5x. Pharmacy: dispensing, returns, batch recall (11.01)
-Giving out the medicines of a signed prescription, and taking medicine back, need `pharmacy.dispense` (inventory officer
-and nurse; decision A, December 2026): `list_pharmacy_queue`, `get_prescription_dispensing`, `list_dispensations`,
+Giving out the medicines of a signed prescription, and taking medicine back, need `pharmacy.dispense` (pharmacist and owner;
+until task 23 also the inventory officer and nurse, decision A, December 2026): `list_pharmacy_queue`, `get_prescription_dispensing`, `list_dispensations`,
 `dispense_prescription`, `return_dispensed`. The person must belong to the site of the consultation, and give out from a
 location of kind pharmacy at that site. The pharmacy sees the patient's name, number, sex and age (as the lab) and the
 medicines of the latest signed version; never the diagnosis or the rest of the note. Batch recall
 (`list_batch_recipients`) needs `pharmacy.dispense` or `clinic.settings.manage` and is audited
-(`pharmacy.batch_recall`). A medicine's selling price (`link_item_service`) is set by the storekeeper or the owner
-(`procurement.manage`, `clinic.settings.manage`). Doctors, cashiers, reception and the lab get `PERMISSION_DENIED`;
+(`pharmacy.batch_recall`). A medicine's selling price (`link_item_service`) is set by the pharmacist or the owner
+(`medicine.price.manage`). Doctors, cashiers, reception and the lab get `PERMISSION_DENIED`;
 another clinic's prescription, item or batch reads as `NOT_FOUND`. Audit: `pharmacy.dispense`, `pharmacy.return` (on the
 patient, counts and amounts only), `stock.item_price`. Nurses and doctors see in the patient file whether each medicine
 was given. **Tests:** `tests/db/pharmacy-dispensing.test.ts`, `tests/e2e/pharmacy.spec.ts`.
 
 ### 5y. Pharmacy counter sales (11.01 part 2)
 Selling medicine without a prescription, to a buyer who is not a registered patient, needs `pharmacy.dispense`
-(inventory officer and nurse): `create_counter_sale`, `list_counter_sales`, `hand_over_counter_sale`, `cancel_counter_sale`,
+(pharmacist and owner since task 23): `create_counter_sale`, `list_counter_sales`, `hand_over_counter_sale`, `cancel_counter_sale`,
 `return_counter_sale`, at a pharmacy location of a site the person belongs to. The money is taken by the cashier, never by
 the pharmacy (decision S1, separation of duties): `record_payment` needs `payment.record` as for any bill, and the
 cashier's list and bill (`list_counter_bills`, `get_counter_bill`) need the billing view. The pharmacy hands over only a

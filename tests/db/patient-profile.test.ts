@@ -62,11 +62,11 @@ describe("patient profile (02.05) and logged openings (D7)", () => {
   it("only roles with patient.read can open; other clinics and unknown ids get nothing, and nothing is logged", async () => {
     const c = await clinic("Prof-Perm");
     const other = await clinic("Prof-Other");
-    for (const role of ["cashier", "nurse", "doctor"]) {
+    for (const role of ["cashier", "nurse", "doctor", "clinic_admin"]) {
       const user = (await addStaff(c.owner, c.org, [role], role)).user;
       await expect(open(user, c.org, c.patient.patient_id)).resolves.toMatchObject({ family_name: "Testa" });
     }
-    for (const role of ["lab_technician", "clinic_admin", "inventory_officer"]) {
+    for (const role of ["lab_technician", "inventory_officer"]) {
       const user = (await addStaff(c.owner, c.org, [role], role)).user;
       await expect(open(user, c.org, c.patient.patient_id)).rejects.toThrow("PERMISSION_DENIED");
     }
@@ -75,7 +75,7 @@ describe("patient profile (02.05) and logged openings (D7)", () => {
     await expect(open(other.reception, other.org, c.patient.patient_id)).rejects.toThrow("NOT_FOUND");
     await expect(open(c.reception, c.org, "00000000-0000-0000-0000-000000000000")).rejects.toThrow("NOT_FOUND");
     await expect(asUser(null, "select public.open_patient_record($1, $2)", [c.org, c.patient.patient_id])).rejects.toThrow(/permission denied/);
-    expect(await openings(c.org, c.patient.patient_id)).toHaveLength(3);
+    expect(await openings(c.org, c.patient.patient_id)).toHaveLength(4);
     expect(await openings(other.org, c.patient.patient_id)).toHaveLength(0);
   });
 

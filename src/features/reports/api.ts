@@ -31,9 +31,10 @@ export function allowedReports(p: Set<string> | undefined): ReportKind[] {
   const can: Record<ReportKind, boolean> = {
     patients: full,
     money: finance,
-    volume: full || (ops && p.has("visit.checkin") && !p.has("clinical.write")),
+    // Backlog task 23 (roles grid): reception and the lab have no reports.
+    volume: full,
     consultations: full || (ops && p.has("clinical.write")),
-    laboratory: full || (ops && p.has("lab.worklist.read")),
+    laboratory: full,
     revenue: finance,
     expenses: finance,
     outstanding: finance,

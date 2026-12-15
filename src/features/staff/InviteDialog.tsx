@@ -3,11 +3,12 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { inviteStaff, ROLE_KEYS, sortRoles, type InviteDelivery } from "./api";
-import { hasHint, roleLabel } from "./roleLabel";
+import { roleLabel } from "./roleLabel";
+import { RoleSummary } from "./RoleSummary";
 
 interface Props {
   organizationId: string;
@@ -21,6 +22,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function InviteDialog({ organizationId, actorIsOwner, onClose, onInvited }: Props) {
   const { t } = useI18n();
+  const opsReady = useI18nArea("ops");
   const dialog = useRef<HTMLDialogElement>(null);
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
@@ -92,11 +94,11 @@ export function InviteDialog({ organizationId, actorIsOwner, onClose, onInvited 
                 <label
                   className={`flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] ${locked ? "text-muted" : "hover:bg-canvas"}`}>
                   <input type="checkbox" className="size-5 accent-brand"
-                    aria-describedby={hasHint(key) ? `hint-${key}` : undefined} checked={roles.has(key)}
+                    aria-describedby={`hint-${key}`} checked={roles.has(key)}
                     disabled={locked || busy} onChange={() => toggle(key)} />
                   {roleLabel(t, key)}
                 </label>
-                {hasHint(key) && <p id={`hint-${key}`} className="-mt-1 pb-1 pl-10 text-[13px] text-muted">{t(`role.${key}.hint`)}</p>}
+                <RoleSummary roleKey={key} id={`hint-${key}`} ready={opsReady} className="-mt-1 pb-1 pl-10 text-[13px] text-muted" />
               </div>
             );
           })}

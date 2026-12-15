@@ -29,3 +29,8 @@
     owner opened that closes with a shortfall or surplus can only be accepted by another owner (TD-206).
   - The owner's role reaches about three quarters of the server commands (the access sweep allows 80 % for the owner,
     60 % for every other role).
+
+## Confirmed again (14 December 2026, backlog task 23)
+The roles grid in the 14 Dec 2026 backlog showed the owner reading consultation notes, prescriptions and lab results and
+recording vital signs. Asked about this conflict, the product owner chose to keep this decision: the owner gets clinical
+access only by also taking Doctor, Nurse or Lab technician. The roles page marks those cells "✗ *" with a footnote.

@@ -203,12 +203,12 @@ describe("who may change records", () => {
     const c = await clinic("Edit-Perm");
     const other = await clinic("Edit-Perm-B");
     let version = 1;
-    for (const role of ["nurse", "doctor"]) {
+    for (const role of ["nurse", "doctor", "clinic_admin"]) {
       const user = (await addStaff(c.owner, c.org, [role], role)).user;
       version = (await update(user, c.org, c.patient, version, { city: role })).row_version;
     }
     version = (await update(c.owner, c.org, c.patient, version, { city: "owner" })).row_version; // ADR 0006
-    for (const role of ["cashier", "lab_technician", "clinic_admin", "inventory_officer"]) {
+    for (const role of ["cashier", "lab_technician", "inventory_officer"]) {
       const user = (await addStaff(c.owner, c.org, [role], role)).user;
       await expect(update(user, c.org, c.patient, version, { city: "No" })).rejects.toThrow("PERMISSION_DENIED");
       await expect(setContacts(user, c.org, c.patient, version, [])).rejects.toThrow("PERMISSION_DENIED");

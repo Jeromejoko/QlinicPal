@@ -16,7 +16,7 @@ export const ROUTES = ["/today", "/patients", "/patients/new", "/patients/duplic
   "/finance", "/finance/cash", "/finance/sessions", "/finance/discrepancies", "/finance/expenses",
   "/finance/expenses/categories", "/finance/transactions", "/finance/suppliers", "/finance/reports", "/pharmacy", "/stock",
   "/stock/move", "/stock/movements", "/stock/adjustments", "/stock/counts", "/stock/consumption", "/stock/reagents",
-  "/stock/alerts", "/stock/orders", "/stock/value", "/stock/setup", "/reports", "/staff", "/settings",
+  "/stock/alerts", "/stock/orders", "/stock/value", "/stock/setup", "/reports", "/staff", "/staff/roles", "/settings",
   "/settings/departments"];
 
 /** A catalogue with an item and a location, so the stock tables (with their hidden column labels) are shown. */

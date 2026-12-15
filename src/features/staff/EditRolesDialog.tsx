@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { ROLE_KEYS, setMemberRoles, setMemberSpecialties, sortRoles, type Specialty, type StaffMember } from "./api";
-import { hasHint, roleLabel } from "./roleLabel";
+import { roleLabel } from "./roleLabel";
+import { RoleSummary } from "./RoleSummary";
 
 interface Props {
   organizationId: string;
@@ -22,6 +23,7 @@ const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", 
 
 export function EditRolesDialog({ organizationId, member, actorIsOwner, specialties, onClose, onSaved }: Props) {
   const { t } = useI18n();
+  const opsReady = useI18nArea("ops");
   const dialog = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set(member.roleKeys));
   const [chosenSpecialties, setChosenSpecialties] = useState<Set<string>>(new Set(member.specialtyIds));
@@ -98,14 +100,14 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
                   <input
                     type="checkbox"
                     className="size-5 accent-brand"
-                    aria-describedby={hasHint(key) ? `hint-${key}` : undefined}
+                    aria-describedby={`hint-${key}`}
                     checked={selected.has(key)}
                     disabled={locked || busy}
                     onChange={() => toggle(key)}
                   />
                   {roleLabel(t, key)}
                 </label>
-                {hasHint(key) && <p id={`hint-${key}`} className="-mt-1 pb-1 pl-10 text-[13px] text-muted">{t(`role.${key}.hint`)}</p>}
+                <RoleSummary roleKey={key} id={`hint-${key}`} ready={opsReady} className="-mt-1 pb-1 pl-10 text-[13px] text-muted" />
               </div>
             );
           })}

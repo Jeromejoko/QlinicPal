@@ -46,7 +46,7 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
   await expect(dialog).toBeHidden();
   await expect(grace).toContainText("Caissier");
   await expect(grace).toContainText("Approbation des remises");
-  expect(state.rpcCalls.at(-1)).toMatchObject({
+  expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({
     name: "set_member_roles",
     body: { p_organization_id: ORG_ID, p_membership_id: "m-grace", p_role_keys: ["receptionist", "cashier", "discount_approver"] },
   });

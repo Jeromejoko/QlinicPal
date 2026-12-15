@@ -224,14 +224,44 @@ export type GridStatus = AppointmentStatus | "done";
 export const gridStatus = (a: RangeAppointment): GridStatus =>
   a.status === "checked_in" && a.visitStatus === "clinically_closed" ? "done" : a.status;
 
-/** The appointments of a site between two dates (at most 6 weeks), cancelled ones included. */
+/** Appointments v2: a visit that did not come from an appointment, placed on the calendar at its check-in time. */
+export interface WalkIn {
+  visitId: string;
+  ticketNumber: number;
+  checkedInAt: string;
+  status: "checked_in" | "in_care" | "clinically_closed";
+  patient: { patientNumber: string; familyName: string; givenNames: string };
+  /** The person it is assigned to, else the person seeing the patient; null when nobody yet. */
+  membershipId: string | null;
+  clinicianName: string | null;
+}
+/** A site's opening hours: one block per open weekday (Monday = 1); null when not set. */
+export type OpeningHours = Block[] | null;
+export interface CalendarRange { appointments: RangeAppointment[]; walkIns: WalkIn[]; openingHours: OpeningHours }
+
+/** The appointments (cancelled ones included) and walk-ins of a site between two dates (at most 6 weeks). */
 export async function listCalendarRange(organizationId: string, facilityId: string, from: string, to: string,
-  membershipId: string | null): Promise<RangeAppointment[]> {
-  const r = await rpc<{ timezone: string; appointments: (AppointmentJson & { patient_number: string; family_name: string;
-    given_names: string; phone: string | null; clinician_name: string; visit_status: string | null })[] }>("list_calendar_range", {
+  membershipId: string | null): Promise<CalendarRange> {
+  const r = await rpc<{ timezone: string; opening_hours: Block[] | null; appointments: (AppointmentJson & { patient_number: string;
+    family_name: string; given_names: string; phone: string | null; clinician_name: string; visit_status: string | null })[];
+    walk_ins?: { visit_id: string; ticket_number: number; checked_in_at: string; status: WalkIn["status"]; patient_number: string;
+      family_name: string; given_names: string; membership_id: string | null; clinician_name: string | null }[] }>("list_calendar_range", {
     p_organization_id: organizationId, p_facility_id: facilityId, p_from: from, p_to: to, p_membership_id: membershipId });
-  return r.appointments.map((a) => ({ ...toAppointment(a), clinicianName: a.clinician_name, visitStatus: a.visit_status,
-    patient: { patientNumber: a.patient_number, familyName: a.family_name, givenNames: a.given_names, phone: a.phone } }));
+  return {
+    openingHours: r.opening_hours ?? null,
+    appointments: r.appointments.map((a) => ({ ...toAppointment(a), clinicianName: a.clinician_name, visitStatus: a.visit_status,
+      patient: { patientNumber: a.patient_number, familyName: a.family_name, givenNames: a.given_names, phone: a.phone } })),
+    walkIns: (r.walk_ins ?? []).map((w) => ({ visitId: w.visit_id, ticketNumber: w.ticket_number, checkedInAt: w.checked_in_at,
+      status: w.status, membershipId: w.membership_id, clinicianName: w.clinician_name,
+      patient: { patientNumber: w.patient_number, familyName: w.family_name, givenNames: w.given_names } })),
+  };
+}
+
+/** Settings: a site's opening hours (clinic.settings.manage). Staff hours must stay inside them. */
+export async function setOpeningHours(organizationId: string, facilityId: string, rowVersion: number, hours: Block[],
+  idempotencyKey: string) {
+  return rpc<{ opening_hours: Block[]; row_version: number }>("set_opening_hours", { p_organization_id: organizationId,
+    p_facility_id: facilityId, p_row_version: rowVersion, p_hours: hours, p_idempotency_key: idempotencyKey });
 }
 
 /** Minutes after midnight, at the site, of an instant. */

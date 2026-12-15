@@ -212,6 +212,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_member_status` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_message_sender` |  |  |  |  |  |  |  |  |  |  |  | Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`. |
+| `set_opening_hours` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_patient_emergency_contacts` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_insurance` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_message_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |

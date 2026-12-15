@@ -204,7 +204,7 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   // Done steps are ticked, not links; open steps open their page.
   await expect(list.getByRole("link", { name: /Fixer le prix/ })).toHaveCount(0);
   await list.getByRole("link", { name: /Définir les horaires des médecins/ }).click();
-  await expect(page).toHaveURL(/\/appointments\?view=hours$/);
+  await expect(page).toHaveURL(/\/staff$/);
 
   await page.getByRole("link", { name: "Aujourd'hui" }).first().click();
   await page.getByTestId("setup-checklist").getByRole("button", { name: "Terminer la configuration · 3/9" }).click();

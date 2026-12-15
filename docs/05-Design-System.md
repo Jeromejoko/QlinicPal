@@ -28,6 +28,7 @@ The tokens live in `src/index.css` (`@theme`). The building blocks live in `src/
 | `success` on `success-soft` | #166534 on #DCFCE7 | "Active" status |
 | `danger` on `danger-soft` | #B91C1C on #FEF2F2 | Errors, "Suspended" warnings |
 | `warning` on `warning-soft` | #92400E on #FEF3C7 | Something getting late, e.g. a wait over 30 minutes on Today |
+| `chart-1` … `chart-6` | #257DE0, #F47230, #00B894, #F2A600, #EE7FAC, #6A4CE2 | **Shapes only**, in this fixed order: chart series, and one colour per doctor in the calendar's week view with all doctors (a 4px left edge on each block). Never cycled: from the seventh person on, `line-strong` ("Others"). Always with the name written and a legend (validated with the dataviz palette check; below 3:1 on white, so never the only cue) |
 
 ### Type
 Plus Jakarta Sans, self-hosted (`@fontsource-variable/plus-jakarta-sans`). There is no call to Google Fonts, which saves

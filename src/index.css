@@ -29,6 +29,11 @@
   /* Chart series, in this fixed order (validated for colour-blind readers; dataviz skill). Text never wears them. */
   --color-chart-1: #257de0;
   --color-chart-2: #f47230;
+  /* Calendar, week with all doctors: one colour per person, fixed order (validated categorical slots 3, 4, 5, 7). */
+  --color-chart-3: #00b894;
+  --color-chart-4: #f2a600;
+  --color-chart-5: #ee7fac;
+  --color-chart-6: #6a4ce2;
 
   --radius-card: 20px;
 }

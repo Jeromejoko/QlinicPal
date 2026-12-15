@@ -961,6 +961,10 @@
   "clinic_admin"
  ],
  "set_message_sender": [],
+ "set_opening_hours": [
+  "owner",
+  "clinic_admin"
+ ],
  "set_patient_emergency_contacts": [
   "owner",
   "clinic_admin",

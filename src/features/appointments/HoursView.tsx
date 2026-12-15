@@ -14,22 +14,22 @@ import {
 
 const SLOT_LENGTHS = [10, 15, 20, 30, 45, 60, 90, 120];
 
-/** 03.01: a nurse's or doctor's weekly working hours at a site, and their days off. */
-export function HoursView({ organizationId, facilityId, timezone, canManage }: {
-  organizationId: string; facilityId: string; timezone: string; canManage: boolean;
+/**
+ * 03.01: a nurse's or doctor's weekly working hours at a site, and their days off. Appointments v2: shown on the person's
+ * Staff page (StaffPersonPage) instead of an Appointments tab; same forms, same storage.
+ */
+export function PersonHours({ organizationId, facilityId, timezone, membershipId, canManage }: {
+  organizationId: string; facilityId: string; timezone: string; membershipId: string; canManage: boolean;
 }) {
   const { t } = useI18n();
   const [people, setPeople] = useState<ClinicianSchedule[] | null>(null);
-  const [membershipId, setMembershipId] = useState("");
   const [error, setError] = useState<TranslationKey | null>(null);
   // Kept here: saving redraws the week editor, which would lose its own message.
   const [weekNotice, setWeekNotice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const list = await listSchedules(organizationId, facilityId);
-      setPeople(list);
-      setMembershipId((current) => (list.some((p) => p.membershipId === current) ? current : list[0]?.membershipId ?? ""));
+      setPeople(await listSchedules(organizationId, facilityId));
     } catch (caught) {
       setError(errorMessageKey(caught));
     }
@@ -42,19 +42,10 @@ export function HoursView({ organizationId, facilityId, timezone, canManage }: {
 
   if (error) return <Alert>{t(error)}</Alert>;
   if (!people) return <p className="text-muted">{t("common.loading")}</p>;
-  if (people.length === 0) return <Alert tone="info">{t("hours.nobody")}</Alert>;
-  const person = people.find((p) => p.membershipId === membershipId) ?? people[0]!;
+  const person = people.find((p) => p.membershipId === membershipId);
+  if (!person) return <Alert tone="info">{t("hours.nobody")}</Alert>;
   return (
     <div className="flex flex-col gap-4">
-      <div className="max-w-sm">
-        <SelectField label={t("hours.person")} value={person.membershipId} onChange={(e) => { setMembershipId(e.target.value); setWeekNotice(null); }}>
-          {people.map((p) => (
-            <option key={p.membershipId} value={p.membershipId}>
-              {p.name}{p.schedule?.blocks.length ? "" : ` · ${t("hours.noneYet")}`}
-            </option>
-          ))}
-        </SelectField>
-      </div>
       <WeekEditor key={`${person.membershipId}-${person.schedule?.rowVersion ?? 0}`} organizationId={organizationId}
         facilityId={facilityId} person={person} canManage={canManage} notice={weekNotice} onNotice={setWeekNotice} onSaved={refresh} />
       <TimeOffEditor key={`off-${person.membershipId}`} organizationId={organizationId} facilityId={facilityId}

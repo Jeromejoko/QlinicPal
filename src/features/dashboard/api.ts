@@ -121,7 +121,7 @@ export const SETUP_TASKS = [
   { key: "medicine_prices", to: "/pharmacy?tab=stock" },
   { key: "reagents", to: "/stock/reagents" },
   { key: "team", to: "/staff" },
-  { key: "opening_hours", to: "/appointments?view=hours" },
+  { key: "opening_hours", to: "/staff" },
   { key: "first_patient", to: "/patients/new" },
   { key: "first_visit", to: "/visits" },
 ] as const;

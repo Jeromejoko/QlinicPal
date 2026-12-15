@@ -140,7 +140,7 @@ describe("walk-in and external requests, cancelling, worklist (06.04, 06.05)", (
     w = await worklist(c.lab.user, c.org, c.facility);
     expect(w.waiting).toEqual([]);
     expect(w.orders[0]).toMatchObject({ family_name: "Bravo", order_number: o.order_number });
-    expect(Object.keys(w.orders[0]!)).not.toContain("phone_primary");
+    expect(Object.keys(w.orders[0]!)).not.toContain("address_text");
 
     // Cancel the blood count while the invoice is a draft: its line goes.
     await expect(cancel(c.lab.user, c.org, o.items[1]!, " ")).rejects.toThrow("REASON_REQUIRED");

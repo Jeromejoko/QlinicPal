@@ -7,5 +7,5 @@ export function roleLabel(t: (key: TranslationKey) => string, roleKey: string): 
 }
 
 /** Add-on roles that carry a one-line explanation under their checkbox. */
-const HINTED = ["discount_approver", "refund_approver"] as const;
+const HINTED = ["discount_approver", "refund_approver", "lab_payments", "lab_prices"] as const;
 export const hasHint = (roleKey: string): roleKey is (typeof HINTED)[number] => (HINTED as readonly string[]).includes(roleKey);

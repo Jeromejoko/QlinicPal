@@ -82,7 +82,7 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Laboratoire", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Laboratoire", level: 1 })).toBeVisible();
-  await expect(page.getByText("Aucune demande en cours sur ce site.")).toBeVisible();
+  await expect(page.getByText("Rien ici sur ce site.")).toBeVisible();
 
   const waiting = page.getByTestId("lab-waiting");
   await expect(waiting).toContainText("ESSOMBA FICTIF Paul");
@@ -102,10 +102,10 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
 
   const order = page.getByTestId("lab-order");
   await expect(order).toContainText("KIN-LAB-2026-000001");
-  await expect(order).toContainText("Ordonnance externe · Dr Kamga, CMA Fictif");
+  await expect(order).toContainText("Sans rendez-vous · Dr Kamga, CMA Fictif (médecin extérieur)");
   await expect(order).toContainText("Urgent");
   await expect(order).toContainText("ESSOMBA FICTIF Paul");
-  await expect(order.getByTestId("lab-item")).toContainText("Sans prix");
+  await expect(order.getByTestId("lab-item")).toContainText(["Test de grossesse"]);
   await expect(page.getByTestId("lab-waiting")).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "create_lab_order")!.body).toMatchObject({
     p_visit_id: "v-2", p_source: "external", p_prescriber: "Dr Kamga, CMA Fictif", p_urgent: true, p_test_ids: ["lt-2"],

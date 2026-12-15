@@ -1,34 +1,52 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Navigate } from "react-router";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { patientAge, patientName } from "@/features/patients/format";
-import { loadSites, type Site } from "@/features/visits/api";
-import { rememberedSite, rememberSite } from "@/features/visits/site";
+import type { Site } from "@/features/visits/api";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { listLabTests, type LabTest } from "./api";
-import { LabOrderCard } from "./LabOrderCard";
-import { createLabOrder, listLabWorklist, type LabPatient, type WaitingVisit, type Worklist } from "./orders-api";
+import { canSetLabPrices, listLabTests, type LabTest } from "./api";
+import { FlagBadge } from "./FlagBadge";
+import { LabTabs } from "./LabTabs";
+import { requesterLabel, useLabSite } from "./lab-helpers";
+import { createLabOrder, listLabWorklist, type LabPatient, type WaitingVisit, type Worklist, type WorklistOrder } from "./orders-api";
 
 const REFRESH_MS = 30_000;
 const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** 06.05: the site's open lab orders (urgent first, then oldest) and "lab only" visits waiting for a request. */
+const STAGES = ["to_sample", "in_progress", "to_validate", "done"] as const;
+type Stage = (typeof STAGES)[number];
+
+export function SitePicker({ sites, siteId, choose }: { sites: Site[] | null; siteId: string; choose: (id: string) => void }) {
+  const { t } = useI18n();
+  if (!sites || sites.length < 2) return null;
+  return (
+    <div className="w-64">
+      <SelectField label={t("checkin.site")} value={siteId} onChange={(e) => choose(e.target.value)}>
+        {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </SelectField>
+    </div>
+  );
+}
+
+/** 06.05 + lab redesign: the site's requests by stage (to sample, in progress, to validate, done), with counts, and
+ * "lab only" visits checked in at reception that still wait for a request. */
 export function LabWorklistPage() {
   const { t } = useI18n();
+  const ready = useI18nArea("ops");
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
   const allowed = clinic?.permissions.has("lab.worklist.read") ?? false;
-  const canCancel = clinic?.permissions.has("lab.specimen.manage") ?? false;
-  const [sites, setSites] = useState<Site[] | null>(null);
-  const [siteId, setSiteId] = useState("");
+  const { sites, siteId, choose, timezone, error: siteError } = useLabSite();
+  const [params, setParams] = useSearchParams();
+  const stage: Stage = (STAGES as readonly string[]).includes(params.get("stage") ?? "") ? params.get("stage") as Stage : "to_sample";
   const [list, setList] = useState<Worklist | null>(null);
   const [tests, setTests] = useState<LabTest[]>([]);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -37,8 +55,6 @@ export function LabWorklistPage() {
 
   useEffect(() => {
     if (!organizationId || !allowed) return;
-    loadSites(organizationId).then((s) => { setSites(s); setSiteId(rememberedSite(organizationId, s)); },
-      (caught: unknown) => setError(errorMessageKey(caught)));
     listLabTests(organizationId).then(setTests, () => setTests([]));
   }, [organizationId, allowed]);
 
@@ -60,26 +76,20 @@ export function LabWorklistPage() {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  const timezone = sites?.find((s) => s.id === siteId)?.timezone ?? "Africa/Douala";
-
-  // Laboratory is the worklist only (UX restructure PR 3); the catalogue keepers go to Settings → Lab tests.
+  // Catalogue keepers and lab price setters without the worklist go to the catalogue.
   if (clinic && !allowed) {
-    return <Navigate to={clinic.permissions.has("lab.catalog.manage") ? "/settings/lab-tests" : "/today"} replace />;
+    return <Navigate to={clinic.permissions.has("lab.catalog.manage") || canSetLabPrices(clinic.permissions) ? "/lab/catalog" : "/today"} replace />;
   }
+  if (!ready) return null;
+  const shown = (list?.orders ?? []).filter((o) => o.stage === stage);
+  const shownError = error ?? siteError;
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold">{t("lab.title")}</h1>
-      {sites && sites.length > 1 && (
-        <div className="w-64">
-          <SelectField label={t("checkin.site")} value={siteId}
-            onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); }}>
-            {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </SelectField>
-        </div>
-      )}
-      {error && <Alert>{t(error)}</Alert>}
-      {!list && !error && <p className="text-muted">{t("common.loading")}</p>}
+      <LabTabs />
+      <SitePicker sites={sites} siteId={siteId} choose={choose} />
+      {shownError && <Alert>{t(shownError)}</Alert>}
+      {!list && !shownError && <p className="text-muted">{t("common.loading")}</p>}
       {list && organizationId && (
         <>
           {list.waiting.length > 0 && (
@@ -101,22 +111,58 @@ export function LabWorklistPage() {
               </ul>
             </section>
           )}
-          <section aria-labelledby="orders-title" className="flex flex-col gap-2">
-            <h2 id="orders-title" className="text-lg font-bold">{t("worklist.orders", { count: list.orders.length })}</h2>
-            {list.orders.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("worklist.none")}</p>}
+          <div role="tablist" aria-label={t("labx.tabWorklist")} className="flex flex-wrap gap-2">
+            {STAGES.map((s) => (
+              <button key={s} type="button" role="tab" aria-selected={s === stage}
+                className={`min-h-11 rounded-full border-2 px-4 text-[15px] font-semibold ${
+                  s === stage ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink"}`}
+                onClick={() => setParams(s === "to_sample" ? {} : { stage: s }, { replace: true })}>
+                {t("labx.stageTab", { stage: t(`labx.stage.${s}`), count: list.counts[s] })}
+              </button>
+            ))}
+          </div>
+          <section role="tabpanel" aria-label={t(`labx.stage.${stage}`)} className="flex flex-col gap-2">
+            {shown.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("labx.stageEmpty")}</p>}
             <ul className="flex flex-col gap-2">
-              {list.orders.map((o) => (
-                <li key={o.id} className="rounded-card border-2 border-ink bg-surface p-4">
-                  <LabOrderCard organizationId={organizationId} order={o} timezone={timezone} href={`/lab/orders/${o.id}`} canCancel={() => canCancel}
-                    onChange={(changed) => setList({ ...list, orders: list.orders.map((x) => (x.id === changed.id ? { ...x, ...changed } : x)) })}>
-                    <PatientLine patient={o} />
-                  </LabOrderCard>
-                </li>
-              ))}
+              {shown.map((o) => <li key={o.id}><LabRequestCard order={o} timezone={timezone} /></li>)}
             </ul>
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+/** One request on the worklist or in the history: the whole card opens it. */
+export function LabRequestCard({ order, timezone, extra }: { order: WorklistOrder; timezone: string; extra?: ReactNode }) {
+  const { t, locale } = useI18n();
+  const when = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: timezone })
+    .format(new Date(order.createdAt));
+  const live = order.items.filter((i) => i.status !== "cancelled");
+  return (
+    <div className="relative flex flex-col gap-2 rounded-card border-2 border-ink bg-surface p-4 hover:bg-brand-soft/40" data-testid="lab-order">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link to={`/lab/orders/${order.id}`} aria-label={t("labx.openRequest", { number: order.orderNumber })}
+          className="font-mono font-semibold text-brand-hover underline after:absolute after:inset-0 after:content-['']">
+          {order.orderNumber}
+        </Link>
+        {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
+        <Badge tone={order.source === "consultation" ? "brand" : "neutral"}>{requesterLabel(t, order)}</Badge>
+        {order.payFirst && <Badge tone="danger">{t("labx.payFirst")}</Badge>}
+        {order.deliveredAt && <Badge tone="success">{t("labx.delivered")}</Badge>}
+        <span className="text-sm text-muted">{when}</span>
+      </div>
+      <PatientLine patient={order} />
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {live.map((i) => (
+          <li key={i.id} className="flex items-center gap-1.5" data-testid="lab-item">
+            <span className="font-semibold">{i.testName}</span>
+            <span className="text-muted">· {t(`labOrder.status.${i.status}`)}</span>
+            <FlagBadge flag={i.resultFlag} />
+          </li>
+        ))}
+      </ul>
+      {extra && <div className="relative z-10">{extra}</div>}
     </div>
   );
 }
@@ -131,6 +177,7 @@ export function PatientLine({ patient, extra, urgent }: { patient: LabPatient; e
         {extra && <> · {extra}</>}
       </span>
       {urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
+      {patient.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
     </span>
   );
 }

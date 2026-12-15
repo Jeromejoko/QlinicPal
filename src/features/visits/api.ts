@@ -16,7 +16,8 @@ export interface Visit {
   visitType: VisitType;
   priority: "normal" | "urgent";
   status: VisitStatus;
-  waitingFor: WaitingFor;
+  /** "lab": a "lab only" visit opened at the laboratory (lab redesign). */
+  waitingFor: WaitingFor | "lab";
   checkedInAt: string;
   calledAt: string | null;
   rowVersion: number;
@@ -24,7 +25,7 @@ export interface Visit {
 
 interface VisitJson {
   id: string; facility_id: string; ticket_number: number; visit_type: VisitType; priority: Visit["priority"];
-  status: VisitStatus; waiting_for: WaitingFor; checked_in_at: string; called_at: string | null; row_version: number;
+  status: VisitStatus; waiting_for: WaitingFor | "lab"; checked_in_at: string; called_at: string | null; row_version: number;
 }
 export const toVisit = (v: VisitJson): Visit => ({
   id: v.id, facilityId: v.facility_id, ticketNumber: v.ticket_number, visitType: v.visit_type, priority: v.priority,

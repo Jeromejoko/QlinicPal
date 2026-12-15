@@ -7,7 +7,8 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { getLabReport, type LabReport } from "./orders-api";
+import { getLabReport, recordLabDelivery, type LabReport } from "./orders-api";
+import { newIdempotencyKey } from "@/lib/supabase";
 import { ValuesTable } from "./ResultValues";
 
 /** 06.12: the printable report of one order: validated tests with values; the others listed as pending. */
@@ -19,6 +20,7 @@ export function LabReportPage() {
   const organizationId = clinic?.organizationId;
   const [report, setReport] = useState<LabReport | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
+  const canDeliver = clinic?.permissions.has("lab.specimen.manage") ?? false;
 
   useEffect(() => {
     if (!organizationId) return;
@@ -27,6 +29,13 @@ export function LabReportPage() {
 
   if (error) return <Alert>{t(error)}</Alert>;
   if (!report) return <p className="text-muted">{t("common.loading")}</p>;
+
+  // Printing by the lab counts as giving the results (lab redesign). A report that is not complete yet is still printed:
+  // the server refuses the record (NOT_VALIDATED) and nothing is shown.
+  async function print() {
+    if (canDeliver && organizationId) await recordLabDelivery(organizationId, orderId, "print", newIdempotencyKey()).catch(() => undefined);
+    window.print();
+  }
 
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
   const when = (iso: string) => new Intl.DateTimeFormat(fmt, { dateStyle: "medium", timeStyle: "short", timeZone: report.site.timezone })
@@ -38,7 +47,7 @@ export function LabReportPage() {
         <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline" onClick={() => void navigate(-1)}>
           ← {t("labReport.back")}
         </button>
-        <Button onClick={() => window.print()}>{t("labReport.print")}</Button>
+        <Button onClick={() => void print()}>{t("labReport.print")}</Button>
       </div>
       <article className="flex flex-col gap-5 rounded-lg border border-line bg-surface p-10 text-[15px] print:border-0 print:p-0"
         data-testid="lab-report">

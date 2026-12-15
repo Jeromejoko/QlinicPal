@@ -111,6 +111,5 @@ test("the lab takes samples, prints labels, enters a critical result, corrects i
   await page.getByRole("link", { name: "← Liste de travail" }).click();
   const order = page.getByTestId("lab-order");
   await expect(order.getByTestId("lab-item").filter({ hasText: "NFS" })).toContainText("Anormal");
-  await expect(order.getByTestId("lab-item").filter({ hasText: "NFS" })).toContainText("KIN-S-2026-000001");
   await expect(order.getByTestId("lab-item").filter({ hasText: "ECBU" })).toContainText("Demandé");
 });

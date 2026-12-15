@@ -6,6 +6,10 @@ export type ItemBilling = "no_price" | "draft" | "to_pay" | "paid" | "removed";
 export type ResultFlag = "normal" | "abnormal" | "critical";
 export type ValueFlag = "normal" | "low" | "high" | "critical_low" | "critical_high" | "abnormal";
 export type OrderSource = "consultation" | "walk_in" | "external";
+/** Where a request stands, from its least advanced test (lab redesign). */
+export type OrderStage = "to_sample" | "in_progress" | "to_validate" | "done" | "cancelled";
+/** The bill of the request's visit. labVisit: a "lab only" visit, paid at the lab. */
+export interface LabBill { labVisit: boolean; state: string; dueMinor: number; currency: string }
 
 export interface LabOrderItem {
   id: string;
@@ -40,6 +44,11 @@ export interface LabOrder {
   /** Validated results (06.13), for the lab, nurses and doctors. */
   results: ValidatedResult[];
   rowVersion: number;
+  stage: OrderStage;
+  deliveredAt: string | null;
+  /** Samples wait for payment (the clinic asks patients to pay first; never for urgent requests). */
+  payFirst: boolean;
+  bill: LabBill | null;
 }
 
 /** The lab sees only what identifies the patient (docs/04). */
@@ -51,22 +60,27 @@ export interface LabPatient {
   sex: string;
   dateOfBirth: string | null;
   dobIsEstimated: boolean;
+  /** To reach the patient (lab redesign); never the address. */
+  phonePrimary: string | null;
+  registeredAtLab: boolean;
 }
 
 export interface WorklistOrder extends LabOrder, LabPatient {}
 export interface WaitingVisit extends LabPatient { visitId: string; ticketNumber: number; checkedInAt: string; priority: string }
-export interface Worklist { orders: WorklistOrder[]; waiting: WaitingVisit[] }
+export type StageCounts = Record<Exclude<OrderStage, "cancelled">, number>;
+export interface Worklist { orders: WorklistOrder[]; waiting: WaitingVisit[]; counts: StageCounts }
 
 interface ItemJson { id: string; test_id: string; test_name: string; note: string | null; status: ItemStatus; price_minor: number | null;
   billing: ItemBilling; cancel_reason: string | null; specimen_id?: string | null; specimen_number?: string | null;
   result_flag?: ResultFlag | null; result_version?: number; validated_version?: number; row_version: number }
 export interface OrderJson { id: string; order_number: string; visit_id: string; source: OrderSource; urgent: boolean; clinical_info: string | null;
   prescriber: string | null; requested_by_me: boolean | null; created_at: string; items: ItemJson[]; row_version: number;
-  results?: ValidatedJson[] }
+  results?: ValidatedJson[]; stage?: OrderStage; delivered_at?: string | null; pay_first?: boolean;
+  bill?: { lab_visit: boolean; state: string; due_minor: number | string; currency: string } | null }
 interface ValidatedJson { item_id: string; test_name: string; specimen_number: string | null; collected_at: string | null; version: number;
   values: ResultValue[]; flag: ResultFlag | null; comment: string | null; validated_at: string; validated_by_name: string; correcting: boolean }
 interface PatientJson { patient_id: string; patient_number: string; family_name: string; given_names: string; sex: string;
-  date_of_birth: string | null; dob_is_estimated: boolean }
+  date_of_birth: string | null; dob_is_estimated: boolean; phone_primary?: string | null; registered_at_lab?: boolean }
 
 export const toOrder = (o: OrderJson): LabOrder => ({
   id: o.id, orderNumber: o.order_number, visitId: o.visit_id, source: o.source, urgent: o.urgent, clinicalInfo: o.clinical_info,
@@ -76,7 +90,19 @@ export const toOrder = (o: OrderJson): LabOrder => ({
     specimenId: i.specimen_id ?? null, specimenNumber: i.specimen_number ?? null, resultFlag: i.result_flag ?? null,
     resultVersion: i.result_version ?? 0, validatedVersion: i.validated_version ?? 0, rowVersion: i.row_version })),
   results: (o.results ?? []).map(toValidated),
+  stage: o.stage ?? stageOf(o.items.map((i) => i.status)), deliveredAt: o.delivered_at ?? null, payFirst: o.pay_first ?? false,
+  bill: o.bill ? { labVisit: o.bill.lab_visit, state: o.bill.state, dueMinor: Number(o.bill.due_minor), currency: o.bill.currency } : null,
 });
+
+/** The same rule as private.lab_order_stage, for answers that do not carry it. */
+export function stageOf(statuses: ItemStatus[]): OrderStage {
+  const live = statuses.filter((s) => s !== "cancelled");
+  if (live.length === 0) return "cancelled";
+  if (live.includes("requested")) return "to_sample";
+  if (live.includes("collected")) return "in_progress";
+  if (live.includes("resulted")) return "to_validate";
+  return "done";
+}
 const toValidated = (r: ValidatedJson): ValidatedResult => ({
   itemId: r.item_id, testName: r.test_name, specimenNumber: r.specimen_number, collectedAt: r.collected_at, version: r.version,
   values: r.values, flag: r.flag, comment: r.comment, validatedAt: r.validated_at, validatedByName: r.validated_by_name,
@@ -84,7 +110,8 @@ const toValidated = (r: ValidatedJson): ValidatedResult => ({
 });
 const toPatient = (p: PatientJson): LabPatient => ({
   patientId: p.patient_id, patientNumber: p.patient_number, familyName: p.family_name, givenNames: p.given_names, sex: p.sex,
-  dateOfBirth: p.date_of_birth, dobIsEstimated: p.dob_is_estimated,
+  dateOfBirth: p.date_of_birth, dobIsEstimated: p.dob_is_estimated, phonePrimary: p.phone_primary ?? null,
+  registeredAtLab: p.registered_at_lab ?? false,
 });
 
 async function call<T>(name: string, args: Record<string, unknown>): Promise<T> {
@@ -96,9 +123,13 @@ async function call<T>(name: string, args: Record<string, unknown>): Promise<T> 
 /** Opening the worklist is audited with counts only. */
 export async function listLabWorklist(organizationId: string, facilityId: string): Promise<Worklist> {
   const r = await call<{ orders: (OrderJson & PatientJson)[]; waiting: ({ visit_id: string; ticket_number: number; checked_in_at: string;
-    priority: string } & PatientJson)[] }>("list_lab_worklist", { p_organization_id: organizationId, p_facility_id: facilityId });
+    priority: string } & PatientJson)[]; counts?: Record<string, number | string> }>("list_lab_worklist",
+    { p_organization_id: organizationId, p_facility_id: facilityId });
+  const orders = r.orders.map((o) => ({ ...toOrder(o), ...toPatient(o) }));
+  const count = (stage: OrderStage) => r.counts?.[stage] !== undefined ? Number(r.counts[stage]) : orders.filter((o) => o.stage === stage).length;
   return {
-    orders: r.orders.map((o) => ({ ...toOrder(o), ...toPatient(o) })),
+    counts: { to_sample: count("to_sample"), in_progress: count("in_progress"), to_validate: count("to_validate"), done: count("done") },
+    orders,
     waiting: r.waiting.map((v) => ({ ...toPatient(v), visitId: v.visit_id, ticketNumber: v.ticket_number, checkedInAt: v.checked_in_at,
       priority: v.priority })),
   };
@@ -145,8 +176,10 @@ export interface ValidatedResult {
 export interface LabParameterDef {
   key: string; name: string; kind: "number" | "choice" | "text"; unit?: string; decimals?: number; choices?: string[];
 }
+export interface LabDelivery { method: "print" | "sms" | "whatsapp"; status: "done" | "queued"; deliveredAt: string; deliveredByName: string }
 export interface LabOrderDetail extends LabOrder, LabPatient {
   timezone: string; facilityName: string; secondValidation: boolean; specimens: Specimen[]; entries: ItemResult[];
+  deliveries: LabDelivery[];
 }
 
 interface DetailJson extends Omit<OrderJson, "results">, PatientJson {
@@ -157,6 +190,7 @@ interface DetailJson extends Omit<OrderJson, "results">, PatientJson {
     flag: ResultFlag | null; comment: string | null; entered_at: string | null; entered_by_name: string | null;
     entered_by_me?: boolean | null; correction_reason?: string | null; validated_version?: number; validated_at?: string | null;
     validated_by_name?: string | null }[];
+  deliveries?: { method: LabDelivery["method"]; status: LabDelivery["status"]; delivered_at: string; delivered_by_name: string }[];
 }
 const toDetail = (d: DetailJson): LabOrderDetail => ({
   ...toOrder({ ...d, results: [] }), ...toPatient(d), timezone: d.timezone, facilityName: d.facility_name, secondValidation: d.second_validation ?? false,
@@ -167,6 +201,8 @@ const toDetail = (d: DetailJson): LabOrderDetail => ({
     values: r.values, flag: r.flag, comment: r.comment, enteredAt: r.entered_at, enteredByName: r.entered_by_name,
     enteredByMe: r.entered_by_me ?? false, correctionReason: r.correction_reason ?? null, validatedVersion: r.validated_version ?? 0,
     validatedAt: r.validated_at ?? null, validatedByName: r.validated_by_name ?? null })),
+  deliveries: (d.deliveries ?? []).map((x) => ({ method: x.method, status: x.status, deliveredAt: x.delivered_at,
+    deliveredByName: x.delivered_by_name })),
 });
 
 /** Opening an order is written to the patient's access list. */
@@ -230,3 +266,55 @@ export const recordLabExtraUse = (organizationId: string, itemId: string, reason
       p_idempotency_key: idempotencyKey })
     .then((r): ExtraUse => ({ noLaboratory: r.no_laboratory, used: r.used.map((u) => ({ itemName: u.item_name, unit: u.unit,
       quantity: Number(u.quantity), missing: Number(u.missing) })) }));
+
+// ---------------------------------------------------------------------------
+// Lab redesign: the lab on its own (walk-ins, payment, delivery, history, prices)
+// ---------------------------------------------------------------------------
+export interface LabPatientMatch extends LabPatient { match: "number" | "phone" | "name" }
+
+/** Patients for the walk-in screen: name, number or phone (at least 2 characters). Basic details only. */
+export const searchLabPatients = (organizationId: string, query: string) =>
+  call<(PatientJson & { match: LabPatientMatch["match"] })[]>("search_lab_patients",
+    { p_organization_id: organizationId, p_query: query, p_sex: null, p_limit: 10 })
+    .then((r) => r.map((p): LabPatientMatch => ({ ...toPatient(p), match: p.match })));
+
+export interface NewLabPatient {
+  familyName: string; givenNames: string; sex: string; dateOfBirth: string | null; estimatedAgeYears: number | null; phone: string | null;
+}
+
+/** A walk-in: an existing patient or a minimal new one, the tests, an optional outside doctor. Returns the request. */
+export const createWalkInLabRequest = (organizationId: string, facilityId: string, o: {
+  patientId: string | null; newPatient: NewLabPatient | null; testIds: string[]; prescriber: string; urgent: boolean; confirmNew: boolean;
+}, idempotencyKey: string) =>
+  call<DetailJson & { patient_created: boolean }>("create_walk_in_lab_request", {
+    p_organization_id: organizationId, p_facility_id: facilityId, p_patient_id: o.patientId,
+    p_new_patient: o.newPatient && { family_name: o.newPatient.familyName, given_names: o.newPatient.givenNames, sex: o.newPatient.sex,
+      date_of_birth: o.newPatient.dateOfBirth, estimated_age_years: o.newPatient.estimatedAgeYears, phone: o.newPatient.phone },
+    p_test_ids: o.testIds, p_prescriber: o.prescriber.trim() || null, p_urgent: o.urgent, p_confirm_new_patient: o.confirmNew,
+    p_idempotency_key: idempotencyKey,
+  }).then(toDetail);
+
+/** Cancel every test of a request not yet sampled, with a reason. */
+export const cancelLabOrder = (organizationId: string, order: LabOrder, reason: string, idempotencyKey: string) =>
+  call<DetailJson>("cancel_lab_order", { p_organization_id: organizationId, p_order_id: order.id, p_row_version: order.rowVersion,
+    p_reason: reason, p_idempotency_key: idempotencyKey }).then(toDetail);
+
+/** Printed, or sent by SMS or WhatsApp (recorded as queued: sending is not built yet, TD-217). */
+export const recordLabDelivery = (organizationId: string, orderId: string, method: LabDelivery["method"], idempotencyKey: string) =>
+  call<DetailJson>("record_lab_delivery", { p_organization_id: organizationId, p_order_id: orderId, p_method: method,
+    p_idempotency_key: idempotencyKey }).then(toDetail);
+
+export type PaymentPart = { method: "cash" | "mobile_money" | "card" | "bank_transfer"; amount_minor: number; provider?: string; reference?: string };
+
+/** The lab takes payment for a "lab only" visit: the bill is issued and paid. */
+export const takeLabPayment = (organizationId: string, orderId: string, parts: PaymentPart[], idempotencyKey: string) =>
+  call<DetailJson & { receipt: { receipt_id: string | null; receipt_number: string | null } }>("take_lab_payment",
+    { p_organization_id: organizationId, p_order_id: orderId, p_parts: parts, p_idempotency_key: idempotencyKey })
+    .then((r) => ({ order: toDetail(r), receiptId: r.receipt.receipt_id, receiptNumber: r.receipt.receipt_number }));
+
+/** Finished requests of a site, newest first: by patient, test or number, and dates. */
+export const listLabHistory = (organizationId: string, facilityId: string, o: { query: string; from: string; to: string; offset: number }) =>
+  call<{ orders: (OrderJson & PatientJson)[]; total: number | string; timezone: string }>("list_lab_history", {
+    p_organization_id: organizationId, p_facility_id: facilityId, p_query: o.query.trim() || null, p_from: o.from || null,
+    p_to: o.to || null, p_limit: 50, p_offset: o.offset,
+  }).then((r) => ({ orders: r.orders.map((x): WorklistOrder => ({ ...toOrder(x), ...toPatient(x) })), total: Number(r.total) }));

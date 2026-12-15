@@ -43,6 +43,8 @@ const byName = (d: { items: Item[] }, name: string) => d.items.find((i) => i.tes
 
 async function clinic(label: string) {
   const c = await createClinic(label);
+  // Patients pay after the visit here: these tests are about validation, not the pay-first rule (lab-redesign.test.ts).
+  await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
@@ -114,13 +116,13 @@ describe("validation, report and results for readers (06.11-06.13)", () => {
     expect((await report(c.lab.user, c.org, o.id)).results).toHaveLength(1);
     expect((await patientResults(c.doctor.user, c.org, c.patient)).map((x) => x.id)).toEqual([o.id]);
 
-    // The order stays on the worklist until the smear is validated too.
-    const onList = async () => (await call<{ orders: { id: string }[] }>(c.lab.user, "select public.list_lab_worklist($1, $2) as r",
-      [c.org, c.facility])).orders.map((x) => x.id);
-    expect(await onList()).toEqual([o.id]);
+    // The order waits "to validate" until the smear is validated too, then sits in "Done" until it is delivered.
+    const onList = async () => (await call<{ orders: { id: string; stage: string }[] }>(c.lab.user,
+      "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility])).orders.map((x) => [x.id, x.stage]);
+    expect(await onList()).toEqual([[o.id, "in_progress"]]);
     d = await enter(c.lab.user, c.org, byName(d, "Goutte épaisse"), { result: "Négatif" });
     await validate(c.lab.user, c.org, byName(d, "Goutte épaisse"));
-    expect(await onList()).toEqual([]);
+    expect(await onList()).toEqual([[o.id, "done"]]);
 
     const audit = await asSuperuser<{ action: string; summary: Record<string, unknown> }>(
       "select action, summary from audit_events where organization_id = $1 and action in ('patient.lab_validate', 'patient.lab_report', 'patient.lab_results_open', 'patient.lab_result') order by seq",

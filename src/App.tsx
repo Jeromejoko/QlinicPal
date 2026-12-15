@@ -43,6 +43,9 @@ const LabRevenuePage = lazy(() => import("@/features/lab/LabRevenuePage").then((
 const LabTestPage = lazy(() => import("@/features/lab/LabTestPage").then((m) => ({ default: m.LabTestPage })));
 const PharmacyPage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.PharmacyPage })));
 const LabTestsRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.LabTestsRedirect })));
+const LabCatalogPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabCatalogPage })));
+const LabHistoryPage = lazy(() => import("@/features/lab/LabHistoryPage").then((m) => ({ default: m.LabHistoryPage })));
+const LabWalkInPage = lazy(() => import("@/features/lab/LabWalkInPage").then((m) => ({ default: m.LabWalkInPage })));
 const LabTestsPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabTestsPage })));
 const ChronicDuePage = lazy(() => import("@/features/clinical/ChronicDuePage").then((m) => ({ default: m.ChronicDuePage })));
 const AppointmentsPage = lazy(() => import("@/features/appointments/AppointmentsPage").then((m) => ({ default: m.AppointmentsPage })));
@@ -117,6 +120,11 @@ export default function App() {
                   <Route path="/visits" element={<QueuePage />} />
                   <Route path="/chronic" element={<Navigate to="/patients/chronic" replace />} />
                   <Route path="/lab" element={<LabWorklistPage />} />
+                  <Route path="/lab/new" element={<LabWalkInPage />} />
+                  <Route path="/lab/catalog" element={<LabCatalogPage />} />
+                  <Route path="/lab/catalog/new" element={<LabTestPage />} />
+                  <Route path="/lab/catalog/:testId" element={<LabTestPage />} />
+                  <Route path="/lab/history" element={<LabHistoryPage />} />
                   <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
                   <Route path="/lab/orders/:orderId/report" element={<LabReportPage />} />
                   <Route path="/lab/revenue" element={<Navigate to="/finance/lab-revenue" replace />} />

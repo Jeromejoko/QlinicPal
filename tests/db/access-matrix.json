@@ -83,6 +83,10 @@
   "doctor",
   "lab_technician"
  ],
+ "cancel_lab_order": [
+  "doctor",
+  "lab_technician"
+ ],
  "cancel_stock_adjustment": [],
  "cancel_stock_count": [],
  "cancel_supplier_bill": [],
@@ -172,6 +176,9 @@
   "clinic_admin",
   "cashier",
   "inventory_officer"
+ ],
+ "create_walk_in_lab_request": [
+  "lab_technician"
  ],
  "dashboard_summary": [
   "owner",
@@ -434,6 +441,9 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "list_lab_history": [
+  "lab_technician"
  ],
  "list_lab_test_reagents": [
   "owner",
@@ -734,6 +744,9 @@
  "reconcile_cash_session": [
   "owner"
  ],
+ "record_lab_delivery": [
+  "lab_technician"
+ ],
  "record_lab_extra_use": [
   "lab_technician"
  ],
@@ -889,6 +902,9 @@
   "cashier",
   "inventory_officer"
  ],
+ "search_lab_patients": [
+  "lab_technician"
+ ],
  "search_patients": [
   "owner",
   "clinic_admin",
@@ -912,6 +928,10 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "set_lab_test_price": [
+  "owner",
+  "clinic_admin"
  ],
  "set_lab_test_reagents": [
   "owner",
@@ -1037,6 +1057,10 @@
  ],
  "strike_vital_signs": [
   "nurse"
+ ],
+ "take_lab_payment": [
+  "owner",
+  "cashier"
  ],
  "today_trends": [
   "owner",

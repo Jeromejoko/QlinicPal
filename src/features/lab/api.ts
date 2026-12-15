@@ -101,3 +101,13 @@ export async function updateLabTest(organizationId: string, current: LabTest, d:
 
 /** Who sees the Laboratory menu. Every member may read the catalogue; the server checks every change. */
 export const canSeeLab = canSeeLabTests;
+
+/** Lab redesign: a test's price from now on (Lab prices role, owner, or whoever manages all prices). */
+export async function setLabTestPrice(organizationId: string, testId: string, amountMinor: number, idempotencyKey: string): Promise<LabTest> {
+  const { data, error } = await getSupabase().rpc("set_lab_test_price", { p_organization_id: organizationId, p_test_id: testId,
+    p_price_minor: amountMinor, p_idempotency_key: idempotencyKey });
+  if (error) throw error;
+  return toTest(data as LabTestJson);
+}
+
+export const canSetLabPrices = (p: Set<string> | undefined) => !!p && (p.has("lab.price.manage") || p.has("price.manage"));

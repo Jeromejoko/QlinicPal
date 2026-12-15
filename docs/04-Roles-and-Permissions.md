@@ -238,8 +238,8 @@ diagnoses on the clinical card, and the site's "Chronic follow-up" list with pho
 Every member of the clinic reads the catalogue with prices (`list_lab_tests`). Adding, changing, archiving a test and
 linking it to a billing service need `lab.catalog.manage` (owner, clinic admin, lab technician). The price itself
 stays with `price.manage` on the billing service. Changes are audited (`lab.test_create`, `lab.test_update`); the
-catalogue holds no patient data. The Laboratory menu shows for `lab.catalog.manage`, `lab.worklist.read` or
-`lab.request`.
+catalogue holds no patient data. The catalogue is in Settings for `lab.catalog.manage`, `lab.worklist.read` or
+`lab.request`, and in the Laboratory section (menu shown for `lab.worklist.read`, `lab.walk_in` or `lab.price.manage`).
 
 ### 5i. Lab requests and worklist (06.03-06.05)
 A doctor's catalogue tests in a signed consultation become a lab order (needs `lab.request` to put them in the

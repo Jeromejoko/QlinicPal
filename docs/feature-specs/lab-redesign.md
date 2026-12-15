@@ -88,6 +88,12 @@ Stage of a request (from its least advanced test): `to_sample`, `in_progress`, `
 Pull request B. Every string in English and French (ops area). Empty worklist tab, loading, error, offline banner,
 "Pay first" notice on a request, duplicate prompt on the walk-in screen, cancel confirmation with a reason.
 
+Screens: `/lab` (stage tabs with counts; the whole card opens the request), `/lab/new` (walk-in), `/lab/orders/:id`
+(progress strip Requested → Paid → Sample taken → Result entered → Validated → Delivered; payment, cancel and
+delivery panels), `/lab/catalog` (with a Price button for *Lab prices*), `/lab/history`. The Laboratory menu shows for
+`lab.worklist.read`, `lab.walk_in` or `lab.price.manage`. The patient page shows "Registered at lab" and "at the
+laboratory" for a lab-only visit. Printing the report from the lab records a `print` delivery.
+
 ## Acceptance criteria
 - Given a lab-only user, when they do walk-in → 2 tests → payment (Lab payments) → samples → results → validation by
   a second technician → print, then every step succeeds, the visit closes, and the patient shows in Patients with the
@@ -96,3 +102,5 @@ Pull request B. Every string in English and French (ops area). Empty worklist ta
 - Given a doctor-ordered request, it follows the same stages; the lab's payment role is refused (`NOT_LAB_VISIT`).
 - Given a clinic admin, when they give *Lab payments* or *Lab prices*, then `OWNER_ONLY`.
 - Given another clinic, every lab command on these requests is refused.
+- Browser: the same walk-in journey on screen, the duplicate prompt, cancel with a reason, a doctor-ordered request
+  waiting for the cashier, and *Lab prices* setting a price (`tests/e2e/lab-redesign.spec.ts`).

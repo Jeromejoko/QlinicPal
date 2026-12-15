@@ -227,6 +227,7 @@ export function PatientProfilePage() {
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-[26px] font-bold">{patientName(record)}</h1>
               {record.status !== "active" && <Badge tone="danger">{t(`profile.status.${record.status}`)}</Badge>}
+              {record.registeredAtLab && <Badge tone="neutral">{t("profile.registeredAtLab")}</Badge>}
             </div>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
               <span className="font-mono text-[15px] font-semibold text-ink" data-testid="profile-number">{record.patientNumber}</span>
@@ -260,7 +261,7 @@ export function PatientProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-4 py-3" data-testid="active-visit">
               <span className="text-[15px]">
                 <span className="font-semibold">{t("visit.ticket", { n: record.activeVisit.ticketNumber })}</span>
-                {" · "}{t(record.activeVisit.status === "in_care" ? "visit.inCare" : record.activeVisit.waitingFor === "doctor" ? "visit.waitingDoctor" : "visit.waitingNurse")}
+                {" · "}{t(record.activeVisit.status === "in_care" ? "visit.inCare" : record.activeVisit.waitingFor === "doctor" ? "visit.waitingDoctor" : record.activeVisit.waitingFor === "lab" ? "visit.waitingLab" : "visit.waitingNurse")}
                 {" · "}{record.activeVisit.facilityName}
                 {" · "}{t("visit.since", { time: dateTime.format(new Date(record.activeVisit.checkedInAt)) })}
                 {record.activeVisit.priority === "urgent" && <> {" "}<Badge tone="danger">{t("queue.urgent")}</Badge></>}

@@ -11,12 +11,12 @@ import { RoleSummary } from "./RoleSummary";
  */
 const ROLES = ["owner", "clinic_admin", "receptionist", "cashier", "nurse", "doctor", "lab_technician", "pharmacist",
   "inventory_officer"] as const;
-const ADD_ONS = ["discount_approver", "refund_approver"] as const;
+const ADD_ONS = ["discount_approver", "refund_approver", "lab_payments", "lab_prices"] as const;
 
 /** y: can do it; v: can only look; n: cannot; c: cannot unless also given a clinical role; otherwise a short text key. */
 type Cell = "y" | "v" | "n" | "c" | `roles.cell.${string}`;
 const GRID: [row: string, cells: Cell[]][] = [
-  ["register", ["y", "y", "y", "n", "y", "y", "n", "n", "n"]],
+  ["register", ["y", "y", "y", "n", "y", "y", "roles.cell.labWalkIn", "n", "n"]],
   ["vitals", ["c", "n", "n", "n", "y", "y", "n", "n", "n"]],
   ["notes", ["c", "n", "n", "n", "v", "y", "n", "n", "n"]],
   ["prescriptions", ["c", "n", "n", "n", "v", "y", "n", "v", "n"]],

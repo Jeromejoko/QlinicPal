@@ -198,6 +198,8 @@ export interface PatientRecord extends PatientSummary {
   messages: MessageConsent;
   /** Backlog task 20: news and campaigns (separate from reminders). */
   news: NewsConsent;
+  /** Added at the laboratory with the minimum (lab redesign); cleared when reception completes the file. */
+  registeredAtLab: boolean;
   /** The visit under way (waiting or in care), if any. */
   activeVisit: (Visit & { facilityName: string }) | null;
 }
@@ -213,6 +215,7 @@ export interface RecordJson extends PatientRow {
   active_visit?: (Parameters<typeof toVisit>[0] & { facility_name: string }) | null;
   messages?: MessageConsentJson;
   news?: NewsConsentJson;
+  registered_at_lab?: boolean;
 }
 
 export const toRecord = (r: RecordJson): PatientRecord => ({
@@ -228,6 +231,7 @@ export const toRecord = (r: RecordJson): PatientRecord => ({
   activeVisit: r.active_visit ? { ...toVisit(r.active_visit), facilityName: r.active_visit.facility_name } : null,
   messages: toMessageConsent(r.messages),
   news: toNewsConsent(r.news),
+  registeredAtLab: r.registered_at_lab ?? false,
 });
 
 /** Open a patient's full record. The server logs every opening (decision D7). */

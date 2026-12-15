@@ -24,6 +24,8 @@
   --color-success: #166534;
   --color-danger-soft: #fef2f2;
   --color-danger: #b91c1c;
+  --color-warning-soft: #fef3c7;
+  --color-warning: #92400e;     /* amber text: a wait over 30 minutes (6.4:1 on warning-soft) */
   /* Chart series, in this fixed order (validated for colour-blind readers; dataviz skill). Text never wears them. */
   --color-chart-1: #257de0;
   --color-chart-2: #f47230;

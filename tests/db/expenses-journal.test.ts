@@ -23,7 +23,7 @@ const saveCategory = (user: string, org: string, c: Partial<Category> & { name: 
     [org, c.id ?? null, c.row_version ?? null, c.name, c.archived ?? false, key()]);
 const create = (user: string, org: string, facility: string, category: string, amount: number,
   o: { description?: string; spentOn?: string; payee?: string | null } = {}) =>
-  call<Expense>(user, "select public.create_expense($1, $2, $3, $4, $5, coalesce($6::date, current_date), $7, $8) as r",
+  call<Expense>(user, "select public.create_expense($1, $2, $3, $4, $5, coalesce($6::date, (now() at time zone 'Africa/Douala')::date), $7, $8) as r",
     [org, facility, category, o.description ?? "Carburant du groupe électrogène", amount, o.spentOn ?? null, o.payee ?? null, key()]);
 const decide = (user: string, org: string, e: Expense, approve: boolean, note: string | null = null) =>
   call<Expense>(user, "select public.decide_expense($1, $2, $3, $4, $5, $6) as r", [org, e.id, e.row_version, approve, note, key()]);
@@ -32,9 +32,9 @@ const cancel = (user: string, org: string, e: Expense) =>
 const pay = (user: string, org: string, e: Expense, method: string, provider: string | null = null, reference: string | null = null) =>
   call<Expense>(user, "select public.pay_expense($1, $2, $3, $4, $5, $6, $7) as r", [org, e.id, e.row_version, method, provider, reference, key()]);
 const list = (user: string, org: string) =>
-  call<{ expenses: Expense[] }>(user, "select public.list_expenses($1, null, current_date - 1, current_date) as r", [org]).then((r) => r.expenses);
+  call<{ expenses: Expense[] }>(user, "select public.list_expenses($1, null, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date) as r", [org]).then((r) => r.expenses);
 const register = (user: string, org: string) =>
-  call<Register>(user, "select public.transaction_register($1, null, current_date - 1, current_date + 1) as r", [org]);
+  call<Register>(user, "select public.transaction_register($1, null, (now() at time zone 'Africa/Douala')::date - 1, (now() at time zone 'Africa/Douala')::date + 1) as r", [org]);
 
 async function clinic(label: string) {
   const c = await createClinic(label);
@@ -222,7 +222,7 @@ describe("journal and transaction register (07.01)", () => {
     await expect(register(c.admin.user, c.org)).rejects.toThrow("PERMISSION_DENIED");
     const other = await createClinic("Exp-Journal-Other");
     expect((await register(other.owner, other.org)).count).toBe(0);
-    await expect(call(other.owner, "select public.transaction_register($1, $2, current_date, current_date) as r", [other.org, c.facility]))
+    await expect(call(other.owner, "select public.transaction_register($1, $2, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [other.org, c.facility]))
       .rejects.toThrow("NOT_FOUND");
   });
 });

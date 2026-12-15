@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, clinicDay, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -192,7 +192,7 @@ describe("lab revenue (06.14)", () => {
     d = await enter(c.lab.user, c.org, byName(d, "Hémoglobine"), { hb: 13 });
     await validate(c.lab.user, c.org, byName(d, "Hémoglobine"));
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = clinicDay();
     const revenue = (user: string, facility: string | null, from = today, to = today) =>
       call<{ currency: string; tests: Record<string, unknown>[] }>(user, "select public.lab_revenue($1, $2, $3, $4) as r",
         [c.org, facility, from, to]);

@@ -87,19 +87,19 @@ describe("stock in and out with batches (08.04, 08.05, 08.07)", () => {
       [c.org, c.facility, key()]);
 
     await expect(receive(c.store.user, c.org, store.id, para.id, 10, null, null)).rejects.toThrow("BATCH_REQUIRED");
-    await expect(receive(c.store.user, c.org, store.id, para.id, 0, "A1", "current_date + 90")).rejects.toThrow("INVALID_QUANTITY");
-    await expect(receive(c.store.user, c.org, store.id, para.id, 1.2345, "A1", "current_date + 90")).rejects.toThrow("INVALID_QUANTITY");
-    await expect(receive(c.store.user, c.org, store.id, para.id, 5, "OLD", "current_date - 1")).rejects.toThrow("EXPIRED_BATCH");
-    await expect(receive(c.cashier.user, c.org, store.id, para.id, 5, "A1", "current_date + 90")).rejects.toThrow("PERMISSION_DENIED");
+    await expect(receive(c.store.user, c.org, store.id, para.id, 0, "A1", "(now() at time zone 'Africa/Douala')::date + 90")).rejects.toThrow("INVALID_QUANTITY");
+    await expect(receive(c.store.user, c.org, store.id, para.id, 1.2345, "A1", "(now() at time zone 'Africa/Douala')::date + 90")).rejects.toThrow("INVALID_QUANTITY");
+    await expect(receive(c.store.user, c.org, store.id, para.id, 5, "OLD", "(now() at time zone 'Africa/Douala')::date - 1")).rejects.toThrow("EXPIRED_BATCH");
+    await expect(receive(c.cashier.user, c.org, store.id, para.id, 5, "A1", "(now() at time zone 'Africa/Douala')::date + 90")).rejects.toThrow("PERMISSION_DENIED");
 
     // Two batches; the later one received first. The same batch again adds to it.
-    await receive(c.store.user, c.org, store.id, para.id, 30, "late-2", "current_date + 400", null, 150);
-    await receive(c.store.user, c.org, store.id, para.id, 20, "SOON-1", "current_date + 60");
-    let r = await receive(c.store.user, c.org, store.id, para.id, 5, " soon-1 ", "current_date + 60");
+    await receive(c.store.user, c.org, store.id, para.id, 30, "late-2", "(now() at time zone 'Africa/Douala')::date + 400", null, 150);
+    await receive(c.store.user, c.org, store.id, para.id, 20, "SOON-1", "(now() at time zone 'Africa/Douala')::date + 60");
+    let r = await receive(c.store.user, c.org, store.id, para.id, 5, " soon-1 ", "(now() at time zone 'Africa/Douala')::date + 60");
     expect(r.on_hand).toBe(55);
     expect(r.lots.map((l) => [l.batch_number, Number(l.quantity)])).toEqual([["SOON-1", 25], ["LATE-2", 30]]);
     // An expired batch, recorded with a note: on hand, but never issued.
-    r = await receive(c.store.user, c.org, store.id, para.id, 4, "EXP-0", "current_date - 3", "Retour de la salle de soins");
+    r = await receive(c.store.user, c.org, store.id, para.id, 4, "EXP-0", "(now() at time zone 'Africa/Douala')::date - 3", "Retour de la salle de soins");
     expect(r.lots[0]).toMatchObject({ batch_number: "EXP-0", expired: true });
     expect(r.on_hand).toBe(59);
 
@@ -119,7 +119,7 @@ describe("stock in and out with batches (08.04, 08.05, 08.07)", () => {
     expect(r.on_hand).toBe(26.5);
 
     // An item without batches: one batch with no number.
-    await receive(c.store.user, c.org, store.id, gloves.id, 100, "IGNORED", "current_date + 10");
+    await receive(c.store.user, c.org, store.id, gloves.id, 100, "IGNORED", "(now() at time zone 'Africa/Douala')::date + 10");
     r = await issue(c.nurse.user, c.org, store.id, gloves.id, 40);
     expect(r).toMatchObject({ on_hand: 60, moved: [{ batch_number: null }] });
     await expect(call(c.store.user, "select public.save_inventory_item($1, $2, $3, $4, 'Gants', null, 'boîte', true, 0, false, $5) as r",
@@ -133,7 +133,7 @@ describe("stock in and out with batches (08.04, 08.05, 08.07)", () => {
       join inventory_items i on i.id = m.item_id where m.organization_id = $1 group by i.name order by i.name`, [c.org]);
     expect(sums.rows.map((x) => [x.name, Number(x.q)])).toEqual([["Gants", 60], ["Paracétamol 500 mg", 26.5]]);
     const ledger = await call<{ movements: { kind: string; reason: string; department_name: string | null }[] }>(c.store.user,
-      "select public.list_stock_movements($1, null, null, $2, current_date, current_date) as r", [c.org, para.id]);
+      "select public.list_stock_movements($1, null, null, $2, (now() at time zone 'Africa/Douala')::date, (now() at time zone 'Africa/Douala')::date) as r", [c.org, para.id]);
     expect(ledger.movements).toHaveLength(7); // 4 in, 2 out (two batches), 1 return
     expect(ledger.movements.filter((m) => m.department_name === "Soins infirmiers")).toHaveLength(2);
     await expect(asSuperuser("update stock_movements set quantity = 1000 where organization_id = $1", [c.org])).rejects.toThrow();
@@ -155,7 +155,7 @@ describe("stock in and out with batches (08.04, 08.05, 08.07)", () => {
     const c = await clinic("Stock-Race");
     const item = await saveItem(c.store.user, c.org, c.medicines, "Amoxicilline");
     const store = await saveLocation(c.store.user, c.org, c.facility, "Pharmacie", "pharmacy");
-    await receive(c.store.user, c.org, store.id, item.id, 1, "B1", "current_date + 30");
+    await receive(c.store.user, c.org, store.id, item.id, 1, "B1", "(now() at time zone 'Africa/Douala')::date + 30");
     const results = await Promise.allSettled([issue(c.store.user, c.org, store.id, item.id, 1), issue(c.nurse.user, c.org, store.id, item.id, 1)]);
     expect(results.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect(String((results.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)).toContain("INSUFFICIENT_STOCK");

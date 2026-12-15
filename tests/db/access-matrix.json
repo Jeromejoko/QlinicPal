@@ -1062,6 +1062,19 @@
   "owner",
   "cashier"
  ],
+ "today_board": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
  "today_trends": [
   "owner",
   "clinic_admin",

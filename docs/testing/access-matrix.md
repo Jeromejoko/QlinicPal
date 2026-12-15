@@ -231,6 +231,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `stock_valuation` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `strike_vital_signs` |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `take_lab_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `today_board` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `today_trends` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`). |
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `transfer_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |

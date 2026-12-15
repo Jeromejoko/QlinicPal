@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase";
 import type { Sex } from "@/features/patients/api";
+import { toJourney, type Journey } from "./journey";
 
 export const VISIT_TYPES = ["consultation", "follow_up", "emergency", "lab_only", "procedure"] as const;
 export type VisitType = (typeof VISIT_TYPES)[number];
@@ -42,6 +43,15 @@ export interface QueueEntry extends Visit {
   paymentState: "paid" | "unpaid" | null;
   /** D12: the doctor cannot call this patient until the visit is paid. */
   paymentRequired: boolean;
+  /** Queue v2: the one visit status, as on Today. */
+  journey: Journey;
+  /** Checked in on an earlier site day: shown apart until the nightly close. */
+  earlier: boolean;
+  closedAt: string | null;
+  /** What waits after the doctor. */
+  labOrderId: string | null;
+  rxNoteId: string | null;
+  toPay: boolean;
 }
 
 export interface Site { id: string; name: string; timezone: string }
@@ -58,9 +68,11 @@ interface QueueRow extends Omit<VisitJson, "id" | "facility_id"> {
   date_of_birth: string | null; dob_is_estimated: boolean; department_id: string | null; department_name: string | null;
   assigned_membership_id: string | null; assigned_name: string | null; with_membership_id: string | null; with_name: string | null;
   payment_state?: "paid" | "unpaid" | null; payment_required?: boolean;
+  journey?: string; earlier?: boolean; closed_at?: string | null; lab_order_id?: string | null; rx_note_id?: string | null;
+  to_pay?: boolean;
 }
 
-/** 03.08: who is waiting or in care at a site, urgent first, then by arrival. */
+/** 03.08 + queue v2: who is waiting, in care or after the doctor at a site, urgent first, then by arrival. */
 export async function listQueue(organizationId: string, facilityId: string): Promise<QueueEntry[]> {
   const { data, error } = await getSupabase().rpc("list_queue", { p_organization_id: organizationId, p_facility_id: facilityId });
   if (error) throw error;
@@ -75,6 +87,12 @@ export async function listQueue(organizationId: string, facilityId: string): Pro
     withName: r.with_name,
     paymentState: r.payment_state ?? null,
     paymentRequired: r.payment_required ?? false,
+    journey: toJourney(r.journey),
+    earlier: r.earlier ?? false,
+    closedAt: r.closed_at ?? null,
+    labOrderId: r.lab_order_id ?? null,
+    rxNoteId: r.rx_note_id ?? null,
+    toPay: r.to_pay ?? false,
   }));
 }
 
@@ -147,6 +165,16 @@ export async function updateAssignment(organizationId: string, visit: Visit, a: 
     p_priority: a.urgent ? "urgent" : "normal",
     p_department_id: a.departmentId,
     p_assigned_membership_id: a.assignedMembershipId,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toVisit(data as VisitJson);
+}
+
+/** Queue v2: take an after-the-doctor patient off the queue (they left, or the bill stays unpaid). The bill is not touched. */
+export async function leaveQueue(organizationId: string, visit: Visit, reason: "left" | "unpaid", idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("leave_queue", {
+    p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion, p_reason: reason,
     p_idempotency_key: idempotencyKey,
   });
   if (error) throw error;

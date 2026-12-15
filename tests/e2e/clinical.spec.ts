@@ -31,6 +31,8 @@ test("the nurse records vital signs from the waiting room and sees high marks an
   seed(state, NURSE);
   await signIn(page, state);
   await page.goto("/visits");
+  // Being seen: "Vital signs" is in the card's "⋯" menu (the main button is "Send to the doctor").
+  await page.getByRole("button", { name: /^Autres actions pour/ }).click();
   await page.getByRole("link", { name: "Signes vitaux" }).click();
   const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
   await expect(form).toContainText("ticket 7");

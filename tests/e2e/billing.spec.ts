@@ -158,11 +158,12 @@ test("D12: the doctor cannot call an unpaid patient, except an urgent one", asyn
   await signIn(page, state);
   await page.goto("/visits");
   const doctor = page.getByRole("region", { name: /Attente médecin/ });
-  const normal = doctor.locator("div").filter({ hasText: "NGO TESTA Hélène" }).first();
-  const urgent = doctor.locator("div").filter({ hasText: "MBALLA Paul" }).first();
-  await expect(normal.getByTestId("payment-first")).toHaveText("Paiement requis avant le médecin");
+  const normal = doctor.getByTestId("queue-card").filter({ hasText: "NGO TESTA Hélène" });
+  const urgent = doctor.getByTestId("queue-card").filter({ hasText: "MBALLA Paul" });
+  // Call stays on the card, disabled, with the reason.
+  await expect(normal.getByTestId("payment-first")).toHaveText("Le paiement se fait avant le médecin (réglage de la clinique).");
   await expect(normal.getByText("Non payé")).toBeVisible();
-  await expect(normal.getByRole("button", { name: "Appeler" })).toHaveCount(0);
+  await expect(normal.getByRole("button", { name: "Appeler" })).toBeDisabled();
   await expect(urgent.getByTestId("payment-first")).toHaveCount(0);
   await expect(urgent.getByRole("button", { name: "Appeler" })).toBeVisible();
 
@@ -181,7 +182,7 @@ test("an owner chooses when patients pay; with 'after the visit' nothing is held
   await signIn(page, state);
   await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Paiement : avant le médecin ou après la visite ?" })).toBeVisible();
   await expect(page.getByLabel("Avant de voir le médecin")).toBeChecked();
   const section = page.locator("form").filter({ has: page.getByLabel("Après la visite") });
   await page.getByLabel("Après la visite").check();
@@ -190,6 +191,20 @@ test("an owner chooses when patients pay; with 'after the visit' nothing is held
   expect(state.rpcCalls.find((c) => c.name === "update_billing_settings")!.body)
     .toMatchObject({ p_organization_id: ORG_ID, p_row_version: 1, p_payment_timing: "after_visit" });
   expect(state.org.payment_timing).toBe("after_visit");
+});
+
+test("with 'after the visit' the doctor calls an unpaid patient, the same for everyone", async ({ page }) => {
+  const state = freshState();
+  seed(state, DOCTOR);
+  state.org.payment_timing = "after_visit";
+  state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2)];
+  await signIn(page, state);
+  await page.goto("/visits");
+  const doctor = page.getByRole("region", { name: /Attente médecin/ });
+  await expect(doctor.getByText("Non payé")).toHaveCount(2);
+  await expect(page.getByTestId("payment-first")).toHaveCount(0);
+  await expect(doctor.getByRole("button", { name: "Appeler" })).toHaveCount(2);
+  for (const b of await doctor.getByRole("button", { name: "Appeler" }).all()) await expect(b).toBeEnabled();
 });
 
 test("reception only sees whether a visit is paid, never the invoices", async ({ page }) => {

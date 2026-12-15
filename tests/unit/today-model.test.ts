@@ -9,7 +9,7 @@ import {
 const row = (over: Partial<BoardRow>): BoardRow => ({
   kind: "visit", id: over.id ?? "v", visitId: over.id ?? "v", patientId: "p", familyName: "FICTIF", givenNames: "Test", ticket: null,
   appointmentAt: null, checkedInAt: null, closedAt: null, status: "checked_in", waitingFor: "doctor", urgent: false, mine: false,
-  labOrderId: null, toPay: false, ...over });
+  labOrderId: null, toPay: false, journey: "waiting_doctor", rxNoteId: null, paymentState: null, ...over });
 const order = (n: number, statuses: string[], over: Partial<WorklistOrder> = {}) => ({
   id: `o-${n}`, orderNumber: `L-${n}`, visitId: `v-${n}`, urgent: false, createdAt: `2026-12-11T0${n}:30:00Z`,
   familyName: `FICTIF${n}`, givenNames: "Test", items: statuses.map((status, i) => ({ id: `i-${n}-${i}`, status })), ...over,
@@ -40,22 +40,31 @@ describe("today's patients", () => {
     expect(rows.map((r) => r.id)).toEqual(["c", "b", "a"]);
   });
 
-  it("gives each row one status and one next step", () => {
+  it("gives each row the server's visit status and one next step; payment is never a status", () => {
     const cases: [Partial<BoardRow>, string, string | null][] = [
-      [{ kind: "appointment", status: "expected" }, "expected", "checkIn"],
-      [{ status: "checked_in" }, "waiting", "callIn"],
-      [{ status: "in_care" }, "consult", "open"],
-      [{ status: "checked_in", labOrderId: "o-1" }, "lab", "viewLab"],
-      [{ status: "checked_in", waitingFor: "lab" }, "lab", "viewLab"],
-      [{ status: "checked_in", toPay: true }, "pay", "takePayment"],
-      [{ status: "clinically_closed", toPay: true }, "pay", "takePayment"],
-      [{ status: "clinically_closed", labOrderId: "o-2" }, "lab", "viewLab"],
-      [{ status: "clinically_closed" }, "done", null],
+      [{ kind: "appointment", status: "expected", journey: "expected" }, "expected", "checkIn"],
+      [{ journey: "waiting_nurse" }, "waiting_nurse", "callIn"],
+      // Unpaid but waiting for the doctor: still "waiting for the doctor" (the queue says the same).
+      [{ journey: "waiting_doctor", toPay: true, paymentState: "unpaid" }, "waiting_doctor", "callIn"],
+      [{ status: "in_care", journey: "being_seen" }, "being_seen", "open"],
+      [{ status: "clinically_closed", journey: "after_doctor", labOrderId: "o-2", rxNoteId: "n-1", toPay: true }, "after_doctor", "viewLab"],
+      [{ status: "clinically_closed", journey: "after_doctor", rxNoteId: "n-1", toPay: true }, "after_doctor", "dispense"],
+      [{ status: "clinically_closed", journey: "after_doctor", toPay: true }, "after_doctor", "takePayment"],
+      [{ status: "clinically_closed", journey: "done" }, "done", null],
     ];
     for (const [over, status, step] of cases) {
-      const s = rowStatus(row(over));
-      expect([s, nextStep(s)]).toEqual([status, step]);
+      const r = row(over);
+      expect([rowStatus(r), nextStep(r)]).toEqual([status, step]);
     }
+  });
+
+  it("reads the status from the board as the queue does", () => {
+    const b = toBoard({ site: { id: "s" }, list: [
+      { kind: "visit", id: "v", visit_id: "v", patient_id: "p", status: "checked_in", journey: "waiting_doctor", to_pay: true,
+        payment_state: "unpaid" },
+      { kind: "appointment", id: "a", patient_id: "p", status: "expected" },
+      { kind: "visit", id: "w", visit_id: "w", patient_id: "p", status: "clinically_closed", journey: "odd" }] });
+    expect(b.list!.map((r) => [r.journey, r.paymentState])).toEqual([["waiting_doctor", "unpaid"], ["expected", null], ["done", null]]);
   });
 });
 

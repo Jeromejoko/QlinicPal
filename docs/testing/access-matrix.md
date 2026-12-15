@@ -98,6 +98,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `issue_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `issue_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `lab_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `leave_queue` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `link_item_service` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `list_adjustments` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `list_batch_recipients` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |

@@ -10,6 +10,6 @@ const tones: Record<Tone, string> = {
   warning: "bg-warning-soft text-warning",
 };
 
-export function Badge({ tone = "brand", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-[13px] font-medium ${tones[tone]}`}>{children}</span>;
+export function Badge({ tone = "brand", children, "data-testid": testId }: { tone?: Tone; children: ReactNode; "data-testid"?: string }) {
+  return <span data-testid={testId} className={`inline-block rounded-full px-2.5 py-0.5 text-[13px] font-medium ${tones[tone]}`}>{children}</span>;
 }

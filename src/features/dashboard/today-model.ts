@@ -1,14 +1,20 @@
 import type { WorklistOrder } from "@/features/lab/orders-api";
+import { afterStep, type Journey } from "@/features/visits/journey";
 import type { BoardRow } from "./api";
+
+export { waitTone } from "@/features/visits/journey";
 
 /**
  * Today v2 (docs/feature-specs/today-v2.md): pure rules for the Today page, kept here so they are unit-tested.
  */
 
-/** Where a patient is today, as one status pill. */
-export type Status = "expected" | "waiting" | "consult" | "lab" | "pay" | "done";
+/**
+ * Where a patient is today, as one status pill: the visit status the server computes for Today and the queue alike
+ * (queue v2). Payment is never a status: an unpaid bill shows as its own badge.
+ */
+export type Status = Journey;
 /** The one next step a row offers. */
-export type NextStep = "checkIn" | "callIn" | "open" | "viewLab" | "takePayment";
+export type NextStep = "checkIn" | "callIn" | "open" | "viewLab" | "dispense" | "takePayment";
 /** Where a lab request is. */
 export type LabChip = "toCollect" | "inProgress" | "toValidate" | "done";
 
@@ -27,27 +33,25 @@ export function sortRows<R extends Pick<BoardRow, "appointmentAt" | "checkedInAt
   return [...rows].sort((a, b) => (mineFirst ? Number(b.mine) - Number(a.mine) : 0) || at(a) - at(b) || (a.ticket ?? 0) - (b.ticket ?? 0));
 }
 
-/** The status pill of a row. A bill still due wins over "done"; an open lab request over waiting. */
-export function rowStatus(r: Pick<BoardRow, "kind" | "status" | "waitingFor" | "labOrderId" | "toPay">): Status {
-  if (r.kind === "appointment") return "expected";
-  if (r.status === "in_care") return "consult";
-  if (r.status === "checked_in") return r.waitingFor === "lab" || r.labOrderId ? "lab" : r.toPay ? "pay" : "waiting";
-  return r.toPay ? "pay" : r.labOrderId ? "lab" : "done";
-}
+/** The status pill of a row: the server's visit status. */
+export const rowStatus = (r: Pick<BoardRow, "journey">): Status => r.journey;
 
-/** The next step for a status; none once the visit is done. */
-export const nextStep = (s: Status): NextStep | null =>
-  ({ expected: "checkIn", waiting: "callIn", consult: "open", lab: "viewLab", pay: "takePayment", done: null } as const)[s];
+/** The next step of a row; after the doctor, the lab first, then the pharmacy, then the cashier; none once done. */
+export function nextStep(r: Pick<BoardRow, "journey" | "labOrderId" | "rxNoteId" | "toPay">): NextStep | null {
+  switch (r.journey) {
+    case "expected": return "checkIn";
+    case "waiting_nurse": case "waiting_doctor": return "callIn";
+    case "being_seen": return "open";
+    case "after_doctor": return afterStep(r);
+    case "done": return null;
+  }
+}
 
 /** Minutes since check-in, only while the patient waits (not in consultation, not finished). */
 export function waitMinutes(r: Pick<BoardRow, "status" | "checkedInAt">, now: Date): number | null {
   if (r.status !== "checked_in" || !r.checkedInAt) return null;
   return Math.max(0, Math.floor((now.getTime() - Date.parse(r.checkedInAt)) / 60000));
 }
-
-/** Amber after 30 minutes, red after 60. */
-export const waitTone = (minutes: number | null): "normal" | "warning" | "danger" =>
-  minutes === null || minutes <= 30 ? "normal" : minutes <= 60 ? "warning" : "danger";
 
 /**
  * The name in the greeting: "Dr" and the family name (the last word) for a doctor, else the first name.

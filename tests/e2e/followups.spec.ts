@@ -106,10 +106,16 @@ test("reception closes a visit left open from yesterday", async ({ page }) => {
   visit(state, "p-1", { status: "checked_in", called_at: null, with_name: null });
   await signIn(page, state);
   await page.goto("/visits");
-  await expect(page.getByText(/Depuis le/)).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Clôturer (restée ouverte)" })).toHaveCount(1);
-  await page.getByRole("button", { name: "Clôturer (restée ouverte)" }).click();
-  await page.getByRole("button", { name: "Clôturer comme restée ouverte" }).click();
+  // Yesterday's visit is apart, in a closed "From yesterday or earlier" list, not in today's columns.
+  const earlier = page.getByTestId("earlier-visits");
+  await expect(earlier.locator("summary")).toHaveText("D'hier ou avant (1)");
+  await expect(page.getByRole("region", { name: /Attente infirmier/ })).not.toContainText("MBALLA Paul");
+  await earlier.locator("summary").click();
+  await expect(earlier.getByTestId("queue-arrived")).toContainText("Arrivé(e) le");
+  await earlier.getByRole("button", { name: "Autres actions pour MBALLA Paul" }).click();
+  await page.getByRole("button", { name: "Clôturer, facture impayée" }).click();
+  await page.getByRole("button", { name: "Clôturer la visite" }).click();
+  await expect(earlier).toHaveCount(0);
   await expect(page.getByText("MBALLA Paul")).toHaveCount(0);
   await expect(page.getByText("NGO TESTA Hélène")).toBeVisible();
   expect(state.rpcCalls.find((c) => c.name === "close_visit")!.body).toMatchObject({ p_visit_id: "v-1", p_outcome: "left_open",

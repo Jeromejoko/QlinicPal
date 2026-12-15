@@ -60,7 +60,9 @@ export interface MockState {
   visits: { id: string; patient_id: string; ticket_number: number; visit_type: string; priority: string; status: string;
     waiting_for: string; checked_in_at: string; called_at: string | null; row_version: number; with_name: string | null;
     department_id: string | null; assigned_membership_id: string | null; ticket_date?: string;
-    outcome?: string | null; closed_at?: string | null; closed_by_me?: boolean }[];
+    outcome?: string | null; closed_at?: string | null; closed_by_me?: boolean;
+    /** Queue v2: off the queue since; a prescription with medicine still to give out. */
+    left_queue_at?: string | null; rx_note_id?: string | null }[];
   /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
   clinical: Record<string, { vitals: Record<string, unknown>[]; items: Record<string, unknown>[];
     no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null;
@@ -602,10 +604,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return answer ? json(route, answer) : json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
       }
       if (name === "list_queue") {
+        // Queue v2: waiting, in care, or after the doctor; earlier days flagged.
         const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
-        const active = state.visits.filter((v) => ["checked_in", "in_care"].includes(v.status))
-          .sort((a, b) => order(a) - order(b) || a.ticket_number - b.ticket_number);
+        const today = localDate(new Date().toISOString());
+        const active = state.visits.filter((v) => ["waiting_nurse", "waiting_doctor", "being_seen", "after_doctor"]
+          .includes(visitFlow(state, v).journey))
+          .sort((a, b) => order(a) - order(b) || a.checked_in_at.localeCompare(b.checked_in_at) || a.ticket_number - b.ticket_number);
         return json(route, active.map((v) => {
+          const flow = visitFlow(state, v);
+          const day = v.ticket_date ?? localDate(v.checked_in_at);
           const p = state.patients.find((x) => x.id === v.patient_id)!;
           const dept = state.departments.find((d) => d.id === v.department_id);
           const who = state.clinicians.find((c) => c.membership_id === v.assigned_membership_id);
@@ -613,9 +620,21 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             given_names: p.given_names, sex: p.sex, date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated,
             department_id: dept?.id ?? null, department_name: dept?.name ?? null, assigned_membership_id: who?.membership_id ?? null,
             assigned_name: who?.full_name ?? null, with_membership_id: v.with_name ? "m-me" : null, with_name: v.with_name,
-            payment_state: billingInUse(state) ? (visitBillingState(state, v.id) === "paid" ? "paid" : "unpaid") : null,
-            payment_required: paymentRequired(state, v) };
+            payment_state: flow.payment_state, payment_required: paymentRequired(state, v),
+            journey: flow.journey, ticket_date: day, earlier: day < today, closed_at: v.closed_at ?? null,
+            lab_order_id: flow.lab_order_id, rx_note_id: flow.rx_note_id, to_pay: flow.to_pay };
         }));
+      }
+      if (name === "leave_queue") {
+        state.rpcCalls.push({ name, body });
+        const v = state.visits.find((x) => x.id === body.p_visit_id);
+        if (!v) return json(route, { code: "P0001", message: "NOT_FOUND", details: null, hint: null }, 400);
+        if (body.p_row_version !== v.row_version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
+        if (v.status !== "clinically_closed" || v.left_queue_at) {
+          return json(route, { code: "P0001", message: "INVALID_TRANSITION", details: null, hint: null }, 400);
+        }
+        Object.assign(v, { left_queue_at: new Date().toISOString(), row_version: v.row_version + 1 });
+        return json(route, { ...visitJson(state, v), left_queue_at: v.left_queue_at });
       }
       if (name === "search_patients") {
         // A simplified search: name words, patient number, phone digits and sex. Enough for browser tests.
@@ -2012,7 +2031,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (localDate(v.checked_in_at) >= localDate(new Date().toISOString())) return fail("NOT_LEFT_OPEN");
         } else if (v.status !== "in_care") return fail("INVALID_TRANSITION");
         Object.assign(v, { status: "clinically_closed", with_name: null, outcome: body.p_outcome, closed_at: new Date().toISOString(),
-          closed_by_me: true, row_version: v.row_version + 1 });
+          closed_by_me: true, row_version: v.row_version + 1,
+          left_queue_at: body.p_outcome === "left_open" ? new Date().toISOString() : (v.left_queue_at ?? null) });
         let followUp = null;
         if (body.p_follow_up_on) {
           const f = { id: `fu-${state.followUps.length + 1}`, visit_id: v.id, patient_id: v.patient_id,
@@ -2027,7 +2047,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const v = state.visits.find((x) => x.id === body.p_visit_id)!;
         if (body.p_row_version !== v.row_version) return fail("CONFLICT");
         Object.assign(v, { status: "in_care", with_name: "Aline Mbarga", outcome: null, closed_at: null, closed_by_me: false,
-          row_version: v.row_version + 1 });
+          left_queue_at: null, row_version: v.row_version + 1 });
         for (const f of state.followUps) {
           if (f.visit_id === v.id && followUpStatus(state, f) === "to_book") Object.assign(f, { close_reason: "visit_reopened", row_version: f.row_version + 1 });
         }
@@ -2261,6 +2281,22 @@ function visitBillingState(state: MockState, visitId: string): string {
   const due = issued.reduce((sum, i) => sum + i.total_minor - i.paid_minor, 0);
   if (due === 0) return "paid";
   return issued.some((i) => i.paid_minor > 0) ? "partly_paid" : "to_pay";
+}
+
+/** Queue v2: the one visit status (private.visit_flow), what waits after the doctor and the payment badge. */
+function visitFlow(state: MockState, v: MockState["visits"][number]) {
+  const lab = state.labOrders.find((o) => o.visit_id === v.id && !o.cancelled_at
+    && o.items.some((i) => ["requested", "collected", "resulted"].includes(i.status)))?.id ?? null;
+  const rx = v.rx_note_id ?? null;
+  const toPay = state.invoices.some((i) => i.visit_id === v.id && i.status !== "void" && i.total_minor > i.paid_minor);
+  const open = v.status === "checked_in" || v.status === "in_care";
+  const journey = v.status === "cancelled" ? "cancelled"
+    : v.waiting_for === "lab" && open ? "after_doctor"
+    : v.status === "checked_in" ? (v.waiting_for === "doctor" ? "waiting_doctor" : "waiting_nurse")
+    : v.status === "in_care" ? "being_seen"
+    : !v.left_queue_at && (lab || rx || toPay) ? "after_doctor" : "done";
+  return { journey, lab_order_id: lab, rx_note_id: rx, to_pay: toPay,
+    payment_state: billingInUse(state) ? (visitBillingState(state, v.id) === "paid" ? "paid" : "unpaid") : null };
 }
 
 function paymentRequired(state: MockState, v: MockState["visits"][number]): boolean {
@@ -2965,8 +3001,6 @@ function todayBoard(state: MockState) {
   const person = (id: string) => state.patients.find((x) => x.id === id);
   const names = (id: string) => ({ family_name: person(id)?.family_name ?? "", given_names: person(id)?.given_names ?? "" });
   const visits = state.visits.filter((v) => (v.ticket_date ?? dayOf(v.checked_in_at)) === today && v.status !== "cancelled");
-  const openLab = (visitId: string) => state.labOrders.find((o) => o.visit_id === visitId && !o.cancelled_at
-    && o.items.some((i) => ["requested", "collected", "resulted"].includes(i.status)))?.id ?? null;
   const front = has("visit.checkin", "queue.manage", "appointment.manage", "visit.assign");
   const clinician = has("clinical.write");
   const out: Record<string, unknown> = { site: { id: state.facility.id, name: state.facility.name, timezone: zone }, today,
@@ -2982,10 +3016,11 @@ function todayBoard(state: MockState) {
         ticket: v.ticket_number, appointment_at: state.appointments.find((a) => a.visit_id === v.id)?.starts_at ?? null,
         checked_in_at: v.checked_in_at, called_at: v.called_at, closed_at: v.closed_at ?? null, status: v.status,
         waiting_for: v.waiting_for, urgent: v.priority === "urgent", visit_type: v.visit_type, mine: false,
-        lab_order_id: openLab(v.id), to_pay: ["to_pay", "partly_paid"].includes(visitBillingState(state, v.id)) })),
+        ...visitFlow(state, v) })),
       ...appts.filter((a) => a.status === "booked").map((a) => ({ kind: "appointment", id: a.id, visit_id: null, patient_id: a.patient_id,
         ...names(a.patient_id), ticket: null, appointment_at: a.starts_at, checked_in_at: null, called_at: null, closed_at: null,
-        status: "expected", waiting_for: null, urgent: false, visit_type: a.appointment_type, mine: false, lab_order_id: null, to_pay: false })),
+        status: "expected", waiting_for: null, urgent: false, visit_type: a.appointment_type, mine: false, lab_order_id: null, to_pay: false,
+        journey: "expected", rx_note_id: null, payment_state: null })),
     ];
   }
   const ids = new Set(visits.map((v) => v.id));

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
+import { MoreHorizontal } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { SelectField } from "@/components/ui/Field";
-import { siteToday } from "@/features/appointments/api";
+import { listSchedules } from "@/features/appointments/api";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -14,16 +15,40 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  CANCEL_REASONS, listQueue, listSiteClinicians, listSiteDepartments, loadSites, moveVisit, updateAssignment,
+  CANCEL_REASONS, leaveQueue, listQueue, listSiteClinicians, listSiteDepartments, loadSites, moveVisit, updateAssignment,
   type CancelReason, type Clinician, type QueueEntry, type Site, type VisitAction,
 } from "./api";
 import { closeVisit, NURSE_ONLY_TYPES } from "./closure";
 import { EndVisitForm } from "./EndVisitForm";
+import { afterStep, afterStepLink, minutesSince, QUEUE_COLUMNS, splitByDay, WAIT_CLASS, waitTone, type QueueColumn } from "./journey";
 import { rememberedSite, rememberSite } from "./site";
 
 const REFRESH_MS = 15_000;
 
-/** 03.08 / 03.10: the waiting room of one site, as three columns. No clinical content. */
+const COLUMN_TITLE: Record<QueueColumn, TranslationKey> = {
+  waiting_nurse: "queue.waitingNurse", waiting_doctor: "queue.waitingDoctor", being_seen: "queue.inCare",
+  after_doctor: "queue.afterDoctor",
+};
+const COLUMN_EMPTY: Record<QueueColumn, TranslationKey> = {
+  waiting_nurse: "queue.emptyWaiting", waiting_doctor: "queue.emptyWaiting", being_seen: "queue.emptyCare",
+  after_doctor: "queue.emptyAfter",
+};
+
+/** How many doctors can be booked at the site (doctors with hours there); every doctor of the site when hours can't be read. */
+async function bookableDoctors(organizationId: string, siteId: string): Promise<number> {
+  try {
+    const people = await listSchedules(organizationId, siteId);
+    return people.filter((p) => p.roles.includes("doctor") && (p.schedule?.blocks.length ?? 0) > 0).length;
+  } catch {
+    const people = await listSiteClinicians(organizationId, siteId);
+    return people.filter((p) => p.roles.includes("doctor")).length;
+  }
+}
+
+/**
+ * 03.08 / 03.10 + queue v2 (docs/feature-specs/queue-v2.md): the waiting room of one site, in four columns (tabs on a
+ * phone), one main button per card. Visits from an earlier day are listed apart. No clinical content.
+ */
 export function QueuePage() {
   const { t } = useI18n();
   const { clinic } = useClinic();
@@ -33,6 +58,8 @@ export function QueuePage() {
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");
   const [entries, setEntries] = useState<QueueEntry[] | null>(null);
+  const [doctors, setDoctors] = useState(0);
+  const [tab, setTab] = useState<QueueColumn | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -46,6 +73,11 @@ export function QueuePage() {
     }, (caught: unknown) => setError(errorMessageKey(caught)));
   }, [organizationId, canSee]);
 
+  useEffect(() => {
+    if (!organizationId || !siteId) return;
+    bookableDoctors(organizationId, siteId).then(setDoctors, () => setDoctors(0));
+  }, [organizationId, siteId]);
+
   const refresh = useCallback(async () => {
     if (!organizationId || !siteId) return;
     const request = ++latest.current;
@@ -54,6 +86,7 @@ export function QueuePage() {
       if (request === latest.current) {
         setEntries(list);
         setError(null);
+        setNow(Date.now());
       }
     } catch (caught) {
       if (request === latest.current) setError(errorMessageKey(caught));
@@ -64,19 +97,21 @@ export function QueuePage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
     void refresh();
-    const timer = setInterval(() => { void refresh(); setNow(Date.now()); }, REFRESH_MS);
+    const timer = setInterval(() => { void refresh(); }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [refresh]);
 
   if (clinic && !canSee) return <Navigate to="/today" replace />;
 
-  const columns: { key: string; title: TranslationKey; empty: TranslationKey; items: QueueEntry[] }[] = [
-    { key: "triage", title: "queue.waitingNurse", empty: "queue.emptyWaiting",
-      items: entries?.filter((e) => e.status === "checked_in" && e.waitingFor === "triage") ?? [] },
-    { key: "doctor", title: "queue.waitingDoctor", empty: "queue.emptyWaiting",
-      items: entries?.filter((e) => e.status === "checked_in" && e.waitingFor === "doctor") ?? [] },
-    { key: "care", title: "queue.inCare", empty: "queue.emptyCare", items: entries?.filter((e) => e.status === "in_care") ?? [] },
-  ];
+  const timeZone = sites?.find((s) => s.id === siteId)?.timezone ?? "Africa/Douala";
+  const { columns, earlier } = splitByDay(entries ?? []);
+  // On a phone one column shows at a time: the one chosen, else the first with someone in it.
+  const shown = tab ?? QUEUE_COLUMNS.find((c) => columns[c].length > 0) ?? "waiting_nurse";
+  const card = (entry: QueueEntry) => (
+    <QueueCard key={entry.id} entry={entry} now={now} organizationId={organizationId!} siteId={siteId} has={has}
+      timeZone={timeZone} showDoctor={doctors >= 2}
+      onChanged={(conflict) => { setNotice(conflict ? "queue.changed" : null); void refresh(); }} />
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -105,56 +140,74 @@ export function QueuePage() {
       {notice && <div role="status" className="rounded-lg bg-danger-soft px-4 py-3 text-[15px] text-danger">{t(notice)}</div>}
       {!entries && !error && <p className="text-muted">{t("common.loading")}</p>}
       {entries && organizationId && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {columns.map((col) => (
-            <section key={col.key} aria-labelledby={`col-${col.key}`} className="flex flex-col gap-3">
-              <h2 id={`col-${col.key}`} className="flex items-center justify-between text-sm font-semibold text-muted">
-                {t(col.title)} <span className="rounded-full bg-line-soft px-2 py-0.5 text-[13px]">{col.items.length}</span>
-              </h2>
-              {col.items.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t(col.empty)}</p>}
-              {col.items.map((entry) => (
-                <QueueCard key={entry.id} entry={entry} now={now} organizationId={organizationId} siteId={siteId} has={has}
-                  timeZone={sites?.find((s) => s.id === siteId)?.timezone ?? "Africa/Douala"}
-                  onChanged={(conflict) => { setNotice(conflict ? "queue.changed" : null); void refresh(); }} />
-              ))}
-            </section>
-          ))}
-        </div>
+        <>
+          {earlier.length > 0 && (
+            <details className="rounded-card border-2 border-warning bg-warning-soft/40 p-4" data-testid="earlier-visits">
+              <summary className="min-h-11 cursor-pointer content-center font-semibold">
+                {t("queue.earlier", { count: earlier.length })}
+              </summary>
+              <p className="mb-3 text-sm text-muted">{t("queue.earlierIntro")}</p>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">{earlier.map(card)}</div>
+            </details>
+          )}
+          <div role="tablist" aria-label={t("queue.title")} className="flex flex-wrap gap-2 lg:hidden">
+            {QUEUE_COLUMNS.map((c) => (
+              <button key={c} type="button" role="tab" aria-selected={c === shown} aria-controls={`col-${c}`}
+                onClick={() => setTab(c)}
+                className={`min-h-11 shrink-0 rounded-full border-2 px-4 text-[15px] font-semibold ${
+                  c === shown ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink"}`}>
+                {t(COLUMN_TITLE[c])} · {columns[c].length}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-4">
+            {QUEUE_COLUMNS.map((c) => (
+              <section key={c} id={`col-${c}`} aria-labelledby={`col-${c}-title`} data-testid={`queue-col-${c}`}
+                className={`${c === shown ? "flex" : "hidden"} flex-col gap-3 lg:flex`}>
+                <h2 id={`col-${c}-title`} className="flex items-center justify-between text-sm font-semibold text-muted">
+                  {t(COLUMN_TITLE[c])} <span className="rounded-full bg-line-soft px-2 py-0.5 text-[13px]">{columns[c].length}</span>
+                </h2>
+                {columns[c].length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t(COLUMN_EMPTY[c])}</p>}
+                {columns[c].map(card)}
+              </section>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChanged }: {
+type Panel = "cancel" | "end" | "assign" | "leftOpen" | "leave" | "unpaid" | null;
+
+function QueueCard({ entry, now, organizationId, siteId, timeZone, has, showDoctor, onChanged }: {
   entry: QueueEntry; now: number; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
-  onChanged: (conflict: boolean) => void;
+  showDoctor: boolean; onChanged: (conflict: boolean) => void;
 }) {
   const { t, locale } = useI18n();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [cancelling, setCancelling] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
   const [reason, setReason] = useState<CancelReason>("left_without_being_seen");
-  const [assigning, setAssigning] = useState(false);
-  const [ending, setEnding] = useState(false);
-  const [closingLeftOpen, setClosingLeftOpen] = useState(false);
-  const since = entry.status === "in_care" && entry.calledAt ? entry.calledAt : entry.checkedInAt;
-  const minutes = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));
-  const time = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { timeStyle: "short", timeZone });
-  const waiting = entry.status === "checked_in";
+  const minutes = minutesSince(entry.checkedInAt, now);
   const doctorStep = entry.waitingFor === "doctor";
-  // 03.12: a visit still open from an earlier day (site time).
-  const arrivedOn = siteToday(timeZone, new Date(entry.checkedInAt));
-  const leftOpen = arrivedOn < siteToday(timeZone, new Date(now));
+  const open = entry.status === "checked_in" || entry.status === "in_care";
+  const after = entry.journey === "after_doctor";
+  const step = after ? afterStep(entry) : null;
+  const stepTo = step ? afterStepLink(step, { ...entry, visitId: entry.id }, has) : null;
+  const callBlocked = doctorStep && entry.paymentRequired;
+  const unpaid = entry.paymentState === "unpaid" || entry.toPay;
+  const manager = has("queue.manage") || has("visit.assign");
   const canEnd = entry.status === "in_care"
     && (doctorStep ? has("visit.close_clinical") : NURSE_ONLY_TYPES.includes(entry.visitType) && has("triage.record"));
-  const canCloseLeftOpen = leftOpen && (has("queue.manage") || has("visit.assign"));
 
-  async function act(action: VisitAction, cancelReason: CancelReason | null = null) {
+  async function run(task: () => Promise<unknown>, then?: () => void) {
     setBusy(true);
     setError(null);
     try {
-      await moveVisit(organizationId, entry, action, cancelReason, newIdempotencyKey());
-      onChanged(false);
+      await task();
+      if (then) then(); else onChanged(false);
     } catch (caught) {
       const code = errorMessageKey(caught);
       if (code === "error.CONFLICT" || code === "error.INVALID_TRANSITION") onChanged(true);
@@ -162,125 +215,165 @@ function QueueCard({ entry, now, organizationId, siteId, timeZone, has, onChange
       setBusy(false);
     }
   }
+  const act = (action: VisitAction, cancelReason: CancelReason | null = null, then?: () => void) =>
+    run(() => moveVisit(organizationId, entry, action, cancelReason, newIdempotencyKey()), then);
 
-  async function closeLeftOpen() {
-    setBusy(true);
-    setError(null);
-    try {
-      await closeVisit(organizationId, entry, "left_open", null, newIdempotencyKey());
-      onChanged(false);
-    } catch (caught) {
-      const code = errorMessageKey(caught);
-      if (code === "error.CONFLICT" || code === "error.INVALID_TRANSITION") onChanged(true);
-      else setError(code);
-      setBusy(false);
-    }
+  // The "⋯" menu: everything the person may do that isn't the main button.
+  const menu: { key: string; label: TranslationKey; onClick?: () => void; to?: string }[] = [];
+  if (entry.journey !== "waiting_nurse" && open && has("triage.record") && has("patient.read")) {
+    menu.push({ key: "vitals", label: "queue.vitals", to: `/patients/${entry.patient.id}#vitals` });
+  }
+  if (open && has("visit.assign")) menu.push({ key: "assign", label: "queue.assign", onClick: () => setPanel("assign") });
+  if (entry.status === "in_care" && entry.journey === "being_seen" && has("queue.manage")) {
+    menu.push({ key: "return", label: "queue.return", onClick: () => void act("return") });
+  }
+  if (entry.status === "checked_in" && has("queue.manage")) {
+    menu.push({ key: "left", label: "queue.patientLeft", onClick: () => setPanel("cancel") });
+  } else if (entry.status === "clinically_closed" && manager) {
+    menu.push({ key: "left", label: "queue.patientLeft", onClick: () => setPanel("leave") });
+  }
+  if (entry.earlier && open && manager) {
+    menu.push({ key: "unpaid", label: "queue.closeUnpaid", onClick: () => setPanel("leftOpen") });
+  } else if (entry.status === "clinically_closed" && unpaid && manager) {
+    menu.push({ key: "unpaid", label: "queue.closeUnpaid", onClick: () => setPanel("unpaid") });
   }
 
-  const actions: { action: VisitAction; label: TranslationKey; primary?: boolean; allowed: boolean }[] = waiting
-    ? [{ action: "call", label: "queue.call", primary: true,
-        // D12: the server refuses anyway; the button waits until the visit is paid.
-        allowed: has(doctorStep ? "visit.close_clinical" : "triage.record") && !(doctorStep && entry.paymentRequired) }]
-    : [
-      { action: "send_to_doctor", label: "queue.sendToDoctor", primary: true, allowed: !doctorStep && has("triage.record") },
-      { action: "return", label: "queue.return", allowed: has("queue.manage") },
-    ];
+  const name = patientName(entry.patient);
+  const arrived = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone })
+    .format(new Date(entry.checkedInAt));
 
   return (
-    <Card className={`flex flex-col gap-2 p-4 ${entry.priority === "urgent" ? "border-danger" : ""}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
-          <span className="font-semibold">
+    <Card className={`flex flex-col gap-2 p-4 ${entry.priority === "urgent" ? "border-danger" : ""}`} data-testid="queue-card">
+      <div className="flex items-start gap-3">
+        <span className="font-mono text-3xl leading-none font-bold" aria-label={t("queue.ticket", { n: entry.ticketNumber })}
+          data-testid="queue-ticket">{entry.ticketNumber}</span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold break-words">
             {has("patient.read")
-              ? <Link to={`/patients/${entry.patient.id}`} className="hover:underline">{patientName(entry.patient)}</Link>
-              : patientName(entry.patient)}
+              ? <Link to={`/patients/${entry.patient.id}`} className="hover:underline">{name}</Link>
+              : name}
           </span>
-          <span className="text-sm text-muted">{t(`patients.sex.${entry.patient.sex}`)} · {patientAge(t, entry.patient)} · {t(`visitType.${entry.visitType}`)}</span>
+          <span className="text-sm text-muted">{t(`patients.sex.${entry.patient.sex}`)} · {patientAge(t, entry.patient)}</span>
         </div>
-        <span className="font-mono text-2xl font-bold" aria-label={t("queue.ticket", { n: entry.ticketNumber })}>{entry.ticketNumber}</span>
+        {menu.length > 0 && <CardMenu name={name} items={menu} />}
       </div>
-      <div className="flex flex-wrap gap-2">
-        {leftOpen && (
-          <Badge tone="danger">
-            {t("queue.since", { date: new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeZone: "UTC" })
-              .format(new Date(`${arrivedOn}T00:00:00Z`)) })}
-          </Badge>
-        )}
-        {entry.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
-        {entry.department && <Badge tone="neutral">{entry.department.name}</Badge>}
-        {entry.assigned && <Badge tone="brand">{entry.assigned.name}</Badge>}
+      <div className="flex flex-wrap items-center gap-2">
+        {entry.earlier
+          ? <span className="text-sm font-semibold text-danger" data-testid="queue-arrived">{t("queue.arrivedOn", { date: arrived })}</span>
+          : <span className={`text-sm ${WAIT_CLASS[waitTone(minutes)]}`} data-testid="queue-wait" data-tone={waitTone(minutes)}>
+            {t("queue.waitMin", { n: minutes })}
+          </span>}
         {entry.paymentState && (
           <Badge tone={entry.paymentState === "paid" ? "success" : "neutral"}>
             {t(entry.paymentState === "paid" ? "queue.paid" : "queue.unpaid")}
           </Badge>
         )}
+        {entry.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
+        {entry.visitType !== "consultation" && <Badge tone="neutral">{t(`visitType.${entry.visitType}`)}</Badge>}
+        {entry.department && <Badge tone="neutral">{entry.department.name}</Badge>}
+        {showDoctor && entry.assigned && <Badge tone="brand" data-testid="doctor-chip">{entry.assigned.name}</Badge>}
       </div>
-      {waiting && doctorStep && entry.paymentRequired && (
-        <p className="text-[13px] font-semibold text-danger" data-testid="payment-first">{t("queue.payFirst")}</p>
+      {entry.journey === "being_seen" && entry.withName && <p className="text-sm text-muted">{t("queue.with", { name: entry.withName })}</p>}
+      {after && step && !stepTo && <p className="text-sm text-muted">{t(`queue.next.${step}`)}</p>}
+      {entry.journey === "waiting_doctor" && callBlocked && (
+        <p className="text-[13px] font-semibold text-danger" data-testid="payment-first">
+          {t("queue.payFirstReason")}{" "}
+          {has("payment.record") && <Link to={`/finance/invoices/visits/${entry.id}`} className="underline">{t("today.next.takePayment")}</Link>}
+        </p>
       )}
-      {!leftOpen && <p className="text-sm text-muted">
-        {waiting
-          ? t("queue.waitingSince", { time: time.format(new Date(entry.checkedInAt)), minutes })
-          : t("queue.withSince", { name: entry.withName ?? "?", minutes })}
-      </p>}
       {error && <p className="text-[13px] text-danger">{t(error)}</p>}
 
-      {cancelling ? (
+      {panel === "cancel" ? (
         <div className="flex flex-col gap-2 rounded-lg bg-canvas p-3">
           <SelectField label={t("queue.cancelReason")} value={reason} onChange={(e) => setReason(e.target.value as CancelReason)}>
             {CANCEL_REASONS.map((r) => <option key={r} value={r}>{t(`cancelReason.${r}`)}</option>)}
           </SelectField>
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setCancelling(false)}>{t("common.cancel")}</Button>
+            <Button variant="secondary" size="sm" onClick={() => setPanel(null)}>{t("common.cancel")}</Button>
             <Button variant="danger" size="sm" disabled={busy} onClick={() => void act("cancel", reason)}>{t("queue.confirmCancel")}</Button>
           </div>
         </div>
-      ) : ending ? (
+      ) : panel === "end" ? (
         <EndVisitForm entry={entry} organizationId={organizationId} siteId={siteId} timezone={timeZone}
-          onDone={(conflict) => { setEnding(false); onChanged(conflict); }} onCancel={() => setEnding(false)} />
-      ) : closingLeftOpen ? (
+          onDone={(conflict) => { setPanel(null); onChanged(conflict); }} onCancel={() => setPanel(null)} />
+      ) : panel === "leftOpen" || panel === "leave" || panel === "unpaid" ? (
         <div className="flex flex-col gap-2 rounded-lg bg-canvas p-3">
-          <p className="text-[15px]">{t("queue.leftOpenExplain")}</p>
+          <p className="text-[15px]">{t(panel === "leftOpen" ? "queue.leftOpenExplain" : panel === "leave" ? "queue.leaveExplain" : "queue.unpaidExplain")}</p>
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setClosingLeftOpen(false)}>{t("common.cancel")}</Button>
-            <Button variant="danger" size="sm" disabled={busy} onClick={() => void closeLeftOpen()}>{t("queue.confirmLeftOpen")}</Button>
+            <Button variant="secondary" size="sm" onClick={() => setPanel(null)}>{t("common.cancel")}</Button>
+            <Button variant="danger" size="sm" disabled={busy} onClick={() => void run(() => panel === "leftOpen"
+              ? closeVisit(organizationId, entry, "left_open", null, newIdempotencyKey())
+              : leaveQueue(organizationId, entry, panel === "leave" ? "left" : "unpaid", newIdempotencyKey()))}>
+              {t(panel === "leave" ? "queue.confirmLeave" : "queue.confirmClose")}
+            </Button>
           </div>
         </div>
-      ) : assigning ? (
+      ) : panel === "assign" ? (
         <AssignForm entry={entry} organizationId={organizationId} siteId={siteId}
-          onDone={(conflict) => { setAssigning(false); onChanged(conflict); }} onCancel={() => setAssigning(false)} />
+          onDone={(conflict) => { setPanel(null); onChanged(conflict); }} onCancel={() => setPanel(null)} />
       ) : (
         <div className="flex flex-wrap gap-2 pt-1">
-          {actions.filter((a) => a.allowed).map((a) => (
-            <Button key={a.action} variant={a.primary ? "primary" : "secondary"} size="sm" disabled={busy} onClick={() => void act(a.action)}>
-              {t(a.label)}
-            </Button>
-          ))}
-          {canEnd && <Button size="sm" disabled={busy} onClick={() => setEnding(true)}>{t("queue.close")}</Button>}
-          {entry.status === "in_care" && doctorStep && has("visit.close_clinical") && has("clinical.write") && (
-            <Link to={`/visits/${entry.id}/notes?start=consultation`}
-              className={buttonClass("primary", "sm")}>
-              {t("queue.consultation")}
-            </Link>
-          )}
-          {has("triage.record") && has("patient.read") && (
-            <Link to={`/patients/${entry.patient.id}#vitals`}
-              className={buttonClass("secondary", "sm")}>
+          {entry.journey === "waiting_nurse" && has("triage.record") && (
+            <Button size="sm" disabled={busy}
+              onClick={() => void act("call", null, has("patient.read") ? () => navigate(`/patients/${entry.patient.id}#vitals`) : undefined)}>
               {t("queue.vitals")}
-            </Link>
+            </Button>
           )}
-          {canCloseLeftOpen && (
-            <Button variant="secondary" size="sm" onClick={() => setClosingLeftOpen(true)}>{t("queue.closeLeftOpen")}</Button>
+          {entry.journey === "waiting_doctor" && has("visit.close_clinical") && (
+            <Button size="sm" disabled={busy || callBlocked} onClick={() => void act("call")}>{t("queue.call")}</Button>
           )}
-          {has("visit.assign") && (
-            <Button variant="secondary" size="sm" onClick={() => setAssigning(true)}>{t("queue.assign")}</Button>
+          {entry.journey === "being_seen" && doctorStep && has("visit.close_clinical") && has("clinical.write") && (
+            <Link to={`/visits/${entry.id}/notes?start=consultation`} className={buttonClass("primary", "sm")}>{t("queue.consultation")}</Link>
           )}
-          {waiting && has("queue.manage") && (
-            <Button variant="secondary" size="sm" onClick={() => setCancelling(true)}>{t("queue.cancel")}</Button>
+          {entry.journey === "being_seen" && !doctorStep && has("triage.record") && (
+            <Button size="sm" disabled={busy} onClick={() => void act("send_to_doctor")}>{t("queue.sendToDoctor")}</Button>
           )}
+          {entry.journey === "being_seen" && canEnd && (
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => setPanel("end")}>{t("queue.close")}</Button>
+          )}
+          {step && stepTo && <Link to={stepTo} className={buttonClass("primary", "sm")}>{t(`today.next.${step}`)}</Link>}
         </div>
       )}
     </Card>
+  );
+}
+
+/** The card's "⋯" menu. Closes on Escape or a click outside. */
+function CardMenu({ name, items }: { name: string; items: { key: string; label: TranslationKey; onClick?: () => void; to?: string }[] }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+
+  const itemClass = "flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[15px] text-ink hover:bg-canvas";
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-expanded={open} aria-haspopup="true" aria-label={t("queue.more", { name })} title={t("queue.moreShort")}
+        onClick={() => setOpen(!open)}
+        className="flex size-11 items-center justify-center rounded-[10px] border-2 border-line text-ink hover:border-ink">
+        <MoreHorizontal aria-hidden className="size-5" />
+      </button>
+      {open && (
+        <ul className="absolute right-0 z-20 mt-1 flex min-w-60 flex-col rounded-card border-2 border-ink bg-surface p-1.5 shadow-lg">
+          {items.map((item) => (
+            <li key={item.key}>
+              {item.to
+                ? <Link to={item.to} className={itemClass} onClick={() => setOpen(false)}>{t(item.label)}</Link>
+                : <button type="button" className={itemClass} onClick={() => { setOpen(false); item.onClick?.(); }}>{t(item.label)}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

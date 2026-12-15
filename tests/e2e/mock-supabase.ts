@@ -197,6 +197,10 @@ export interface MockState {
   setup?: { done?: string[]; dismissed_at?: string | null };
   /** dashboard_summary figures (09.01-09.05); sections still follow the permissions. */
   dashboard?: Record<string, Record<string, unknown>>;
+  /** today_board extras the visits do not give: { pharmacy: { has_pharmacy, to_dispense }, stock_low, lab_pending, activity }. */
+  board?: Record<string, unknown>;
+  /** Fixed "now" for today_board (ISO), when the test also fixes the browser clock. */
+  clockNow?: string;
   /** today_trends figures ({ today, yesterday } per key); zeros unless set. */
   trends?: Record<string, { today: number; yesterday: number }>;
   /** list_patient_prescriptions rows (raw server shape), per patient id. */
@@ -463,6 +467,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
       if (name === "today_trends") return json(route, todayTrends(state));
+      if (name === "today_board") return json(route, todayBoard(state));
       if (name === "list_patient_prescriptions") {
         const perms = state.permissions ?? [];
         if (!(perms.includes("clinical.read") && perms.includes("clinical.write"))) {
@@ -2913,6 +2918,84 @@ function todayTrends(state: MockState) {
       received: pair("received"), payments: pair("payments") });
   }
   return out;
+}
+
+/**
+ * Today v2: today_board from the mock's visits, appointments, invoices, receipts and lab orders of today, with the
+ * same permission gates as the server (docs/feature-specs/today-v2.md).
+ */
+function todayBoard(state: MockState) {
+  const perms = state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"];
+  const has = (...keys: string[]) => keys.some((k) => perms.includes(k));
+  const extra = state.board ?? {};
+  const zone = state.facility.timezone;
+  const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(iso));
+  const nowMs = state.clockNow ? Date.parse(state.clockNow) : Date.now();
+  const today = dayOf(new Date(nowMs).toISOString());
+  const person = (id: string) => state.patients.find((x) => x.id === id);
+  const names = (id: string) => ({ family_name: person(id)?.family_name ?? "", given_names: person(id)?.given_names ?? "" });
+  const visits = state.visits.filter((v) => (v.ticket_date ?? dayOf(v.checked_in_at)) === today && v.status !== "cancelled");
+  const openLab = (visitId: string) => state.labOrders.find((o) => o.visit_id === visitId && !o.cancelled_at
+    && o.items.some((i) => ["requested", "collected", "resulted"].includes(i.status)))?.id ?? null;
+  const front = has("visit.checkin", "queue.manage", "appointment.manage", "visit.assign");
+  const clinician = has("clinical.write");
+  const out: Record<string, unknown> = { site: { id: state.facility.id, name: state.facility.name, timezone: zone }, today,
+    now: new Date(nowMs).toISOString() };
+  const appts = state.appointments.filter((a) => dayOf(a.starts_at) === today);
+  if (front || clinician) {
+    const waiting = visits.filter((v) => v.status === "checked_in");
+    out.patients = { seen: visits.filter((v) => v.status !== "checked_in").length, booked: appts.filter((a) => a.status !== "cancelled").length };
+    out.waiting = { count: waiting.length, longest_minutes: waiting.length
+      ? Math.floor((nowMs - Math.min(...waiting.map((v) => Date.parse(v.checked_in_at)))) / 60000) : 0 };
+    out.list = [
+      ...visits.map((v) => ({ kind: "visit", id: v.id, visit_id: v.id, patient_id: v.patient_id, ...names(v.patient_id),
+        ticket: v.ticket_number, appointment_at: state.appointments.find((a) => a.visit_id === v.id)?.starts_at ?? null,
+        checked_in_at: v.checked_in_at, called_at: v.called_at, closed_at: v.closed_at ?? null, status: v.status,
+        waiting_for: v.waiting_for, urgent: v.priority === "urgent", visit_type: v.visit_type, mine: false,
+        lab_order_id: openLab(v.id), to_pay: ["to_pay", "partly_paid"].includes(visitBillingState(state, v.id)) })),
+      ...appts.filter((a) => a.status === "booked").map((a) => ({ kind: "appointment", id: a.id, visit_id: null, patient_id: a.patient_id,
+        ...names(a.patient_id), ticket: null, appointment_at: a.starts_at, checked_in_at: null, called_at: null, closed_at: null,
+        status: "expected", waiting_for: null, urgent: false, visit_type: a.appointment_type, mine: false, lab_order_id: null, to_pay: false })),
+    ];
+  }
+  const ids = new Set(visits.map((v) => v.id));
+  if (has("invoice.read")) {
+    const due = state.invoices.filter((i) => i.visit_id && ids.has(i.visit_id) && ["issued", "partially_paid"].includes(i.status)
+      && i.total_minor > i.paid_minor);
+    out.to_pay = { count: new Set(due.map((i) => i.visit_id)).size, due_minor: due.reduce((a, i) => a + i.total_minor - i.paid_minor, 0),
+      currency: state.org.default_currency };
+  }
+  const receipts = state.receipts.filter((r) => dayOf(r.received_at) === today && !r.reversed_at);
+  if (has("finance.reports.read")) {
+    const parts = receipts.flatMap((r) => r.parts);
+    const sum = (f: (m: string) => boolean) => parts.filter((x) => f(x.method)).reduce((a, x) => a + x.amount_minor, 0);
+    out.revenue = { total_minor: sum(() => true), cash_minor: sum((m) => m === "cash"), mobile_minor: sum((m) => m === "mobile_money"),
+      other_minor: sum((m) => m !== "cash" && m !== "mobile_money"), currency: state.org.default_currency };
+  }
+  if (has("lab.worklist.read", "clinic.settings.manage")) {
+    out.lab_pending = state.labOrders.flatMap((o) => o.items).filter((i) => ["requested", "collected", "resulted"].includes(i.status)).length;
+  }
+  if (has("pharmacy.dispense")) out.pharmacy = { has_pharmacy: false, to_dispense: 0 };
+  if (has("stock.read", "stock.movement.post")) out.stock_low = Number(state.dashboard?.management?.stock
+    ? (state.dashboard.management.stock as { low?: number }).low ?? 0 : 0);
+  const events: Record<string, unknown>[] = [];
+  if (front || clinician) {
+    for (const v of visits) {
+      events.push({ at: v.checked_in_at, kind: "checked_in", ...names(v.patient_id), ticket: v.ticket_number });
+      if (v.called_at) events.push({ at: v.called_at, kind: "called", ...names(v.patient_id), ticket: v.ticket_number });
+      if (v.closed_at) events.push({ at: v.closed_at, kind: "closed", ...names(v.patient_id), ticket: v.ticket_number });
+    }
+  }
+  if (has("invoice.read")) {
+    for (const r of receipts) {
+      const inv = state.invoices.find((i) => i.id === r.invoice_id);
+      const v = state.visits.find((x) => x.id === inv?.visit_id);
+      const pid = v?.patient_id ?? inv?.patient_id ?? "";
+      events.push({ at: r.received_at, kind: "paid", ...names(pid), number: r.receipt_number });
+    }
+  }
+  out.activity = events.filter((e) => dayOf(String(e.at)) === today).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30);
+  return { ...out, ...extra };
 }
 
 /** The mock dashboard: the same sections the server gives for these permissions, zeros unless the test sets figures. */

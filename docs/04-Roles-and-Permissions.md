@@ -360,11 +360,16 @@ patients" with `clinical.write` (visits with me, my unsigned notes, my open lab 
 decision" counts each kind only with the permission that decides it, and never the person's own requests. Read only;
 nothing is audited.
 
-The landing page is now **Aujourd'hui / Today** (UX restructure). Its comparison with yesterday comes from
-`today_trends`, under the same rules: visits, new patients, appointments and no-shows for reception or clinic activity;
-vitals taken with `triage.record`; lab tests and validations for the lab or clinic activity; money received for the whole
-site only with `finance.reports.read`, otherwise only the receipts the person took (`payment.record`). Counts and sums
-only. Its patient list and activity reuse the queue, calendar, worklist and billing lists, each with its own permission.
+The landing page is now **Aujourd'hui / Today** (Today v2, `docs/feature-specs/today-v2.md`). It reads one site through
+`today_board`, which checks each section on the server: the day's patients, waiting and the patient list with
+`visit.checkin`, `queue.manage`, `appointment.manage`, `visit.assign` or `clinical.write`; what is to pay with
+`invoice.read`; revenue (cash / mobile money) only with `finance.reports.read`; lab results pending with
+`lab.worklist.read` or `clinic.settings.manage`; prescriptions to give out with `pharmacy.dispense`; stock below minimum
+with `stock.read` or `stock.movement.post`. The activity feed shows each kind of event only with the matching permission
+(queue events with the list's, payments with `invoice.read`, lab results with `lab.worklist.read` or `lab.result.read`,
+dispensing with `pharmacy.dispense`): names, numbers and the kind of event, never amounts, tests or medicines. A person
+with several roles sees the union. "Needs action" reuses the approval counts of `dashboard_summary`. Read only; nothing
+is audited.
 
 ### 5s. Reports and date-range filters (09.06-09.13)
 **Rapports** shows figures for a period (at most one year, each site's own days) and one site or all the sites the

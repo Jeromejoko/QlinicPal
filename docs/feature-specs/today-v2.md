@@ -57,7 +57,7 @@ No new permission. `today_board` checks each section on the server:
   `clinical.write`.
 - To pay and the "To pay" status: `invoice.read`.
 - Revenue: `finance.reports.read` (owner). Receptionists and cashiers see no revenue.
-- Lab pending: `lab.worklist.read`. Prescriptions to give out: `pharmacy.dispense`. Stock below minimum: `stock.read`
+- Lab pending: `lab.worklist.read`, or `clinic.settings.manage` (a count only, like the owner's lab figures). Prescriptions to give out: `pharmacy.dispense`. Stock below minimum: `stock.read`
   or `stock.movement.post`.
 - Activity: queue events with the list's permissions; payments with `invoice.read`; lab results with
   `lab.worklist.read` or `lab.result.read`; dispensing with `pharmacy.dispense`. No amounts, tests or medicines: names,
@@ -75,6 +75,7 @@ layout at 375 px (two tile columns, the table becomes cards).
 - The first visit of the day has ticket 1 and stays in the list once finished (`tests/db/today-board.test.ts`).
 - Rows come in time order; wait minutes and colours follow the rules (`tests/unit/today-model.test.ts`).
 - The activity feed lists arrivals, calls, payments, lab results and dispensing of the day, newest first; a visit from
-  yesterday is not in it (`tests/db/today-board.test.ts`).
+  yesterday is not in it (`tests/db/today-board.test.ts`; dispensing is read the same way but not set up in that test,
+  TD-218).
 - A cashier gets no revenue; a lab technician gets no finance or patient list; another clinic is refused.
 - Browser: header, tiles, list, needs action and activity per role (`tests/e2e/dashboard.spec.ts`).

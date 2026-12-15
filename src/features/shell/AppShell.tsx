@@ -107,7 +107,9 @@ export function AppShell() {
         <Link to="/today" className="flex min-h-11 min-w-0 items-center gap-2.5 px-2 pb-2 md:pb-4">
           {logoUrl ? <img src={logoUrl} alt="" className="size-8 shrink-0 rounded object-contain" />
             : <BrandMark />}
-          <span className="truncate text-lg font-extrabold tracking-tight text-ink" data-testid="shell-clinic">{clinic?.name ?? t("app.name")}</span>
+          {/* Long clinic names wrap to two lines; the full name shows on hover. */}
+          <span className="line-clamp-2 break-words text-lg leading-tight font-extrabold tracking-tight text-ink" title={clinic?.name}
+            data-testid="shell-clinic">{clinic?.name ?? t("app.name")}</span>
         </Link>
         {/* Phone: one swipeable row of every item. Desktop: one column, Admin last. */}
         <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0 md:pb-0">

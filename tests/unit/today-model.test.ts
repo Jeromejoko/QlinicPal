@@ -1,82 +1,114 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarAppointment } from "@/features/appointments/api";
-import type { DeskVisit } from "@/features/billing/billing-api";
 import type { WorklistOrder } from "@/features/lab/orders-api";
-import type { QueueEntry } from "@/features/visits/api";
-import { greetingFor, labRequests, recentActivity, todaysPatients, trendOf } from "@/features/dashboard/today-model";
+import { toBoard, type BoardRow } from "@/features/dashboard/api";
+import {
+  greetingFor, greetingName, labRequests, nextStep, rowStatus, sortRows, waitMinutes, waitTone,
+} from "@/features/dashboard/today-model";
 
-// Today layout: the patients list, the lab list, the activity and the comparison with yesterday. Synthetic data only.
-const person = (n: number) => ({ id: `p-${n}`, patientNumber: `T-${n}`, familyName: `FICTIF${n}`, givenNames: "Test", sex: "male" as const,
-  dateOfBirth: null, dobIsEstimated: false });
-const queue = (n: number, over: Partial<QueueEntry> = {}): QueueEntry => ({
-  id: `v-${n}`, facilityId: "f", ticketNumber: n, visitType: "consultation", priority: "normal", status: "checked_in", waitingFor: "doctor",
-  checkedInAt: `2026-12-11T0${n}:00:00Z`, calledAt: null, rowVersion: 1, patient: person(n), department: null, assigned: null,
-  withName: null, paymentState: null, paymentRequired: false, ...over });
-const desk = (n: number, over: Partial<DeskVisit> = {}): DeskVisit => ({
-  visitId: `v-${n}`, ticketNumber: n, visitStatus: "clinically_closed", priority: "normal", checkedInAt: `2026-12-11T0${n}:00:00Z`,
-  patient: person(n), billingState: "paid", totalMinor: 5000, paidMinor: 5000, dueMinor: 0, currency: "XAF", ...over });
+// Today v2 (docs/feature-specs/today-v2.md): list order, status and next step, wait time, greeting, activity. Synthetic data only.
+const row = (over: Partial<BoardRow>): BoardRow => ({
+  kind: "visit", id: over.id ?? "v", visitId: over.id ?? "v", patientId: "p", familyName: "FICTIF", givenNames: "Test", ticket: null,
+  appointmentAt: null, checkedInAt: null, closedAt: null, status: "checked_in", waitingFor: "doctor", urgent: false, mine: false,
+  labOrderId: null, toPay: false, ...over });
 const order = (n: number, statuses: string[], over: Partial<WorklistOrder> = {}) => ({
   id: `o-${n}`, orderNumber: `L-${n}`, visitId: `v-${n}`, urgent: false, createdAt: `2026-12-11T0${n}:30:00Z`,
   familyName: `FICTIF${n}`, givenNames: "Test", items: statuses.map((status, i) => ({ id: `i-${n}-${i}`, status })), ...over,
 }) as unknown as WorklistOrder;
-const appt = (n: number, status = "booked") => ({ id: `a-${n}`, patientId: `p-${n}`, startsAt: `2026-12-11T1${n}:00:00Z`, status,
-  patient: { familyName: `FICTIF${n}`, givenNames: "Test" } }) as unknown as CalendarAppointment;
 
 describe("today's patients", () => {
-  it("gives each visit one chip, from the most precise source the person may see", () => {
-    const rows = todaysPatients({
-      queue: [queue(1), queue(2, { status: "in_care" }), queue(3), queue(4, { paymentRequired: true, paymentState: "unpaid" })],
-      lab: [order(3, ["collected"])],
-      billing: [desk(1, { visitStatus: "checked_in", dueMinor: 2000, billingState: "to_pay" }), desk(5), desk(6, { dueMinor: 3000, billingState: "to_pay" }),
-        desk(7, { visitStatus: "cancelled" })],
-      appointments: [appt(8), appt(9, "no_show")],
-    }, "reception");
-    const chip = Object.fromEntries(rows.map((r) => [r.key, r.chip]));
-    expect(chip).toEqual({ "v-1": "pay", "v-2": "consult", "v-3": "lab", "v-4": "pay", "v-5": "done", "v-6": "pay", "a-8": "expected" });
-    // Done visits come last.
-    expect(rows.at(-1)!.key).toBe("v-5");
+  it("lists the day in time order: the finished first visit (ticket 1) stays first, the 09:00 appointment comes before 09:58", () => {
+    const rows = sortRows([
+      row({ id: "v2", ticket: 2, status: "in_care", checkedInAt: "2026-12-11T07:40:00Z" }),
+      row({ id: "a6", kind: "appointment", visitId: null, status: "expected", appointmentAt: "2026-12-11T08:00:00Z" }),
+      row({ id: "v4", ticket: 4, checkedInAt: "2026-12-11T08:58:00Z" }),
+      row({ id: "v3", ticket: 3, checkedInAt: "2026-12-11T08:12:00Z", urgent: true }),
+      row({ id: "v1", ticket: 1, status: "clinically_closed", checkedInAt: "2026-12-11T07:05:00Z" }),
+    ]);
+    expect(rows.map((r) => r.id)).toEqual(["v1", "v2", "a6", "v3", "v4"]);
+    expect(rows[0]!.ticket).toBe(1);
   });
 
-  it("shows a doctor only who waits for a doctor or is in consultation, and a cashier what is to pay first", () => {
-    const src = { queue: [queue(1, { waitingFor: "triage" }), queue(2), queue(3, { status: "in_care", waitingFor: "triage" })] };
-    expect(todaysPatients(src, "doctor").map((r) => r.key)).toEqual(["v-2", "v-3"]);
-    const cash = todaysPatients({ billing: [desk(1, { visitStatus: "checked_in" }), desk(2, { dueMinor: 1000 })] }, "cashier");
-    expect(cash.map((r) => [r.key, r.chip])).toEqual([["v-2", "pay"], ["v-1", "waiting"]]);
+  it("puts a visit that came from an appointment at the appointment's time", () => {
+    const rows = sortRows([row({ id: "late", checkedInAt: "2026-12-11T08:30:00Z" }),
+      row({ id: "booked", appointmentAt: "2026-12-11T08:00:00Z", checkedInAt: "2026-12-11T09:10:00Z" })]);
+    expect(rows.map((r) => r.id)).toEqual(["booked", "late"]);
   });
 
-  it("puts urgent patients first", () => {
-    const rows = todaysPatients({ queue: [queue(1), queue(2, { priority: "urgent" })] }, "nurse");
-    expect(rows.map((r) => r.key)).toEqual(["v-2", "v-1"]);
+  it("puts a doctor's own patients first, each group in time order", () => {
+    const rows = sortRows([row({ id: "a", checkedInAt: "2026-12-11T07:00:00Z" }), row({ id: "b", checkedInAt: "2026-12-11T09:00:00Z", mine: true }),
+      row({ id: "c", checkedInAt: "2026-12-11T08:00:00Z", mine: true })], true);
+    expect(rows.map((r) => r.id)).toEqual(["c", "b", "a"]);
   });
-});
 
-describe("the lab's requests", () => {
-  it("names the step each request has reached", () => {
-    const rows = labRequests([order(1, ["requested", "collected"]), order(2, ["collected", "validated"]),
-      order(3, ["resulted", "cancelled"]), order(4, ["validated"], { urgent: true })]);
-    expect(rows.map((r) => [r.key, r.chip, r.tests])).toEqual([["o-4", "done", 1], ["o-1", "toCollect", 2], ["o-2", "inProgress", 2],
-      ["o-3", "toValidate", 1]]);
-  });
-});
-
-describe("recent activity", () => {
-  it("lists today's arrivals, calls and lab requests, newest first, without repeating a visit", () => {
-    const list = recentActivity({
-      queue: [queue(1), queue(2, { status: "in_care", calledAt: "2026-12-11T05:00:00Z" })],
-      billing: [desk(1), desk(3)],
-      lab: [order(4, ["requested"]), order(9, ["requested"], { createdAt: "2026-12-10T09:00:00Z" })],
-    }, (iso) => iso.startsWith("2026-12-11"));
-    expect(list.map((a) => a.key)).toEqual(["call-v-2", "lab-o-4", "in-v-3", "in-v-2", "in-v-1"]);
+  it("gives each row one status and one next step", () => {
+    const cases: [Partial<BoardRow>, string, string | null][] = [
+      [{ kind: "appointment", status: "expected" }, "expected", "checkIn"],
+      [{ status: "checked_in" }, "waiting", "callIn"],
+      [{ status: "in_care" }, "consult", "open"],
+      [{ status: "checked_in", labOrderId: "o-1" }, "lab", "viewLab"],
+      [{ status: "checked_in", waitingFor: "lab" }, "lab", "viewLab"],
+      [{ status: "checked_in", toPay: true }, "pay", "takePayment"],
+      [{ status: "clinically_closed", toPay: true }, "pay", "takePayment"],
+      [{ status: "clinically_closed", labOrderId: "o-2" }, "lab", "viewLab"],
+      [{ status: "clinically_closed" }, "done", null],
+    ];
+    for (const [over, status, step] of cases) {
+      const s = rowStatus(row(over));
+      expect([s, nextStep(s)]).toEqual([status, step]);
+    }
   });
 });
 
-describe("comparison and greeting", () => {
-  it("compares with yesterday only when there is a figure", () => {
-    expect(trendOf({ today: 5, yesterday: 3 })).toBe(2);
-    expect(trendOf({ today: 1, yesterday: 4 })).toBe(-3);
-    expect(trendOf(undefined)).toBeNull();
+describe("wait time", () => {
+  const now = new Date("2026-12-11T10:00:00Z");
+  it("counts minutes since check-in only while the patient waits", () => {
+    expect(waitMinutes(row({ checkedInAt: "2026-12-11T09:15:30Z" }), now)).toBe(44);
+    expect(waitMinutes(row({ status: "in_care", checkedInAt: "2026-12-11T08:00:00Z" }), now)).toBeNull();
+    expect(waitMinutes(row({ status: "clinically_closed", checkedInAt: "2026-12-11T08:00:00Z" }), now)).toBeNull();
+    expect(waitMinutes(row({ kind: "appointment", status: "expected" }), now)).toBeNull();
+  });
+  it("turns amber after 30 minutes and red after 60", () => {
+    expect([waitTone(null), waitTone(0), waitTone(30), waitTone(31), waitTone(60), waitTone(61)])
+      .toEqual(["normal", "normal", "normal", "warning", "warning", "danger"]);
+  });
+});
+
+describe("greeting", () => {
+  const dr = (n: string) => `Dr ${n}`;
+  it("calls a doctor Dr and their family name, anyone else by first name", () => {
+    expect(greetingName("Daniel Owona", true, dr)).toBe("Dr Owona");
+    expect(greetingName("Dr Daniel Owona", true, dr)).toBe("Dr Owona");
+    expect(greetingName("Aline Ngo Bassa", false, dr)).toBe("Aline");
+    expect(greetingName("", true, dr)).toBe("");
+    expect(greetingName(undefined, false, dr)).toBe("");
   });
   it("greets by the hour at the site", () => {
     expect([greetingFor(8), greetingFor(13), greetingFor(19)]).toEqual(["morning", "afternoon", "evening"]);
+  });
+});
+
+describe("activity feed", () => {
+  it("reads every kind of today's event from the board, in the server's order (newest first)", () => {
+    const b = toBoard({ site: { id: "f", name: "Douala – Akwa", timezone: "Africa/Douala" }, today: "2026-12-11", activity: [
+      { at: "2026-12-11T09:40:00Z", kind: "dispensed", family_name: "A", given_names: "Test" },
+      { at: "2026-12-11T09:30:00Z", kind: "lab_validated", family_name: "B", given_names: "Test", number: "L-1" },
+      { at: "2026-12-11T09:20:00Z", kind: "paid", family_name: "C", given_names: "Test", number: "REC-1" },
+      { at: "2026-12-11T09:10:00Z", kind: "called", family_name: "C", given_names: "Test", ticket: 1 },
+      { at: "2026-12-11T09:00:00Z", kind: "checked_in", family_name: "C", given_names: "Test", ticket: 1 },
+    ] });
+    expect(b.activity.map((e) => e.kind)).toEqual(["dispensed", "lab_validated", "paid", "called", "checked_in"]);
+    expect(b.activity[4]).toMatchObject({ ticket: 1, familyName: "C" });
+    expect(b.site.name).toBe("Douala – Akwa");
+    // Sections the person may not see stay missing.
+    expect(b.revenue).toBeUndefined();
+    expect(b.list).toBeUndefined();
+  });
+});
+
+describe("lab list", () => {
+  it("lists open requests, urgent first, each with its step", () => {
+    const rows = labRequests([order(1, ["requested", "collected"]), order(2, ["collected", "validated"]),
+      order(3, ["resulted", "cancelled"]), order(4, ["validated"], { urgent: true })]);
+    expect(rows.map((r) => [r.key, r.chip, r.tests])).toEqual([["o-1", "toCollect", 2], ["o-2", "inProgress", 2], ["o-3", "toValidate", 1]]);
   });
 });

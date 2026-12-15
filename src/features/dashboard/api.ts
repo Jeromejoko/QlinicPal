@@ -54,26 +54,64 @@ export function toSummary(r: Raw): DashboardSummary {
 export const loadDashboard = (organizationId: string, facilityId: string | null) =>
   call<Raw>("dashboard_summary", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toSummary);
 
-/** Today layout: today's figure and yesterday's up to the same local time. Only the figures the person may see. */
-export interface Pair { today: number; yesterday: number }
-export interface TodayTrends {
-  visits?: Pair; newPatients?: Pair; appointments?: Pair; noShows?: Pair; vitals?: Pair; labTests?: Pair; labValidated?: Pair;
-  /** Money: the whole site's ("site", finance readers) or only what the person received ("mine"). */
-  money?: { scope: "site" | "mine"; currency: CurrencyCode; received: Pair; payments: Pair };
+/** Today v2: what today_board returns for one site. A section is missing when the person may not see it. */
+export interface BoardRow {
+  kind: "visit" | "appointment"; id: string; visitId: string | null; patientId: string; familyName: string; givenNames: string;
+  ticket: number | null; appointmentAt: string | null; checkedInAt: string | null; closedAt: string | null;
+  status: "checked_in" | "in_care" | "clinically_closed" | "expected"; waitingFor: string | null; urgent: boolean; mine: boolean;
+  labOrderId: string | null; toPay: boolean;
+}
+export type BoardEventKind = "checked_in" | "called" | "sent_to_doctor" | "closed" | "cancelled" | "paid" | "lab_validated" | "dispensed";
+export interface BoardEvent { at: string; kind: BoardEventKind; familyName: string; givenNames: string; ticket: number | null;
+  number: string | null }
+export interface TodayBoard {
+  site: { id: string; name: string; timezone: string };
+  today: string;
+  patients?: { seen: number; booked: number };
+  waiting?: { count: number; longestMinutes: number };
+  list?: BoardRow[];
+  toPay?: { count: number; dueMinor: number; currency: CurrencyCode };
+  revenue?: { totalMinor: number; cashMinor: number; mobileMinor: number; otherMinor: number; currency: CurrencyCode };
+  labPending?: number;
+  pharmacy?: { hasPharmacy: boolean; toDispense: number };
+  stockLow?: number;
+  activity: BoardEvent[];
 }
 
-export function toTrends(r: Raw): TodayTrends {
-  const pair = (v: unknown): Pair | undefined => (v ? { today: n(obj(v).today), yesterday: n(obj(v).yesterday) } : undefined);
+const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
+
+export function toBoard(r: Raw): TodayBoard {
+  const site = obj(r.site);
+  const money = (v: unknown) => obj(v);
+  const pay = r.to_pay ? money(r.to_pay) : null;
+  const rev = r.revenue ? money(r.revenue) : null;
+  const ph = r.pharmacy ? obj(r.pharmacy) : null;
   return {
-    visits: pair(r.visits), newPatients: pair(r.new_patients), appointments: pair(r.appointments), noShows: pair(r.no_shows),
-    vitals: pair(r.vitals), labTests: pair(r.lab_tests), labValidated: pair(r.lab_validated),
-    money: r.received ? { scope: r.money_scope === "site" ? "site" : "mine", currency: String(r.currency) as CurrencyCode,
-      received: pair(r.received)!, payments: pair(r.payments)! } : undefined,
+    site: { id: String(site.id), name: String(site.name ?? ""), timezone: String(site.timezone ?? "Africa/Douala") },
+    today: String(r.today ?? ""),
+    patients: r.patients ? { seen: n(obj(r.patients).seen), booked: n(obj(r.patients).booked) } : undefined,
+    waiting: r.waiting ? { count: n(obj(r.waiting).count), longestMinutes: n(obj(r.waiting).longest_minutes) } : undefined,
+    list: Array.isArray(r.list) ? (r.list as Raw[]).map((x) => ({
+      kind: x.kind === "appointment" ? "appointment" : "visit", id: String(x.id), visitId: str(x.visit_id),
+      patientId: String(x.patient_id), familyName: String(x.family_name ?? ""), givenNames: String(x.given_names ?? ""),
+      ticket: x.ticket === null || x.ticket === undefined ? null : n(x.ticket), appointmentAt: str(x.appointment_at),
+      checkedInAt: str(x.checked_in_at), closedAt: str(x.closed_at), status: String(x.status) as BoardRow["status"],
+      waitingFor: str(x.waiting_for), urgent: x.urgent === true, mine: x.mine === true, labOrderId: str(x.lab_order_id),
+      toPay: x.to_pay === true })) : undefined,
+    toPay: pay ? { count: n(pay.count), dueMinor: n(pay.due_minor), currency: String(pay.currency ?? "XAF") as CurrencyCode } : undefined,
+    revenue: rev ? { totalMinor: n(rev.total_minor), cashMinor: n(rev.cash_minor), mobileMinor: n(rev.mobile_minor),
+      otherMinor: n(rev.other_minor), currency: String(rev.currency ?? "XAF") as CurrencyCode } : undefined,
+    labPending: r.lab_pending === undefined ? undefined : n(r.lab_pending),
+    pharmacy: ph ? { hasPharmacy: ph.has_pharmacy === true, toDispense: n(ph.to_dispense) } : undefined,
+    stockLow: r.stock_low === undefined ? undefined : n(r.stock_low),
+    activity: Array.isArray(r.activity) ? (r.activity as Raw[]).map((e) => ({ at: String(e.at), kind: String(e.kind) as BoardEventKind,
+      familyName: String(e.family_name ?? ""), givenNames: String(e.given_names ?? ""),
+      ticket: e.ticket === null || e.ticket === undefined ? null : n(e.ticket), number: str(e.number) })) : [],
   };
 }
 
-export const loadTrends = (organizationId: string, facilityId: string | null) =>
-  call<Raw>("today_trends", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toTrends);
+export const loadTodayBoard = (organizationId: string, facilityId: string) =>
+  call<Raw>("today_board", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toBoard);
 
 /** 01.02 setup checklist: the tasks in the order they are shown, with the page where each one is done. */
 export const SETUP_TASKS = [

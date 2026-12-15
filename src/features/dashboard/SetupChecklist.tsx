@@ -13,7 +13,7 @@ import { dismissSetupChecklist, loadSetupProgress, SETUP_TASKS, type SetupProgre
  * data. Folded into one small "Finish setting up · 6/7" button until clicked (backlog task 5). Hidden when every task
  * is done or someone hid it. If it cannot load, nothing is shown.
  */
-export function SetupChecklist({ organizationId }: { organizationId: string }) {
+export function SetupChecklist({ organizationId, compact = false }: { organizationId: string; compact?: boolean }) {
   const { t } = useI18n();
   const [progress, setProgress] = useState<SetupProgress | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,7 @@ export function SetupChecklist({ organizationId }: { organizationId: string }) {
         <span className="text-sm font-semibold">{t("setup.progress", { done, total })}</span>
       </div>
       {error && <div className="mt-3"><Alert>{t(error)}</Alert></div>}
-      <ol className="mt-4 grid gap-2 sm:grid-cols-2">
+      <ol className={`mt-4 grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>
         {SETUP_TASKS.map((s) => {
           const label = t(`setup.task.${s.key}`);
           return progress.done[s.key] ? (

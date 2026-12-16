@@ -110,23 +110,44 @@ begin
   perform private.require_site_member(p_organization_id, p_facility_id);
   v_today := (now() at time zone private.site_timezone(p_organization_id, p_facility_id))::date;
   return query
+    -- Candidates first, with cheap checks, so the full status (visit_flow) is worked out only for them: a visit still
+    -- open, or ended but not yet off the queue with something left after the doctor (an open lab test, a signed
+    -- consultation note that may hold medicines to give, a bill with money due). visit_flow then decides.
+    with candidates as materialized (
+      select v.id from public.visits v
+        where v.organization_id = p_organization_id and v.facility_id = p_facility_id
+          and v.status in ('checked_in', 'in_care')
+      union all
+      select v.id from public.visits v
+        where v.organization_id = p_organization_id and v.facility_id = p_facility_id
+          and v.status = 'clinically_closed' and v.left_queue_at is null
+          and (exists (select 1 from public.lab_orders o join public.lab_order_items it on it.order_id = o.id
+                        where o.visit_id = v.id and it.status in ('requested', 'collected', 'resulted'))
+               or exists (select 1 from public.clinical_notes n
+                        where n.visit_id = v.id and n.kind = 'consultation' and n.current_version > 0)
+               or exists (select 1 from public.invoices i
+                        where i.organization_id = v.organization_id and i.visit_id = v.id and i.total_minor > i.paid_minor))
+    ),
+    -- Kept apart so the planner cannot move visit_flow onto a scan of every visit.
+    flows as materialized (
+      select cand.id, private.visit_flow(v) as flow
+      from candidates cand join public.visits v on v.id = cand.id
+    )
     select v.id, v.ticket_number, v.visit_type, v.priority, v.status, v.waiting_for, v.checked_in_at, v.called_at,
            v.row_version, p.id, p.patient_number, p.family_name, p.given_names, p.sex, p.date_of_birth, p.dob_is_estimated,
            d.id, d.name, a.id, ap.full_name, w.id, wp.full_name,
            x.flow ->> 'payment_state', private.payment_required(v),
            x.flow ->> 'journey', v.ticket_date, v.ticket_date < v_today, v.closed_at,
            (x.flow ->> 'lab_order_id')::uuid, (x.flow ->> 'rx_note_id')::uuid, (x.flow ->> 'to_pay')::boolean
-    from public.visits v
-    cross join lateral (select private.visit_flow(v) as flow) x
+    from flows x
+    join public.visits v on v.id = x.id
     join public.patients p on p.organization_id = v.organization_id and p.id = v.patient_id
     left join public.departments d on d.organization_id = v.organization_id and d.id = v.department_id
     left join public.memberships a on a.organization_id = v.organization_id and a.id = v.assigned_membership_id
     left join public.profiles ap on ap.id = a.user_id
     left join public.memberships w on w.organization_id = v.organization_id and w.id = v.with_membership_id
     left join public.profiles wp on wp.id = w.user_id
-    where v.organization_id = p_organization_id and v.facility_id = p_facility_id
-      and (v.status in ('checked_in', 'in_care') or (v.status = 'clinically_closed' and v.left_queue_at is null))
-      and x.flow ->> 'journey' in ('waiting_nurse', 'waiting_doctor', 'being_seen', 'after_doctor')
+    where x.flow ->> 'journey' in ('waiting_nurse', 'waiting_doctor', 'being_seen', 'after_doctor')
     order by (v.priority = 'urgent') desc, v.checked_in_at, v.ticket_number;
 end $$;
 

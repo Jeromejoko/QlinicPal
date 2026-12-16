@@ -100,7 +100,11 @@ Migration `20270213000001_queue_v2.sql`:
   `private.visit_journey(visit)`.
 - **`public.list_queue`:**
   - replaced, adding the columns `journey`, `ticket_date`, `lab_order_id`, `rx_note_id`, `to_pay` and `closed_at`;
-  - also returns after-the-doctor visits.
+  - also returns after-the-doctor visits;
+  - speed: closed visits are first narrowed with cheap checks (an open lab test, a signed consultation note, a bill
+    with money due), and `visit_flow` runs only on those, in a separate step the planner cannot merge. Without this,
+    a year of closed visits not yet marked off the queue made the waiting room take 0.6 s on CI (volume test, 500 ms
+    budget). It now takes about 30 ms.
 - **`public.today_board`:** list rows gain `journey`, `rx_note_id`, `to_pay` and `paid`. This is done by renaming the
   old function to `private.today_board_base` and adding the fields to its list.
 - **New command `public.leave_queue`:** audited as `visit.left_queue`.

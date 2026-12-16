@@ -202,7 +202,7 @@ test("a clinic admin does not see the discount limit", async ({ page }) => {
   await signIn(page, state);
   await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Quand les patients paient-ils ?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Paiement : avant le médecin ou après la visite ?" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Remises : limite d'approbation" })).toHaveCount(0);
 });
 

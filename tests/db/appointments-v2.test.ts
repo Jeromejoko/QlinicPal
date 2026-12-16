@@ -151,7 +151,12 @@ describe("one reminder for a short-notice booking", () => {
       select organization_id, facility_id, patient_id, 'appointment_day_before', id, starts_at, 'whatsapp', 'platform', now(), starts_at
       from appointments where id = $1`, [a.id]);
     await asSuperuser("select private.sync_appointment_messages($1, false)", [a.id]);
-    expect(await types()).toEqual(["appointment_confirmation", "appointment_day_before"]);
+    // Without a booking time the old rules apply (20270122000001, rule 4): they also plan the hour-before reminder,
+    // unless that hour falls in quiet hours (before 07:00 or from 21:00, Douala). That depends on when the test runs.
+    const hourBefore = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Douala", hour: "2-digit", hourCycle: "h23" })
+      .format(new Date(Date.parse(soon) - 3600_000)));
+    expect(await types()).toEqual(["appointment_confirmation", "appointment_day_before",
+      ...(hourBefore >= 7 && hourBefore < 21 ? ["appointment_hour_before"] : [])]);
   });
 });
 

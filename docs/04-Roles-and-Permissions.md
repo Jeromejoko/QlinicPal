@@ -489,6 +489,17 @@ hours come with the calendar (`list_calendar_range`) under the calendar's rights
 Audit: `facility.opening_hours` (number of open days). **Tests:** `tests/db/appointments-v2.test.ts`,
 `tests/e2e/appointments.spec.ts` ("appointments v2").
 
+### 5z-ter. Queue v2: one visit status, "after the doctor", leaving the queue, the nightly close
+Spec: `docs/feature-specs/queue-v2.md`. The queue (`list_queue`) and Today (`today_board`) keep their rights and now
+carry the same visit status (`private.visit_journey`). The queue also shows patients after the doctor: the ids of the open
+lab request and of the prescription to give out, and whether money is due; no tests, medicines or amounts. Taking an
+after-the-doctor patient off the queue (`leave_queue`, "Patient left" / "Close visit, bill unpaid") needs `queue.manage`
+or `visit.assign` and membership of the site; the bill is not touched. The nightly close (`close_stale_visits`) runs
+with the service key only (not `anon`, not `authenticated`), by `.github/workflows/close-old-visits.yml`. D12 is
+unchanged: with "before the doctor", the doctor's Call waits for payment for every patient, except urgent ones (emergency
+care is never blocked). Audit: `visit.left_queue` (reason), `visit.closed` with `by: nightly`. **Tests:**
+`tests/db/queue-v2.test.ts`, `tests/e2e/queue-v2.spec.ts`.
+
 ### 6. Decisions (defaults approved, December 2026)
 | # | Decision | Approved | Changeable later? |
 |---|---|---|---|

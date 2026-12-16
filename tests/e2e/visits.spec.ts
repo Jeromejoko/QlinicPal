@@ -27,6 +27,10 @@ test("reception checks a patient in from the record and sees them in the waiting
   const state = freshState();
   seed(state, RECEPTION);
   state.departments = [{ id: "d-1", facility_id: "f-1", name: "Pédiatrie", archived_at: null, row_version: 1 }];
+  // Two doctors can be booked here, so the card names the assigned one.
+  state.clinicians.push({ membership_id: "m-doctor-2", full_name: "Dr Eto Fictif", roles: ["doctor"] });
+  const week = [1, 2, 3, 4, 5, 6, 0].map((day) => ({ day, start: "08:00", end: "17:00" }));
+  state.schedules = ["m-doctor", "m-doctor-2"].map((m) => ({ membership_id: m, slot_minutes: 20, blocks: week, row_version: 1, time_off: [] }));
   await signIn(page, state);
   await page.goto("/patients/p-1");
   await page.getByRole("button", { name: "Enregistrer l'arrivée" }).click();
@@ -48,7 +52,9 @@ test("reception checks a patient in from the record and sees them in the waiting
   const doctorColumn = page.getByRole("region", { name: /Attente médecin/ });
   await expect(doctorColumn).toContainText("NGO TESTA Hélène");
   await expect(doctorColumn).toContainText("Pédiatrie");
-  await expect(doctorColumn).toContainText("Dr Daniel");
+  await expect(doctorColumn.getByTestId("doctor-chip")).toHaveText("Dr Daniel");
+  // A follow-up is not a consultation: its type shows.
+  await expect(doctorColumn).toContainText("Contrôle / suivi");
   // Reception cannot take a patient to the doctor.
   await expect(doctorColumn.getByRole("button", { name: "Appeler" })).toHaveCount(0);
 });
@@ -90,8 +96,14 @@ test("the nurse calls, sends to the doctor; a patient who left is removed with a
   await expect(page.getByRole("heading", { name: "Salle d'attente" })).toBeVisible();
 
   const nurseColumn = page.getByRole("region", { name: /Attente infirmier/ });
-  const first = nurseColumn.locator("div").filter({ hasText: "NGO TESTA Hélène" }).first();
-  await first.getByRole("button", { name: "Appeler" }).click();
+  const card = (name: string) => page.getByTestId("queue-card").filter({ hasText: name });
+  // One doctor at the site: no doctor chip; a consultation: no visit type.
+  await expect(page.getByTestId("doctor-chip")).toHaveCount(0);
+  await expect(card("NGO TESTA Hélène")).not.toContainText("Consultation");
+  // The nurse's one button is "Vital signs": it calls the patient and opens the form.
+  await card("NGO TESTA Hélène").getByRole("button", { name: "Signes vitaux" }).click();
+  await expect(page).toHaveURL(/\/patients\/p-1#vitals$/);
+  await page.goto("/visits");
   const inCare = page.getByRole("region", { name: /En cours/ });
   await expect(inCare).toContainText("NGO TESTA Hélène");
   await expect(inCare).toContainText("Avec Aline Mbarga");
@@ -100,8 +112,9 @@ test("the nurse calls, sends to the doctor; a patient who left is removed with a
   expect(state.rpcCalls.filter((c) => c.name === "move_visit").map((c) => [c.body.p_action, c.body.p_row_version]))
     .toEqual([["call", 1], ["send_to_doctor", 2]]);
 
-  const second = nurseColumn.locator("div").filter({ hasText: "MBALLA Paul" }).first();
-  await second.getByRole("button", { name: "Parti / annuler" }).click();
+  // "Patient left" is in the card's "⋯" menu.
+  await card("MBALLA Paul").getByRole("button", { name: "Autres actions pour MBALLA Paul" }).click();
+  await page.getByRole("button", { name: "Patient parti" }).click();
   await page.getByLabel("Motif").selectOption("left_without_being_seen");
   await page.getByRole("button", { name: "Retirer de la file" }).click();
   await expect(nurseColumn).toContainText("Personne en attente.");
@@ -118,7 +131,7 @@ test("if a colleague moved the patient first, the queue refreshes and says so", 
   await page.goto("/visits");
   await expect(page.getByRole("region", { name: /Attente infirmier/ })).toContainText("NGO TESTA Hélène");
   state.visits[0]!.row_version = 5; // a colleague acted on another screen
-  await page.getByRole("button", { name: "Appeler" }).click();
+  await page.getByRole("button", { name: "Signes vitaux" }).click();
   await expect(page.getByRole("status")).toContainText("Un collègue a mis à jour ce patient");
 });
 

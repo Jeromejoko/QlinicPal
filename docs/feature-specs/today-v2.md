@@ -1,5 +1,7 @@
 # Today v2 — one header, number tiles, today's patients, needs action, live activity
 
+> **Update (queue v2):** the status pill is now the shared visit status (expected, waiting for the nurse/doctor, being seen, after the doctor, done); payment is a separate badge. See `docs/feature-specs/queue-v2.md`.
+
 Status: in review (backlog, 15 Dec 2026). Replaces the Today layout of `today-layout.md` (UX restructure PR 6).
 
 ## Goal

@@ -17,6 +17,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { SetupChecklist } from "./SetupChecklist";
 import { APPROVAL_KINDS, loadDashboard, loadTodayBoard, type ApprovalKind, type BoardRow, type DashboardSummary, type TodayBoard } from "./api";
+import { WAIT_CLASS } from "@/features/visits/journey";
 import {
   greetingFor, greetingName, labRequests, nextStep, rowStatus, sortRows, waitMinutes, waitTone, type LabChip, type LabRow, type NextStep,
   type Status,
@@ -30,10 +31,9 @@ const APPROVAL_LINKS: Record<ApprovalKind, string> = {
   stock_adjustments: "/stock/adjustments", stock_counts: "/stock/counts", cash_sessions: "/finance/sessions",
 };
 const STATUS_TONE: Record<Status | LabChip, "brand" | "success" | "neutral" | "danger" | "warning"> = {
-  expected: "neutral", waiting: "warning", consult: "brand", lab: "brand", pay: "danger", done: "success",
-  toCollect: "neutral", inProgress: "brand", toValidate: "danger",
+  expected: "neutral", waiting_nurse: "warning", waiting_doctor: "warning", being_seen: "brand", after_doctor: "brand",
+  done: "success", toCollect: "neutral", inProgress: "brand", toValidate: "danger",
 };
-const WAIT_CLASS = { normal: "text-muted", warning: "font-semibold text-warning", danger: "font-semibold text-danger" } as const;
 
 interface Tile { key: string; label: string; value: string; sub?: string; to?: string; alert?: boolean; money?: boolean }
 interface ActionItem { key: string; label: string; count: number; to: string }
@@ -276,6 +276,7 @@ function stepLink(step: NextStep, r: BoardRow, has: (k: string) => boolean, canL
     case "viewLab":
       if (canLab && r.labOrderId) return `/lab/orders/${r.labOrderId}`;
       return has("clinical.read") && r.visitId ? `/visits/${r.visitId}/notes` : null;
+    case "dispense": return has("pharmacy.dispense") ? "/pharmacy" : null;
     case "takePayment": return has("payment.record") && r.visitId ? `/finance/invoices/visits/${r.visitId}` : null;
   }
 }
@@ -285,7 +286,7 @@ function PatientList({ rows, now, time, has, canLab, today }: { rows: BoardRow[]
   has: (k: string) => boolean; canLab: boolean; today: string }) {
   const { t } = useI18n();
   const clock = (iso: string | null) => (iso ? time.format(new Date(iso)) : "–");
-  const cols = "md:grid md:grid-cols-[3rem_3rem_2rem_minmax(0,1fr)_3.5rem_7.5rem_6.5rem] md:items-center md:gap-2";
+  const cols = "md:grid md:grid-cols-[3rem_3rem_2rem_minmax(0,1fr)_3.5rem_10rem_7rem] md:items-center md:gap-2";
   return (
     <div role="table" aria-label={t("today.patients")} data-testid="today-list">
       <div role="row" className={`hidden border-b border-line pb-2 text-[13px] font-semibold text-muted ${cols}`}>
@@ -296,7 +297,7 @@ function PatientList({ rows, now, time, has, canLab, today }: { rows: BoardRow[]
       <ul className="divide-y divide-line-soft">
         {rows.map((r) => {
           const status = rowStatus(r);
-          const step = nextStep(status);
+          const step = nextStep(r);
           const to = step ? stepLink(step, r, has, canLab, today) : null;
           const wait = waitMinutes(r, now);
           const name = patientName(r);
@@ -318,7 +319,10 @@ function PatientList({ rows, now, time, has, canLab, today }: { rows: BoardRow[]
               <span role="cell" className={`text-sm ${WAIT_CLASS[waitTone(wait)]}`} data-testid="today-wait">
                 {wait !== null ? t("today.waitMin", { n: wait }) : ""}
               </span>
-              <span role="cell"><Badge tone={STATUS_TONE[status]}>{t(`today.chip.${status}`)}</Badge></span>
+              <span role="cell" className="flex flex-wrap gap-1">
+                <Badge tone={STATUS_TONE[status]} data-testid="today-status">{t(`today.chip.${status}`)}</Badge>
+                {r.paymentState === "unpaid" && <Badge tone="neutral">{t("queue.unpaid")}</Badge>}
+              </span>
               <span role="cell" className="ml-auto md:ml-0">
                 {step && to && (
                   <Link to={to} className={buttonClass(step === "takePayment" || step === "callIn" ? "primary" : "secondary", "sm")}>

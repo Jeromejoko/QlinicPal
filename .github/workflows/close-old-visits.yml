@@ -1,0 +1,53 @@
+name: Close visits left open
+
+# Queue v2 (docs/feature-specs/queue-v2.md): every hour, close the visits still waiting or in care from an earlier day,
+# so that each site is closed soon after its own midnight. The database function public.close_stale_visits decides,
+# per visit, with the site's time zone; it is idempotent and never touches bills, lab requests or prescriptions.
+# Same settings as the reminder sending: the project's service key and ID, in the environments `development` and
+# `production-jobs`. The output holds counts only: this repository is public.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: close-old-visits
+  cancel-in-progress: false
+
+jobs:
+  close:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - environment: development
+            project: development
+          - environment: production-jobs
+            project: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ${{ matrix.environment }}
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      PROJECT: ${{ matrix.project }}
+    steps:
+      - name: Close visits left open from an earlier day
+        run: |
+          if [ -z "$SUPABASE_PROJECT_REF" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::notice::Closing old visits for $PROJECT not set up yet (same settings as send-reminders)."
+            exit 0
+          fi
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 120 -X POST \
+            "https://$SUPABASE_PROJECT_REF.supabase.co/rest/v1/rpc/close_stale_visits" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" -d '{}')
+          if [ "$code" = "404" ]; then
+            echo "::notice::close_stale_visits is not in the $PROJECT database yet (deploy the database update first)."
+            exit 0
+          fi
+          cat body.json; echo
+          [ "$code" -lt 300 ]

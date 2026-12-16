@@ -365,6 +365,13 @@
  "lab_revenue": [
   "owner"
  ],
+ "leave_queue": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "link_item_service": [
   "owner",
   "clinic_admin",

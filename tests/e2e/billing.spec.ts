@@ -151,28 +151,47 @@ test("a partial payment leaves a balance; too much or a stale invoice is refused
   await expect(page.getByText("Payée en partie")).toBeVisible();
 });
 
+/** Vital signs already taken for these visits, so only payment is checked before the doctor. */
+function withVitals(state: MockState, ...visitIds: string[]) {
+  for (const id of visitIds) {
+    const v = state.visits.find((x) => x.id === id)!;
+    (state.clinical[v.patient_id] ??= { vitals: [], items: [], no_known_allergies: null }).vitals.push({ id: `vs-${id}`, visit_id: id,
+      ticket_number: v.ticket_number, ticket_date: "2026-12-06", facility_name: "Site", recorded_at: new Date().toISOString(),
+      recorded_by_name: "Aline Mbarga", temperature: 37, pulse: null, respiratory_rate: null, systolic: null, diastolic: null, spo2: null,
+      weight: null, height: null, glucose: null, pain: null, note: null, struck_at: null, struck_reason: null, can_strike: true });
+  }
+}
+
 test("D12: the doctor cannot call an unpaid patient, except an urgent one", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2, { priority: "urgent" })];
+  issued(state, "v-1");
+  issued(state, "v-2");
+  withVitals(state, "v-1", "v-2");
   await signIn(page, state);
   await page.goto("/visits");
   const doctor = page.getByRole("region", { name: /Attente médecin/ });
   const normal = doctor.getByTestId("queue-card").filter({ hasText: "NGO TESTA Hélène" });
-  const urgent = doctor.getByTestId("queue-card").filter({ hasText: "MBALLA Paul" });
-  // Call stays on the card, disabled, with the reason.
-  await expect(normal.getByTestId("payment-first")).toHaveText("Le paiement se fait avant le médecin (réglage de la clinique).");
-  await expect(normal.getByText("Non payé")).toBeVisible();
-  await expect(normal.getByRole("button", { name: "Appeler" })).toBeDisabled();
-  await expect(urgent.getByTestId("payment-first")).toHaveCount(0);
-  await expect(urgent.getByRole("button", { name: "Appeler" })).toBeVisible();
+  await expect(normal.getByTestId("pay-tag")).toHaveText(/^À payer · 5\s000\sFCFA$/);
+  // "Call in" checks the payment first: the doctor cannot take it, so the patient waits.
+  await normal.getByRole("button", { name: /^Appeler/ }).click();
+  const gate = page.getByTestId("gate-dialog");
+  await expect(gate.getByTestId("gate-missing")).toHaveText(/^Pas encore payé — 5\s000\sFCFA$/);
+  await expect(gate.getByRole("button", { name: "Encaisser" })).toBeDisabled();
+  await gate.getByRole("button", { name: "Annuler" }).click();
+  await expect(doctor).toContainText("NGO TESTA Hélène");
+
+  // An urgent patient is never held.
+  await doctor.getByTestId("queue-card").filter({ hasText: "MBALLA Paul" }).getByRole("button", { name: /^Appeler/ }).click();
+  await expect(page.getByRole("region", { name: /En cours/ })).toContainText("MBALLA Paul");
+  await expect(gate).toHaveCount(0);
 
   // Once paid, the doctor can call.
-  issued(state, "v-1");
   Object.assign(state.invoices[0]!, { status: "paid", paid_minor: 5000 });
   await page.reload();
-  await expect(normal.getByText("Payé", { exact: true })).toBeVisible();
-  await normal.getByRole("button", { name: "Appeler" }).click();
+  await expect(normal.getByTestId("pay-tag")).toHaveText("Payé");
+  await normal.getByRole("button", { name: /^Appeler/ }).click();
   await expect(page.getByRole("region", { name: /En cours/ })).toContainText("NGO TESTA Hélène");
 });
 
@@ -198,22 +217,27 @@ test("with 'after the visit' the doctor calls an unpaid patient, the same for ev
   seed(state, DOCTOR);
   state.org.payment_timing = "after_visit";
   state.visits = [visit("v-1", "p-1", 1), visit("v-2", "p-2", 2)];
+  issued(state, "v-1");
+  issued(state, "v-2");
+  withVitals(state, "v-1", "v-2");
   await signIn(page, state);
   await page.goto("/visits");
   const doctor = page.getByRole("region", { name: /Attente médecin/ });
-  await expect(doctor.getByText("Non payé")).toHaveCount(2);
-  await expect(page.getByTestId("payment-first")).toHaveCount(0);
-  await expect(doctor.getByRole("button", { name: "Appeler" })).toHaveCount(2);
-  for (const b of await doctor.getByRole("button", { name: "Appeler" }).all()) await expect(b).toBeEnabled();
+  await expect(doctor.getByTestId("pay-tag")).toHaveText([/^À payer/, /^À payer/]);
+  await expect(doctor.getByRole("button", { name: /^Appeler/ })).toHaveCount(2);
+  await doctor.getByRole("button", { name: /^Appeler · NGO TESTA/ }).click();
+  await expect(page.getByRole("region", { name: /En cours/ })).toContainText("NGO TESTA Hélène");
+  await expect(page.getByTestId("gate-dialog")).toHaveCount(0);
 });
 
 test("reception only sees whether a visit is paid, never the invoices", async ({ page }) => {
   const state = freshState();
   seed(state, ["patient.read", "visit.checkin", "queue.manage", "visit.assign", "invoice.read"]);
   state.visits = [visit("v-1", "p-1", 1)];
+  issued(state, "v-1");
   await signIn(page, state);
   await page.goto("/visits");
-  await expect(page.getByRole("region", { name: /Attente médecin/ })).toContainText("Non payé");
+  await expect(page.getByRole("region", { name: /Attente médecin/ }).getByTestId("pay-tag")).toHaveText(/^À payer/);
   await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Caisse", exact: true })).toHaveCount(0);

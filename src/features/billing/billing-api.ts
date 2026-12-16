@@ -235,6 +235,8 @@ export interface UnpaidInvoice {
   visitId: string | null; ticketDate: string | null; ticketNumber: number | null; facilityId: string; facilityName: string;
   patient: { id: string; patientNumber: string; familyName: string; givenNames: string } | null;
   totalMinor: number; paidMinor: number; dueMinor: number; currency: CurrencyCode;
+  /** Queue flow: billed to pay later ("Invoiced"): who pays and by when. */
+  payerKind: "patient" | "insurer" | "employer" | "family" | null; payerName: string | null; dueOn: string | null;
 }
 
 /** 04.09: every invoice still owed at one site, or at every site the person works at, oldest first. */
@@ -250,6 +252,8 @@ export async function listUnpaidInvoices(organizationId: string, facilityId: str
     patient: r.patient_id == null ? null
       : { id: String(r.patient_id), patientNumber: String(r.patient_number), familyName: String(r.family_name), givenNames: String(r.given_names) },
     totalMinor: Number(r.total_minor), paidMinor: Number(r.paid_minor), dueMinor: Number(r.due_minor), currency: r.currency as CurrencyCode,
+    payerKind: (r.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: r.payer_name == null ? null : String(r.payer_name),
+    dueOn: r.due_on == null ? null : String(r.due_on),
   }));
 }
 

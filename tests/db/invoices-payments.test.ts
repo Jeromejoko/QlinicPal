@@ -246,18 +246,21 @@ describe("payments and receipts (04.05-04.08, 04.12)", () => {
 });
 
 describe("D12: paying before the doctor", () => {
-  it("a doctor cannot call a normal patient who has not paid; can once paid; reception sees paid / not paid", async () => {
+  it("a doctor cannot call a normal patient with money due; can once paid; reception sees the tag", async () => {
     const c = await clinic("D12-Before");
-    const queue = () => asUser<{ payment_state: string; payment_required: boolean }>(c.reception.user,
-      "select payment_state, payment_required from public.list_queue($1, $2)", [c.org, c.facility]).then((r) => r.rows);
-    expect(await queue()).toEqual([{ payment_state: "unpaid", payment_required: true }]);
-    await expect(move(c.doctor.user, c.org, c.visit, "call")).rejects.toThrow("PAYMENT_REQUIRED");
+    const queue = () => asUser<{ pay_tag: string | null; due_minor: string; payment_required: boolean }>(c.reception.user,
+      "select pay_tag, due_minor, payment_required from public.list_queue($1, $2)", [c.org, c.facility]).then((r) => r.rows);
+    // Queue flow: the bill opened at arrival is empty (no fee chosen for the type): nothing to pay, nobody held.
+    expect(await queue()).toEqual([{ pay_tag: null, due_minor: "0", payment_required: false }]);
     let inv = await start(c.cashier.user, c.org, c.visit);
     inv = await addItem(c.cashier.user, c.org, inv, c.consult);
+    // A draft with a line is money due at the desk.
+    expect(await queue()).toEqual([{ pay_tag: "to_pay", due_minor: "5000", payment_required: true }]);
+    await expect(move(c.doctor.user, c.org, c.visit, "call")).rejects.toThrow("PAYMENT_REQUIRED");
     inv = await issue(c.cashier.user, c.org, inv);
     await expect(move(c.doctor.user, c.org, c.visit, "call")).rejects.toThrow("PAYMENT_REQUIRED");
     await pay(c.cashier.user, c.org, inv, [{ method: "cash", amount_minor: 5000 }]);
-    expect(await queue()).toEqual([{ payment_state: "paid", payment_required: false }]);
+    expect(await queue()).toEqual([{ pay_tag: "paid", due_minor: "0", payment_required: false }]);
     await expect(move(c.doctor.user, c.org, c.visit, "call")).resolves.toBeTruthy();
   });
 
@@ -284,8 +287,8 @@ describe("D12: paying before the doctor", () => {
     const reception = await addStaff(d.owner, d.org, ["receptionist"], "Aline Reception");
     const p = await register(reception.user, d.org, d.facility, "Delta");
     const v = await checkIn(reception.user, d.org, d.facility, p);
-    const q = await asUser<{ payment_state: string | null }>(reception.user, "select payment_state from public.list_queue($1, $2)", [d.org, d.facility]);
-    expect(q.rows[0]!.payment_state).toBeNull();
+    const q = await asUser<{ pay_tag: string | null }>(reception.user, "select pay_tag from public.list_queue($1, $2)", [d.org, d.facility]);
+    expect(q.rows[0]!.pay_tag).toBeNull();
     await expect(move(doctor.user, d.org, v.id, "call")).resolves.toBeTruthy();
   });
 });

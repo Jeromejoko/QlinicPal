@@ -301,7 +301,7 @@ export const opsFr: Record<OpsKey, string> = {
   "roles.cell.remindersOnly": "Rappels seulement",
   "roles.can.owner": "accueil, factures et caisse, pharmacie, stock, tarifs, rapports, personnel et rôles, messages aux patients, approbations",
   "roles.cannot.owner": "lire les notes médicales, ordonnances ou résultats (ajoutez Médecin ou Infirmier pour cela), approuver ses propres demandes",
-  "roles.can.clinic_admin": "inscrire, prendre rendez-vous et accueillir les patients, tarifs, personnel et rôles, paramètres, rapports, messages aux patients ; consulter les factures et le stock",
+  "roles.can.clinic_admin": "inscrire, prendre rendez-vous et accueillir les patients, tarifs, personnel et rôles, paramètres, rapports, messages aux patients ; mettre une visite sur facture à payer plus tard ; consulter les factures et le stock",
   "roles.cannot.clinic_admin": "encaisser, faire bouger le stock, lire les notes médicales, approuver remises ou remboursements",
   "roles.can.receptionist": "inscrire et retrouver les patients, rendez-vous, accueil, file d'attente, rappels de rendez-vous",
   "roles.cannot.receptionist": "factures et paiements, notes médicales, stock, rapports",

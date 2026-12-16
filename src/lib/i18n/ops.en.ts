@@ -304,7 +304,7 @@ export const opsEn = {
   "roles.cell.remindersOnly": "Reminders only",
   "roles.can.owner": "front desk, bills and cash, pharmacy, stock, prices, reports, staff and roles, messages to patients, approvals",
   "roles.cannot.owner": "read medical notes, prescriptions or lab results (add Doctor or Nurse for that), approve their own requests",
-  "roles.can.clinic_admin": "register, book and check in patients, prices, staff and roles, settings, reports, messages to patients; look at bills and stock",
+  "roles.can.clinic_admin": "register, book and check in patients, prices, staff and roles, settings, reports, messages to patients; bill a visit to an invoice to pay later; look at bills and stock",
   "roles.cannot.clinic_admin": "take payments, move stock, read medical notes, approve discounts or refunds",
   "roles.can.receptionist": "register and find patients, book, check in, the queue, appointment reminders",
   "roles.cannot.receptionist": "bills and payments, medical notes, stock, reports",

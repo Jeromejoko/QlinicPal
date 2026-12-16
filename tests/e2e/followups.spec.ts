@@ -40,7 +40,7 @@ test("the doctor ends a visit with its outcome and asks for a follow-up", async 
   visit(state, "p-1");
   await signIn(page, state);
   await page.goto("/visits");
-  await page.getByRole("region", { name: /En cours/ }).getByRole("button", { name: "Terminer la visite" }).click();
+  await page.getByRole("region", { name: /En cours/ }).getByRole("button", { name: /^Terminer/ }).click();
   const form = page.getByRole("form", { name: "Terminer la visite" });
   await form.getByLabel("Issue").selectOption("referred");
   await form.getByLabel("Suivi à prévoir").check();
@@ -53,7 +53,9 @@ test("the doctor ends a visit with its outcome and asks for a follow-up", async 
   await form.getByLabel("Note pour l'accueil (facultatif)").fill("Appeler le matin");
   await form.getByRole("button", { name: "Terminer la visite" }).click();
 
-  await expect(page.getByText("NGO TESTA Hélène")).toHaveCount(0);
+  // Ended today: the patient waits in "After the doctor" until someone closes the visit (queue flow).
+  await expect(page.getByRole("region", { name: /En cours/ })).not.toContainText("NGO TESTA Hélène");
+  await expect(page.getByRole("region", { name: /Après le médecin/ })).toContainText("NGO TESTA Hélène");
   expect(state.rpcCalls.find((c) => c.name === "close_visit")!.body).toMatchObject({
     p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_follow_up_on: day(14), p_follow_up_membership_id: "m-doctor",
     p_follow_up_note: "Appeler le matin",
@@ -113,7 +115,7 @@ test("reception closes a visit left open from yesterday", async ({ page }) => {
   await earlier.locator("summary").click();
   await expect(earlier.getByTestId("queue-arrived")).toContainText("Arrivé(e) le");
   await earlier.getByRole("button", { name: "Autres actions pour MBALLA Paul" }).click();
-  await page.getByRole("button", { name: "Clôturer, facture impayée" }).click();
+  await page.getByRole("menuitem", { name: "Patient parti" }).click();
   await page.getByRole("button", { name: "Clôturer la visite" }).click();
   await expect(earlier).toHaveCount(0);
   await expect(page.getByText("MBALLA Paul")).toHaveCount(0);

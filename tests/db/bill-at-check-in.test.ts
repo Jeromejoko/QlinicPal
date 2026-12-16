@@ -46,10 +46,11 @@ async function clinic(label: string) {
 }
 
 describe("the bill starts at check-in (backlog task 8)", () => {
-  it("adds nothing while the clinic has not chosen a service for the type of visit", async () => {
+  // Queue flow (20270214000001): without a fee the bill is still opened, empty, so the queue can say "Set consultation fee".
+  it("opens an empty bill while the clinic has not chosen a service for the type of visit", async () => {
     const c = await clinic("NoLink");
     const visit = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Alpha"));
-    expect(await bills(visit.id)).toEqual([]);
+    expect(await bills(visit.id)).toEqual([{ status: "draft", total_minor: "0", lines: null }]);
     expect(await links(c.reception.user, c.org)).toEqual([]);
   });
 
@@ -72,10 +73,10 @@ describe("the bill starts at check-in (backlog task 8)", () => {
 
     const beta = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Beta"), "follow_up");
     expect((await bills(beta.id))[0]!.total_minor).toBe("2500");
-    // No service for emergencies yet, and "lab only" visits bill their tests: nothing is added.
+    // No service for emergencies yet: an empty bill. "Lab only" visits bill their tests: no bill at arrival.
     const gamma = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Gamma"), "emergency");
     const delta = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Delta"), "lab_only");
-    expect(await bills(gamma.id)).toEqual([]);
+    expect(await bills(gamma.id)).toEqual([{ status: "draft", total_minor: "0", lines: null }]);
     expect(await bills(delta.id)).toEqual([]);
 
     // The cashier finds the line on the draft, issues it and takes the money as before.
@@ -89,7 +90,8 @@ describe("the bill starts at check-in (backlog task 8)", () => {
     // The check-in line is in the audit log with its amount, not the service name.
     const audit = await asSuperuser<{ action: string; summary: Record<string, unknown> }>(
       "select action, summary from audit_events where organization_id = $1 and summary->>'source' = 'check_in' order by seq", [c.org]);
-    expect(audit.rows.map((a) => a.action)).toEqual(["invoice.create", "invoice.item_add", "invoice.create", "invoice.item_add"]);
+    expect(audit.rows.map((a) => a.action)).toEqual(["invoice.create", "invoice.item_add", "invoice.create", "invoice.item_add",
+      "invoice.create"]);
     expect(audit.rows[1]!.summary).toEqual({ category: "consultation", quantity: 1, line_total_minor: 5000, source: "check_in" });
   });
 
@@ -99,11 +101,11 @@ describe("the bill starts at check-in (backlog task 8)", () => {
     await link(c.owner, c.org, "follow_up", c.followUp.id);
     expect(await link(c.owner, c.org, "consultation", null)).toEqual([{ visit_type: "follow_up", service_id: c.followUp.id }]);
     const a = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Alpha"));
-    expect(await bills(a.id)).toEqual([]);
+    expect(await bills(a.id)).toEqual([{ status: "draft", total_minor: "0", lines: null }]);
 
     await archive(c.owner, c.org, c.followUp);
     const b = await checkIn(c.reception.user, c.org, c.facility, await register(c.reception.user, c.org, c.facility, "Beta"), "follow_up");
-    expect(await bills(b.id)).toEqual([]);
+    expect(await bills(b.id)).toEqual([{ status: "draft", total_minor: "0", lines: null }]);
     await expect(link(c.owner, c.org, "follow_up", c.followUp.id)).rejects.toThrow("SERVICE_ARCHIVED");
   });
 

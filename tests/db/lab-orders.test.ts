@@ -42,7 +42,9 @@ const cancel = (user: string, org: string, item: Item, reason: string | null) =>
   asUser<{ r: Order }>(user, "select public.cancel_lab_item($1, $2, $3, $4, $5) as r", [org, item.id, item.row_version, reason, key()])
     .then((r) => r.rows[0]!.r);
 const invoices = (visit: string) =>
-  asSuperuser<{ r: Invoice }>("select private.invoice_json(i.id) as r from invoices i where i.visit_id = $1 order by i.created_at", [visit])
+  asSuperuser<{ r: Invoice }>("select private.invoice_json(i.id) as r from invoices i where i.visit_id = $1 " +
+    // The empty bill opened at arrival (queue flow) is left out: only bills with lines.
+    "and exists (select 1 from invoice_items it where it.invoice_id = i.id) order by i.created_at", [visit])
     .then((r) => r.rows.map((x) => x.r));
 
 const TEXT = { complaint: "Fièvre", diagnoses: [{ code: "B54", label: "Paludisme", certainty: "provisional" }] };

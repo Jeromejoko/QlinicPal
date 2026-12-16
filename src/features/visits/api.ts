@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase";
 import type { Sex } from "@/features/patients/api";
-import { toJourney, type Journey } from "./journey";
+import { toJourney, toPayTag, type Journey, type PayTag } from "./journey";
 
 export const VISIT_TYPES = ["consultation", "follow_up", "emergency", "lab_only", "procedure"] as const;
 export type VisitType = (typeof VISIT_TYPES)[number];
@@ -39,10 +39,16 @@ export interface QueueEntry extends Visit {
   department: { id: string; name: string } | null;
   assigned: { membershipId: string; name: string } | null;
   withName: string | null;
-  /** Shown once the clinic bills through QlinicPal (04.03); null otherwise. */
-  paymentState: "paid" | "unpaid" | null;
-  /** D12: the doctor cannot call this patient until the visit is paid. */
+  /** Queue flow: the payment tag (null while the clinic does not bill through QlinicPal) and what is due now. */
+  payTag: PayTag | null;
+  dueMinor: number;
+  currency: string;
+  /** The visit has a bill with nothing on it: the consultation fee is not in the price list. */
+  feeMissing: boolean;
+  hasVitals: boolean;
+  /** The clinic takes payment before the doctor and this visit is not settled (urgent visits are exempt). */
   paymentRequired: boolean;
+  closedBy: string | null;
   /** Queue v2: the one visit status, as on Today. */
   journey: Journey;
   /** Checked in on an earlier site day: shown apart until the nightly close. */
@@ -51,7 +57,6 @@ export interface QueueEntry extends Visit {
   /** What waits after the doctor. */
   labOrderId: string | null;
   rxNoteId: string | null;
-  toPay: boolean;
 }
 
 export interface Site { id: string; name: string; timezone: string }
@@ -67,9 +72,9 @@ interface QueueRow extends Omit<VisitJson, "id" | "facility_id"> {
   visit_id: string; patient_id: string; patient_number: string; family_name: string; given_names: string; sex: Sex;
   date_of_birth: string | null; dob_is_estimated: boolean; department_id: string | null; department_name: string | null;
   assigned_membership_id: string | null; assigned_name: string | null; with_membership_id: string | null; with_name: string | null;
-  payment_state?: "paid" | "unpaid" | null; payment_required?: boolean;
-  journey?: string; earlier?: boolean; closed_at?: string | null; lab_order_id?: string | null; rx_note_id?: string | null;
-  to_pay?: boolean;
+  payment_required?: boolean; journey?: string; earlier?: boolean; closed_at?: string | null; closed_by?: string | null;
+  lab_order_id?: string | null; rx_note_id?: string | null; pay_tag?: string | null; due_minor?: number | string | null;
+  currency?: string | null; fee_missing?: boolean | null; has_vitals?: boolean | null;
 }
 
 /** 03.08 + queue v2: who is waiting, in care or after the doctor at a site, urgent first, then by arrival. */
@@ -85,14 +90,18 @@ export async function listQueue(organizationId: string, facilityId: string): Pro
     department: r.department_id ? { id: r.department_id, name: r.department_name ?? "" } : null,
     assigned: r.assigned_membership_id ? { membershipId: r.assigned_membership_id, name: r.assigned_name ?? "" } : null,
     withName: r.with_name,
-    paymentState: r.payment_state ?? null,
+    payTag: toPayTag(r.pay_tag),
+    dueMinor: Number(r.due_minor ?? 0),
+    currency: r.currency ?? "XAF",
+    feeMissing: r.fee_missing === true,
+    hasVitals: r.has_vitals === true,
     paymentRequired: r.payment_required ?? false,
+    closedBy: r.closed_by ?? null,
     journey: toJourney(r.journey),
     earlier: r.earlier ?? false,
     closedAt: r.closed_at ?? null,
     labOrderId: r.lab_order_id ?? null,
     rxNoteId: r.rx_note_id ?? null,
-    toPay: r.to_pay ?? false,
   }));
 }
 

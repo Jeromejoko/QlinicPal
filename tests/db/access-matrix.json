@@ -35,12 +35,23 @@
   "nurse",
   "doctor"
  ],
+ "advance_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "apply_discount": [
   "owner",
   "cashier"
  ],
  "archive_patient_segment": [],
  "begin_test_message": [
+  "owner",
+  "clinic_admin"
+ ],
+ "bill_visit_later": [
   "owner",
   "clinic_admin"
  ],
@@ -1034,6 +1045,9 @@
   "owner",
   "inventory_officer"
  ],
+ "step_back_visit": [
+  "doctor"
+ ],
  "stock_alerts": [
   "owner",
   "clinic_admin",
@@ -1070,6 +1084,10 @@
   "nurse"
  ],
  "take_lab_payment": [
+  "owner",
+  "cashier"
+ ],
+ "take_visit_payment": [
   "owner",
   "cashier"
  ],

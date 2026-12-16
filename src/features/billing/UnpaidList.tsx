@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { patientName } from "@/features/patients/format";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { billPath, listUnpaidInvoices, UNPAID_LIMIT, type UnpaidInvoice } from "./billing-api";
 import { useMoney } from "./format";
@@ -16,6 +16,7 @@ const DAY_MS = 86_400_000;
 /** 04.09: every invoice still owed at the sites the person works at, oldest first. */
 export function UnpaidList({ organizationId }: { organizationId: string }) {
   const { t, locale } = useI18n();
+  const billingReady = useI18nArea("billing");
   const money = useMoney();
   const [rows, setRows] = useState<UnpaidInvoice[] | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
@@ -82,6 +83,13 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                       <td className="py-2.5 pr-3">
                         <span className="font-mono text-sm">{r.invoiceNumber}</span>
                         {r.status === "partially_paid" && <span className="block"><Badge tone="brand">{t("invoiceStatus.partially_paid")}</Badge></span>}
+                        {r.payerKind && billingReady && (
+                          <span className="block text-[13px] text-muted" data-testid="unpaid-payer">
+                            <Badge tone="brand">{t("payTag.invoiced")}</Badge>{" "}
+                            {t("billLater.payerLine", { payer: r.payerName ?? t(`billLater.payer.${r.payerKind}`) })}
+                            {r.dueOn && <> · {t("billLater.dueLine", { date: dateFormat.format(new Date(`${r.dueOn}T00:00:00Z`)) })}</>}
+                          </span>
+                        )}
                       </td>
                       {severalSites && <td className="py-2.5 pr-3 text-sm">{r.facilityName}</td>}
                       <td className="py-2.5 pr-3 text-right font-semibold tabular-nums">{money(r.dueMinor, r.currency)}</td>

@@ -23,9 +23,11 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `add_patient_document` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_time_off` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `advance_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `archive_patient_segment` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `begin_test_message` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `bill_visit_later` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `book_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `book_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `can_invite_staff` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -227,12 +229,14 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `start_note` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `start_patient_bill` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `start_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `step_back_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_on_hand` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_valuation` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `strike_vital_signs` |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `take_lab_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `take_visit_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `today_board` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `today_trends` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`). |
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |  |

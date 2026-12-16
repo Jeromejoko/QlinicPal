@@ -63,7 +63,7 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
 
     const money = await asSuperuser<{ status: string; n: string }>(
       "select status, count(*) as n from invoices where organization_id = $1 group by status order by status", [org]);
-    expect(Object.fromEntries(money.rows.map((r) => [r.status, Number(r.n)]))).toEqual({ draft: 1, issued: 1, paid: 4 });
+    expect(Object.fromEntries(money.rows.map((r) => [r.status, Number(r.n)]))).toEqual({ draft: 3, issued: 1, paid: 4 }); // 2 bills opened empty at arrival (queue flow)
     const labs = await asSuperuser<{ status: string }>(
       "select i.status from lab_order_items i where i.organization_id = $1 order by i.status", [org]);
     expect(labs.rows.length).toBe(2);

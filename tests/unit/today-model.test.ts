@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorklistOrder } from "@/features/lab/orders-api";
-import { toBoard, type BoardRow } from "@/features/dashboard/api";
+import { boardFlowEntry, toBoard, type BoardRow } from "@/features/dashboard/api";
 import {
   greetingFor, greetingName, labRequests, nextStep, rowStatus, sortRows, waitMinutes, waitTone,
 } from "@/features/dashboard/today-model";
@@ -9,7 +9,8 @@ import {
 const row = (over: Partial<BoardRow>): BoardRow => ({
   kind: "visit", id: over.id ?? "v", visitId: over.id ?? "v", patientId: "p", familyName: "FICTIF", givenNames: "Test", ticket: null,
   appointmentAt: null, checkedInAt: null, closedAt: null, status: "checked_in", waitingFor: "doctor", urgent: false, mine: false,
-  labOrderId: null, toPay: false, journey: "waiting_doctor", rxNoteId: null, paymentState: null, ...over });
+  labOrderId: null, journey: "waiting_doctor", rxNoteId: null, payTag: null, dueMinor: 0, currency: "XAF", hasVitals: false,
+  paymentRequired: false, rowVersion: 1, visitType: "consultation", ...over });
 const order = (n: number, statuses: string[], over: Partial<WorklistOrder> = {}) => ({
   id: `o-${n}`, orderNumber: `L-${n}`, visitId: `v-${n}`, urgent: false, createdAt: `2026-12-11T0${n}:30:00Z`,
   familyName: `FICTIF${n}`, givenNames: "Test", items: statuses.map((status, i) => ({ id: `i-${n}-${i}`, status })), ...over,
@@ -40,16 +41,14 @@ describe("today's patients", () => {
     expect(rows.map((r) => r.id)).toEqual(["c", "b", "a"]);
   });
 
-  it("gives each row the server's visit status and one next step; payment is never a status", () => {
+  it("gives each row the server's visit status and one next step (the queue's own button); payment is never a status", () => {
     const cases: [Partial<BoardRow>, string, string | null][] = [
       [{ kind: "appointment", status: "expected", journey: "expected" }, "expected", "checkIn"],
-      [{ journey: "waiting_nurse" }, "waiting_nurse", "callIn"],
+      [{ journey: "waiting_nurse" }, "waiting_nurse", "flow"],
       // Unpaid but waiting for the doctor: still "waiting for the doctor" (the queue says the same).
-      [{ journey: "waiting_doctor", toPay: true, paymentState: "unpaid" }, "waiting_doctor", "callIn"],
-      [{ status: "in_care", journey: "being_seen" }, "being_seen", "open"],
-      [{ status: "clinically_closed", journey: "after_doctor", labOrderId: "o-2", rxNoteId: "n-1", toPay: true }, "after_doctor", "viewLab"],
-      [{ status: "clinically_closed", journey: "after_doctor", rxNoteId: "n-1", toPay: true }, "after_doctor", "dispense"],
-      [{ status: "clinically_closed", journey: "after_doctor", toPay: true }, "after_doctor", "takePayment"],
+      [{ journey: "waiting_doctor", payTag: "to_pay", dueMinor: 5000 }, "waiting_doctor", "flow"],
+      [{ status: "in_care", journey: "being_seen" }, "being_seen", "flow"],
+      [{ status: "clinically_closed", journey: "after_doctor", labOrderId: "o-2", payTag: "to_pay" }, "after_doctor", "flow"],
       [{ status: "clinically_closed", journey: "done" }, "done", null],
     ];
     for (const [over, status, step] of cases) {
@@ -60,11 +59,14 @@ describe("today's patients", () => {
 
   it("reads the status from the board as the queue does", () => {
     const b = toBoard({ site: { id: "s" }, list: [
-      { kind: "visit", id: "v", visit_id: "v", patient_id: "p", status: "checked_in", journey: "waiting_doctor", to_pay: true,
-        payment_state: "unpaid" },
+      { kind: "visit", id: "v", visit_id: "v", patient_id: "p", status: "checked_in", journey: "waiting_doctor", pay_tag: "to_pay",
+        due_minor: "5000", currency: "XAF", has_vitals: true, payment_required: true, row_version: 3 },
       { kind: "appointment", id: "a", patient_id: "p", status: "expected" },
       { kind: "visit", id: "w", visit_id: "w", patient_id: "p", status: "clinically_closed", journey: "odd" }] });
-    expect(b.list!.map((r) => [r.journey, r.paymentState])).toEqual([["waiting_doctor", "unpaid"], ["expected", null], ["done", null]]);
+    expect(b.list!.map((r) => [r.journey, r.payTag, r.dueMinor])).toEqual([["waiting_doctor", "to_pay", 5000], ["expected", null, 0],
+      ["done", null, 0]]);
+    const flow = boardFlowEntry(b.list![0]!);
+    expect([flow.id, flow.rowVersion, flow.hasVitals, flow.paymentRequired]).toEqual(["v", 3, true, true]);
   });
 });
 

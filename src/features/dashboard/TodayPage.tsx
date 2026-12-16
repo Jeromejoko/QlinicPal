@@ -16,10 +16,11 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { SetupChecklist } from "./SetupChecklist";
-import { APPROVAL_KINDS, loadDashboard, loadTodayBoard, type ApprovalKind, type BoardRow, type DashboardSummary, type TodayBoard } from "./api";
+import { NextButton, PayTagBadge } from "@/features/visits/FlowActions";
+import { APPROVAL_KINDS, boardFlowEntry, loadDashboard, loadTodayBoard, type ApprovalKind, type BoardRow, type DashboardSummary, type TodayBoard } from "./api";
 import { WAIT_CLASS } from "@/features/visits/journey";
 import {
-  greetingFor, greetingName, labRequests, nextStep, rowStatus, sortRows, waitMinutes, waitTone, type LabChip, type LabRow, type NextStep,
+  greetingFor, greetingName, labRequests, nextStep, rowStatus, sortRows, waitMinutes, waitTone, type LabChip, type LabRow,
   type Status,
 } from "./today-model";
 
@@ -56,6 +57,7 @@ export function TodayPage() {
   const [sites, setSites] = useState<Site[]>([]);
   const [siteId, setSiteId] = useState("");
   const [board, setBoard] = useState<TodayBoard | null>(null);
+  const [reload, setReload] = useState(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [lab, setLab] = useState<LabRow[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -95,7 +97,7 @@ export function TodayPage() {
     read();
     const id = window.setInterval(read, REFRESH_MS);
     return () => { live = false; window.clearInterval(id); };
-  }, [organizationId, facility, canLab]);
+  }, [organizationId, facility, canLab, reload]);
 
   const intl = locale === "fr" ? "fr-CM" : "en-GB";
   const time = new Intl.DateTimeFormat(intl, { hour: "2-digit", minute: "2-digit", timeZone: zone });
@@ -180,7 +182,8 @@ export function TodayPage() {
                 </div>
               </div>
               {rows.length === 0 ? <p className="text-muted">{t("today.patientsEmpty")}</p> : (
-                <PatientList rows={rows} now={now} time={time} has={has} canLab={canLab} today={board?.today ?? ""} />
+                <PatientList rows={rows} now={now} time={time} has={has} today={board?.today ?? ""}
+                  organizationId={organizationId!} siteId={facility} timeZone={zone} onChanged={() => setReload((n) => n + 1)} />
               )}
             </section>
           )}
@@ -267,26 +270,13 @@ function needsAction(b: TodayBoard | null, d: DashboardSummary | null, t: T): Ac
   return out.filter((a) => a.count > 0);
 }
 
-/** Where a row's next step goes, when the person may take it. */
-function stepLink(step: NextStep, r: BoardRow, has: (k: string) => boolean, canLab: boolean, today: string): string | null {
-  switch (step) {
-    case "checkIn": return has("visit.checkin") ? `/appointments?${new URLSearchParams({ view: "day", date: today })}` : null;
-    case "callIn": return has("queue.manage") || has("visit.assign") ? "/visits" : null;
-    case "open": return has("clinical.write") && r.visitId ? `/visits/${r.visitId}/notes` : null;
-    case "viewLab":
-      if (canLab && r.labOrderId) return `/lab/orders/${r.labOrderId}`;
-      return has("clinical.read") && r.visitId ? `/visits/${r.visitId}/notes` : null;
-    case "dispense": return has("pharmacy.dispense") ? "/pharmacy" : null;
-    case "takePayment": return has("payment.record") && r.visitId ? `/finance/invoices/visits/${r.visitId}` : null;
-  }
-}
-
 /** Today's patients: a table on a computer, one card per patient on a phone. */
-function PatientList({ rows, now, time, has, canLab, today }: { rows: BoardRow[]; now: Date; time: Intl.DateTimeFormat;
-  has: (k: string) => boolean; canLab: boolean; today: string }) {
+function PatientList({ rows, now, time, has, today, organizationId, siteId, timeZone, onChanged }: { rows: BoardRow[]; now: Date;
+  time: Intl.DateTimeFormat; has: (k: string) => boolean; today: string; organizationId: string; siteId: string; timeZone: string;
+  onChanged: () => void }) {
   const { t } = useI18n();
   const clock = (iso: string | null) => (iso ? time.format(new Date(iso)) : "–");
-  const cols = "md:grid md:grid-cols-[3rem_3rem_2rem_minmax(0,1fr)_3.5rem_10rem_7rem] md:items-center md:gap-2";
+  const cols = "md:grid md:grid-cols-[3rem_3rem_2rem_minmax(0,1fr)_3.5rem_10rem_10rem] md:items-center md:gap-2";
   return (
     <div role="table" aria-label={t("today.patients")} data-testid="today-list">
       <div role="row" className={`hidden border-b border-line pb-2 text-[13px] font-semibold text-muted ${cols}`}>
@@ -298,7 +288,8 @@ function PatientList({ rows, now, time, has, canLab, today }: { rows: BoardRow[]
         {rows.map((r) => {
           const status = rowStatus(r);
           const step = nextStep(r);
-          const to = step ? stepLink(step, r, has, canLab, today) : null;
+          const checkIn = step === "checkIn" && has("visit.checkin")
+            ? `/appointments?${new URLSearchParams({ view: "day", date: today })}` : null;
           const wait = waitMinutes(r, now);
           const name = patientName(r);
           return (
@@ -321,13 +312,15 @@ function PatientList({ rows, now, time, has, canLab, today }: { rows: BoardRow[]
               </span>
               <span role="cell" className="flex flex-wrap gap-1">
                 <Badge tone={STATUS_TONE[status]} data-testid="today-status">{t(`today.chip.${status}`)}</Badge>
-                {r.paymentState === "unpaid" && <Badge tone="neutral">{t("queue.unpaid")}</Badge>}
+                <PayTagBadge tag={r.payTag} dueMinor={r.dueMinor} currency={r.currency} />
               </span>
               <span role="cell" className="ml-auto md:ml-0">
-                {step && to && (
-                  <Link to={to} className={buttonClass(step === "takePayment" || step === "callIn" ? "primary" : "secondary", "sm")}>
-                    {t(`today.next.${step}`)}
-                  </Link>
+                {checkIn && <Link to={checkIn} className={buttonClass("secondary", "sm")}>{t("today.next.checkIn")}</Link>}
+                {step === "flow" && (
+                  <span className="flex flex-wrap items-center gap-1">
+                    <NextButton entry={boardFlowEntry(r)} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
+                      onChanged={onChanged} />
+                  </span>
                 )}
               </span>
             </li>

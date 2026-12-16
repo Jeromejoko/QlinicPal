@@ -140,9 +140,8 @@ describe("a bill for a patient without a visit (backlog task 9)", () => {
     const visit = await call<{ id: string }>(c.reception.user,
       "select public.check_in_patient($1, $2, $3, 'consultation', 'normal', 'triage', null, null, $4) as r",
       [c.org, c.facility, c.patient, key()]);
-    const visitBill = await asSuperuser<{ id: string }>(
-      "insert into invoices (organization_id, facility_id, visit_id, patient_id, currency, created_by) " +
-      "select organization_id, facility_id, id, patient_id, 'XAF', created_by from visits where id = $1 returning id", [visit.id]);
+    // (The visit bill is opened at arrival, queue flow.)
+    const visitBill = await asSuperuser<{ id: string }>("select id from invoices where visit_id = $1", [visit.id]);
     await expect(getBill(c.cashier.user, c.org, visitBill.rows[0]!.id)).rejects.toThrow("NOT_FOUND");
   });
 

@@ -84,6 +84,7 @@ Legend:
 | **Billing** | | | | | | | | |
 | `invoice.read` | ✓ | ✓ | lim | ✓ | | | | |
 | `invoice.create`, `payment.record`, `receipt.print` | ✓ | | | ✓ | | | | |
+| `invoice.bill_later` (queue flow: "Bill to invoice", the visit is paid later by the patient, an insurer, an employer or a family account) | ✓ | ✓ | | | | | | |
 | `discount.apply` (up to threshold) | ✓ | | | ✓ | | | | |
 | `discount.approve` (above threshold; also the *Discount approver* role) | ✓ | | | req | | | | |
 | `invoice.void`, `refund.issue` (also the *Refund approver* role) | ✓ | | | req | | | | |
@@ -511,3 +512,20 @@ care is never blocked). Audit: `visit.left_queue` (reason), `visit.closed` with 
 | D12 | When patients pay for a consultation | **Before seeing the doctor** by default; each clinic chooses (before, or at the end of the visit) | Clinic setting, built with billing (Epic 04). Urgent patients are never held up by payment |
 
 Every settings change is audited.
+
+## Queue flow: the main button, the check before the doctor, bill to invoice
+
+Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column, checked on the server:
+
+- **Next: Doctor** (`advance_visit` from *waiting for the nurse*): `queue.manage`. **Call in** (*waiting for the doctor*):
+  `visit.close_clinical`. Both run the same check: when the clinic takes payment before the doctor, the visit must be
+  paid or invoiced (`PAYMENT_REQUIRED`; urgent visits are never held), and vital signs must be recorded
+  (`VITALS_MISSING`). "Send anyway" (`p_skip_vitals`) skips the vital signs only, never the payment.
+- **Close visit** (*after the doctor*): `queue.manage` or `visit.assign`; the bill stays open in Finance.
+- **←** (`step_back_visit`): `queue.manage` between the first three columns; from *after the doctor* it reopens the
+  visit with the rules of `reopen_visit` (same day, the person who closed it).
+- **Take payment** (`take_visit_payment`): `payment.record`; the whole amount due, in cash or Mobile Money, into the
+  cashier's open register.
+- **Bill to invoice** (`bill_visit_later`): `invoice.bill_later` (owner and clinic admin). Issues the bill with who pays
+  (patient, insurer, employer, family account) and an optional date; audited as `invoice.bill_later`.
+

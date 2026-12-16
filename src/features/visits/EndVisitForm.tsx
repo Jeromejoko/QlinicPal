@@ -6,7 +6,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { listSiteClinicians, type Clinician, type QueueEntry } from "./api";
+import { listSiteClinicians, type Clinician } from "./api";
 import { closeVisit, OUTCOMES, type Outcome } from "./closure";
 
 /** Quick follow-up choices, in days. */
@@ -20,7 +20,7 @@ const QUICK = [
 
 /** 03.12: end a visit with its outcome; 03.11: ask for a follow-up at the same time. */
 export function EndVisitForm({ entry, organizationId, siteId, timezone, onDone, onCancel }: {
-  entry: QueueEntry; organizationId: string; siteId: string; timezone: string;
+  entry: { id: string; rowVersion: number }; organizationId: string; siteId: string; timezone: string;
   onDone: (conflict: boolean) => void; onCancel: () => void;
 }) {
   const { t } = useI18n();

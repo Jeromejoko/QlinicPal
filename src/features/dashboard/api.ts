@@ -1,5 +1,6 @@
 import { call } from "@/features/stock/api";
-import { toJourney, type Journey } from "@/features/visits/journey";
+import type { FlowEntry } from "@/features/visits/flow";
+import { toJourney, toPayTag, type Journey, type PayTag } from "@/features/visits/journey";
 import type { CurrencyCode } from "@/lib/money";
 
 /** What dashboard_summary returns: only the sections the person may see (09.01-09.05). Counts only, no names. */
@@ -60,9 +61,12 @@ export interface BoardRow {
   kind: "visit" | "appointment"; id: string; visitId: string | null; patientId: string; familyName: string; givenNames: string;
   ticket: number | null; appointmentAt: string | null; checkedInAt: string | null; closedAt: string | null;
   status: "checked_in" | "in_care" | "clinically_closed" | "expected"; waitingFor: string | null; urgent: boolean; mine: boolean;
-  labOrderId: string | null; toPay: boolean;
-  /** Queue v2: the one visit status (the queue's column), what waits after the doctor, and the payment badge. */
-  journey: Journey; rxNoteId: string | null; paymentState: "paid" | "unpaid" | null;
+  labOrderId: string | null;
+  /** Queue v2: the one visit status (the queue's column) and what waits after the doctor. */
+  journey: Journey; rxNoteId: string | null;
+  /** Queue flow: the payment tag, as on the queue card, and what the flow buttons need. */
+  payTag: PayTag | null; dueMinor: number; currency: string; hasVitals: boolean; paymentRequired: boolean;
+  rowVersion: number; visitType: string;
 }
 export type BoardEventKind = "checked_in" | "called" | "sent_to_doctor" | "closed" | "cancelled" | "paid" | "lab_validated" | "dispensed";
 export interface BoardEvent { at: string; kind: BoardEventKind; familyName: string; givenNames: string; ticket: number | null;
@@ -100,9 +104,10 @@ export function toBoard(r: Raw): TodayBoard {
       ticket: x.ticket === null || x.ticket === undefined ? null : n(x.ticket), appointmentAt: str(x.appointment_at),
       checkedInAt: str(x.checked_in_at), closedAt: str(x.closed_at), status: String(x.status) as BoardRow["status"],
       waitingFor: str(x.waiting_for), urgent: x.urgent === true, mine: x.mine === true, labOrderId: str(x.lab_order_id),
-      toPay: x.to_pay === true,
       journey: x.kind === "appointment" ? "expected" : toJourney(x.journey), rxNoteId: str(x.rx_note_id),
-      paymentState: x.payment_state === "paid" || x.payment_state === "unpaid" ? x.payment_state : null })) : undefined,
+      payTag: toPayTag(x.pay_tag), dueMinor: n(x.due_minor), currency: String(x.currency ?? "XAF"), hasVitals: x.has_vitals === true,
+      paymentRequired: x.payment_required === true, rowVersion: n(x.row_version), visitType: String(x.visit_type ?? "consultation"),
+    })) : undefined,
     toPay: pay ? { count: n(pay.count), dueMinor: n(pay.due_minor), currency: String(pay.currency ?? "XAF") as CurrencyCode } : undefined,
     revenue: rev ? { totalMinor: n(rev.total_minor), cashMinor: n(rev.cash_minor), mobileMinor: n(rev.mobile_minor),
       otherMinor: n(rev.other_minor), currency: String(rev.currency ?? "XAF") as CurrencyCode } : undefined,
@@ -114,6 +119,14 @@ export function toBoard(r: Raw): TodayBoard {
       ticket: e.ticket === null || e.ticket === undefined ? null : n(e.ticket), number: str(e.number) })) : [],
   };
 }
+
+/** A Today row as the flow buttons see it (visit rows only). */
+export const boardFlowEntry = (r: BoardRow): FlowEntry => ({
+  id: r.visitId ?? r.id, rowVersion: r.rowVersion, status: r.status === "expected" ? "checked_in" : r.status,
+  visitType: r.visitType, journey: r.journey, earlier: false,
+  patientName: `${r.familyName.toLocaleUpperCase("fr")} ${r.givenNames}`, patientId: r.patientId, ticketNumber: r.ticket ?? 0,
+  payTag: r.payTag, dueMinor: r.dueMinor, currency: r.currency, hasVitals: r.hasVitals, paymentRequired: r.paymentRequired,
+});
 
 export const loadTodayBoard = (organizationId: string, facilityId: string) =>
   call<Raw>("today_board", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toBoard);

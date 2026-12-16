@@ -31,9 +31,9 @@ test("the nurse records vital signs from the waiting room and sees high marks an
   seed(state, NURSE);
   await signIn(page, state);
   await page.goto("/visits");
-  // Being seen: "Vital signs" is in the card's "⋯" menu (the main button is "Send to the doctor").
+  // "Vital signs" is in every card's "⋯" menu; the form opens over the queue (queue flow).
   await page.getByRole("button", { name: /^Autres actions pour/ }).click();
-  await page.getByRole("link", { name: "Signes vitaux" }).click();
+  await page.getByRole("menuitem", { name: "Signes vitaux" }).click();
   const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
   await expect(form).toContainText("ticket 7");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
@@ -46,6 +46,10 @@ test("the nurse records vital signs from the waiting room and sees high marks an
   await form.getByLabel("Taille (cm)").fill("165");
   await form.getByLabel("Note (facultatif)").fill("Fièvre depuis hier");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
+  // Saving does not move the patient; the measures are in their record.
+  await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("queue-card")).toHaveCount(1);
+  await page.goto("/patients/p-1");
 
   const set = page.getByTestId("vitals-set");
   await expect(set.getByTestId("vital-temperature")).toContainText("38,4");

@@ -119,10 +119,15 @@ describe("check-in and the queue (03.05-03.09)", () => {
     await expect(move(c.doctor.user, c.org, v, "cancel", "other")).rejects.toThrow("INVALID_TRANSITION");
     v = await close(c.doctor.user, c.org, v);
     expect(v.status).toBe("clinically_closed");
+    // Queue flow: ended today, the visit waits in "After the doctor" until someone closes it.
+    expect((await queue(c.reception.user, c.org, c.facility)).map((r) => (r as unknown as { journey: string }).journey))
+      .toEqual(["after_doctor"]);
+    v = await asUser<{ r: typeof v }>(c.reception.user, "select public.advance_visit($1, $2, $3, false, $4) as r",
+      [c.org, v.id, v.row_version, key()]).then((r) => r.rows[0]!.r);
     expect(await queue(c.reception.user, c.org, c.facility)).toEqual([]);
     await expect(move(c.doctor.user, c.org, v, "call")).rejects.toThrow("INVALID_TRANSITION");
     const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v.id]);
-    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "returned_to_queue", "called", "closed"]);
+    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "returned_to_queue", "called", "closed", "left_queue"]);
     // Stale version: refused.
     await expect(asUser(c.doctor.user, "select public.move_visit($1, $2, 1, 'call', null, $3)", [c.org, v.id, key()])).rejects.toThrow("CONFLICT");
   });

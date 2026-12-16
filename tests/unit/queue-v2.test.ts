@@ -36,19 +36,16 @@ describe("columns", () => {
 
 describe("after the doctor", () => {
   const has = (perms: string[]) => (p: string) => perms.includes(p);
-  it("offers the lab first, then the pharmacy, then the cashier", () => {
-    expect(afterStep({ labOrderId: "o", rxNoteId: "n", toPay: true })).toBe("viewLab");
-    expect(afterStep({ labOrderId: null, rxNoteId: "n", toPay: true })).toBe("dispense");
-    expect(afterStep({ labOrderId: null, rxNoteId: null, toPay: true })).toBe("takePayment");
-    expect(afterStep({ labOrderId: null, rxNoteId: null, toPay: false })).toBeNull();
+  it("offers the lab first, then the pharmacy; payment is the card's tag, not a step", () => {
+    expect(afterStep({ labOrderId: "o", rxNoteId: "n" })).toBe("viewLab");
+    expect(afterStep({ labOrderId: null, rxNoteId: "n" })).toBe("dispense");
+    expect(afterStep({ labOrderId: null, rxNoteId: null })).toBeNull();
   });
   it("links each step only for people who may take it", () => {
-    const a = { visitId: "v", labOrderId: "o", rxNoteId: "n", toPay: true };
+    const a = { visitId: "v", labOrderId: "o", rxNoteId: "n" };
     expect(afterStepLink("viewLab", a, has(["lab.worklist.read"]))).toBe("/lab/orders/o");
     expect(afterStepLink("viewLab", a, has(["clinical.read"]))).toBe("/visits/v/notes");
     expect(afterStepLink("viewLab", a, has([]))).toBeNull();
     expect(afterStepLink("dispense", a, has(["pharmacy.dispense"]))).toBe("/pharmacy");
-    expect(afterStepLink("takePayment", a, has(["payment.record"]))).toBe("/finance/invoices/visits/v");
-    expect(afterStepLink("takePayment", a, has(["queue.manage"]))).toBeNull();
   });
 });

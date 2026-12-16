@@ -132,7 +132,8 @@ function VitalsSet({ organizationId, set, ageYears, onChange }: {
   );
 }
 
-function VitalsForm({ organizationId, visit, onSaved, onCancel }: {
+/** 05.01: the vital-signs form, also opened from the queue card and the "before the doctor" check (queue flow). */
+export function VitalsForm({ organizationId, visit, onSaved, onCancel }: {
   organizationId: string; visit: { id: string; ticketNumber: number }; onSaved: (c: Clinical) => void; onCancel: () => void;
 }) {
   const { t } = useI18n();

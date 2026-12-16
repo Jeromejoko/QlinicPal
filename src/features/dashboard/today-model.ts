@@ -1,5 +1,5 @@
 import type { WorklistOrder } from "@/features/lab/orders-api";
-import { afterStep, type Journey } from "@/features/visits/journey";
+import type { Journey } from "@/features/visits/journey";
 import type { BoardRow } from "./api";
 
 export { waitTone } from "@/features/visits/journey";
@@ -13,8 +13,11 @@ export { waitTone } from "@/features/visits/journey";
  * (queue v2). Payment is never a status: an unpaid bill shows as its own badge.
  */
 export type Status = Journey;
-/** The one next step a row offers. */
-export type NextStep = "checkIn" | "callIn" | "open" | "viewLab" | "dispense" | "takePayment";
+/**
+ * The one next step a row offers: check in an expected patient, or the queue's own main button (queue flow:
+ * "Next: Doctor", "Call in", "Finish", "Close visit"), with the same payment and vital-signs check.
+ */
+export type NextStep = "checkIn" | "flow";
 /** Where a lab request is. */
 export type LabChip = "toCollect" | "inProgress" | "toValidate" | "done";
 
@@ -36,14 +39,12 @@ export function sortRows<R extends Pick<BoardRow, "appointmentAt" | "checkedInAt
 /** The status pill of a row: the server's visit status. */
 export const rowStatus = (r: Pick<BoardRow, "journey">): Status => r.journey;
 
-/** The next step of a row; after the doctor, the lab first, then the pharmacy, then the cashier; none once done. */
-export function nextStep(r: Pick<BoardRow, "journey" | "labOrderId" | "rxNoteId" | "toPay">): NextStep | null {
+/** The next step of a row; none once done. */
+export function nextStep(r: Pick<BoardRow, "journey">): NextStep | null {
   switch (r.journey) {
     case "expected": return "checkIn";
-    case "waiting_nurse": case "waiting_doctor": return "callIn";
-    case "being_seen": return "open";
-    case "after_doctor": return afterStep(r);
     case "done": return null;
+    default: return "flow";
   }
 }
 

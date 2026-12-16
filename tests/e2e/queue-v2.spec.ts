@@ -80,19 +80,17 @@ test("four columns, one card each, wait colours, the step after the doctor, yest
   await expect(card(page, "TAMBA").getByTestId("queue-wait")).toHaveAttribute("data-tone", "warning");
   await expect(card(page, "FOMUM").getByTestId("queue-wait")).toHaveAttribute("data-tone", "danger");
 
-  // Payment is a badge, the same for everyone; the doctor's Call waits for it (D12) — reception has no Call anyway.
-  await expect(card(page, "TAMBA")).toContainText("Non payé");
-  await expect(card(page, "NKEMELU")).toContainText("Non payé");
-  await expect(card(page, "TAMBA").getByTestId("payment-first")).toContainText("Le paiement se fait avant le médecin");
-  await expect(card(page, "TAMBA").getByTestId("payment-first").getByRole("link", { name: "Encaisser" }))
-    .toHaveAttribute("href", "/finance/invoices/visits/v-1");
+  // Payment is the card's tag, the same for everyone (queue flow).
+  await expect(card(page, "TAMBA").getByTestId("pay-tag")).toHaveText(/^À payer · 5\s000\sFCFA$/);
+  await expect(card(page, "BELLO").getByTestId("pay-tag")).toHaveText("Payé");
+  await expect(page.getByText("Non payé")).toHaveCount(0);
   // One doctor at the site: no doctor chip.
   await expect(page.getByTestId("doctor-chip")).toHaveCount(0);
 
   // After the doctor: the next step. Reception has no lab access, so the lab step is named, not offered.
   await expect(card(page, "ESSOMBA")).toContainText("Ensuite : le labo");
-  await expect(card(page, "ESSOMBA").getByRole("link", { name: "Voir le labo" })).toHaveCount(0);
-  await expect(card(page, "EKANI").getByRole("link", { name: "Encaisser" })).toHaveAttribute("href", "/finance/invoices/visits/v-6");
+  await expect(card(page, "ESSOMBA").getByRole("link", { name: "Ensuite : le labo" })).toHaveCount(0);
+  await expect(card(page, "EKANI").getByTestId("pay-tag")).toHaveText(/^À payer/);
 
   // Yesterday's visit is apart and collapsed.
   const earlier = page.getByTestId("earlier-visits");
@@ -100,12 +98,13 @@ test("four columns, one card each, wait colours, the step after the doctor, yest
   await expect(earlier).not.toHaveAttribute("open", "");
   await expect(page.getByTestId("queue-col-waiting_nurse")).not.toContainText("ATANGANA");
 
-  // "Close visit, bill unpaid": EKANI leaves the queue; the bill stays to pay.
-  await card(page, "EKANI").getByRole("button", { name: "Autres actions pour EKANI FICTIVE Test" }).click();
-  await page.getByRole("button", { name: "Clôturer, facture impayée" }).click();
-  await page.getByRole("button", { name: "Clôturer la visite" }).click();
+  // "Close visit" while something is still to pay: take it, or close anyway. EKANI leaves; the bill stays to pay.
+  await card(page, "EKANI").getByRole("button", { name: /^Clôturer la visite/ }).click();
+  const dialog = page.getByTestId("close-dialog");
+  await expect(dialog).toContainText(/EKANI FICTIVE Test doit encore 5\s000\sFCFA/);
+  await dialog.getByRole("button", { name: "Clôturer quand même" }).click();
   await expect(card(page, "EKANI")).toHaveCount(0);
-  expect(state.rpcCalls.find((c) => c.name === "leave_queue")!.body).toMatchObject({ p_visit_id: "v-6", p_reason: "unpaid" });
+  expect(state.rpcCalls.find((c) => c.name === "advance_visit")!.body).toMatchObject({ p_visit_id: "v-6", p_skip_vitals: false });
   expect(state.invoices.find((i) => i.visit_id === "v-6")).toMatchObject({ status: "issued", paid_minor: 0 });
 });
 
@@ -123,9 +122,10 @@ test("Today and the queue show the same status for every patient; payment is nev
     await expect(rows.filter({ hasText: name }).getByTestId("today-status")).toHaveText(status);
   }
   await expect(page.getByTestId("today-status").filter({ hasText: "À payer" })).toHaveCount(0);
-  await expect(rows.filter({ hasText: "TAMBA" })).toContainText("Non payé");
-  // The next step after the doctor is the queue's.
-  await expect(rows.filter({ hasText: "EKANI" }).getByRole("link", { name: "Encaisser" })).toBeVisible();
+  await expect(rows.filter({ hasText: "TAMBA" }).getByTestId("pay-tag")).toHaveText(/^À payer · 5\s000\sFCFA$/);
+  // The next step is the queue's own main button.
+  await expect(rows.filter({ hasText: "EKANI" }).getByTestId("flow-next")).toHaveText("Clôturer la visite");
+  await expect(rows.filter({ hasText: "NKEMELU" }).getByTestId("flow-next")).toHaveText("Suivant : Médecin");
 
   // The queue's columns carry the same names.
   await page.goto("/visits");
@@ -136,19 +136,36 @@ test("Today and the queue show the same status for every patient; payment is nev
   }
 });
 
-test("a nurse's main button is Vital signs; Back to waiting and the rest are in the menu", async ({ page }) => {
+test("every card has the same three buttons: ←, the main button and ⋯ with the same four items", async ({ page }) => {
   const state = freshState();
   seed(state, [...FRONT, "triage.record"]);
   await signIn(page, state);
   await page.goto("/visits");
-  // One main button per card.
-  await expect(card(page, "NKEMELU").getByRole("button", { name: "Signes vitaux" })).toBeVisible();
+  const labels: Record<string, string> = { waiting_nurse: "Suivant : Médecin", waiting_doctor: "Appeler", being_seen: "Terminer",
+    after_doctor: "Clôturer la visite" };
+  await expect(page.getByTestId("queue-card")).toHaveCount(7); // six today, one from yesterday
+  for (const [column, label] of Object.entries(labels)) {
+    const cards = page.getByTestId(`queue-col-${column}`).getByTestId("queue-card");
+    const n = await cards.count();
+    expect(n).toBeGreaterThan(0);
+    for (let i = 0; i < n; i++) {
+      await expect(cards.nth(i).getByTestId("flow-next")).toHaveText(label);
+      await expect(cards.nth(i).getByRole("button", { name: /^Autres actions pour/ })).toBeVisible();
+      // "←" everywhere but the first column.
+      await expect(cards.nth(i).getByTestId("flow-back")).toHaveCount(column === "waiting_nurse" ? 0 : 1);
+    }
+  }
+  // The menu: always the same four items, greyed out when they don't apply.
   await card(page, "BELLO").getByRole("button", { name: "Autres actions pour BELLO FICTIVE Test" }).click();
-  await expect(page.getByRole("link", { name: "Signes vitaux" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Affecter" })).toBeVisible();
-  await page.getByRole("button", { name: "Remettre en attente" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Encaisser", "Signes vitaux", "Affecter", "Patient parti"]);
+  await expect(page.getByRole("menuitem", { name: "Encaisser" })).toBeDisabled();  // BELLO has paid
+  await page.keyboard.press("Escape");
+  // Reception cannot call in: the button is there, greyed out.
+  await expect(card(page, "TAMBA").getByTestId("flow-next")).toBeDisabled();
+  // "←" from Being seen puts BELLO back in Waiting for the doctor.
+  await card(page, "BELLO").getByTestId("flow-back").click();
   await expect(page.getByTestId("queue-col-waiting_doctor")).toContainText("BELLO");
-  expect(state.rpcCalls.filter((c) => c.name === "move_visit").at(-1)!.body).toMatchObject({ p_visit_id: "v-4", p_action: "return" });
+  expect(state.rpcCalls.filter((c) => c.name === "step_back_visit").at(-1)!.body).toMatchObject({ p_visit_id: "v-4" });
 });
 
 test.describe("on a phone", () => {

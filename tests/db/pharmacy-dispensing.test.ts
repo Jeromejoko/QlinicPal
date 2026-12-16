@@ -78,7 +78,9 @@ const onHand = (location: string, item: string) =>
     [location, item]).then((r) => Number(r.rows[0]!.q));
 const draftTotal = (visit: string) =>
   asSuperuser<{ total_minor: string; status: string; id: string; row_version: number }>(
-    "select id, total_minor, status, row_version from public.invoices where visit_id = $1 order by created_at", [visit])
+    "select id, total_minor, status, row_version from public.invoices i where visit_id = $1 " +
+    // The empty bill opened at arrival (queue flow) is left out: only bills with lines.
+    "and exists (select 1 from public.invoice_items it where it.invoice_id = i.id) order by created_at", [visit])
     .then((r) => r.rows);
 
 describe("dispensing against a prescription (11.01)", () => {

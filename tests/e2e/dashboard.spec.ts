@@ -45,7 +45,7 @@ const day = (state: MockState) => {
     checked_in_at: at(checkedIn), called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null,
     ticket_date: "2026-12-11", ...over });
   state.visits = [
-    visit(1, "clinically_closed", "07:05", { called_at: at("07:10"), closed_at: at("07:30") }),
+    visit(1, "clinically_closed", "07:05", { called_at: at("07:10"), closed_at: at("07:30"), left_queue_at: at("07:31") }),
     visit(2, "in_care", "07:40", { called_at: at("07:50"), with_name: "Dr Daniel" }),
     visit(3, "checked_in", "08:12", { priority: "urgent" }),
     visit(4, "checked_in", "07:45"),
@@ -93,10 +93,13 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(rows.nth(4).getByTestId("today-wait")).toHaveClass(/text-warning/);
   await expect(rows.nth(5).getByTestId("today-wait")).toHaveClass(/text-muted/);
   await expect(rows.nth(1).getByTestId("today-wait")).toHaveText("");
-  // One next step per row, when the person may take it.
-  await expect(rows.nth(2).getByRole("link", { name: "Appeler" })).toHaveAttribute("href", "/visits");
+  // One next step per row: the queue's own button (queue flow), greyed out when the person may not take it.
+  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Appeler");
+  await expect(rows.nth(2).getByTestId("flow-next")).toBeDisabled();
   await expect(rows.nth(3).getByRole("link", { name: "Accueillir" })).toHaveAttribute("href", "/appointments?view=day&date=2026-12-11");
-  await expect(rows.nth(1).getByRole("link", { name: "Ouvrir" })).toHaveCount(0);
+  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Terminer");
+  await expect(rows.nth(1).getByTestId("flow-next")).toBeDisabled();
+  await expect(rows.nth(0).getByTestId("flow-next")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Patients du jour" }).getByRole("link", { name: "Voir tout le planning" })).toBeVisible();
 
   // Activity: today's events, newest first.
@@ -106,7 +109,7 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(page.getByTestId("today-needs")).toContainText("Tout est à jour");
 });
 
-test("a doctor: Dr and the family name, open the consultation, lab results to review", async ({ page }) => {
+test("a doctor: Dr and the family name, finish the consultation, lab results to review", async ({ page }) => {
   const state = as(["patient.read", "clinical.read", "clinical.write", "queue.manage", "visit.close_clinical"],
     { clinical: { my_lab_ready: 2 } });
   state.roleKey = "doctor";
@@ -115,7 +118,9 @@ test("a doctor: Dr and the family name, open the consultation, lab results to re
   await signIn(page, state);
   await expect(page.getByTestId("today-greeting")).toHaveText("Bonjour, Dr Mbarga");
   const rows = page.getByTestId("today-row");
-  await expect(rows.nth(1).getByRole("link", { name: "Ouvrir" })).toHaveAttribute("href", "/visits/v-2/notes");
+  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Terminer");
+  await expect(rows.nth(1).getByTestId("flow-next")).toBeEnabled();
+  await expect(rows.nth(2).getByTestId("flow-next")).toBeEnabled();  // "Call in"
   await expect(page.getByTestId("tile-waiting")).toBeVisible();
   await expect(page.getByTestId("tile-toPay")).toHaveCount(0);
   await expect(page.getByTestId("today-needs").getByRole("link", { name: /Résultats de labo à lire/ })).toContainText("2");

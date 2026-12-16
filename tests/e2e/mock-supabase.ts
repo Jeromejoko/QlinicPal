@@ -109,6 +109,8 @@ export interface MockState {
   invoices: { id: string; visit_id: string | null; kind?: "visit" | "counter" | "patient"; patient_id?: string; buyer_name?: string | null; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
     refunded_minor?: number; voided_at?: string | null; void_reason?: string | null;
+    /** Queue flow: billed to pay later ("Invoiced"). */
+    billed_later_at?: string | null; payer_kind?: string | null; payer_name?: string | null; due_on?: string | null;
     items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
   /** Requests for a second person (04.10/04.11). requested_by is a user id; USER.id is the signed-in person. */
   adjustments: { id: string; invoice_id: string; kind: string; status: string; amount_minor: number | null; reason: string;
@@ -620,10 +622,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             given_names: p.given_names, sex: p.sex, date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated,
             department_id: dept?.id ?? null, department_name: dept?.name ?? null, assigned_membership_id: who?.membership_id ?? null,
             assigned_name: who?.full_name ?? null, with_membership_id: v.with_name ? "m-me" : null, with_name: v.with_name,
-            payment_state: flow.payment_state, payment_required: paymentRequired(state, v),
-            journey: flow.journey, ticket_date: day, earlier: day < today, closed_at: v.closed_at ?? null,
-            lab_order_id: flow.lab_order_id, rx_note_id: flow.rx_note_id, to_pay: flow.to_pay };
+            ...flow, ticket_date: day, earlier: day < today, closed_at: v.closed_at ?? null, closed_by: v.closed_by_me ? USER.id : null };
         }));
+      }
+      if (["advance_visit", "step_back_visit", "take_visit_payment", "bill_visit_later"].includes(name)) {
+        state.rpcCalls.push({ name, body });
+        return queueFlowRpc(route, state, name, body);
       }
       if (name === "leave_queue") {
         state.rpcCalls.push({ name, body });
@@ -1436,7 +1440,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             ticket_date: v.ticket_date ?? "2026-12-06", ticket_number: v.ticket_number, facility_id: state.facility.id,
             facility_name: state.facility.name, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
             given_names: p.given_names, total_minor: i.total_minor, paid_minor: i.paid_minor, due_minor: i.total_minor - i.paid_minor,
-            currency: state.org.default_currency };
+            currency: state.org.default_currency, payer_kind: i.billed_later_at ? i.payer_kind ?? "patient" : null,
+            payer_name: i.payer_name ?? null, due_on: i.due_on ?? null };
         }));
       }
       if (name === "get_patient_billing") {
@@ -1779,6 +1784,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             total_minor: price, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null, row_version: 1,
             items: [{ id: `it-ci-${v.id}`, service_id: billed.id, description: billed.name, unit_price_minor: price, quantity: 1,
               line_total_minor: price }] });
+        } else if (billingInUse(state) && v.visit_type !== "lab_only") {
+          // Queue flow: the bill always opens at arrival; without a fee it is empty ("Set consultation fee").
+          state.invoices.push({ id: `inv-${state.invoices.length + 1}`, visit_id: v.id, invoice_number: null, status: "draft",
+            total_minor: 0, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null, row_version: 1, items: [] });
         }
         return json(route, visitJson(state, v));
       }
@@ -2283,25 +2292,129 @@ function visitBillingState(state: MockState, visitId: string): string {
   return issued.some((i) => i.paid_minor > 0) ? "partly_paid" : "to_pay";
 }
 
-/** Queue v2: the one visit status (private.visit_flow), what waits after the doctor and the payment badge. */
+/** Queue flow: the payment tag (private.visit_payment). */
+function visitPayment(state: MockState, v: MockState["visits"][number]) {
+  const bills = state.invoices.filter((i) => i.visit_id === v.id && i.status !== "void");
+  const dueOf = (i: MockState["invoices"][number]) => i.status === "draft" ? i.total_minor
+    : ["issued", "partially_paid"].includes(i.status) ? i.total_minor - i.paid_minor : 0;
+  const due = bills.filter((i) => !i.billed_later_at).reduce((a, i) => a + dueOf(i), 0);
+  const later = bills.filter((i) => i.billed_later_at && dueOf(i) > 0);
+  const invoiced = later.reduce((a, i) => a + dueOf(i), 0);
+  const tag = due > 0 ? "to_pay" : invoiced > 0 ? "invoiced" : bills.some((i) => i.status === "paid" && i.total_minor > 0) ? "paid" : null;
+  return { pay_tag: tag, due_minor: due, invoiced_minor: invoiced, payer_kind: later[0]?.payer_kind ?? null,
+    currency: state.org.default_currency,
+    fee_missing: v.visit_type !== "lab_only" && v.status !== "cancelled" && billingInUse(state) && !bills.some((i) => i.items.length > 0) };
+}
+
+/** Queue v2 + queue flow: the one visit status (private.visit_flow), what waits after the doctor, the tag and the gate. */
 function visitFlow(state: MockState, v: MockState["visits"][number]) {
   const lab = state.labOrders.find((o) => o.visit_id === v.id && !o.cancelled_at
     && o.items.some((i) => ["requested", "collected", "resulted"].includes(i.status)))?.id ?? null;
   const rx = v.rx_note_id ?? null;
-  const toPay = state.invoices.some((i) => i.visit_id === v.id && i.status !== "void" && i.total_minor > i.paid_minor);
+  const pay = visitPayment(state, v);
   const open = v.status === "checked_in" || v.status === "in_care";
+  const sameDay = (v.ticket_date ?? localDate(v.checked_in_at)) >= localDate(new Date().toISOString());
   const journey = v.status === "cancelled" ? "cancelled"
     : v.waiting_for === "lab" && open ? "after_doctor"
     : v.status === "checked_in" ? (v.waiting_for === "doctor" ? "waiting_doctor" : "waiting_nurse")
     : v.status === "in_care" ? "being_seen"
-    : !v.left_queue_at && (lab || rx || toPay) ? "after_doctor" : "done";
-  return { journey, lab_order_id: lab, rx_note_id: rx, to_pay: toPay,
-    payment_state: billingInUse(state) ? (visitBillingState(state, v.id) === "paid" ? "paid" : "unpaid") : null };
+    : !v.left_queue_at && (sameDay || lab || rx || pay.due_minor > 0) ? "after_doctor" : "done";
+  const hasVitals = Object.values(state.clinical).some((c) => c.vitals.some((x) => x.visit_id === v.id && !x.struck_at));
+  return { journey, lab_order_id: lab, rx_note_id: rx, to_pay: pay.due_minor > 0, ...pay, has_vitals: hasVitals,
+    payment_required: paymentRequired(state, v) };
 }
 
 function paymentRequired(state: MockState, v: MockState["visits"][number]): boolean {
   return v.priority !== "urgent" && state.org.payment_timing === "before_doctor" && billingInUse(state)
-    && visitBillingState(state, v.id) !== "paid";
+    && visitPayment(state, v).pay_tag === "to_pay";
+}
+
+/** Queue flow: the main button, "←", take payment and bill to invoice (docs/feature-specs/queue-flow.md). */
+function queueFlowRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
+  const json = (data: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+  const fail = (code: string) => json({ code: "P0001", message: code, details: null, hint: null }, 400);
+  const perms = state.permissions;
+  const may = (...keys: string[]) => !perms || keys.some((k) => perms.includes(k));
+  const v = state.visits.find((x) => x.id === body.p_visit_id);
+  if (!v) return fail("NOT_FOUND");
+  const flow = () => visitFlow(state, v);
+  const journey = flow().journey;
+  const gate = () => {
+    if (paymentRequired(state, v)) return "PAYMENT_REQUIRED";
+    if (!body.p_skip_vitals && !flow().has_vitals) return "VITALS_MISSING";
+    return null;
+  };
+  if (name === "advance_visit" || name === "step_back_visit") {
+    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
+    const now = new Date().toISOString();
+    if (name === "advance_visit") {
+      if (journey === "waiting_nurse") {
+        if (!may("queue.manage")) return fail("PERMISSION_DENIED");
+        const stop = gate();
+        if (stop) return fail(stop);
+        Object.assign(v, { status: "checked_in", waiting_for: "doctor", with_name: null });
+      } else if (journey === "waiting_doctor") {
+        if (!may("visit.close_clinical")) return fail("PERMISSION_DENIED");
+        const stop = gate();
+        if (stop) return fail(stop);
+        Object.assign(v, { status: "in_care", called_at: now, with_name: "Aline Mbarga" });
+      } else if (journey === "being_seen") {
+        return fail("OUTCOME_REQUIRED");
+      } else if (journey === "after_doctor") {
+        if (!may("queue.manage", "visit.assign")) return fail("PERMISSION_DENIED");
+        if (v.status === "clinically_closed") v.left_queue_at = now;
+        else if (v.visit_type === "lab_only") Object.assign(v, { status: "clinically_closed", outcome: "home", closed_at: now, left_queue_at: now });
+        else return fail("INVALID_TRANSITION");
+      } else return fail("INVALID_TRANSITION");
+    } else if (journey === "waiting_doctor") {
+      if (!may("queue.manage")) return fail("PERMISSION_DENIED");
+      Object.assign(v, { waiting_for: "triage" });
+    } else if (journey === "being_seen") {
+      if (!may("queue.manage")) return fail("PERMISSION_DENIED");
+      Object.assign(v, { status: "checked_in", with_name: null });
+    } else if (journey === "after_doctor" && v.status === "clinically_closed") {
+      if (!v.closed_by_me) return fail("NOT_REOPENABLE");
+      Object.assign(v, { status: "in_care", with_name: "Aline Mbarga", outcome: null, closed_at: null, closed_by_me: false, left_queue_at: null });
+    } else return fail("INVALID_TRANSITION");
+    v.row_version += 1;
+    return json({ ...visitJson(state, v), flow: flow() });
+  }
+  // Take payment / bill to invoice: every bill of the visit that is still payable now.
+  const payable = state.invoices.filter((i) => i.visit_id === v.id && !i.billed_later_at
+    && (i.status === "draft" ? i.total_minor > 0 : ["issued", "partially_paid"].includes(i.status)));
+  if (payable.length === 0) return fail("NOTHING_TO_PAY");
+  const issue = (i: MockState["invoices"][number]) => {
+    if (i.status !== "draft") return;
+    i.invoice_number = `${state.facility.code}-INV-2026-${String(state.invoices.filter((x) => x.invoice_number).length + 1).padStart(6, "0")}`;
+    i.issued_at = new Date().toISOString();
+    i.status = "issued";
+  };
+  if (name === "take_visit_payment") {
+    if (!may("payment.record")) return fail("PERMISSION_DENIED");
+    if (body.p_method === "mobile_money" && !body.p_reference) return fail("REFERENCE_REQUIRED");
+    const receipts = payable.map((i) => {
+      issue(i);
+      const amount = i.total_minor - i.paid_minor;
+      Object.assign(i, { paid_minor: i.total_minor, status: "paid", row_version: i.row_version + 1 });
+      const receipt = { id: `r-${state.receipts.length + 1}`,
+        receipt_number: `${state.facility.code}-REC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`,
+        invoice_id: i.id, total_minor: amount, received_at: new Date().toISOString(),
+        parts: [{ method: String(body.p_method), provider: (body.p_provider as string | null) ?? null,
+          reference: (body.p_reference as string | null) ?? null, amount_minor: amount }], invoice_after: invoiceJson(state, i) };
+      state.receipts.push(receipt);
+      return { receipt_id: receipt.id, receipt_number: receipt.receipt_number };
+    });
+    return json({ receipts, flow: flow() });
+  }
+  if (!may("invoice.bill_later")) return fail("PERMISSION_DENIED");
+  if (!["patient", "insurer", "employer", "family"].includes(String(body.p_payer_kind))) return fail("INVALID_PAYER");
+  if (body.p_payer_kind !== "patient" && String(body.p_payer_name ?? "").trim().length < 2) return fail("PAYER_NAME_REQUIRED");
+  for (const i of payable) {
+    issue(i);
+    Object.assign(i, { billed_later_at: new Date().toISOString(), payer_kind: body.p_payer_kind, payer_name: body.p_payer_name ?? null,
+      due_on: body.p_due_on ?? null, row_version: i.row_version + 1 });
+  }
+  return json({ bills: payable.length, flow: flow() });
 }
 
 function invoiceJson(state: MockState, i: MockState["invoices"][number]) {
@@ -3016,19 +3129,18 @@ function todayBoard(state: MockState) {
         ticket: v.ticket_number, appointment_at: state.appointments.find((a) => a.visit_id === v.id)?.starts_at ?? null,
         checked_in_at: v.checked_in_at, called_at: v.called_at, closed_at: v.closed_at ?? null, status: v.status,
         waiting_for: v.waiting_for, urgent: v.priority === "urgent", visit_type: v.visit_type, mine: false,
-        ...visitFlow(state, v) })),
+        row_version: v.row_version, priority: v.priority, closed_by: v.closed_by_me ? USER.id : null, ...visitFlow(state, v) })),
       ...appts.filter((a) => a.status === "booked").map((a) => ({ kind: "appointment", id: a.id, visit_id: null, patient_id: a.patient_id,
         ...names(a.patient_id), ticket: null, appointment_at: a.starts_at, checked_in_at: null, called_at: null, closed_at: null,
         status: "expected", waiting_for: null, urgent: false, visit_type: a.appointment_type, mine: false, lab_order_id: null, to_pay: false,
-        journey: "expected", rx_note_id: null, payment_state: null })),
+        journey: "expected", rx_note_id: null, pay_tag: null })),
     ];
   }
   const ids = new Set(visits.map((v) => v.id));
   if (has("invoice.read")) {
-    const due = state.invoices.filter((i) => i.visit_id && ids.has(i.visit_id) && ["issued", "partially_paid"].includes(i.status)
-      && i.total_minor > i.paid_minor);
-    out.to_pay = { count: new Set(due.map((i) => i.visit_id)).size, due_minor: due.reduce((a, i) => a + i.total_minor - i.paid_minor, 0),
-      currency: state.org.default_currency };
+    // Queue flow: today's visits tagged "To pay", and what they owe now.
+    const due = visits.filter((v) => ids.has(v.id)).map((v) => visitPayment(state, v)).filter((x) => x.pay_tag === "to_pay");
+    out.to_pay = { count: due.length, due_minor: due.reduce((a, x) => a + x.due_minor, 0), currency: state.org.default_currency };
   }
   const receipts = state.receipts.filter((r) => dayOf(r.received_at) === today && !r.reversed_at);
   if (has("finance.reports.read")) {

@@ -85,14 +85,16 @@ export async function runClinicDay(label = "Clinic-Day") {
     [org, visitId, (await current()).row_version, key()]);
   expect(await current()).toMatchObject({ status: "checked_in", waiting_for: "doctor" });
 
+  // ── Cashier: the visit bill (opened empty at arrival: no fee chosen for the visit type) gets the consultation ──
+  let inv = await call(cashier.user, "select public.start_invoice($1, $2, $3) as r", [org, visitId, key()]);
+  inv = await call(cashier.user, "select public.add_invoice_item($1, $2, $3, $4, 1, $5) as r", [org, inv.id, inv.row_version, consultation.id, key()]);
+
   // ── D12: the doctor cannot call before the consultation is paid ──
   await expect(call(doctor.user, "select public.move_visit($1, $2, $3, 'call', null, $4) as r",
     [org, visitId, (await current()).row_version, key()])).rejects.toThrow();
 
-  // ── Cashier: open the register, bill and take cash ──
+  // ── Cashier: open the register and take cash ──
   const session = await call(cashier.user, "select public.open_cash_session($1, $2, 10000, null, $3) as r", [org, facility, key()]);
-  let inv = await call(cashier.user, "select public.start_invoice($1, $2, $3) as r", [org, visitId, key()]);
-  inv = await call(cashier.user, "select public.add_invoice_item($1, $2, $3, $4, 1, $5) as r", [org, inv.id, inv.row_version, consultation.id, key()]);
   inv = await call(cashier.user, "select public.issue_invoice($1, $2, $3, $4) as r", [org, inv.id, inv.row_version, key()]);
   const consultInvoice = inv.id;
   const paid = await call<{ receipt_id: string; invoice: J }>(cashier.user, "select public.record_payment($1, $2, $3, $4, $5) as r",

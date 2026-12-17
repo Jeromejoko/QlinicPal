@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { formatPhone } from "@/lib/phone";
-import { listSiteDepartments, type Visit, type WaitingFor } from "@/features/visits/api";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import { useClinic } from "@/lib/clinic-context";
@@ -14,21 +13,25 @@ import { incompletePatients } from "@/features/patients/api";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  APPOINTMENT_CANCEL_REASONS, APPOINTMENT_TYPES, bookAppointment, cancelAppointment, checkInAppointment, markNoShow,
+  APPOINTMENT_CANCEL_REASONS, APPOINTMENT_TYPES, bookAppointment, cancelAppointment, markNoShow,
   rescheduleAppointment, siteTime, siteToday, type AppointmentCancelReason, type AppointmentType, type CalendarAppointment,
   type ClinicianSchedule,
 } from "./api";
 import { STATUS_TONE } from "./format";
+import { buttonClass } from "@/components/ui/styles";
 import { PatientPicker, SlotPicker, type ChosenPatient, type ChosenSlot } from "./Pickers";
 
-type Mode = null | "arrive" | "move" | "cancel";
+type Mode = null | "move" | "cancel";
 
-/** One appointment: details and what can be done with it (03.03, 03.04, arrival). */
-export function AppointmentPanel({ organizationId, timezone, appointment, clinicians, canManage, canCheckIn, canOpenRecord,
-  onChanged, onArrived, onClose }: {
+/**
+ * One appointment: details and what can be done with it (03.03, 03.04). Reception flow (reception-queue.md): taking the
+ * payment is the arrival, so "Take payment" opens the queue's arrival dialog for this appointment.
+ */
+export function AppointmentPanel({ organizationId, timezone, appointment, clinicians, canManage, canArrive, canOpenRecord,
+  onChanged, onClose }: {
   organizationId: string; timezone: string; appointment: CalendarAppointment; clinicians: ClinicianSchedule[];
-  canManage: boolean; canCheckIn: boolean; canOpenRecord: boolean;
-  onChanged: (notice: TranslationKey) => void; onArrived: (v: Visit) => void; onClose: () => void;
+  canManage: boolean; canArrive: boolean; canOpenRecord: boolean;
+  onChanged: (notice: TranslationKey) => void; onClose: () => void;
 }) {
   const { t } = useI18n();
   const a = appointment;
@@ -38,19 +41,10 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
   const [slot, setSlot] = useState<ChosenSlot | null>(null);
   const [reason, setReason] = useState<AppointmentCancelReason>("patient_request");
-  const [urgent, setUrgent] = useState(false);
-  const [waitingFor, setWaitingFor] = useState<WaitingFor>("triage");
-  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
-  const [departmentId, setDepartmentId] = useState("");
   const booked = a.status === "booked";
   const isToday = siteToday(timezone) === siteToday(timezone, new Date(a.startsAt));
   const [loadedAt] = useState(() => Date.now());
   const started = new Date(a.startsAt).getTime() <= loadedAt;
-
-  useEffect(() => {
-    if (mode !== "arrive") return;
-    listSiteDepartments(organizationId, a.facilityId).then(setDepartments, () => setDepartments([]));
-  }, [mode, organizationId, a.facilityId]);
 
   function open(next: Mode) {
     setMode(next);
@@ -84,12 +78,6 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
       onChanged("appt.cancelled");
     });
   };
-  const submitArrive = (event: FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
-      onArrived(await checkInAppointment(organizationId, a, { urgent, waitingFor, departmentId: departmentId || null }, requestKey));
-    });
-  };
 
   return (
     <Card className="flex flex-col gap-4 p-5" data-testid="appointment-panel">
@@ -121,7 +109,11 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
 
       {booked && mode === null && (
         <div className="flex flex-wrap gap-3">
-          {canCheckIn && isToday && <Button onClick={() => open("arrive")}>{t("appt.arrived")}</Button>}
+          {canArrive && isToday && (
+            <Link to={`/visits?arrive=${encodeURIComponent(a.id)}`} className={buttonClass()} data-testid="appt-take-payment">
+              {t("today.next.takePayment")}
+            </Link>
+          )}
           {canManage && <Button variant="secondary" onClick={() => open("move")}>{t("appt.move")}</Button>}
           {canManage && started && (
             <Button variant="secondary" disabled={busy}
@@ -131,38 +123,6 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
           )}
           {canManage && <Button variant="danger" onClick={() => open("cancel")}>{t("appt.cancel")}</Button>}
         </div>
-      )}
-
-      {mode === "arrive" && (
-        <form onSubmit={submitArrive} aria-label={t("appt.arriveTitle")} className="flex flex-col gap-4 border-t border-line-soft pt-4">
-          <h3 className="font-bold">{t("appt.arriveTitle")}</h3>
-          <p className="text-[15px] text-muted">{t("appt.arriveHint", { name: a.clinicianName })}</p>
-          <label className="flex min-h-11 items-center gap-2 text-[15px]">
-            <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} className="size-4 accent-brand" />
-            <span><span className="font-semibold">{t("checkin.urgent")}</span> · {t("checkin.urgentHint")}</span>
-          </label>
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="text-sm font-semibold">{t("checkin.sendTo")}</legend>
-            <div className="flex flex-wrap gap-4 text-[15px]">
-              {(["triage", "doctor"] as const).map((w) => (
-                <label key={w} className="flex min-h-11 items-center gap-2">
-                  <input type="radio" name="arriveWaitingFor" checked={waitingFor === w} onChange={() => setWaitingFor(w)} className="accent-brand" />
-                  {t(`checkin.sendTo.${w}`)}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {departments.length > 0 && (
-            <SelectField label={t("checkin.department")} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-              <option value="">{t("checkin.none")}</option>
-              {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </SelectField>
-          )}
-          <div className="flex flex-wrap justify-end gap-3">
-            <Button variant="secondary" onClick={() => setMode(null)}>{t("common.cancel")}</Button>
-            <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("checkin.submit")}</Button>
-          </div>
-        </form>
       )}
 
       {mode === "move" && (

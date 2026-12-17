@@ -15,7 +15,11 @@ export interface MessageToSend {
   phone: string | null;
   language: "fr" | "en";
 }
-export interface MessagesToSend { clinicName: string; sitePhone: string | null; timeZone: string; due: MessageToSend[]; done: MessageToSend[] }
+export interface MessagesToSend {
+  clinicName: string; sitePhone: string | null; timeZone: string; due: MessageToSend[]; done: MessageToSend[];
+  /** Reception flow C: reminders go out by themselves; the page hides its "Reminders to send" tab. */
+  autoSend: boolean;
+}
 
 interface ItemJson { id: string; type: ReminderType; channel: MessageToSend["channel"]; status: MessageToSend["status"];
   target_at: string; error_code: string | null; done_by: string | null; patient_id: string; patient_number: string;
@@ -31,8 +35,10 @@ export async function listMessagesToSend(organizationId: string, facilityId: str
   const { data, error } = await getSupabase().rpc("list_messages_to_send",
     { p_organization_id: organizationId, p_facility_id: facilityId });
   if (error) throw error;
-  const r = data as { clinic_name: string; site_phone: string | null; timezone: string; due: ItemJson[]; done: ItemJson[] };
-  return { clinicName: r.clinic_name, sitePhone: r.site_phone, timeZone: r.timezone, due: r.due.map(toItem), done: r.done.map(toItem) };
+  const r = data as { clinic_name: string; site_phone: string | null; timezone: string; due: ItemJson[]; done: ItemJson[];
+    auto_send?: boolean };
+  return { clinicName: r.clinic_name, sitePhone: r.site_phone, timeZone: r.timezone, due: r.due.map(toItem), done: r.done.map(toItem),
+    autoSend: r.auto_send ?? false };
 }
 
 export async function markMessageSent(organizationId: string, id: string, outcome: "sent" | "no_answer", key: string) {

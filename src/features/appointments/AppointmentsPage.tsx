@@ -7,6 +7,7 @@ import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { loadSites, type Site } from "@/features/visits/api";
+import { mayArrive } from "@/features/visits/board";
 import { listFollowUps } from "@/features/visits/closure";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useClinic } from "@/lib/clinic-context";
@@ -46,6 +47,9 @@ export function AppointmentsPage() {
   const [followUpCount, setFollowUpCount] = useState<number | null>(null);
   // 11.03 part 3: the count on the reminders tab, for those who send them.
   const [reminderCount, setReminderCount] = useState<number | null>(null);
+  // Reception flow C: the reminders tab is for clinics that send by hand; hidden once sending is automatic.
+  const [autoSend, setAutoSend] = useState(true);
+  const showReminders = canManage && !autoSend;
   const messagesText = useI18nArea("messages");
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");
@@ -81,7 +85,9 @@ export function AppointmentsPage() {
   useEffect(() => {
     if (!organizationId || !siteId || !canManage) return;
     let live = true;
-    listMessagesToSend(organizationId, siteId).then((r) => { if (live) setReminderCount(r.due.length); }, () => undefined);
+    listMessagesToSend(organizationId, siteId).then((r) => {
+      if (live) { setReminderCount(r.due.length); setAutoSend(r.autoSend); }
+    }, () => undefined);
     return () => { live = false; };
   }, [organizationId, siteId, canManage]);
 
@@ -203,7 +209,7 @@ export function AppointmentsPage() {
         </div>
       </div>
       <div className="flex flex-wrap gap-1 border-b border-line">
-        {(canManage && messagesText ? ["day", "followups", "reminders"] as const : ["day", "followups"] as const).map((v) => (
+        {(showReminders && messagesText ? ["day", "followups", "reminders"] as const : ["day", "followups"] as const).map((v) => (
           <button key={v} type="button" aria-current={view === v ? "page" : undefined} onClick={() => go({ view: v })}
             className={`-mb-px min-h-11 border-b-2 px-3 text-[15px] font-semibold ${view === v ? "border-brand text-brand-hover" : "border-transparent text-muted hover:text-ink"}`}>
             {t(v === "day" ? "calendar.tabDay" : v === "reminders" ? "send.tab" : "calendar.tabFollowUps")}
@@ -219,7 +225,7 @@ export function AppointmentsPage() {
       {error && <Alert>{t(error)}</Alert>}
       {!site && !error && <p className="text-muted">{t("common.loading")}</p>}
 
-      {site && organizationId && view === "reminders" && (
+      {site && organizationId && view === "reminders" && showReminders && (
         <RemindersToSendView organizationId={organizationId} facilityId={site.id} onCount={setReminderCount} />
       )}
 
@@ -283,9 +289,8 @@ export function AppointmentsPage() {
           {appointment && (
             <AppointmentPanel key={`${appointment.id}-${appointment.rowVersion}`} organizationId={organizationId}
               timezone={site.timezone} appointment={appointment} clinicians={people} canManage={canManage}
-              canCheckIn={permissions?.has("visit.checkin") ?? false} canOpenRecord={permissions?.has("patient.read") ?? false}
-              onChanged={changed} onClose={() => setSelected(null)}
-              onArrived={() => { changed("appt.checkedIn"); setNotice({ key: "appt.checkedIn", queue: true }); }} />
+              canArrive={mayArrive((k) => permissions?.has(k) ?? false)} canOpenRecord={permissions?.has("patient.read") ?? false}
+              onChanged={changed} onClose={() => setSelected(null)} />
           )}
           {booking && (
             <Card className="flex flex-col gap-4 p-5">

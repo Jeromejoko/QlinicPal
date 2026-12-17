@@ -131,7 +131,7 @@ test.describe("phone list", () => {
     await page.getByTestId("calendar-appointment").click();
     const panel = page.getByTestId("appointment-panel");
     await expect(panel).toContainText("10:00–10:30 · Dr Daniel");
-    await expect(panel.getByRole("button", { name: "Patient arrivé" })).toHaveCount(0); // not today
+    await expect(panel.getByTestId("appt-take-payment")).toHaveCount(0); // not today
     await panel.getByRole("button", { name: "Déplacer" }).click();
     const move = page.getByRole("form", { name: "Déplacer à un autre moment" });
     await move.getByRole("button", { name: "11:30" }).click();
@@ -155,9 +155,9 @@ test.describe("phone list", () => {
     await expect(page.getByTestId("patient-appointments")).toContainText("Annulé");
   });
 
-  test("a booked patient arrives: the visit goes to the waiting room, assigned to the doctor", async ({ page }) => {
+  test("a booked patient arrives by paying: Take payment opens the queue's payment window for this appointment", async ({ page }) => {
     const state = freshState();
-    seed(state, RECEPTION);
+    seed(state, [...RECEPTION, "payment.record", "invoice.read"]);
     withHours(state);
     appointment(state, new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString());
     await signIn(page, state);
@@ -165,18 +165,29 @@ test.describe("phone list", () => {
     await page.getByTestId("calendar-appointment").click();
     const panel = page.getByTestId("appointment-panel");
     await expect(panel).toContainText("Note : Vient avec sa mère");
-    await panel.getByRole("button", { name: "Patient arrivé" }).click();
-    const arrive = page.getByRole("form", { name: "Enregistrer l'arrivée du patient" });
-    await expect(arrive).toContainText("La visite est attribuée à Dr Daniel.");
-    await arrive.getByRole("radio", { name: "Directement le médecin" }).check();
-    await arrive.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
-    await expect(page.getByText("Arrivée du patient enregistrée.")).toBeVisible();
-    await expect(page.getByTestId("calendar-appointment")).toContainText("Arrivé");
-    expect(state.rpcCalls.find((c) => c.name === "check_in_appointment")!.body)
-      .toMatchObject({ p_appointment_id: "a-1", p_priority: "normal", p_waiting_for: "doctor" });
-    await page.getByRole("link", { name: "Ouvrir la salle d'attente" }).click();
-    await expect(page.getByText("NGO TESTA Hélène").first()).toBeVisible();
+    // Reception flow C: taking the payment is the arrival; Move and Cancel stay.
+    await expect(panel.getByRole("button", { name: "Déplacer" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Annuler le rendez-vous" })).toBeVisible();
+    await panel.getByRole("link", { name: "Encaisser" }).click();
+    const dialog = page.getByTestId("arrival-dialog");
+    await expect(dialog).toContainText("NGO TESTA Hélène");
+    await dialog.getByTestId("arrival-come-in").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("board-col-waiting")).toContainText("NGO TESTA Hélène");
+    expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_appointment_id: "a-1", p_settle: "none" });
     expect(state.visits[0]).toMatchObject({ assigned_membership_id: "m-doctor", visit_type: "follow_up" });
+  });
+
+  test("without arrival rights there is no Take payment", async ({ page }) => {
+    const state = freshState();
+    seed(state, ["patient.read", "appointment.manage"]);
+    withHours(state);
+    appointment(state, new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString());
+    await signIn(page, state);
+    await page.goto("/appointments");
+    await page.getByTestId("calendar-appointment").click();
+    await expect(page.getByTestId("appointment-panel").getByRole("button", { name: "Déplacer" })).toBeVisible();
+    await expect(page.getByTestId("appt-take-payment")).toHaveCount(0);
   });
 
   test("the owner sees the calendar but cannot book, move or cancel", async ({ page }) => {

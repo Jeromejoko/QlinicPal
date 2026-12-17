@@ -1,5 +1,4 @@
 import { getSupabase } from "@/lib/supabase";
-import { toVisit, type Visit, type WaitingFor } from "@/features/visits/api";
 
 /** Where "Book appointment" goes: the booking page, with the patient already chosen when given (03.03). */
 export function bookUrl(patient?: { id: string; name: string; patientNumber: string }) {
@@ -128,16 +127,6 @@ export async function markNoShow(organizationId: string, a: Appointment, idempot
   return toAppointment(await rpc<AppointmentJson>("mark_no_show", {
     p_organization_id: organizationId, p_appointment_id: a.id, p_row_version: a.rowVersion, p_idempotency_key: idempotencyKey,
   }));
-}
-
-export async function checkInAppointment(organizationId: string, a: Appointment,
-  o: { urgent: boolean; waitingFor: WaitingFor; departmentId: string | null }, idempotencyKey: string): Promise<Visit> {
-  const r = await rpc<AppointmentJson & { visit: Parameters<typeof toVisit>[0] }>("check_in_appointment", {
-    p_organization_id: organizationId, p_appointment_id: a.id, p_row_version: a.rowVersion,
-    p_priority: o.urgent ? "urgent" : "normal", p_waiting_for: o.waitingFor, p_department_id: o.departmentId,
-    p_idempotency_key: idempotencyKey,
-  });
-  return toVisit(r.visit);
 }
 
 export interface PatientAppointment extends Appointment { facilityName: string; timezone: string; clinicianName: string }

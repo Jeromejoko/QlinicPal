@@ -488,7 +488,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "list_patient_notifications") return json(route, state.notifications?.[String(body.p_patient_id)] ?? []);
       if (name === "list_messages_to_send") {
         const s = state.toSend ?? { clinic_name: "Clinique Espoir", site_phone: null, due: [], done: [] };
-        return json(route, { ...s, timezone: "Africa/Douala" });
+        return json(route, { ...s, timezone: "Africa/Douala", auto_send: state.messaging?.auto_send ?? false });
       }
       if (name === "get_message_log") {
         if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) {

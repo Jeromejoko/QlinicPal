@@ -137,8 +137,11 @@ describe("automatic reminders (backlog task 18)", () => {
     await asUser(c.owner, "select public.save_messaging_settings($1, $2, null, null, 30, $3)", [c.org, version.rows[0]!.v, key()]);
     expect(mine(await claim(), c.name)).toEqual([]);
     expect(mine(await claim(), c.name)).toEqual([]);
-    const due = await asUser<{ r: { due: { type: string }[] } }>(c.reception.user, "select public.list_messages_to_send($1, $2) as r", [c.org, c.facility]);
+    const due = await asUser<{ r: { due: { type: string }[]; auto_send: boolean } }>(c.reception.user,
+      "select public.list_messages_to_send($1, $2) as r", [c.org, c.facility]);
     expect(due.rows[0]!.r.due.map((d) => d.type)).toContain("appointment_confirmation");
+    // Reception flow C: reception, who cannot read the settings, learns that sending is automatic (the tab is hidden).
+    expect(due.rows[0]!.r.auto_send).toBe(true);
     const failedLogs = await asSuperuser("select 1 from message_log where organization_id = $1 and error_code = 'BUDGET_EXCEEDED'", [c.org]);
     expect(failedLogs.rowCount).toBe(0);
   });

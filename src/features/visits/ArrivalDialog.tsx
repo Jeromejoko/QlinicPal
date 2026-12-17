@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { PatientPicker, type ChosenPatient } from "@/features/appointments/Pickers";
+import { setAppointmentPayment, type Appointment, type AppointmentPayChoice } from "@/features/appointments/api";
 import { useMoney } from "@/features/billing/format";
 import type { Measures } from "@/features/clinical/api";
 import { VitalsForm } from "@/features/clinical/VitalsSection";
@@ -24,6 +25,8 @@ export interface PayDraft {
   choice: PayChoice;
   method?: QuickMethod; provider?: string | null; reference?: string | null;
   payerKind?: string | null; payerName?: string | null; dueOn?: string | null;
+  /** Paid in advance (or by the patient's credit): Next sends nothing to pay, the server uses the money. */
+  prepaid?: boolean;
 }
 export interface VitalsDraft { measures: Measures; note: string }
 
@@ -179,6 +182,91 @@ export function PayDialog(props: {
               {t("checkin.urgent")}
             </label>
           )}
+          <div><Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button></div>
+        </div>
+      )}
+    </FlowDialog>
+  );
+}
+
+const PREPAY_CHOICES: readonly AppointmentPayChoice[] = ["paid", "invoiced", "free"];
+
+/**
+ * "Take payment" on a future appointment (docs/feature-specs/appointment-prepay.md): Paid now (cash or Mobile Money,
+ * the cashier only, a receipt), Invoiced to a payer, or Free. Stored on the appointment; on the day the Booked card
+ * shows it already chosen.
+ */
+export function AppointmentPayDialog({ name, organizationId, siteId, timeZone, has, appointment, currency, onClose, onSaved }: {
+  name: string; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
+  appointment: Appointment; currency: string; onClose: () => void; onSaved: (a: Appointment) => void;
+}) {
+  const { t } = useI18n();
+  const ops = useI18nArea("ops");
+  const billing = useI18nArea("billing");
+  const money = useMoney();
+  const [step, setStep] = useState<"list" | "paid" | "invoiced">("list");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const allowed = payChoices(has);
+  const paid = appointment.payChoice === "paid";
+
+  async function free() {
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await setAppointmentPayment(organizationId, appointment, { choice: "free" }, newIdempotencyKey()));
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
+  const pay = async (method: QuickMethod, provider: string | null, reference: string | null, key: string): Promise<FlowState> => {
+    onSaved(await setAppointmentPayment(organizationId, appointment, { choice: "paid", method, provider, reference }, key));
+    return HELD;
+  };
+  const bill = async (kind: string, payer: string | null, dueOn: string | null, key: string): Promise<FlowState> => {
+    onSaved(await setAppointmentPayment(organizationId, appointment,
+      { choice: "invoiced", payerKind: kind, payerName: payer, dueOn }, key));
+    return HELD;
+  };
+
+  const title = ops ? t("prepay.title", { name }) : "";
+  if (!ops || !billing) {
+    return <FlowDialog title={title} onClose={onClose} testId="prepay-dialog"><p className="text-muted">{t("common.loading")}</p></FlowDialog>;
+  }
+  return (
+    <FlowDialog title={title} onClose={onClose} testId="prepay-dialog">
+      {error && <Alert>{t(error)}</Alert>}
+      {step === "paid" ? (
+        <TakePaymentForm organizationId={organizationId} siteId={siteId} dueMinor={appointment.feeMinor} currency={currency}
+          submit={pay} onPaid={() => undefined} onCancel={() => setStep("list")} />
+      ) : step === "invoiced" ? (
+        <BillLaterForm timeZone={timeZone} submit={bill} onBilled={() => undefined} onCancel={() => setStep("list")} />
+      ) : (
+        <div className="flex flex-col gap-3">
+          {appointment.feeMinor > 0 && (
+            <p className="text-lg font-bold" data-testid="prepay-amount">{money(appointment.feeMinor, currency as CurrencyCode)}</p>
+          )}
+          <p className="text-sm text-muted">{t("prepay.help")}</p>
+          <ul className="flex flex-col gap-2" aria-label={t("prepay.status")}>
+            {PREPAY_CHOICES.map((c) => {
+              const can = allowed[c] && !paid && !(c === "paid" && appointment.feeMinor === 0);
+              return (
+                <li key={c}>
+                  <button type="button" disabled={!can || busy} data-testid={`prepay-choice-${c}`}
+                    onClick={() => { setError(null); if (c === "free") void free(); else setStep(c); }}
+                    className={`flex min-h-11 w-full flex-col items-start rounded-lg border-2 px-3 py-2 text-left disabled:opacity-50 ${
+                      appointment.payChoice === c ? "border-brand" : "border-line hover:border-ink"}`}>
+                    <span className="font-semibold">{t(`prepay.choice.${c}`)}</span>
+                    <span className="text-sm text-muted">
+                      {c === "paid" && appointment.feeMinor === 0 ? t("error.NO_VISIT_FEE")
+                        : allowed[c] ? t(`prepay.choiceHelp.${c}`) : t("gate.askCashier")}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
           <div><Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button></div>
         </div>
       )}

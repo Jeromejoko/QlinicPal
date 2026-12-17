@@ -131,7 +131,10 @@ test.describe("phone list", () => {
     await page.getByTestId("calendar-appointment").click();
     const panel = page.getByTestId("appointment-panel");
     await expect(panel).toContainText("10:00–10:30 · Dr Daniel");
-    await expect(panel.getByTestId("appt-take-payment")).toHaveCount(0); // not today
+    // A later day: no "Open in queue", but "Take payment" (appointment-prepay.md).
+    await expect(panel.getByTestId("appt-open-in-queue")).toHaveCount(0);
+    await expect(panel.getByTestId("appt-take-payment")).toBeVisible();
+    await expect(panel.getByTestId("appt-payment")).toContainText("Non défini");
     await panel.getByRole("button", { name: "Déplacer" }).click();
     const move = page.getByRole("form", { name: "Déplacer à un autre moment" });
     await move.getByRole("button", { name: "11:30" }).click();

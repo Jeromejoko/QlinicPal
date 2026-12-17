@@ -114,7 +114,7 @@ describe("Take payment before the day", () => {
     await c.openRegister();
     const b = await c.book("Charlie");
     await asSuperuser("delete from visit_type_services where organization_id = $1 and visit_type = 'consultation'", [c.org]);
-    await expect(setPayment(c.cashier.user, c.org, b.id, "paid")).rejects.toThrow("NOTHING_TO_PAY");
+    await expect(setPayment(c.cashier.user, c.org, b.id, "paid")).rejects.toThrow("NO_VISIT_FEE");
   });
 
   it("an idle request is replayed, not paid twice", async () => {

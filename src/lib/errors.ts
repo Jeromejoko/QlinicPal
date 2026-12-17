@@ -3,6 +3,10 @@ import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 
 /** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
 const KNOWN_CODES = [
+  // Paying an appointment early (docs/feature-specs/appointment-prepay.md).
+  "ALREADY_PAID",
+  "MONEY_CHOICE_REQUIRED",
+  "NO_VISIT_FEE",
   // Stock (08.01-08.07). First, so no shorter code inside them matches before.
   "ITEM_TAKEN",
   // Queue flow (docs/feature-specs/queue-flow.md).

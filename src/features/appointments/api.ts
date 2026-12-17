@@ -36,16 +36,34 @@ export interface Appointment {
   rowVersion: number;
   /** False when working hours changed or a day off was added after booking. */
   fits: boolean;
+  /** Set before the day (appointment-prepay.md): paid now, invoiced to a payer, or free. */
+  payChoice: AppointmentPayChoice | null;
+  payerKind: string | null;
+  payerName: string | null;
+  payerDueOn: string | null;
+  /** Paid in advance and still held for this appointment. */
+  prepaidMinor: number;
+  /** Where the money paid in advance is: held, credit, refund_requested, refunded, used. */
+  money: PrepaymentState | null;
+  /** The fee of the appointment's type (0 when none is set). */
+  feeMinor: number;
 }
+export type AppointmentPayChoice = "paid" | "invoiced" | "free";
+export type PrepaymentState = "held" | "credit" | "refund_requested" | "refunded" | "used";
+export type CancelMoney = "refund" | "credit";
 interface AppointmentJson {
   id: string; facility_id: string; patient_id: string; membership_id: string; starts_at: string; ends_at: string;
   appointment_type: AppointmentType; note: string | null; status: AppointmentStatus; cancel_reason: AppointmentCancelReason | null;
   visit_id: string | null; reschedule_count: number; row_version: number; fits: boolean;
+  pay_choice?: AppointmentPayChoice | null; payer_kind?: string | null; payer_name?: string | null; payer_due_on?: string | null;
+  prepaid_minor?: number; money?: PrepaymentState | null; fee_minor?: number;
 }
 const toAppointment = (a: AppointmentJson): Appointment => ({
   id: a.id, facilityId: a.facility_id, patientId: a.patient_id, membershipId: a.membership_id, startsAt: a.starts_at,
   endsAt: a.ends_at, type: a.appointment_type, note: a.note, status: a.status, cancelReason: a.cancel_reason,
   visitId: a.visit_id, rescheduleCount: a.reschedule_count, rowVersion: a.row_version, fits: a.fits,
+  payChoice: a.pay_choice ?? null, payerKind: a.payer_kind ?? null, payerName: a.payer_name ?? null,
+  payerDueOn: a.payer_due_on ?? null, prepaidMinor: a.prepaid_minor ?? 0, money: a.money ?? null, feeMinor: a.fee_minor ?? 0,
 });
 
 export interface CalendarAppointment extends Appointment {
@@ -116,9 +134,26 @@ export async function rescheduleAppointment(organizationId: string, a: Appointme
   }));
 }
 
-export async function cancelAppointment(organizationId: string, a: Appointment, reason: AppointmentCancelReason, idempotencyKey: string) {
+/** A paid appointment needs `money`: a refund request in Finance, or the patient's credit (appointment-prepay.md). */
+export async function cancelAppointment(organizationId: string, a: Appointment, reason: AppointmentCancelReason, idempotencyKey: string,
+  money: CancelMoney | null = null) {
   return toAppointment(await rpc<AppointmentJson>("cancel_appointment", {
     p_organization_id: organizationId, p_appointment_id: a.id, p_row_version: a.rowVersion, p_reason: reason,
+    p_idempotency_key: idempotencyKey, p_money: money,
+  }));
+}
+
+export interface AppointmentPayment {
+  choice: AppointmentPayChoice;
+  method?: string | null; provider?: string | null; reference?: string | null;
+  payerKind?: string | null; payerName?: string | null; dueOn?: string | null;
+}
+/** Take payment before the day: Paid (a bill paid now, with a receipt), Invoiced (to a payer) or Free, stored on the appointment. */
+export async function setAppointmentPayment(organizationId: string, a: Appointment, p: AppointmentPayment, idempotencyKey: string) {
+  return toAppointment(await rpc<AppointmentJson>("set_appointment_payment", {
+    p_organization_id: organizationId, p_appointment_id: a.id, p_row_version: a.rowVersion, p_choice: p.choice,
+    p_method: p.method ?? null, p_provider: p.provider ?? null, p_reference: p.reference ?? null,
+    p_payer_kind: p.payerKind ?? null, p_payer_name: p.payerName ?? null, p_due_on: p.dueOn ?? null,
     p_idempotency_key: idempotencyKey,
   }));
 }

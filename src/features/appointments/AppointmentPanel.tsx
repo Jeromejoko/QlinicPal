@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -20,8 +20,12 @@ import {
 import { STATUS_TONE } from "./format";
 import { buttonClass } from "@/components/ui/styles";
 import { PatientPicker, SlotPicker, type ChosenPatient, type ChosenSlot } from "./Pickers";
+import { useMoney } from "@/features/billing/format";
+import type { CancelMoney } from "./api";
 
-type Mode = null | "move" | "cancel";
+const AppointmentPayDialog = lazy(() => import("@/features/visits/ArrivalDialog").then((m) => ({ default: m.AppointmentPayDialog })));
+
+type Mode = null | "move" | "cancel" | "pay";
 
 /**
  * One appointment: details and what can be done with it (03.03, 03.04). Reception flow (reception-queue.md): taking the
@@ -34,7 +38,13 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
   onChanged: (notice: TranslationKey) => void; onClose: () => void;
 }) {
   const { t } = useI18n();
+  const ops = useI18nArea("ops");
+  const { clinic } = useClinic();
+  const money = useMoney();
+  const currency = clinic?.defaultCurrency ?? "XAF";
+  const has = (p: string) => clinic?.permissions.has(p) ?? false;
   const a = appointment;
+  const [cancelMoney, setCancelMoney] = useState<CancelMoney | null>(null);
   const [mode, setMode] = useState<Mode>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,6 +58,7 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
 
   function open(next: Mode) {
     setMode(next);
+    setCancelMoney(null);
     setError(null);
     setRequestKey(newIdempotencyKey());
   }
@@ -71,13 +82,22 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
       onChanged("appt.moved");
     });
   };
+  const held = a.money === "held" && a.prepaidMinor > 0;
   const submitCancel = (event: FormEvent) => {
     event.preventDefault();
+    if (held && !cancelMoney) return setError("error.MONEY_CHOICE_REQUIRED");
     void run(async () => {
-      await cancelAppointment(organizationId, a, reason, requestKey);
-      onChanged("appt.cancelled");
+      await cancelAppointment(organizationId, a, reason, requestKey, held ? cancelMoney : null);
+      onChanged(!held ? "appt.cancelled" : cancelMoney === "refund" ? "prepay.cancelledRefund" : "prepay.cancelledCredit");
     });
   };
+  // How it is paid: set before the day (appointment-prepay.md), or what became of the money after a cancel.
+  const payment = !ops ? null
+    : a.payChoice === "paid" && a.money === "held" ? t("prepay.paidAmount", { amount: money(a.prepaidMinor, currency) })
+    : a.money && a.money !== "held" ? t(`prepay.money.${a.money}`)
+    : a.payChoice === "invoiced" ? (a.payerName ? t("prepay.invoicedTo", { name: a.payerName }) : t("prepay.choice.invoiced"))
+    : a.payChoice === "free" ? t("prepay.choice.free")
+    : booked ? t("prepay.notSet") : null;
 
   return (
     <Card className="flex flex-col gap-4 p-5" data-testid="appointment-panel">
@@ -98,6 +118,12 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
             {a.rescheduleCount > 0 && <span>{t("appt.movedTimes", { count: a.rescheduleCount })}</span>}
           </p>
           {a.note && <p className="mt-1 text-[15px]">{t("appt.noteShown", { note: a.note })}</p>}
+          {payment && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-[15px]" data-testid="appt-payment">
+              <span className="text-muted">{t("prepay.status")}:</span>
+              {a.payChoice === "paid" && a.money === "held" ? <Badge tone="success">{payment}</Badge> : <span className="font-semibold">{payment}</span>}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Badge tone={STATUS_TONE[a.status]}>{t(`apptStatus.${a.status}`)}</Badge>
@@ -113,6 +139,11 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
             <Link to={`/visits?focus=${encodeURIComponent(a.id)}`} className={buttonClass()} data-testid="appt-open-in-queue">
               {t("today.next.openInQueue")}
             </Link>
+          )}
+          {canArrive && !isToday && !started && ops && a.payChoice !== "paid" && (
+            <Button onClick={() => open("pay")} data-testid="appt-take-payment">
+              {a.payChoice ? t("prepay.change") : t("prepay.take")}
+            </Button>
           )}
           {canManage && <Button variant="secondary" onClick={() => open("move")}>{t("appt.move")}</Button>}
           {canManage && started && (
@@ -140,15 +171,42 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
       )}
 
       {mode === "cancel" && (
-        <form onSubmit={submitCancel} aria-label={t("appt.cancelTitle")} className="flex flex-wrap items-end gap-3 border-t border-line-soft pt-4">
-          <div className="min-w-56 flex-1">
-            <SelectField label={t("appt.cancelReason")} value={reason} onChange={(e) => setReason(e.target.value as AppointmentCancelReason)}>
-              {APPOINTMENT_CANCEL_REASONS.map((r) => <option key={r} value={r}>{t(`apptCancel.${r}`)}</option>)}
-            </SelectField>
+        <form onSubmit={submitCancel} aria-label={t("appt.cancelTitle")} className="flex flex-col gap-3 border-t border-line-soft pt-4">
+          {ops && <h3 className="font-bold">{t("prepay.cancelConfirm")}</h3>}
+          {held && ops && (
+            <fieldset className="flex flex-col gap-2" data-testid="cancel-money">
+              <legend className="mb-1 font-semibold">{t("prepay.moneyQuestion", { amount: money(a.prepaidMinor, currency) })}</legend>
+              {(["refund", "credit"] as const).map((m) => (
+                <label key={m} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border-2 px-3 py-2 ${
+                  cancelMoney === m ? "border-brand" : "border-line"}`}>
+                  <input type="radio" name="cancel-money" value={m} checked={cancelMoney === m}
+                    onChange={() => setCancelMoney(m)} className="mt-1 size-4 accent-brand" data-testid={`cancel-money-${m}`} />
+                  <span className="flex flex-col">
+                    <span className="font-semibold">{t(`prepay.${m}`)}</span>
+                    <span className="text-sm text-muted">{t(m === "refund" ? "prepay.refundHelp" : "prepay.creditHelp")}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-56 flex-1">
+              <SelectField label={t("appt.cancelReason")} value={reason} onChange={(e) => setReason(e.target.value as AppointmentCancelReason)}>
+                {APPOINTMENT_CANCEL_REASONS.map((r) => <option key={r} value={r}>{t(`apptCancel.${r}`)}</option>)}
+              </SelectField>
+            </div>
+            <Button variant="secondary" onClick={() => setMode(null)}>{t("appt.keep")}</Button>
+            <Button type="submit" variant="danger" disabled={busy || (held && !cancelMoney)}>{t("appt.cancelConfirm")}</Button>
           </div>
-          <Button variant="secondary" onClick={() => setMode(null)}>{t("appt.keep")}</Button>
-          <Button type="submit" variant="danger" disabled={busy}>{t("appt.cancelConfirm")}</Button>
         </form>
+      )}
+
+      {mode === "pay" && (
+        <Suspense fallback={null}>
+          <AppointmentPayDialog name={`${a.patient.familyName.toUpperCase()} ${a.patient.givenNames}`} organizationId={organizationId}
+            siteId={a.facilityId} timeZone={timezone} has={has} appointment={a} currency={currency}
+            onClose={() => setMode(null)} onSaved={() => onChanged("prepay.saved")} />
+        </Suspense>
       )}
     </Card>
   );

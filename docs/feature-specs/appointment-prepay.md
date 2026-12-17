@@ -47,7 +47,7 @@ Out of scope (PR 2): search results with the next appointment; the patient page'
 1. Take payment needs a desk right (`visit.checkin`, `payment.record` or `invoice.bill_later`); Paid also needs
    `payment.record`, Invoiced `invoice.bill_later`. Only a booked appointment; a paid one is not paid again.
 2. Paid needs a priced service for the appointment's type (Settings → Type of visit) in the clinic's currency and
-   billing in use; otherwise `NOTHING_TO_PAY`. The bill is a patient bill linked to the appointment
+   billing in use; otherwise `NO_VISIT_FEE`. The bill is a patient bill linked to the appointment
    (`invoices.appointment_id`), issued and paid in one step; audited `invoice.create`, `receipt.create`,
    `appointment.payment`.
 3. Cancel with money held needs `refund` or `credit` (`MONEY_CHOICE_REQUIRED`). The refund request is raised by the
@@ -79,7 +79,8 @@ See docs/04-Roles-and-Permissions.md ("Paying a future appointment early") and d
 ## Tests
 - DB: `tests/db/appointment-prepay.test.ts` (paid with receipt, Move keeps it, Invoiced / Free stored, idempotency,
   cancel with credit then used at the next arrival, refund approved / refused, no-show credit, raised fee, isolation).
-- Browser: `tests/e2e/appointments.spec.ts`, `tests/e2e/reception-queue.spec.ts`.
+- Browser: `tests/e2e/appointment-prepay.spec.ts` (Take payment Paid and Invoiced, Paid tag, cancel with credit or
+  refund, Booked card preselected Paid or Free, credit chip), plus `appointments.spec.ts` and `reception-queue.spec.ts`.
 
 ## Known gaps
 TD-227 (stored Invoiced / Free cannot be cleared back to "not set"; a credit smaller than the fee is not used),

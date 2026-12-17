@@ -125,6 +125,7 @@ language sql stable set search_path = '' as $$
     'fits', p_appointment.status <> 'booked' or private.appointment_fits(p_appointment),
     'pay_choice', p_appointment.pay_choice, 'payer_kind', p_appointment.payer_kind, 'payer_name', p_appointment.payer_name,
     'payer_due_on', p_appointment.payer_due_on, 'prepaid_minor', private.appointment_prepaid(p_appointment.id),
+    'fee_minor', coalesce(private.visit_type_fee(p_appointment.organization_id, p_appointment.appointment_type), 0),
     'money', (select p.state from public.prepayments p where p.appointment_id = p_appointment.id));
 $$;
 
@@ -182,7 +183,7 @@ begin
     if v_service.id is not null then v_price := private.current_price(v_service.id); end if;
     if v_service.id is null or v_price.id is null or v_price.currency <> v_currency or v_price.amount_minor = 0
        or not private.billing_in_use(p_organization_id) then
-      raise exception 'NOTHING_TO_PAY';
+      raise exception 'NO_VISIT_FEE';
     end if;
     insert into public.invoices (organization_id, facility_id, kind, patient_id, appointment_id, currency, created_by)
       values (p_organization_id, v_a.facility_id, 'patient', v_a.patient_id, v_a.id, v_currency, v_user)

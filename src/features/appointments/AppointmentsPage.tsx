@@ -358,6 +358,7 @@ function Column({ column, appointments, walkIns, timezone, canBook, selected, on
   selected: string | null; onSelect: (id: string) => void; onBook: (startsAt: string) => void;
 }) {
   const { t } = useI18n();
+  const ops = useI18nArea("ops");
   const items = [
     ...appointments.map((a) => ({ at: a.startsAt, a, w: null })),
     ...walkIns.map((w) => ({ at: w.checkedInAt, a: null, w })),
@@ -383,7 +384,10 @@ function Column({ column, appointments, walkIns, timezone, canBook, selected, on
                 className={`flex w-full flex-col rounded-lg border px-3 py-2 text-left ${selected === a.id ? "border-brand bg-brand-soft" : "border-line hover:border-brand"} ${a.status === "no_show" ? "opacity-70" : ""}`}>
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold tabular-nums">{siteTime(a.startsAt, timezone)}</span>
-                  <Badge tone={STATUS_TONE[a.status]}>{t(`apptStatus.${a.status}`)}</Badge>
+                  <span className="flex items-center gap-1">
+                    {ops && a.payChoice === "paid" && a.money === "held" && <Badge tone="success" data-testid="calendar-paid">{t("prepay.tag")}</Badge>}
+                    <Badge tone={STATUS_TONE[a.status]}>{t(`apptStatus.${a.status}`)}</Badge>
+                  </span>
                 </span>
                 <span className="font-semibold">{a.patient.familyName.toUpperCase()} {a.patient.givenNames}</span>
                 <span className="text-[13px] text-muted">{t(`visitType.${a.type}`)}{a.note && ` · ${a.note}`}</span>

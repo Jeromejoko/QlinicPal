@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SelectField } from "@/components/ui/Field";
+import { useMoney } from "@/features/billing/format";
 import { recordVitalSigns } from "@/features/clinical/api";
+import type { CurrencyCode } from "@/lib/money";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -19,7 +21,7 @@ import {
 } from "./api";
 import {
   arriveVisit, BOARD_COLUMNS, boardColumns, bookedKey, clearVisitTag, loadReceptionBoard, mayArrive, mayClear,
-  removeWalkInCard, settleOf, visitTags, type BoardColumn, type BookedCard, type ReceptionBoard, type VisitCard,
+  removeWalkInCard, settleOf, storedDraft, visitTags, type BoardColumn, type BookedCard, type ReceptionBoard, type VisitCard,
 } from "./board";
 import { cardFlowEntry } from "./flow";
 import { NextButton, VitalsDialog } from "./FlowActions";
@@ -228,7 +230,8 @@ function BookedCardView({ card, organizationId, siteId, timeZone, currency, has,
 }) {
   const { t, locale } = useI18n();
   const domId = useFocus(focused, `card-${bookedKey(card)}`);
-  const [pay, setPay] = useState<PayDraft | null>(null);
+  const money = useMoney();
+  const [pay, setPay] = useState<PayDraft | null>(() => storedDraft(card));
   const [vitals, setVitals] = useState<VitalsDraft | null>(null);
   const [urgent, setUrgent] = useState(false);
   const [dialog, setDialog] = useState<"pay" | "next" | "vitals" | null>(null);
@@ -246,7 +249,7 @@ function BookedCardView({ card, organizationId, siteId, timeZone, currency, has,
     setError(null);
     try {
       const v = await arriveVisit(organizationId, {
-        facilityId: siteId, urgent: isUrgent, settle: settleOf(draft.choice),
+        facilityId: siteId, urgent: isUrgent, settle: draft.prepaid ? "none" : settleOf(draft.choice),
         ...(card.appointmentId ? { appointment: { id: card.appointmentId, rowVersion: card.rowVersion } } : { walkInId: card.walkInId! }),
         method: draft.method ?? null, provider: draft.provider ?? null, reference: draft.reference ?? null,
         payerKind: draft.payerKind ?? null, payerName: draft.payerName ?? null, dueOn: draft.dueOn ?? null,
@@ -296,13 +299,20 @@ function BookedCardView({ card, organizationId, siteId, timeZone, currency, has,
         {card.appointmentType !== "consultation" && <Badge tone="neutral">{t(`visitType.${card.appointmentType as VisitType}`)}</Badge>}
         {card.incomplete && <Badge tone="warning" data-testid="patient-incomplete">{t("incomplete.badge")}</Badge>}
         {urgent && <Badge tone="danger">{t("queue.urgent")}</Badge>}
+        {card.creditMinor > 0 && card.prepaidMinor < card.feeMinor && (
+          <span className="flex flex-wrap items-center gap-1" data-testid="booked-credit">
+            <Badge tone="success">{t("prepay.board.credit", { amount: money(card.creditMinor, currency as CurrencyCode) })}</Badge>
+            <span className="text-[13px] text-muted">{t("prepay.board.creditHelp")}</span>
+          </span>
+        )}
       </div>
       {error && <p role="alert" className="text-[13px] text-danger">{t(error)}</p>}
       {desk && (
         <div className="flex flex-wrap items-center gap-2 pt-1" data-testid="booked-controls">
           <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDialog("pay")} data-testid="booked-pay"
             data-choice={pay?.choice ?? ""} aria-label={`${t("board.pay")} · ${name}`}>
-            {pay ? <Badge tone={CHOICE_TONE[pay.choice]}>{t(`board.choice.${pay.choice}`)}</Badge> : t("board.pay")}
+            {pay ? <Badge tone={CHOICE_TONE[pay.choice]}>{pay.prepaid ? t("prepay.board.prepaid") : t(`board.choice.${pay.choice}`)}</Badge>
+              : t("board.pay")}
           </Button>
           {has("triage.record") && (
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDialog("vitals")} data-testid="booked-vitals"

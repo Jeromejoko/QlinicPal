@@ -136,17 +136,32 @@ export function TodayPage() {
               {name ? t("today.greetingName", { greeting, name }) : greeting}
             </span>
           </h1>
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex w-full flex-col gap-2 md:ml-auto md:w-auto md:flex-row md:flex-wrap md:items-end md:justify-end"
+            data-testid="today-actions">
             {sites.length > 1 && (
-              <div className="w-56">
+              <div className="w-full md:w-56">
                 <SelectField label={t("today.siteLabel")} value={facility}
                   onChange={(e) => { setSiteId(e.target.value); setBoard(null); setLab(null); }}>
                   {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </SelectField>
               </div>
             )}
-            {has("patient.create") && <Link to="/patients/new" className={buttonClass("secondary")}>{t("patients.register")}</Link>}
-            {has("visit.checkin") && <Link to="/visits" className={buttonClass("primary")}>{t("today.action.checkIn")}</Link>}
+            {/* Below md the three stack full width with the main action on top; from md they sit in a row, main action last. */}
+            {has("patient.create") && (
+              <Link to="/patients/new" className={`${buttonClass("secondary")} order-2 w-full md:order-none md:w-auto`}>
+                {t("patients.register")}
+              </Link>
+            )}
+            {has("appointment.manage") && (
+              <Link to={bookUrl()} className={`${buttonClass("secondary")} order-3 w-full md:order-none md:w-auto`}>
+                {t("book.button")}
+              </Link>
+            )}
+            {has("visit.checkin") && (
+              <Link to={CHECK_IN_TO} className={`${buttonClass("primary")} order-1 w-full md:order-none md:w-auto`}>
+                {t("today.action.checkIn")}
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -174,14 +189,11 @@ export function TodayPage() {
             <section className={`${cardClass} flex flex-col gap-2 p-5`} aria-label={t("today.patients")}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-bold">{t("today.patients")}</h2>
-                <div className="flex flex-wrap items-center gap-3">
-                  {has("appointment.manage") && <Link to={bookUrl()} className={buttonClass("secondary")}>{t("book.button")}</Link>}
-                  <Link to={scheduleTo} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
-                    {t("today.schedule")}
-                  </Link>
-                </div>
+                <Link to={scheduleTo} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
+                  {t("today.schedule")}
+                </Link>
               </div>
-              {rows.length === 0 ? <p className="text-muted">{t("today.patientsEmpty")}</p> : (
+              {rows.length === 0 ? <EmptyPatients t={t} canBook={has("appointment.manage")} canCheckIn={has("visit.checkin")} /> : (
                 <PatientList rows={rows} now={now} time={time} has={has} today={board?.today ?? ""}
                   organizationId={organizationId!} siteId={facility} timeZone={zone} onChanged={() => setReload((n) => n + 1)} />
               )}
@@ -236,6 +248,34 @@ function TileBox({ to, children }: { to?: string; children: ReactNode }) {
 }
 
 type T = ReturnType<typeof useI18n>["t"];
+
+/** Where "Check a patient in" leads: the queue, where arrivals are checked in. */
+const CHECK_IN_TO = "/visits";
+
+const inlineLink = "font-semibold text-brand underline hover:text-brand-hover";
+
+/**
+ * "No patient yet today." followed by the actions this person may take, as links in the sentence: both, one or none.
+ * The sentence comes from a translation with {book} and {walkIn} slots so each language keeps its own word order.
+ */
+function EmptyPatients({ t, canBook, canCheckIn }: { t: T; canBook: boolean; canCheckIn: boolean }) {
+  const book = <Link key="book" to={bookUrl()} className={inlineLink}>{t("today.empty.book")}</Link>;
+  const walkIn = (label: string) => <Link key="walkIn" to={CHECK_IN_TO} className={inlineLink}>{label}</Link>;
+  let rest: ReactNode = null;
+  if (canBook && canCheckIn) {
+    rest = t("today.empty.both").split(/(\{book\}|\{walkIn\})/).map((part) =>
+      part === "{book}" ? book : part === "{walkIn}" ? walkIn(t("today.empty.walkIn")) : part);
+  } else if (canBook) {
+    rest = <>{book}.</>;
+  } else if (canCheckIn) {
+    rest = <>{walkIn(t("today.empty.walkInAlone"))}.</>;
+  }
+  return (
+    <p className="text-muted" data-testid="today-patients-empty">
+      {t("today.patientsEmpty")}{rest && <> {rest}</>}
+    </p>
+  );
+}
 
 /** The tiles the board holds, in a fixed order; a tile is missing when the person may not see it. */
 function boardTiles(b: TodayBoard, t: T, money: ReturnType<typeof useMoney>, has: (k: string) => boolean): Tile[] {

@@ -1,5 +1,12 @@
 # Today v2 — one header, number tiles, today's patients, needs action, live activity
 
+> **Update (greeting actions, 17 Dec 2026):** the header has three buttons, right-aligned: *Register a patient*
+> (outline, `patient.create`), *Book appointment* (outline, `appointment.manage`, the same booking page as before) and
+> *Check a patient in* (primary, `visit.checkin`); each is hidden without its permission. Below the md breakpoint they
+> stack full width with *Check a patient in* on top. *Today's patients* keeps only *View full schedule*; when it is
+> empty it reads "No patient yet today. Book an appointment or check a walk-in in." with the two actions as links
+> (only those the person may take).
+>
 > **Update (queue v2):** the status pill is now the shared visit status (expected, waiting for the nurse/doctor, being seen, after the doctor, done); payment is a separate badge. See `docs/feature-specs/queue-v2.md`.
 
 Status: in review (backlog, 15 Dec 2026). Replaces the Today layout of `today-layout.md` (UX restructure PR 6).

@@ -38,7 +38,8 @@ test("on slow 3G, a first visit can sign in within 10 seconds and downloads only
   // The app and French only: no English, no screens of the signed-in app.
   expect(fetched).toContain("fr");
   expect(fetched).not.toContain("en");
-  expect(fetched.filter((n) => !["index", "fr"].includes(n))).toEqual([]);
+  // "rolldown" is the bundler's shared helper (under 1 kB), split out of the entry when lazy screens share it.
+  expect(fetched.filter((n) => !["index", "fr", "rolldown"].includes(n))).toEqual([]);
 });
 
 test("on slow 3G, each screen is fetched when first opened, and English only when chosen", async ({ page }) => {

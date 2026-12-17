@@ -34,33 +34,39 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("the doctor ends a visit with its outcome and asks for a follow-up", async ({ page }) => {
+test("the doctor ends a visit with its outcome, sends the patient to the pharmacy and asks for a follow-up", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   visit(state, "p-1");
   await signIn(page, state);
   await page.goto("/visits");
-  await page.getByRole("region", { name: /En cours/ }).getByRole("button", { name: /^Terminer/ }).click();
+  await page.getByRole("region", { name: /Avec le médecin/ }).getByRole("button", { name: /^Terminer la visite/ }).click();
   const form = page.getByRole("form", { name: "Terminer la visite" });
   await form.getByLabel("Issue").selectOption("referred");
-  await form.getByLabel("Suivi à prévoir").check();
-  // 11.03: 6 months, for recalls such as a yearly check halfway.
-  await form.getByRole("button", { name: "Dans 6 mois" }).click();
-  await expect(form.getByLabel("Date du suivi")).toHaveValue(day(182));
+  await form.getByTestId("end-pharmacy").check();
+  await form.getByTestId("end-followup").check();
+  // A follow-up needs a target date (reception-queue.md).
+  await form.getByTestId("end-confirm").click();
+  await expect(form).toBeVisible();
+  expect(state.rpcCalls.some((c) => c.name === "end_visit")).toBe(false);
+  await form.getByRole("button", { name: "Dans 3 mois" }).click();
+  await expect(form.getByLabel("Date du suivi")).toHaveValue(day(91));
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
   await expect(form.getByLabel("Date du suivi")).toHaveValue(day(14));
-  await form.getByLabel("Avec").selectOption("m-doctor");
-  await form.getByLabel("Note pour l'accueil (facultatif)").fill("Appeler le matin");
-  await form.getByRole("button", { name: "Terminer la visite" }).click();
+  await form.getByLabel("Motif (pour l'accueil)").fill("Contrôle tension");
+  await form.getByTestId("end-confirm").click();
 
-  // Ended today: the patient waits in "After the doctor" until someone closes the visit (queue flow).
-  await expect(page.getByRole("region", { name: /En cours/ })).not.toContainText("NGO TESTA Hélène");
-  await expect(page.getByRole("region", { name: /Après le médecin/ })).toContainText("NGO TESTA Hélène");
-  expect(state.rpcCalls.find((c) => c.name === "close_visit")!.body).toMatchObject({
-    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_follow_up_on: day(14), p_follow_up_membership_id: "m-doctor",
-    p_follow_up_note: "Appeler le matin",
+  // Only the chosen tags show in "After the visit"; the follow-up is already in the list, so it has no tag.
+  await expect(page.getByRole("region", { name: /Avec le médecin/ })).not.toContainText("NGO TESTA Hélène");
+  const after = page.getByRole("region", { name: /Après la visite/ });
+  await expect(after).toContainText("NGO TESTA Hélène");
+  await expect(after.getByTestId("tag-pharmacy")).toBeVisible();
+  await expect(after.getByTestId("tag-lab")).toHaveCount(0);
+  expect(state.rpcCalls.find((c) => c.name === "end_visit")!.body).toMatchObject({
+    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_lab: false, p_pharmacy: true, p_follow_up_on: day(14),
+    p_follow_up_note: "Contrôle tension",
   });
-  expect(state.rpcCalls.some((c) => c.name === "move_visit")).toBe(false);
+  expect(state.followUps).toHaveLength(1);
 });
 
 test("reception books a follow-up from the list, and closes another with a reason", async ({ page }) => {
@@ -98,30 +104,6 @@ test("reception books a follow-up from the list, and closes another with a reaso
   await rows.first().getByRole("button", { name: "Clôturer le suivi" }).click();
   await expect(page.getByText("Aucun suivi à planifier.")).toBeVisible();
   expect(state.rpcCalls.find((c) => c.name === "close_follow_up")!.body).toMatchObject({ p_follow_up_id: "fu-2", p_reason: "unreachable" });
-});
-
-test("reception closes a visit left open from yesterday", async ({ page }) => {
-  const state = freshState();
-  seed(state, RECEPTION);
-  visit(state, "p-2", { status: "checked_in", called_at: null, with_name: null,
-    checked_in_at: new Date(Date.now() - 86_400_000).toISOString() });
-  visit(state, "p-1", { status: "checked_in", called_at: null, with_name: null });
-  await signIn(page, state);
-  await page.goto("/visits");
-  // Yesterday's visit is apart, in a closed "From yesterday or earlier" list, not in today's columns.
-  const earlier = page.getByTestId("earlier-visits");
-  await expect(earlier.locator("summary")).toHaveText("D'hier ou avant (1)");
-  await expect(page.getByRole("region", { name: /Attente infirmier/ })).not.toContainText("MBALLA Paul");
-  await earlier.locator("summary").click();
-  await expect(earlier.getByTestId("queue-arrived")).toContainText("Arrivé(e) le");
-  await earlier.getByRole("button", { name: "Autres actions pour MBALLA Paul" }).click();
-  await page.getByRole("menuitem", { name: "Patient parti" }).click();
-  await page.getByRole("button", { name: "Clôturer la visite" }).click();
-  await expect(earlier).toHaveCount(0);
-  await expect(page.getByText("MBALLA Paul")).toHaveCount(0);
-  await expect(page.getByText("NGO TESTA Hélène")).toBeVisible();
-  expect(state.rpcCalls.find((c) => c.name === "close_visit")!.body).toMatchObject({ p_visit_id: "v-1", p_outcome: "left_open",
-    p_follow_up_on: null });
 });
 
 test("the record shows past visits; the doctor reopens one ended by mistake", async ({ page }) => {

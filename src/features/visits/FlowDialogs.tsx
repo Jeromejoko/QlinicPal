@@ -16,14 +16,14 @@ import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 
 import { EndVisitForm } from "./EndVisitForm";
+import { startVisit } from "./board";
 import {
-  advanceVisit, billVisitLater, gateClear, PAYER_KINDS, primaryAction, takeVisitPayment, type FlowEntry, type FlowState, type GateMissing,
-  type PayerKind, type QuickMethod,
+  billVisitLater, PAYER_KINDS, takeVisitPayment, type FlowEntry, type FlowState, type PayerKind, type QuickMethod,
 } from "./flow";
 
 /**
- * Queue flow (docs/feature-specs/queue-flow.md): the popups behind the flow buttons, downloaded the first time one
- * opens (Today is the first screen and stays small).
+ * Queue flow (docs/feature-specs/queue-flow.md) and reception queue (reception-queue.md): the popups behind the flow
+ * buttons, downloaded the first time one opens (Today is the first screen and stays small).
  */
 
 interface FlowProps {
@@ -49,120 +49,29 @@ export function FlowDialog({ title, onClose, children, testId }: {
   );
 }
 
-type GateMode = "list" | "pay" | "bill" | "vitals";
+type GateMode = "list" | "pay" | "bill";
 
 /**
- * "Before {name} sees the doctor": what is missing, with a quick fix for each. Once nothing is missing the patient
- * moves on by themselves. "Send anyway" skips the vital signs only, never an unsettled payment.
+ * "Before {name} sees the doctor": the payment is not settled (clinic setting "before the doctor"). Take it or bill it,
+ * and the doctor starts at once. Vital signs never hold anyone (reception-queue.md).
  */
-export function GateDialog({ entry, initial, organizationId, siteId, timeZone, has, onClose, onChanged }: Omit<FlowProps, "onChanged"> & {
-  initial: GateMissing; onClose: () => void; onChanged: (conflict: boolean) => void;
-}) {
-  const { t } = useI18n();
-  const ready = useI18nArea("billing");
-  const money = useMoney();
-  const [missing, setMissing] = useState(initial);
-  const [due, setDue] = useState(entry.dueMinor);
-  const [mode, setMode] = useState<GateMode>("list");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<TranslationKey | null>(null);
-  const action = primaryAction(entry);
-
-  async function advance(next: GateMissing, skipVitals: boolean) {
-    setMissing(next);
-    setMode("list");
-    if (!gateClear(next) && !(skipVitals && !next.payment)) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await advanceVisit(organizationId, entry, skipVitals, newIdempotencyKey());
-      onChanged(false);
-    } catch (caught) {
-      const code = errorMessageKey(caught);
-      if (code === "error.PAYMENT_REQUIRED") setMissing({ ...next, payment: true });
-      else if (code === "error.VITALS_MISSING") setMissing({ ...next, vitals: true });
-      else if (isConflict(code)) onChanged(true);
-      else setError(code);
-      setBusy(false);
-    }
-  }
-  const paid = (flow: FlowState) => { setDue(flow.dueMinor); void advance({ ...missing, payment: flow.paymentRequired }, false); };
-
-  return (
-    <FlowDialog title={ready ? t("gate.title", { name: entry.patientName }) : ""} onClose={onClose} testId="gate-dialog">
-      {!ready ? <p className="text-muted">{t("common.loading")}</p> : (
-        <>
-          <ul className="flex flex-col gap-2" data-testid="gate-missing">
-            {missing.payment && (
-              <li className="flex items-center gap-2 font-semibold text-danger">
-                <TriangleAlert aria-hidden className="size-5 shrink-0" />
-                {t("gate.notPaid", { amount: money(due, entry.currency as CurrencyCode) })}
-              </li>
-            )}
-            {missing.vitals && (
-              <li className="flex items-center gap-2 font-semibold text-warning">
-                <TriangleAlert aria-hidden className="size-5 shrink-0" />{t("gate.noVitals")}
-              </li>
-            )}
-            {gateClear(missing) && <li className="text-muted" role="status">{t("gate.moving")}</li>}
-          </ul>
-          {error && <Alert>{t(error)}</Alert>}
-          {mode === "pay" ? (
-            <TakePaymentForm organizationId={organizationId} siteId={siteId} visitId={entry.id} dueMinor={due} currency={entry.currency}
-              onPaid={paid} onCancel={() => setMode("list")} />
-          ) : mode === "bill" ? (
-            <BillLaterForm organizationId={organizationId} visitId={entry.id} timeZone={timeZone} onBilled={paid}
-              onCancel={() => setMode("list")} />
-          ) : mode === "vitals" ? (
-            <VitalsForm organizationId={organizationId} visit={{ id: entry.id, ticketNumber: entry.ticketNumber }}
-              onSaved={() => void advance({ ...missing, vitals: false }, false)} onCancel={() => setMode("list")} />
-          ) : (
-            <div className="flex flex-col gap-3">
-              {missing.payment && (
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" disabled={busy || !has("payment.record")} onClick={() => setMode("pay")}>{t("gate.takePayment")}</Button>
-                  {has("invoice.bill_later") && (
-                    <Button variant="secondary" size="sm" disabled={busy} onClick={() => setMode("bill")}>{t("gate.billLater")}</Button>
-                  )}
-                </div>
-              )}
-              {missing.payment && !has("payment.record") && <p className="text-sm text-muted">{t("gate.askCashier")}</p>}
-              {missing.vitals && has("triage.record") && (
-                <div><Button variant="secondary" size="sm" disabled={busy} onClick={() => setMode("vitals")}>{t("gate.recordVitals")}</Button></div>
-              )}
-              <div className="flex flex-wrap gap-2 border-t border-line-soft pt-3">
-                {missing.vitals && (
-                  <Button variant="secondary" size="sm" disabled={busy || missing.payment} data-testid="gate-send-anyway"
-                    title={missing.payment ? t("gate.sendAnywayHint") : undefined}
-                    onClick={() => void advance(missing, true)}>
-                    {action === "callIn" ? t("gate.callAnyway") : t("gate.sendAnyway")}
-                  </Button>
-                )}
-                <Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button>
-              </div>
-              {missing.vitals && missing.payment && <p className="text-[13px] text-muted">{t("gate.sendAnywayHint")}</p>}
-            </div>
-          )}
-        </>
-      )}
-    </FlowDialog>
-  );
-}
-
-/** "Close visit" while something is still to pay: take it now, or close and leave the bill in Finance. */
-export function CloseUnpaidDialog({ entry, organizationId, siteId, has, onClose, onChanged }: Omit<FlowProps, "onChanged"> & {
+export function GateDialog({ entry, organizationId, siteId, timeZone, has, onClose, onChanged }: Omit<FlowProps, "onChanged"> & {
   onClose: () => void; onChanged: (conflict: boolean) => void;
 }) {
   const { t } = useI18n();
   const ready = useI18nArea("billing");
   const money = useMoney();
-  const [paying, setPaying] = useState(false);
+  const [mode, setMode] = useState<GateMode>("list");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  async function closeVisit() {
+
+  async function startNow(flow: FlowState) {
+    setMode("list");
+    if (flow.paymentRequired) return;
     setBusy(true);
+    setError(null);
     try {
-      await advanceVisit(organizationId, entry, false, newIdempotencyKey());
+      await startVisit(organizationId, entry, newIdempotencyKey());
       onChanged(false);
     } catch (caught) {
       const code = errorMessageKey(caught);
@@ -170,21 +79,36 @@ export function CloseUnpaidDialog({ entry, organizationId, siteId, has, onClose,
       else { setError(code); setBusy(false); }
     }
   }
-  const amount = money(entry.dueMinor, entry.currency as CurrencyCode);
+
   return (
-    <FlowDialog title={ready ? t("closeUnpaid.title", { name: entry.patientName, amount }) : ""} onClose={onClose} testId="close-dialog">
-      {!ready ? <p className="text-muted">{t("common.loading")}</p> : paying ? (
-        <TakePaymentForm organizationId={organizationId} siteId={siteId} visitId={entry.id} dueMinor={entry.dueMinor}
-          currency={entry.currency} onPaid={() => void closeVisit()} onCancel={() => setPaying(false)} />
-      ) : (
+    <FlowDialog title={ready ? t("gate.title", { name: entry.patientName }) : ""} onClose={onClose} testId="gate-dialog">
+      {!ready ? <p className="text-muted">{t("common.loading")}</p> : (
         <>
-          <p>{t("closeUnpaid.intro")}</p>
+          <p className="flex items-center gap-2 font-semibold text-danger" data-testid="gate-missing">
+            <TriangleAlert aria-hidden className="size-5 shrink-0" />
+            {t("gate.notPaid", { amount: money(entry.dueMinor, entry.currency as CurrencyCode) })}
+          </p>
           {error && <Alert>{t(error)}</Alert>}
-          <div className="flex flex-wrap gap-2">
-            {has("payment.record") && <Button size="sm" disabled={busy} onClick={() => setPaying(true)}>{t("gate.takePayment")}</Button>}
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void closeVisit()}>{t("closeUnpaid.anyway")}</Button>
-            <Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button>
-          </div>
+          {mode === "pay" ? (
+            <TakePaymentForm organizationId={organizationId} siteId={siteId} dueMinor={entry.dueMinor} currency={entry.currency}
+              submit={(m, p, r, key) => takeVisitPayment(organizationId, entry.id, m, p, r, key)}
+              onPaid={(flow) => void startNow(flow)} onCancel={() => setMode("list")} />
+          ) : mode === "bill" ? (
+            <BillLaterForm timeZone={timeZone}
+              submit={(kind, name, dueOn, key) => billVisitLater(organizationId, entry.id, kind, name, dueOn, key)}
+              onBilled={(flow) => void startNow(flow)} onCancel={() => setMode("list")} />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap gap-2">
+                {has("payment.record") && <Button size="sm" disabled={busy} onClick={() => setMode("pay")}>{t("gate.takePayment")}</Button>}
+                {has("invoice.bill_later") && (
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setMode("bill")}>{t("gate.billLater")}</Button>
+                )}
+                <Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button>
+              </div>
+              {!has("payment.record") && <p className="text-sm text-muted">{t("gate.askCashier")}</p>}
+            </div>
+          )}
         </>
       )}
     </FlowDialog>
@@ -200,8 +124,8 @@ export function PaymentDialog({ entry, organizationId, siteId, onClose, onChange
   return (
     <FlowDialog title={ready ? t("pay.title", { name: entry.patientName }) : ""} onClose={onClose} testId="payment-dialog">
       {!ready ? <p className="text-muted">{t("common.loading")}</p> : (
-        <TakePaymentForm organizationId={organizationId} siteId={siteId} visitId={entry.id} dueMinor={entry.dueMinor}
-          currency={entry.currency} onPaid={onChanged} onCancel={onClose} />
+        <TakePaymentForm organizationId={organizationId} siteId={siteId} dueMinor={entry.dueMinor} currency={entry.currency}
+          submit={(m, p, r, key) => takeVisitPayment(organizationId, entry.id, m, p, r, key)} onPaid={onChanged} onCancel={onClose} />
       )}
     </FlowDialog>
   );
@@ -224,9 +148,11 @@ export function VitalsDialog({ entry, organizationId, onClose, onChanged }: {
  * Take everything the visit owes now, in cash or Mobile Money, with the existing payment rules (the payment goes into
  * the cashier's open register). A closed register is opened here first. Split or part payments stay in Finance.
  */
-function TakePaymentForm({ organizationId, siteId, visitId, dueMinor, currency, onPaid, onCancel }: {
-  organizationId: string; siteId: string; visitId: string; dueMinor: number; currency: string;
-  onPaid: (flow: FlowState) => void; onCancel: () => void;
+export function TakePaymentForm({ organizationId, siteId, dueMinor, currency, submit, onPaid, onCancel, submitLabel }: {
+  organizationId: string; siteId: string; dueMinor: number; currency: string;
+  /** Takes the payment (a visit's bill, or an arrival that opens the visit). */
+  submit: (method: QuickMethod, provider: string | null, reference: string | null, key: string) => Promise<FlowState>;
+  onPaid: (flow: FlowState) => void; onCancel: () => void; submitLabel?: string;
 }) {
   const { t } = useI18n();
   const money = useMoney();
@@ -266,7 +192,7 @@ function TakePaymentForm({ organizationId, siteId, visitId, dueMinor, currency, 
     setBusy(true);
     setError(null);
     try {
-      const flow = await takeVisitPayment(organizationId, visitId, method, method === "mobile_money" ? provider || null : null,
+      const flow = await submit(method, method === "mobile_money" ? provider || null : null,
         method === "mobile_money" ? reference.trim() : null, payKey.current);
       onPaid(flow);
     } catch (caught) {
@@ -315,32 +241,36 @@ function TakePaymentForm({ organizationId, siteId, visitId, dueMinor, currency, 
       )}
       <div className="flex gap-2">
         <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>
-        <Button type="submit" size="sm" disabled={busy}>{t("pay.confirm", { amount: money(dueMinor, currency as CurrencyCode) })}</Button>
+        <Button type="submit" size="sm" disabled={busy}>{submitLabel ?? t("pay.confirm", { amount: money(dueMinor, currency as CurrencyCode) })}</Button>
       </div>
     </form>
   );
 }
 
 /** Bill to invoice: issue the visit's bill now, to be paid later by the patient, an insurer, an employer or a family account. */
-function BillLaterForm({ organizationId, visitId, timeZone, onBilled, onCancel }: {
-  organizationId: string; visitId: string; timeZone: string; onBilled: (flow: FlowState) => void; onCancel: () => void;
+export function BillLaterForm({ timeZone, submit, onBilled, onCancel, kinds = PAYER_KINDS }: {
+  timeZone: string;
+  submit: (kind: PayerKind, name: string | null, dueOn: string | null, key: string) => Promise<FlowState>;
+  onBilled: (flow: FlowState) => void; onCancel: () => void;
+  /** The payers offered: an insurer only ("Bill to insurance"), or the others ("Invoice"). */
+  kinds?: readonly PayerKind[];
 }) {
   const { t } = useI18n();
   const today = siteToday(timeZone);
-  const [kind, setKind] = useState<PayerKind>("patient");
+  const [kind, setKind] = useState<PayerKind>(kinds[0] ?? "patient");
   const [name, setName] = useState("");
   const [dueOn, setDueOn] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const key = useRef(newIdempotencyKey());
 
-  async function submit(event: FormEvent) {
+  async function send(event: FormEvent) {
     event.preventDefault();
     if (kind !== "patient" && name.trim().length < 2) return setError("error.PAYER_NAME_REQUIRED");
     setBusy(true);
     setError(null);
     try {
-      onBilled(await billVisitLater(organizationId, visitId, kind, kind === "patient" ? null : name.trim(), dueOn || null, key.current));
+      onBilled(await submit(kind, kind === "patient" ? null : name.trim(), dueOn || null, key.current));
     } catch (caught) {
       setError(errorMessageKey(caught));
       key.current = newIdempotencyKey();
@@ -349,12 +279,14 @@ function BillLaterForm({ organizationId, visitId, timeZone, onBilled, onCancel }
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 rounded-lg bg-canvas p-4" aria-label={t("gate.billLater")}>
+    <form onSubmit={(e) => void send(e)} className="flex flex-col gap-3 rounded-lg bg-canvas p-4" aria-label={t("gate.billLater")}>
       <p className="text-sm text-muted">{t("billLater.intro")}</p>
       {error && <Alert>{t(error)}</Alert>}
-      <SelectField label={t("billLater.payer")} value={kind} onChange={(e) => setKind(e.target.value as PayerKind)}>
-        {PAYER_KINDS.map((k) => <option key={k} value={k}>{t(`billLater.payer.${k}`)}</option>)}
-      </SelectField>
+      {kinds.length > 1 && (
+        <SelectField label={t("billLater.payer")} value={kind} onChange={(e) => setKind(e.target.value as PayerKind)}>
+          {kinds.map((k) => <option key={k} value={k}>{t(`billLater.payer.${k}`)}</option>)}
+        </SelectField>
+      )}
       {kind !== "patient" && (
         <TextField label={t(`billLater.name.${kind}`)} value={name} maxLength={150} required onChange={(e) => setName(e.target.value)} />
       )}
@@ -368,14 +300,14 @@ function BillLaterForm({ organizationId, visitId, timeZone, onBilled, onCancel }
   );
 }
 
-/** "Finish": end the visit with its outcome (and maybe a follow-up). */
-export function FinishDialog({ entry, organizationId, siteId, timeZone, onClose, onChanged }: Omit<FlowProps, "has" | "onChanged"> & {
+/** "End visit": the outcome, what is left after the visit (Lab, Pharmacy) and maybe a follow-up. */
+export function FinishDialog({ entry, organizationId, timeZone, onClose, onChanged }: Omit<FlowProps, "has" | "onChanged" | "siteId"> & {
   onClose: () => void; onChanged: (conflict: boolean) => void;
 }) {
   const { t } = useI18n();
   return (
-    <FlowDialog title={t("queue.close")} onClose={onClose}>
-      <EndVisitForm entry={entry} organizationId={organizationId} siteId={siteId} timezone={timeZone} onDone={onChanged} onCancel={onClose} />
+    <FlowDialog title={`${t("queue.close")} · ${entry.patientName}`} onClose={onClose} testId="end-dialog">
+      <EndVisitForm entry={entry} organizationId={organizationId} timezone={timeZone} onDone={onChanged} onCancel={onClose} />
     </FlowDialog>
   );
 }

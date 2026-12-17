@@ -1,65 +1,73 @@
 import { describe, expect, it } from "vitest";
-import { canStepBack, gateClear, gateMissing, mayTake, primaryAction, runsGate, type FlowEntry } from "@/features/visits/flow";
+import { arrivalOptions, boardColumns, mayArrive, mayClear, toReceptionBoard } from "@/features/visits/board";
+import { mayTake, primaryAction, type FlowEntry } from "@/features/visits/flow";
 import { toPayTag, type Journey } from "@/features/visits/journey";
 
-// Queue flow (docs/feature-specs/queue-flow.md): the main button, the check before the doctor, "←". Synthetic data only.
+// Reception queue (docs/feature-specs/reception-queue.md): the main button, arrival options, the board's columns.
+// Synthetic data only.
 const entry = (over: Partial<FlowEntry>): FlowEntry => ({
-  id: "v", rowVersion: 1, status: "checked_in", visitType: "consultation", journey: "waiting_nurse", earlier: false,
+  id: "v", rowVersion: 1, status: "checked_in", visitType: "consultation", journey: "waiting_doctor", earlier: false,
   patientName: "FICTIF Test", patientId: "p", ticketNumber: 1, payTag: null, dueMinor: 0, currency: "XAF", hasVitals: false,
   paymentRequired: false, ...over,
 });
 const has = (perms: string[]) => (p: string) => perms.includes(p);
 
 describe("the main button", () => {
-  it("has one label per column, none once done", () => {
-    const cases: [Journey, string | null][] = [["waiting_nurse", "toDoctor"], ["waiting_doctor", "callIn"], ["being_seen", "finish"],
-      ["after_doctor", "closeVisit"], ["done", null], ["expected", null]];
+  it("is Start while waiting, End visit with the doctor, nothing after the visit", () => {
+    const cases: [Journey, string | null][] = [["waiting_nurse", "start"], ["waiting_doctor", "start"], ["being_seen", "endVisit"],
+      ["after_doctor", null], ["done", null], ["expected", null]];
     for (const [journey, action] of cases) expect(primaryAction(entry({ journey }))).toBe(action);
   });
 
-  it("runs the check before the doctor on 'Next: Doctor' and 'Call in' only", () => {
-    expect(["toDoctor", "callIn", "finish", "closeVisit", null].map((a) => runsGate(a as never))).toEqual([true, true, false, false, false]);
-  });
-
-  it("is for the roles that may take the step", () => {
+  it("is for the doctor; a nurse ends procedure and lab-only visits", () => {
     const nurse = has(["queue.manage", "triage.record"]);
-    const doctor = has(["queue.manage", "visit.close_clinical"]);
-    const reception = has(["queue.manage"]);
-    const cashier = has(["payment.record"]);
-    expect([mayTake("toDoctor", entry({}), nurse), mayTake("toDoctor", entry({}), cashier)]).toEqual([true, false]);
-    expect([mayTake("callIn", entry({}), doctor), mayTake("callIn", entry({}), nurse)]).toEqual([true, false]);
-    expect(mayTake("finish", entry({}), nurse)).toBe(false);
-    expect(mayTake("finish", entry({ visitType: "procedure" }), nurse)).toBe(true);
-    expect(mayTake("finish", entry({}), doctor)).toBe(true);
-    expect([mayTake("closeVisit", entry({}), reception), mayTake("closeVisit", entry({}), cashier)]).toEqual([true, false]);
+    const doctor = has(["visit.close_clinical"]);
+    const reception = has(["queue.manage", "visit.checkin"]);
+    expect([mayTake("start", entry({}), doctor), mayTake("start", entry({}), nurse), mayTake("start", entry({}), reception)])
+      .toEqual([true, false, false]);
+    expect(mayTake("endVisit", entry({}), nurse)).toBe(false);
+    expect(mayTake("endVisit", entry({ visitType: "procedure" }), nurse)).toBe(true);
+    expect(mayTake("endVisit", entry({}), doctor)).toBe(true);
   });
 });
 
-describe("the check before the doctor", () => {
-  it("lists what is missing: payment (from the server's answer) and vital signs", () => {
-    // payment state × vital signs; the clinic setting and the urgent exemption are in the server's paymentRequired.
-    for (const paymentRequired of [false, true]) {
-      for (const hasVitals of [false, true]) {
-        const m = gateMissing(entry({ paymentRequired, hasVitals }));
-        expect(m).toEqual({ payment: paymentRequired, vitals: !hasVitals });
-        expect(gateClear(m)).toBe(!paymentRequired && hasVitals);
-      }
-    }
+describe("arrival", () => {
+  it("asks to settle a fee due before the doctor, never for an urgent patient", () => {
+    const reception = has(["visit.checkin"]);
+    expect(arrivalOptions(true, false, reception)).toEqual({ mustSettle: true, canPay: false, canBill: false, canComeIn: false });
+    expect(arrivalOptions(true, true, reception)).toMatchObject({ mustSettle: false, canComeIn: true });
+    expect(arrivalOptions(false, false, reception)).toMatchObject({ mustSettle: false, canComeIn: true });
+    expect(arrivalOptions(true, false, has(["payment.record"]))).toMatchObject({ canPay: true, canBill: false });
+    expect(arrivalOptions(true, false, has(["invoice.bill_later", "visit.checkin"]))).toMatchObject({ canPay: false, canBill: true });
   });
 
-  it("lets 'Send anyway' skip the vital signs, never the payment", () => {
-    expect(gateClear(gateMissing(entry({ paymentRequired: false }), true))).toBe(true);
-    expect(gateClear(gateMissing(entry({ paymentRequired: true }), true))).toBe(false);
+  it("is offered to the desk only; tags are cleared by their own desk", () => {
+    expect([mayArrive(has(["visit.checkin"])), mayArrive(has(["payment.record"])), mayArrive(has(["lab.worklist.read"]))])
+      .toEqual([true, true, false]);
+    expect([mayClear("lab", has(["lab.worklist.read"])), mayClear("lab", has(["pharmacy.dispense"])),
+      mayClear("pharmacy", has(["pharmacy.dispense"]))]).toEqual([true, false, true]);
   });
 });
 
-describe("back one column", () => {
-  it("is hidden in the first column and for visits from an earlier day", () => {
-    expect(canStepBack(entry({ journey: "waiting_nurse" }))).toBe(false);
-    expect(canStepBack(entry({ journey: "waiting_doctor" }))).toBe(true);
-    expect(canStepBack(entry({ journey: "being_seen" }))).toBe(true);
-    expect(canStepBack(entry({ journey: "after_doctor" }))).toBe(true);
-    expect(canStepBack(entry({ journey: "waiting_doctor", earlier: true }))).toBe(false);
+describe("the board", () => {
+  const raw = {
+    today: "2026-12-17", timezone: "Africa/Douala", currency: "XAF", closes_at: "17:00", walk_in_pay_first: true,
+    booked: [{ appointment_id: "a", row_version: 1, starts_at: "2026-12-17T08:00:00Z", patient_id: "p1", family_name: "Fictif",
+      given_names: "Ana", sex: "female", fee_minor: 5000, pay_first: true, incomplete: true }],
+    visits: [
+      { visit_id: "w", column: "waiting", ticket_number: 1, patient_id: "p2", pay_tag: "paid", status: "checked_in" },
+      { visit_id: "d", column: "with_doctor", ticket_number: 2, patient_id: "p3", status: "in_care" },
+      { visit_id: "x", column: "after", ticket_number: 3, patient_id: "p4", after_lab: true, status: "clinically_closed" },
+    ],
+  };
+  it("puts each card in its column", () => {
+    const b = toReceptionBoard(raw);
+    const cols = boardColumns(b);
+    expect(Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v.map((c) => (c.kind === "booked" ? c.appointmentId : c.id))])))
+      .toEqual({ booked: ["a"], waiting: ["w"], with_doctor: ["d"], after: ["x"] });
+    expect(b.booked[0]).toMatchObject({ feeMinor: 5000, payFirst: true, incomplete: true });
+    expect(b.visits[2]).toMatchObject({ afterLab: true, afterPharmacy: false });
+    expect(b.closesAt).toBe("17:00");
   });
 });
 

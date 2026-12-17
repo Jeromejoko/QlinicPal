@@ -49,15 +49,14 @@ test("reception checks a patient in from the record and sees them in the waiting
   await expect(page.getByRole("button", { name: "Enregistrer l'arrivée" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Ouvrir la salle d'attente" }).click();
-  const doctorColumn = page.getByRole("region", { name: /Attente médecin/ });
+  const doctorColumn = page.getByRole("region", { name: /En attente du médecin/ });
   await expect(doctorColumn).toContainText("NGO TESTA Hélène");
   await expect(doctorColumn).toContainText("Pédiatrie");
   await expect(doctorColumn.getByTestId("doctor-chip")).toHaveText("Dr Daniel");
   // A follow-up is not a consultation: its type shows.
   await expect(doctorColumn).toContainText("Contrôle / suivi");
-  // Reception cannot take a patient to the doctor: the button is there, greyed out.
-  await expect(doctorColumn.getByTestId("flow-next")).toHaveText("Appeler");
-  await expect(doctorColumn.getByTestId("flow-next")).toBeDisabled();
+  // Only the doctor starts a visit: reception does not see the button (reception-queue.md).
+  await expect(doctorColumn.getByTestId("flow-next")).toHaveCount(0);
 });
 
 test("an emergency is always urgent and goes to the top of the queue", async ({ page }) => {
@@ -78,65 +77,59 @@ test("an emergency is always urgent and goes to the top of the queue", async ({ 
   expect(state.rpcCalls.filter((c) => c.name === "check_in_patient").at(-1)!.body).toMatchObject({ p_priority: "urgent", p_visit_type: "emergency" });
 
   await page.goto("/visits");
-  const nurseColumn = page.getByRole("region", { name: /Attente infirmier/ });
-  await expect(nurseColumn.locator("a")).toHaveText(["ÉBODÉ Hélène", "MBALLA Paul"]);
+  const waiting = page.getByRole("region", { name: /En attente du médecin/ }).getByTestId("queue-card");
+  await expect(waiting).toHaveCount(2);
+  await expect(waiting.first()).toContainText("ÉBODÉ Hélène");
+  await expect(waiting.first()).toContainText("Urgent");
 });
 
-test("the nurse calls, sends to the doctor; a patient who left is removed with a reason", async ({ page }) => {
+test("the nurse takes vitals without moving anyone; a patient who left is removed with a reason", async ({ page }) => {
   const state = freshState();
   seed(state, NURSE);
   const now = new Date().toISOString();
   state.visits = [
-    { id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "triage",
+    { id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
       checked_in_at: now, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null },
-    { id: "v-2", patient_id: "p-2", ticket_number: 2, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "triage",
+    { id: "v-2", patient_id: "p-2", ticket_number: 2, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
       checked_in_at: now, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null },
   ];
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "File d'attente", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Salle d'attente" })).toBeVisible();
 
-  const nurseColumn = page.getByRole("region", { name: /Attente infirmier/ });
+  const waiting = page.getByRole("region", { name: /En attente du médecin/ });
   const card = (name: string) => page.getByTestId("queue-card").filter({ hasText: name });
-  // One doctor at the site: no doctor chip; a consultation: no visit type.
+  // One doctor at the site: no doctor chip; a consultation: no visit type. The nurse cannot start a visit.
   await expect(page.getByTestId("doctor-chip")).toHaveCount(0);
   await expect(card("NGO TESTA Hélène")).not.toContainText("Consultation");
-  // "Next: Doctor": no vital signs yet, so the check asks for them; saving them moves the patient on.
-  await card("NGO TESTA Hélène").getByRole("button", { name: /^Suivant : Médecin/ }).click();
-  const gate = page.getByTestId("gate-dialog");
-  await expect(gate.getByTestId("gate-missing")).toHaveText("Aucun signe vital enregistré");
-  await gate.getByRole("button", { name: "Prendre les signes vitaux" }).click();
-  await gate.getByLabel("Température (°C)").fill("37");
-  await gate.getByRole("button", { name: "Enregistrer les mesures" }).click();
-  await expect(gate).toHaveCount(0);
-  await expect(page.getByRole("region", { name: /Attente médecin/ })).toContainText("NGO TESTA Hélène");
-  expect(state.rpcCalls.filter((c) => c.name === "advance_visit").map((c) => [c.body.p_visit_id, c.body.p_skip_vitals]))
-    .toEqual([["v-1", false]]);
+  await expect(card("NGO TESTA Hélène").getByTestId("flow-next")).toHaveCount(0);
+  // Vitals are optional and never move the patient.
+  await card("NGO TESTA Hélène").getByTestId("board-vitals").click();
+  const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
+  await form.getByLabel("Température (°C)").fill("37");
+  await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(waiting).toContainText("NGO TESTA Hélène");
 
   // "Patient left" is in the card's "⋯" menu.
   await card("MBALLA Paul").getByRole("button", { name: "Autres actions pour MBALLA Paul" }).click();
   await page.getByRole("menuitem", { name: "Patient parti" }).click();
   await page.getByLabel("Motif").selectOption("left_without_being_seen");
   await page.getByRole("button", { name: "Retirer de la file" }).click();
-  await expect(nurseColumn).toContainText("Personne en attente.");
+  await expect(card("MBALLA Paul")).toHaveCount(0);
   expect(state.rpcCalls.at(-1)!.body).toMatchObject({ p_action: "cancel", p_cancel_reason: "left_without_being_seen" });
 });
 
-test("if a colleague moved the patient first, the queue refreshes and says so", async ({ page }) => {
+test("if a colleague moved the patient first, the board refreshes and says so", async ({ page }) => {
   const state = freshState();
-  seed(state, NURSE);
+  seed(state, [...NURSE, "visit.close_clinical"]);
   state.visits = [{ id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in",
-    waiting_for: "triage", checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
     department_id: null, assigned_membership_id: null }];
   await signIn(page, state);
   await page.goto("/visits");
-  await expect(page.getByRole("region", { name: /Attente infirmier/ })).toContainText("NGO TESTA Hélène");
-  state.clinical["p-1"] = { vitals: [{ id: "vs-1", visit_id: "v-1", struck_at: null }], items: [], no_known_allergies: null } as unknown as
-    MockState["clinical"][string];
-  await page.reload();
-  await expect(page.getByRole("button", { name: /^Suivant : Médecin/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Commencer/ })).toBeEnabled();
   state.visits[0]!.row_version = 5; // a colleague acted on another screen
-  await page.getByRole("button", { name: /^Suivant : Médecin/ }).click();
+  await page.getByRole("button", { name: /^Commencer/ }).click();
   await expect(page.getByRole("status")).toContainText("Un collègue a mis à jour ce patient");
 });
 

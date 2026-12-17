@@ -1,7 +1,7 @@
 import { patientName } from "@/features/patients/format";
 import { getSupabase } from "@/lib/supabase";
-import { toVisit, type QueueEntry, type Visit } from "./api";
-import { QUEUE_COLUMNS, toJourney, toPayTag, type Journey, type PayTag, type QueueColumn } from "./journey";
+import type { VisitCard } from "./board";
+import { toJourney, toPayTag, type Journey, type PayTag } from "./journey";
 
 /**
  * Queue flow (docs/feature-specs/queue-flow.md): the main button of each column, the check before the doctor, "←",
@@ -27,45 +27,33 @@ export interface FlowEntry {
   paymentRequired: boolean;
 }
 
-/** The main button of a card: one per column. */
-export type PrimaryAction = "toDoctor" | "callIn" | "finish" | "closeVisit";
-export const PRIMARY_ACTION: Record<QueueColumn, PrimaryAction> = {
-  waiting_nurse: "toDoctor", waiting_doctor: "callIn", being_seen: "finish", after_doctor: "closeVisit",
-};
-export const primaryAction = (e: Pick<FlowEntry, "journey">): PrimaryAction | null =>
-  (QUEUE_COLUMNS as readonly string[]).includes(e.journey) ? PRIMARY_ACTION[e.journey as QueueColumn] : null;
+/**
+ * Reception queue (docs/feature-specs/reception-queue.md): the main button of a visit. "Start" while waiting (the
+ * doctor takes the patient), "End visit" while with the doctor; nothing after the visit (each desk clears its tag).
+ */
+export type PrimaryAction = "start" | "endVisit";
+export function primaryAction(e: Pick<FlowEntry, "journey">): PrimaryAction | null {
+  if (e.journey === "waiting_nurse" || e.journey === "waiting_doctor") return "start";
+  if (e.journey === "being_seen") return "endVisit";
+  return null;
+}
 
-/** May this person press the main button? The server checks again. A nurse finishes procedure and lab-only visits alone. */
+/** May this person press the main button? The server checks again. A nurse ends procedure and lab-only visits alone. */
 export function mayTake(action: PrimaryAction, entry: Pick<FlowEntry, "visitType">, has: (p: string) => boolean): boolean {
   switch (action) {
-    case "toDoctor": return has("queue.manage");
-    case "callIn": return has("visit.close_clinical");
-    case "finish": return has("visit.close_clinical") || (has("triage.record") && ["procedure", "lab_only"].includes(entry.visitType));
-    case "closeVisit": return has("queue.manage") || has("visit.assign");
+    case "start": return has("visit.close_clinical");
+    case "endVisit": return has("visit.close_clinical") || (has("triage.record") && ["procedure", "lab_only"].includes(entry.visitType));
   }
 }
 
-/** What stops a patient going to the doctor ("Next: Doctor" and "Call in"); an empty list means go straight on. */
-export interface GateMissing { payment: boolean; vitals: boolean }
-export function gateMissing(e: Pick<FlowEntry, "paymentRequired" | "hasVitals">, vitalsSkipped = false): GateMissing {
-  return { payment: e.paymentRequired, vitals: !e.hasVitals && !vitalsSkipped };
-}
-export const gateClear = (m: GateMissing) => !m.payment && !m.vitals;
-export const runsGate = (a: PrimaryAction | null) => a === "toDoctor" || a === "callIn";
-
-/** "←": back one column; never from the first one. From after the doctor it reopens the visit (same day, the closer). */
-export const canStepBack = (e: Pick<FlowEntry, "journey" | "earlier">) =>
-  !e.earlier && (e.journey === "waiting_doctor" || e.journey === "being_seen" || e.journey === "after_doctor");
-
-/** A queue card as the flow buttons see it. */
-export const queueFlowEntry = (e: QueueEntry): FlowEntry => ({
-  id: e.id, rowVersion: e.rowVersion, status: e.status, visitType: e.visitType, journey: e.journey, earlier: e.earlier,
+/** A board card as the flow buttons see it. */
+export const cardFlowEntry = (e: VisitCard): FlowEntry => ({
+  id: e.id, rowVersion: e.rowVersion, status: e.status, visitType: e.visitType,
+  journey: e.column === "waiting" ? "waiting_doctor" : e.column === "with_doctor" ? "being_seen" : "after_doctor", earlier: false,
   patientName: patientName(e.patient), patientId: e.patient.id,
   ticketNumber: e.ticketNumber, payTag: e.payTag, dueMinor: e.dueMinor, currency: e.currency, hasVitals: e.hasVitals,
   paymentRequired: e.paymentRequired,
 });
-
-type VisitJson = Parameters<typeof toVisit>[0];
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await getSupabase().rpc(name, args);
@@ -79,28 +67,6 @@ const toFlow = (f: Record<string, unknown> | null | undefined): FlowState => ({
   journey: toJourney(f?.journey), payTag: toPayTag(f?.pay_tag), dueMinor: Number(f?.due_minor ?? 0),
   hasVitals: f?.has_vitals === true, paymentRequired: f?.payment_required === true,
 });
-
-/**
- * Queue flow: the main button. Sends the patient to the doctor, calls them in, or takes them off the queue after the
- * doctor. The server checks payment and vital signs before the doctor (PAYMENT_REQUIRED, VITALS_MISSING);
- * `skipVitals` is "Send anyway" and never skips payment.
- */
-export async function advanceVisit(organizationId: string, visit: { id: string; rowVersion: number }, skipVitals: boolean,
-  idempotencyKey: string): Promise<Visit & { flow: FlowState }> {
-  const data = await rpc<VisitJson & { flow: Record<string, unknown> }>("advance_visit", {
-    p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion, p_skip_vitals: skipVitals,
-    p_idempotency_key: idempotencyKey,
-  });
-  return { ...toVisit(data), flow: toFlow(data.flow) };
-}
-
-/** Queue flow: "←", back one column. From after the doctor it reopens the visit (same rules as reopening). */
-export async function stepBackVisit(organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) {
-  const data = await rpc<VisitJson & { flow?: Record<string, unknown> }>("step_back_visit", {
-    p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion, p_idempotency_key: idempotencyKey,
-  });
-  return toVisit(data);
-}
 
 export type QuickMethod = "cash" | "mobile_money";
 /** Queue flow: take what the visit owes now, in one payment (cash or Mobile Money). Split payments stay in Finance. */

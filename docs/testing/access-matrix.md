@@ -212,6 +212,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `search_lab_patients` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `set_appointment_payment` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `set_appointment_slot_minutes` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |

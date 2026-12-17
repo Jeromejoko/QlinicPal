@@ -534,4 +534,10 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
   a 100 % discount on the draft, or an issued bill with nothing paid is voided; audited with `free_visit`) or
   **Unpaid** (the bill is issued at once and is a debt in Finance → Unpaid). **Pay now** needs `payment.record`.
   `settle_visit` settles an unpaid card later as Invoice or Free. Payment never holds the doctor (`start_visit`).
+- **Paying a future appointment early** (docs/feature-specs/appointment-prepay.md, 20270219000001): anyone at the desk
+  (`visit.checkin`, `payment.record` or `invoice.bill_later`) stores **Free** on a booked appointment
+  (`set_appointment_payment`); **Invoiced** needs `invoice.bill_later`; **Paid** (fee billed and paid now, with a
+  receipt) needs `payment.record`. **Cancel** (`appointment.manage`) of a paid appointment asks Refund or Keep as
+  credit; Refund raises a refund request itself (no `billing.adjustment.request` needed), decided by an approver as any
+  other request (never the person who asked).
 

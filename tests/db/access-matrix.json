@@ -1008,6 +1008,14 @@
   "doctor"
  ],
  "send_news": [],
+ "set_appointment_payment": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "set_appointment_slot_minutes": [
   "owner",
   "clinic_admin"

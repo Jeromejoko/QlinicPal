@@ -9,7 +9,7 @@ afterAll(async () => {
 // the board, and the end-of-day job. Synthetic people only.
 interface Board {
   today: string;
-  booked: { appointment_id: string; row_version: number; family_name: string; fee_minor: number; pay_first: boolean;
+  booked: { appointment_id: string | null; walk_in_id?: string | null; row_version: number; family_name: string; fee_minor: number; pay_first: boolean;
     incomplete: boolean; doctor_name: string }[];
   visits: { visit_id: string; family_name: string; column: string; after_lab: boolean; after_pharmacy: boolean;
     pay_tag: string | null; waiting_for: string; assigned_name: string | null; row_version: number }[];
@@ -26,14 +26,25 @@ const version = (visit: string) =>
   asSuperuser<{ row_version: number }>("select row_version from visits where id = $1", [visit]).then((r) => r.rows[0]!.row_version);
 
 interface Arrival {
-  appointment?: { id: string; version: number }; patient?: string; urgent?: boolean; settle: "pay" | "bill" | "none";
-  method?: string; payerKind?: string; payerName?: string | null;
+  appointment?: { id: string; version: number }; patient?: string; walkIn?: string; urgent?: boolean;
+  settle: "pay" | "bill" | "free" | "none"; method?: string; payerKind?: string; payerName?: string | null;
 }
-const arrive = (user: string, org: string, facility: string, a: Arrival) =>
-  call<{ id: string; status: string; waiting_for: string; flow: { pay_tag: string | null }; appointment_id: string | null }>(user,
+const addWalkIn = (user: string, org: string, facility: string, patientId: string) =>
+  call<{ walk_in_id: string }>(user, "select public.add_walk_in_card($1, $2, $3, $4) as r", [org, facility, patientId, key()])
+    .then((r) => r.walk_in_id);
+// A walk-in (patient) first gets a card on "Booked", then Next is the arrival.
+const arrive = async (user: string, org: string, facility: string, a: Arrival) => {
+  const walkIn = a.walkIn ?? (a.patient ? await addWalkIn(user, org, facility, a.patient) : null);
+  return call<{ id: string; status: string; waiting_for: string; flow: { pay_tag: string | null }; appointment_id: string | null;
+    line_number: number; pay_choice: string }>(user,
     "select public.arrive_visit($1, $2, $3, $4, $5, $6, $7, $8, null, null, $9, $10, null, $11) as r",
-    [org, facility, a.appointment?.id ?? null, a.appointment?.version ?? null, a.patient ?? null, a.urgent ?? false, a.settle,
+    [org, facility, a.appointment?.id ?? null, a.appointment?.version ?? null, walkIn, a.urgent ?? false, a.settle,
       a.method ?? (a.settle === "pay" ? "cash" : null), a.payerKind ?? null, a.payerName ?? null, key()]);
+};
+const settle = (user: string, org: string, visit: string, how: "bill" | "free", payerKind: string | null = null,
+  payerName: string | null = null) =>
+  call<{ pay_choice: string; flow: { pay_tag: string | null } }>(user,
+    "select public.settle_visit($1, $2, $3, $4, $5, null, $6) as r", [org, visit, how, payerKind, payerName, key()]);
 const start = async (user: string, org: string, visit: string) =>
   call<{ status: string; flow: { journey: string } }>(user, "select public.start_visit($1, $2, $3, $4) as r",
     [org, visit, await version(visit), key()]);
@@ -85,9 +96,8 @@ describe("payment is the arrival", () => {
       incomplete: true, doctor_name: "Daniel Owona" });
     expect(before.visits).toEqual([]);
 
-    // The receptionist cannot take money, and cannot let the patient in unpaid.
+    // The receptionist cannot take money (Pay now is the cashier's).
     await expect(arrive(c.reception.user, c.org, c.facility, { appointment: a, settle: "pay" })).rejects.toThrow("PERMISSION_DENIED");
-    await expect(arrive(c.reception.user, c.org, c.facility, { appointment: a, settle: "none" })).rejects.toThrow("PAYMENT_REQUIRED");
     expect((await asSuperuser("select 1 from visits where patient_id = $1", [a.patient])).rowCount).toBe(0);
 
     await c.openRegister();
@@ -107,14 +117,14 @@ describe("payment is the arrival", () => {
     await expect(arrive(c.cashier.user, c.org, c.facility, { appointment: a, settle: "pay" })).rejects.toThrow("CONFLICT");
   });
 
-  it("bills to an insurer or an invoice (admin and owner only), and lets urgent patients in unpaid", async () => {
+  it("bills to an insurer or an invoice (anyone at the desk), and lets urgent patients in unpaid", async () => {
     const c = await clinic("Rq-Bill");
     const a = await c.book("Bravo");
-    await expect(arrive(c.reception.user, c.org, c.facility, { appointment: a, settle: "bill", payerKind: "insurer",
+    await expect(arrive(c.lab.user, c.org, c.facility, { appointment: a, settle: "bill", payerKind: "insurer",
       payerName: "Assurance Test" })).rejects.toThrow("PERMISSION_DENIED");
-    await expect(arrive(c.admin.user, c.org, c.facility, { appointment: a, settle: "bill", payerKind: "insurer" }))
+    await expect(arrive(c.reception.user, c.org, c.facility, { appointment: a, settle: "bill", payerKind: "insurer" }))
       .rejects.toThrow("PAYER_NAME_REQUIRED");
-    const billed = await arrive(c.admin.user, c.org, c.facility, { appointment: a, settle: "bill", payerKind: "insurer",
+    const billed = await arrive(c.reception.user, c.org, c.facility, { appointment: a, settle: "bill", payerKind: "insurer",
       payerName: "Assurance Test" });
     expect(billed.flow.pay_tag).toBe("invoiced");
     const bill = await asSuperuser<{ payer_kind: string; payer_name: string }>(
@@ -154,6 +164,90 @@ describe("payment is the arrival", () => {
   });
 });
 
+describe("arrival controls: Next, line numbers, Free, Unpaid, walk-in cards", () => {
+  it("numbers the line per doctor and day, in arrival order", async () => {
+    const c = await clinic("Rq-Line", "after_visit");
+    const doctor2 = await addStaff(c.owner, c.org, ["doctor"], "Dora Ngo");
+    const a1 = await c.book("Line-A");
+    const a2 = await c.book("Line-B");
+    const other = await c.book("Line-C");
+    await asSuperuser("update appointments set membership_id = $2 where id = $1", [other.id, doctor2.membership]);
+    const v1 = await arrive(c.reception.user, c.org, c.facility, { appointment: a1, settle: "none" });
+    const v3 = await arrive(c.reception.user, c.org, c.facility, { appointment: other, settle: "none" });
+    const v2 = await arrive(c.reception.user, c.org, c.facility, { appointment: a2, settle: "none" });
+    const w = await arrive(c.reception.user, c.org, c.facility,
+      { patient: await patient(c.reception.user, c.org, c.facility, "Line-D"), settle: "none" });
+    expect([v1.line_number, v2.line_number, v3.line_number, w.line_number]).toEqual([1, 2, 1, 1]);
+    const b = await board(c.reception.user, c.org, c.facility);
+    expect(b.visits.filter((v) => v.assigned_name === "Daniel Owona").map((v) => v.family_name)).toEqual(["Line-A", "Line-B"]);
+    const appt = await asSuperuser<{ status: string }>("select status from appointments where id = $1", [a1.id]);
+    expect(appt.rows[0]!.status).toBe("checked_in");
+  });
+
+  it("Free waives the fee (anyone at the desk, audited); Unpaid makes a Finance debt at once", async () => {
+    const c = await clinic("Rq-Free");
+    const free = await arrive(c.reception.user, c.org, c.facility,
+      { patient: await patient(c.reception.user, c.org, c.facility, "Free-A"), settle: "free" });
+    expect(free).toMatchObject({ pay_choice: "free", flow: { pay_tag: null } });
+    const bill = await asSuperuser<{ status: string; total_minor: string; discount_minor: string; discount_reason: string }>(
+      "select status, total_minor, discount_minor, discount_reason from invoices where visit_id = $1", [free.id]);
+    expect(bill.rows[0]).toEqual({ status: "paid", total_minor: "0", discount_minor: "5000", discount_reason: "Free visit" });
+    const audit = await asSuperuser<{ action: string }>(
+      "select action from audit_events where entity_id = $1 or entity_id = (select id from invoices where visit_id = $1) order by id",
+      [free.id]);
+    expect(audit.rows.map((r) => r.action)).toEqual(expect.arrayContaining(["invoice.discount", "invoice.issue", "visit.arrived"]));
+
+    const unpaid = await arrive(c.reception.user, c.org, c.facility,
+      { patient: await patient(c.reception.user, c.org, c.facility, "Unpaid-B"), settle: "none" });
+    expect(unpaid).toMatchObject({ pay_choice: "unpaid", flow: { pay_tag: "to_pay" } });
+    const debt = await asSuperuser<{ status: string }>("select status from invoices where visit_id = $1", [unpaid.id]);
+    expect(debt.rows[0]!.status).toBe("issued");
+    // Settled later as Free: the issued bill with nothing paid is voided, with the reason.
+    await expect(settle(c.lab.user, c.org, unpaid.id, "free")).rejects.toThrow("PERMISSION_DENIED");
+    expect(await settle(c.reception.user, c.org, unpaid.id, "free")).toMatchObject({ pay_choice: "free",
+      flow: { pay_tag: null } });
+    const voided = await asSuperuser<{ status: string; void_reason: string }>(
+      "select status, void_reason from invoices where visit_id = $1", [unpaid.id]);
+    expect(voided.rows[0]).toEqual({ status: "void", void_reason: "Free visit" });
+    await expect(settle(c.reception.user, c.org, unpaid.id, "free")).rejects.toThrow("NOTHING_TO_PAY");
+
+    // Or settled later as an invoice.
+    const later = await arrive(c.reception.user, c.org, c.facility,
+      { patient: await patient(c.reception.user, c.org, c.facility, "Later-C"), settle: "none" });
+    expect(await settle(c.reception.user, c.org, later.id, "bill", "insurer", "Assurance Test"))
+      .toMatchObject({ pay_choice: "invoiced", flow: { pay_tag: "invoiced" } });
+  });
+
+  it("puts walk-ins on Booked until Next; one card per patient; removable before Next", async () => {
+    const c = await clinic("Rq-Walk");
+    const p = await patient(c.reception.user, c.org, c.facility, "Walk-A");
+    await expect(addWalkIn(c.lab.user, c.org, c.facility, p)).rejects.toThrow("PERMISSION_DENIED");
+    const card = await addWalkIn(c.reception.user, c.org, c.facility, p);
+    expect(await addWalkIn(c.cashier.user, c.org, c.facility, p)).toBe(card);  // the same card, from any desk
+    const b = await board(c.nurse.user, c.org, c.facility);
+    expect(b.booked).toMatchObject([{ walk_in_id: card, appointment_id: null, family_name: "Walk-A", fee_minor: 5000 }]);
+    // Removed before Next.
+    await call(c.reception.user, "select public.remove_walk_in_card($1, $2, $3) as r", [c.org, card, key()]);
+    expect((await board(c.reception.user, c.org, c.facility)).booked).toEqual([]);
+    await expect(arrive(c.reception.user, c.org, c.facility, { walkIn: card, settle: "none" })).rejects.toThrow("INVALID_TRANSITION");
+
+    // Next: the card becomes the visit and leaves Booked; another clinic sees nothing.
+    const again = await addWalkIn(c.reception.user, c.org, c.facility, p);
+    expect(again).not.toBe(card);
+    const v = await arrive(c.reception.user, c.org, c.facility, { walkIn: again, settle: "none" });
+    const linked = await asSuperuser<{ visit_id: string }>("select visit_id from walk_in_cards where id = $1", [again]);
+    expect(linked.rows[0]!.visit_id).toBe(v.id);
+    expect((await board(c.reception.user, c.org, c.facility)).booked).toEqual([]);
+    await expect(addWalkIn(c.reception.user, c.org, c.facility, p)).rejects.toThrow("ALREADY_CHECKED_IN");
+    const other = await createClinic("Rq-Walk-Other");
+    await expect(addWalkIn(other.owner, c.org, c.facility, p)).rejects.toThrow("PERMISSION_DENIED");
+    await expect(call(other.owner, "select public.remove_walk_in_card($1, $2, $3) as r", [c.org, again, key()]))
+      .rejects.toThrow("PERMISSION_DENIED");
+    // The table itself is closed to the browser.
+    await expect(asUser(c.owner, "select * from walk_in_cards")).rejects.toThrow("permission denied");
+  });
+});
+
 describe("Start, End visit and the after-visit tags", () => {
   it("starts without vital signs, ends with Lab, Pharmacy and a follow-up; each desk clears its own tag", async () => {
     const c = await clinic("Rq-Flow", "after_visit");
@@ -180,12 +274,15 @@ describe("Start, End visit and the after-visit tags", () => {
     expect((await clearTag(c.lab.user, c.org, v.id, "lab")).left_queue_at).toBeNull();
     await expect(clearTag(c.lab.user, c.org, v.id, "lab")).rejects.toThrow("INVALID_TRANSITION");
     expect((await clearTag(c.pharmacist.user, c.org, v.id, "pharmacy")).left_queue_at).not.toBeNull();
+    // Still unpaid: the card stays on the board until the payment is settled.
+    expect((await board(c.reception.user, c.org, c.facility)).visits).toMatchObject([{ visit_id: v.id, pay_tag: "to_pay" }]);
+    await settle(c.reception.user, c.org, v.id, "free");
     expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
     const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v.id]);
     expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "closed", "tag_cleared", "tag_cleared"]);
   });
 
-  it("leaves the board at once with no tag; Start checks payment again", async () => {
+  it("leaves the board at once with no tag when paid; an unpaid visit is seen, then stays until settled", async () => {
     const c = await clinic("Rq-NoTag");
     const p = await patient(c.reception.user, c.org, c.facility, "Hotel");
     await c.openRegister();
@@ -194,11 +291,16 @@ describe("Start, End visit and the after-visit tags", () => {
     expect((await end(c.doctor.user, c.org, v.id)).left_queue_at).not.toBeNull();
     expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
 
-    // A visit opened the earlier way, unpaid, is held at Start.
+    // Unpaid never holds the doctor; once ended, the card stays on "After visit" until the payment is settled.
     const q = await patient(c.reception.user, c.org, c.facility, "India");
-    const w = await call<{ id: string }>(c.reception.user,
-      "select public.check_in_patient($1, $2, $3, 'consultation', 'normal', 'doctor', null, null, $4) as r", [c.org, c.facility, q, key()]);
-    await expect(start(c.doctor.user, c.org, w.id)).rejects.toThrow("PAYMENT_REQUIRED");
+    const w = await arrive(c.reception.user, c.org, c.facility, { patient: q, settle: "none" });
+    expect(w).toMatchObject({ pay_choice: "unpaid", flow: { pay_tag: "to_pay" } });
+    await start(c.doctor.user, c.org, w.id);
+    expect((await end(c.doctor.user, c.org, w.id)).left_queue_at).not.toBeNull();
+    expect((await board(c.reception.user, c.org, c.facility)).visits).toMatchObject([{ visit_id: w.id, column: "after",
+      pay_tag: "to_pay" }]);
+    await call(c.cashier.user, "select public.take_visit_payment($1, $2, 'cash', null, null, $3) as r", [c.org, w.id, key()]);
+    expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
   });
 });
 

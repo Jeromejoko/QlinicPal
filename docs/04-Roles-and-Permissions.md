@@ -84,7 +84,7 @@ Legend:
 | **Billing** | | | | | | | | |
 | `invoice.read` | ✓ | ✓ | lim | ✓ | | | | |
 | `invoice.create`, `payment.record`, `receipt.print` | ✓ | | | ✓ | | | | |
-| `invoice.bill_later` (queue flow: "Bill to invoice", the visit is paid later by the patient, an insurer, an employer or a family account) | ✓ | ✓ | | | | | | |
+| `invoice.bill_later` (queue: "Invoice", the visit is paid later by the patient, an insurer, an employer or a family account; reception and cashier since 20270218000001) | ✓ | ✓ | ✓ | ✓ | | | | |
 | `discount.apply` (up to threshold) | ✓ | | | ✓ | | | | |
 | `discount.approve` (above threshold; also the *Discount approver* role) | ✓ | | | req | | | | |
 | `invoice.void`, `refund.issue` (also the *Refund approver* role) | ✓ | | | req | | | | |
@@ -526,6 +526,12 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
   visit with the rules of `reopen_visit` (same day, the person who closed it).
 - **Take payment** (`take_visit_payment`): `payment.record`; the whole amount due, in cash or Mobile Money, into the
   cashier's open register.
-- **Bill to invoice** (`bill_visit_later`): `invoice.bill_later` (owner and clinic admin). Issues the bill with who pays
-  (patient, insurer, employer, family account) and an optional date; audited as `invoice.bill_later`.
+- **Bill to invoice** (`bill_visit_later`): `invoice.bill_later` (owner, clinic admin, receptionist, cashier). Issues
+  the bill with who pays (patient, insurer, employer, family account) and an optional date; audited as `invoice.bill_later`.
+- **Queue arrival controls** (docs/feature-specs/queue-arrival-controls.md, 20270218000001): anyone at the desk
+  (`visit.checkin`, `payment.record` or `invoice.bill_later`) adds a walk-in card (`add_walk_in_card`), removes it
+  (`remove_walk_in_card`), and presses **Next** (`arrive_visit`) with **Invoice**, **Free** (the visit's fee is waived:
+  a 100 % discount on the draft, or an issued bill with nothing paid is voided; audited with `free_visit`) or
+  **Unpaid** (the bill is issued at once and is a debt in Finance → Unpaid). **Pay now** needs `payment.record`.
+  `settle_visit` settles an unpaid card later as Invoice or Free. Payment never holds the doctor (`start_visit`).
 

@@ -1,157 +1,201 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { IncompleteBadge } from "@/features/appointments/AppointmentPanel";
 import { PatientPicker, type ChosenPatient } from "@/features/appointments/Pickers";
 import { useMoney } from "@/features/billing/format";
+import type { Measures } from "@/features/clinical/api";
+import { VitalsForm } from "@/features/clinical/VitalsSection";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { arrivalOptions, arrivalQuote, arriveVisit, type Arrival, type ArrivalQuote, type BookedCard } from "./board";
+import { addWalkInCard, PAY_CHOICES, payChoices, settleVisit, type PayChoice } from "./board";
 import { BillLaterForm, FlowDialog, TakePaymentForm } from "./FlowDialogs";
-import type { FlowState } from "./flow";
-
-/** Who arrives: a booked appointment of today, or a walk-in found (or registered) here. */
-export type ArrivalTarget = { kind: "walkIn" } | { kind: "booked"; card: BookedCard };
-
-type Mode = "choose" | "pay" | "insurance" | "invoice";
+import { takeVisitPayment, type FlowState, type QuickMethod } from "./flow";
 
 /**
- * Reception queue (docs/feature-specs/reception-queue.md): "Take payment" is the arrival. Pay (cash, Mobile Money),
- * Bill to insurance or Invoice; completing it puts the patient in "Waiting for doctor" (and a booked appointment
- * becomes "Arrived"). With nothing to settle first, or for an urgent patient, "Mark arrived". Options the person may
- * not use show greyed, with who to ask.
+ * Queue arrival controls (docs/feature-specs/queue-arrival-controls.md): the popups of the Booked card and of an
+ * unpaid card. Downloaded the first time one opens.
  */
-export function ArrivalDialog({ target, organizationId, siteId, timeZone, has, onClose, onArrived }: {
-  target: ArrivalTarget; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
-  onClose: () => void; onArrived: (name: string) => void;
+
+/** What the desk chose on a Booked card, held on the card until Next. */
+export interface PayDraft {
+  choice: PayChoice;
+  method?: QuickMethod; provider?: string | null; reference?: string | null;
+  payerKind?: string | null; payerName?: string | null; dueOn?: string | null;
+}
+export interface VitalsDraft { measures: Measures; note: string }
+
+/** A FlowState for the forms when nothing was sent yet (the choice is held until Next). */
+const HELD: FlowState = { journey: "waiting_doctor", payTag: null, dueMinor: 0, hasVitals: false, paymentRequired: false };
+
+/** "Check a patient in": find or register the walk-in; their card goes on "Booked" with the same controls. */
+export function WalkInDialog({ organizationId, siteId, has, onClose, onAdded }: {
+  organizationId: string; siteId: string; has: (p: string) => boolean; onClose: () => void; onAdded: (name: string) => void;
 }) {
+  const { t } = useI18n();
+  const ops = useI18nArea("ops");
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function add(patient: ChosenPatient) {
+    setBusy(true);
+    setError(null);
+    try {
+      await addWalkInCard(organizationId, siteId, patient.id, newIdempotencyKey());
+      onAdded(patient.name);
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <FlowDialog title={ops ? t("arrive.title") : ""} onClose={onClose} testId="walk-in-dialog">
+      {!ops ? <p className="text-muted">{t("common.loading")}</p> : (
+        <>
+          <p className="text-sm text-muted">{t("arrive.find")}</p>
+          {error && <Alert>{t(error)}</Alert>}
+          {busy ? <p className="text-muted">{t("common.loading")}</p> : (
+            <PatientPicker organizationId={organizationId} registerAt={has("patient.create") ? siteId : null} onChoose={(p) => void add(p)} />
+          )}
+          <div><Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button></div>
+        </>
+      )}
+    </FlowDialog>
+  );
+}
+
+type Step = "list" | "paid" | "invoiced" | "vitals";
+
+/**
+ * The Pay popup. On a Booked card (`hold`) the choice is held on the card and sent at Next: Pay now (cash or Mobile
+ * Money, the cashier only), Invoice, Free or Unpaid. With `next`, Next was pressed without a choice: vital signs can be
+ * added here (optional) and Next goes on as soon as a choice is made. On an unpaid visit (`visitId`) the payment is
+ * settled at once: Pay now, Invoice or Free.
+ */
+export function PayDialog(props: {
+  name: string; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
+  dueMinor: number; currency: string; onClose: () => void;
+} & (
+  | { visitId: string; onSettled: () => void }
+  | { visitId?: undefined; next: boolean; urgent: boolean; vitals: VitalsDraft | null;
+      onChosen: (draft: PayDraft, urgent: boolean, vitals: VitalsDraft | null) => void }
+)) {
+  const { name, organizationId, siteId, timeZone, has, dueMinor, currency, onClose } = props;
   const { t } = useI18n();
   const ops = useI18nArea("ops");
   const billing = useI18nArea("billing");
   const money = useMoney();
-  const booked = target.kind === "booked" ? target.card : null;
-  const [patient, setPatient] = useState<ChosenPatient | null>(booked ? {
-    id: booked.patient.id, name: `${booked.patient.familyName.toLocaleUpperCase("fr")} ${booked.patient.givenNames}`.trim(),
-    patientNumber: booked.patient.patientNumber, incomplete: booked.incomplete,
-  } : null);
-  const [quote, setQuote] = useState<ArrivalQuote | null>(null);
-  const [urgent, setUrgent] = useState(false);
-  const [mode, setMode] = useState<Mode>("choose");
+  const [step, setStep] = useState<Step>("list");
+  const [urgent, setUrgent] = useState(props.visitId === undefined ? props.urgent : false);
+  const [vitals, setVitals] = useState<VitalsDraft | null>(props.visitId === undefined ? props.vitals : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [comeInKey, setComeInKey] = useState(newIdempotencyKey);
+  const allowed = payChoices(has);
+  const settling = props.visitId !== undefined;
+  const choices = PAY_CHOICES.filter((c) => !(settling && c === "unpaid"));
 
-  useEffect(() => {
-    if (!patient) return;
-    let live = true;
-    arrivalQuote(organizationId, siteId, booked ? { appointmentId: booked.appointmentId } : { patientId: patient.id })
-      .then((q) => live && setQuote(q), (caught: unknown) => live && setError(errorMessageKey(caught)));
-    return () => { live = false; };
-  }, [organizationId, siteId, patient, booked]);
-
-  const base = (): Omit<Arrival, "settle"> => ({
-    facilityId: siteId, urgent,
-    ...(booked ? { appointment: { id: booked.appointmentId, rowVersion: booked.rowVersion } } : { patientId: patient!.id }),
-  });
-  const arrived = () => onArrived(patient?.name ?? "");
-  const fail = (caught: unknown) => {
-    const code = errorMessageKey(caught);
-    setError(code);
-    setMode("choose");
+  const choose = (draft: PayDraft) => {
+    if (props.visitId === undefined) props.onChosen(draft, urgent, vitals);
   };
-  async function comeIn() {
+  async function free() {
+    if (props.visitId === undefined) return choose({ choice: "free" });
     setBusy(true);
     setError(null);
     try {
-      await arriveVisit(organizationId, { ...base(), settle: "none" }, comeInKey);
-      arrived();
+      await settleVisit(organizationId, props.visitId, "free", { kind: null, name: null, dueOn: null }, newIdempotencyKey());
+      props.onSettled();
     } catch (caught) {
-      fail(caught);
-      setComeInKey(newIdempotencyKey());
+      setError(errorMessageKey(caught));
       setBusy(false);
     }
   }
-  const pay = (method: "cash" | "mobile_money", provider: string | null, reference: string | null, key: string): Promise<FlowState> =>
-    arriveVisit(organizationId, { ...base(), settle: "pay", method, provider, reference }, key);
-  const bill = (kind: string, name: string | null, dueOn: string | null, key: string): Promise<FlowState> =>
-    arriveVisit(organizationId, { ...base(), settle: "bill", payerKind: kind, payerName: name, dueOn }, key);
+  const pick = (c: PayChoice) => {
+    setError(null);
+    if (c === "paid" || c === "invoiced") setStep(c);
+    else if (c === "free") void free();
+    else choose({ choice: "unpaid" });
+  };
+  const pay = (method: QuickMethod, provider: string | null, reference: string | null, key: string): Promise<FlowState> =>
+    props.visitId !== undefined ? takeVisitPayment(organizationId, props.visitId, method, provider, reference, key)
+      : (choose({ choice: "paid", method, provider, reference }), Promise.resolve(HELD));
+  const bill = (kind: string, payer: string | null, dueOn: string | null, key: string): Promise<FlowState> =>
+    props.visitId !== undefined ? settleVisit(organizationId, props.visitId, "bill", { kind, name: payer, dueOn }, key)
+      : (choose({ choice: "invoiced", payerKind: kind, payerName: payer, dueOn }), Promise.resolve(HELD));
+  const done = () => { if (props.visitId !== undefined) props.onSettled(); };
 
-  const title = ops ? t(booked ? "arrive.titleFor" : "arrive.title", { name: patient?.name ?? "" }) : "";
+  const title = !ops ? "" : settling ? t("board.settleTitle", { name })
+    : props.next ? t("board.nextTitle", { name }) : t("board.payFor", { name });
   if (!ops || !billing) {
-    return <FlowDialog title={title} onClose={onClose} testId="arrival-dialog"><p className="text-muted">{t("common.loading")}</p></FlowDialog>;
+    return <FlowDialog title={title} onClose={onClose} testId="pay-dialog"><p className="text-muted">{t("common.loading")}</p></FlowDialog>;
   }
-  if (!patient) {
-    return (
-      <FlowDialog title={title} onClose={onClose} testId="arrival-dialog">
-        <p className="text-sm text-muted">{t("arrive.find")}</p>
-        <PatientPicker organizationId={organizationId} registerAt={has("patient.create") ? siteId : null} onChoose={setPatient} />
-        <div><Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button></div>
-      </FlowDialog>
-    );
-  }
-
-  const options = quote ? arrivalOptions(quote.payFirst, urgent, has) : null;
-  const amount = quote ? money(quote.feeMinor, quote.currency as CurrencyCode) : "";
-  const greyed = (label: TranslationKey, allowed: boolean, ask: TranslationKey, next: Mode, testId: string) => (
-    <div className="flex flex-col gap-1">
-      <Button variant={next === "pay" ? "primary" : "secondary"} size="sm" disabled={!allowed || busy} data-testid={testId}
-        title={allowed ? undefined : t(ask)} onClick={() => setMode(next)}>{t(label)}</Button>
-      {!allowed && <span className="text-[13px] text-muted">{t(ask)}</span>}
-    </div>
-  );
+  const useLabel = settling ? undefined : t("board.useChoice");
 
   return (
-    <FlowDialog title={title} onClose={onClose} testId="arrival-dialog">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold" data-testid="arrival-patient">{patient.name}</span>
-        <span className="text-sm text-muted">{patient.patientNumber}</span>
-        <IncompleteBadge organizationId={organizationId} patient={quote ? { ...patient, incomplete: quote.incomplete } : patient} />
-      </div>
+    <FlowDialog title={title} onClose={onClose} testId="pay-dialog">
       {error && <Alert>{t(error)}</Alert>}
-      {!quote ? (!error && <p className="text-muted">{t("common.loading")}</p>) : quote.alreadyIn ? (
-        <>
-          <p data-testid="arrival-already">{t("arrive.alreadyIn")}</p>
-          <div><Button variant="secondary" size="sm" onClick={onClose}>{t("arrive.ok")}</Button></div>
-        </>
-      ) : mode === "pay" ? (
-        <TakePaymentForm organizationId={organizationId} siteId={siteId} dueMinor={quote.feeMinor} currency={quote.currency}
-          submit={pay} onPaid={arrived} onCancel={() => setMode("choose")} />
-      ) : mode === "insurance" || mode === "invoice" ? (
-        <BillLaterForm timeZone={timeZone} kinds={mode === "insurance" ? ["insurer"] : ["patient", "employer", "family"]}
-          submit={bill} onBilled={arrived} onCancel={() => setMode("choose")} />
+      {step === "paid" ? (
+        <TakePaymentForm organizationId={organizationId} siteId={siteId} dueMinor={dueMinor} currency={currency}
+          submit={pay} onPaid={done} onCancel={() => setStep("list")} submitLabel={useLabel} />
+      ) : step === "invoiced" ? (
+        <BillLaterForm timeZone={timeZone} submit={bill} onBilled={done} onCancel={() => setStep("list")} />
+      ) : step === "vitals" ? (
+        <VitalsForm organizationId={organizationId} initial={vitals ?? undefined}
+          onCapture={(measures, note) => { setVitals({ measures, note }); setStep("list"); }} onCancel={() => setStep("list")} />
       ) : (
         <div className="flex flex-col gap-3">
-          {quote.feeMinor > 0 && (
-            <p className="text-lg font-bold" data-testid="arrival-amount">
-              {amount}
-              {!options!.mustSettle && <span className="ml-2 text-sm font-normal text-muted">{t(urgent ? "arrive.urgentLater" : "arrive.payLater")}</span>}
-            </p>
+          {dueMinor > 0 && (
+            <p className="text-lg font-bold" data-testid="pay-amount">{money(dueMinor, currency as CurrencyCode)}</p>
           )}
-          <label className="flex min-h-11 items-center gap-2 text-[15px]">
-            <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} className="size-4 accent-brand"
-              data-testid="arrival-urgent" />
-            {t("checkin.urgent")}
-          </label>
-          {quote.feeMinor > 0 && (
-            <div className="grid gap-2 sm:grid-cols-3">
-              {greyed("arrive.pay", options!.canPay, "gate.askCashier", "pay", "arrival-pay")}
-              {greyed("arrive.insurance", options!.canBill, "arrive.askAdmin", "insurance", "arrival-insurance")}
-              {greyed("arrive.invoice", options!.canBill, "arrive.askAdmin", "invoice", "arrival-invoice")}
+          {!settling && props.next && <p className="text-sm text-muted">{t("board.nextHelp")}</p>}
+          {!settling && props.next && has("triage.record") && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setStep("vitals")} data-testid="pay-vitals">
+                {t("board.vitalsOptional")}
+              </Button>
+              {vitals && <span className="text-sm text-success" data-testid="pay-vitals-kept">{t("board.vitalsKept")}</span>}
             </div>
           )}
-          <div className="flex flex-wrap gap-2 border-t border-line-soft pt-3">
-            {!options!.mustSettle && options!.canComeIn && (
-              <Button size="sm" variant={quote.feeMinor > 0 ? "secondary" : "primary"} disabled={busy} data-testid="arrival-come-in"
-                onClick={() => void comeIn()}>{t("arrive.markArrived")}</Button>
-            )}
-            <Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button>
-          </div>
-          {options!.mustSettle && <p className="text-[13px] text-muted">{t("arrive.mustSettle", { amount })}</p>}
+          <ul className="flex flex-col gap-2" aria-label={t("board.pay")}>
+            {choices.map((c) => (
+              <li key={c}>
+                <button type="button" disabled={!allowed[c] || busy} onClick={() => pick(c)} data-testid={`pay-choice-${c}`}
+                  className={`flex min-h-11 w-full flex-col items-start rounded-lg border-2 px-3 py-2 text-left disabled:opacity-50 ${
+                    c === "unpaid" ? "border-danger-soft hover:border-danger" : "border-line hover:border-ink"}`}>
+                  <span className={`font-semibold ${c === "unpaid" ? "text-danger" : ""}`}>{t(`board.choice.${c}`)}</span>
+                  <span className="text-sm text-muted">
+                    {allowed[c] ? t(`board.choiceHelp.${c}`) : t("gate.askCashier")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!settling && (
+            <label className="flex min-h-11 items-center gap-2 text-[15px]">
+              <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} className="size-4 accent-brand"
+                data-testid="pay-urgent" />
+              {t("checkin.urgent")}
+            </label>
+          )}
+          <div><Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button></div>
         </div>
       )}
+    </FlowDialog>
+  );
+}
+
+/** "Vital signs" on a Booked card: the measures are held on the card, and saved to the visit at Next. */
+export function BookedVitalsDialog({ name, organizationId, initial, onCapture, onClose }: {
+  name: string; organizationId: string; initial: VitalsDraft | null; onCapture: (v: VitalsDraft) => void; onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const ops = useI18nArea("ops");
+  return (
+    <FlowDialog title={ops ? t("board.vitalsFor", { name }) : ""} onClose={onClose} testId="vitals-dialog">
+      <VitalsForm organizationId={organizationId} initial={initial ?? undefined}
+        onCapture={(measures, note) => onCapture({ measures, note })} onCancel={onClose} />
     </FlowDialog>
   );
 }

@@ -96,7 +96,7 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   // One next step per row, shown only to who may take it: a booked patient arrives by paying (reception-queue.md);
   // Start and End visit are the doctor's.
   await expect(rows.nth(2).getByTestId("flow-next")).toHaveCount(0);
-  await expect(rows.nth(3).getByRole("link", { name: "Encaisser" })).toHaveAttribute("href", "/visits?arrive=a-1");
+  await expect(rows.nth(3).getByRole("link", { name: "Ouvrir dans la file" })).toHaveAttribute("href", "/visits?focus=a-1");
   await expect(rows.nth(1).getByTestId("flow-next")).toHaveCount(0);
   await expect(rows.nth(0).getByTestId("flow-next")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Patients du jour" }).getByRole("link", { name: "Voir tout le planning" })).toBeVisible();

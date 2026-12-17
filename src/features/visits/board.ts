@@ -4,8 +4,9 @@ import { toPayTag, type PayTag } from "./journey";
 import type { FlowState } from "./flow";
 
 /**
- * Reception queue (docs/feature-specs/reception-queue.md): one board of four columns for today. Booked appointments
- * come first; paying (or billing) is the arrival. Pure rules first (unit-tested), then the server calls.
+ * Reception queue (docs/feature-specs/reception-queue.md, queue-arrival-controls.md): one board of four columns for
+ * today. Booked appointments and walk-ins come first, with Pay, Vital signs and Next; Next is the arrival and gives the
+ * patient a line number for their doctor. Pure rules first (unit-tested), then the server calls.
  */
 
 export const BOARD_COLUMNS = ["booked", "waiting", "with_doctor", "after"] as const;
@@ -16,11 +17,14 @@ export interface BoardPatient {
   dobIsEstimated: boolean;
 }
 
-/** A booked appointment of today, still to arrive. */
+/** A booked appointment of today, or a walk-in added with "Check a patient in", still to arrive. */
 export interface BookedCard {
   kind: "booked";
-  appointmentId: string;
+  /** The appointment, or null for a walk-in card. */
+  appointmentId: string | null;
+  walkInId: string | null;
   rowVersion: number;
+  /** The appointment's time, or when the walk-in card was added. */
   startsAt: string;
   appointmentType: string;
   doctorName: string | null;
@@ -30,9 +34,10 @@ export interface BookedCard {
   /** The fee of the visit type, and whether it must be settled now (the clinic takes payment before the doctor). */
   feeMinor: number;
   payFirst: boolean;
-  /** The patient already has an open visit (arrived as a walk-in): the appointment cannot be used today. */
-  alreadyIn: boolean;
 }
+
+/** The card's key on the board (an appointment or a walk-in card). */
+export const bookedKey = (c: Pick<BookedCard, "appointmentId" | "walkInId">) => c.appointmentId ?? `walk-in:${c.walkInId}`;
 
 /** A visit of today on the board: waiting, with the doctor, or after the visit. */
 export interface VisitCard {
@@ -40,6 +45,11 @@ export interface VisitCard {
   id: string;
   rowVersion: number;
   ticketNumber: number;
+  /** The place in line for this doctor today (#1, #2…), given at Next; null for visits opened the earlier way. */
+  lineNumber: number | null;
+  /** What the desk chose at Next. */
+  payChoice: PayChoice | null;
+  appointmentId: string | null;
   visitType: string;
   priority: "normal" | "urgent";
   status: "checked_in" | "in_care" | "clinically_closed";
@@ -85,25 +95,34 @@ export function boardColumns(b: Pick<ReceptionBoard, "booked" | "visits">): Reco
   };
 }
 
-/** How a patient may arrive: settle (pay, bill) or come straight in. */
-export type Settle = "pay" | "bill" | "none";
+/** The four payment choices of a Booked card (stored on the visit as pay_choice). */
+export const PAY_CHOICES = ["paid", "invoiced", "free", "unpaid"] as const;
+export type PayChoice = (typeof PAY_CHOICES)[number];
+const SETTLE: Record<PayChoice, Settle> = { paid: "pay", invoiced: "bill", free: "free", unpaid: "none" };
+/** How the server settles at Next: pay now, invoice, free, or nothing yet (Unpaid). */
+export type Settle = "pay" | "bill" | "free" | "none";
+export const settleOf = (c: PayChoice) => SETTLE[c];
 
 /**
- * What the arrival popup offers this person. `mustSettle`: a fee must be paid or billed before the doctor (never for
- * an urgent patient: emergency care is not held). Without the right, an option is shown greyed with who to ask.
+ * Which payment choices this person may pick. Pay now takes money (the cashier, payment.record); Invoice needs
+ * invoice.bill_later (the desk); Free and Unpaid are for anyone at the desk. Never blocking: Unpaid is always there.
  */
-export function arrivalOptions(payFirst: boolean, urgent: boolean, has: (p: string) => boolean) {
-  const mustSettle = payFirst && !urgent;
-  return {
-    mustSettle,
-    canPay: has("payment.record"),
-    canBill: has("invoice.bill_later"),
-    /** "Mark arrived" without settling: nothing due first, or urgent. */
-    canComeIn: !mustSettle && (has("visit.checkin") || has("payment.record") || has("invoice.bill_later")),
-  };
+export function payChoices(has: (p: string) => boolean): Record<PayChoice, boolean> {
+  const desk = mayArrive(has);
+  return { paid: has("payment.record"), invoiced: has("invoice.bill_later"), free: desk, unpaid: desk };
 }
 
-/** Who sees the board's "Take payment" / "Check a patient in" actions at all. */
+/** The small tags of a visit card: Unpaid (red) while money is due, Invoiced, Free, Vitals done. */
+export function visitTags(c: Pick<VisitCard, "payTag" | "payChoice" | "hasVitals">): ("unpaid" | "invoiced" | "free" | "vitals")[] {
+  const tags: ("unpaid" | "invoiced" | "free" | "vitals")[] = [];
+  if (c.payTag === "to_pay") tags.push("unpaid");
+  else if (c.payTag === "invoiced") tags.push("invoiced");
+  else if (c.payChoice === "free") tags.push("free");
+  if (c.hasVitals) tags.push("vitals");
+  return tags;
+}
+
+/** Who sees the board's Pay / Next / "Check a patient in" actions at all. */
 export const mayArrive = (has: (p: string) => boolean) =>
   has("visit.checkin") || has("payment.record") || has("invoice.bill_later");
 
@@ -131,12 +150,16 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
     today: String(r.today ?? ""), timezone: String(r.timezone ?? "Africa/Douala"), currency: String(r.currency ?? "XAF"),
     closesAt: s(r.closes_at), walkInPayFirst: r.walk_in_pay_first === true,
     booked: ((r.booked ?? []) as Raw[]).map((a) => ({
-      kind: "booked", appointmentId: String(a.appointment_id), rowVersion: n(a.row_version), startsAt: String(a.starts_at),
+      kind: "booked", appointmentId: s(a.appointment_id), walkInId: s(a.walk_in_id), rowVersion: n(a.row_version),
+      startsAt: String(a.starts_at),
       appointmentType: String(a.appointment_type ?? "consultation"), doctorName: s(a.doctor_name), patient: patientOf(a),
-      incomplete: a.incomplete === true, feeMinor: n(a.fee_minor), payFirst: a.pay_first === true, alreadyIn: a.already_in === true,
+      incomplete: a.incomplete === true, feeMinor: n(a.fee_minor), payFirst: a.pay_first === true,
     })),
     visits: ((r.visits ?? []) as Raw[]).map((v) => ({
       kind: "visit", id: String(v.visit_id), rowVersion: n(v.row_version), ticketNumber: n(v.ticket_number),
+      lineNumber: v.line_number === null || v.line_number === undefined ? null : n(v.line_number),
+      payChoice: (PAY_CHOICES as readonly unknown[]).includes(v.pay_choice) ? v.pay_choice as PayChoice : null,
+      appointmentId: s(v.appointment_id),
       visitType: String(v.visit_type ?? "consultation"), priority: v.priority === "urgent" ? "urgent" : "normal",
       status: String(v.status) as VisitCard["status"], waitingFor: String(v.waiting_for ?? "doctor"), column: column(v.column),
       checkedInAt: String(v.checked_in_at), calledAt: s(v.called_at), appointmentAt: s(v.appointment_at), patient: patientOf(v),
@@ -158,28 +181,21 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 export const loadReceptionBoard = (organizationId: string, facilityId: string) =>
   rpc<Raw>("reception_board", { p_organization_id: organizationId, p_facility_id: facilityId }).then(toReceptionBoard);
 
-export interface ArrivalQuote { feeMinor: number; currency: string; payFirst: boolean; incomplete: boolean; alreadyIn: boolean }
-export const arrivalQuote = (organizationId: string, facilityId: string, who: { appointmentId?: string; patientId?: string }) =>
-  rpc<Raw>("arrival_quote", { p_organization_id: organizationId, p_facility_id: facilityId,
-    p_appointment_id: who.appointmentId ?? null, p_patient_id: who.patientId ?? null })
-    .then((q): ArrivalQuote => ({ feeMinor: n(q.fee_minor), currency: String(q.currency ?? "XAF"), payFirst: q.pay_first === true,
-      incomplete: q.incomplete === true, alreadyIn: q.already_in === true }));
-
 export interface Arrival {
   facilityId: string;
   appointment?: { id: string; rowVersion: number };
-  patientId?: string;
+  walkInId?: string;
   urgent: boolean;
   settle: Settle;
   method?: "cash" | "mobile_money" | null; provider?: string | null; reference?: string | null;
   payerKind?: string | null; payerName?: string | null; dueOn?: string | null;
 }
 
-/** The patient arrives: the visit opens waiting for the doctor and is paid, billed or let in, in one step. */
+/** Next: the visit opens waiting for the doctor with its line number, and is paid, invoiced, free or unpaid, in one step. */
 export async function arriveVisit(organizationId: string, a: Arrival, idempotencyKey: string): Promise<FlowState & { visitId: string }> {
   const data = await rpc<Raw & { flow: Raw }>("arrive_visit", {
     p_organization_id: organizationId, p_facility_id: a.facilityId, p_appointment_id: a.appointment?.id ?? null,
-    p_appointment_row_version: a.appointment?.rowVersion ?? null, p_patient_id: a.patientId ?? null, p_urgent: a.urgent,
+    p_appointment_row_version: a.appointment?.rowVersion ?? null, p_walk_in_id: a.walkInId ?? null, p_urgent: a.urgent,
     p_settle: a.settle, p_method: a.method ?? null, p_provider: a.provider ?? null, p_reference: a.reference ?? null,
     p_payer_kind: a.payerKind ?? null, p_payer_name: a.payerName ?? null, p_due_on: a.dueOn ?? null,
     p_idempotency_key: idempotencyKey,
@@ -188,7 +204,7 @@ export async function arriveVisit(organizationId: string, a: Arrival, idempotenc
     dueMinor: n(data.flow?.due_minor), hasVitals: data.flow?.has_vitals === true, paymentRequired: data.flow?.payment_required === true };
 }
 
-/** "Start": the doctor takes the patient. The server checks payment (PAYMENT_REQUIRED); vital signs never hold anyone. */
+/** "Start": the doctor takes the patient. Neither payment nor vital signs hold anyone. */
 export const startVisit = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>
   rpc<Raw>("start_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_idempotency_key: idempotencyKey });
@@ -204,3 +220,20 @@ export const endVisit = (organizationId: string, visit: { id: string; rowVersion
 export const clearVisitTag = (organizationId: string, visitId: string, tag: "lab" | "pharmacy", idempotencyKey: string) =>
   rpc<Raw>("clear_visit_tag", { p_organization_id: organizationId, p_visit_id: visitId, p_tag: tag,
     p_idempotency_key: idempotencyKey });
+
+/** "Check a patient in": the walk-in gets a card on "Booked" (the same card if already there). */
+export const addWalkInCard = (organizationId: string, facilityId: string, patientId: string, idempotencyKey: string) =>
+  rpc<Raw>("add_walk_in_card", { p_organization_id: organizationId, p_facility_id: facilityId, p_patient_id: patientId,
+    p_idempotency_key: idempotencyKey }).then((r) => String(r.walk_in_id));
+
+/** The walk-in left before Next: the card is taken off "Booked". */
+export const removeWalkInCard = (organizationId: string, walkInId: string, idempotencyKey: string) =>
+  rpc<Raw>("remove_walk_in_card", { p_organization_id: organizationId, p_walk_in_id: walkInId, p_idempotency_key: idempotencyKey });
+
+/** An Unpaid card settled later as Invoice or Free (Pay now uses take_visit_payment). */
+export const settleVisit = (organizationId: string, visitId: string, how: "bill" | "free",
+  payer: { kind: string | null; name: string | null; dueOn: string | null }, idempotencyKey: string): Promise<FlowState> =>
+  rpc<Raw & { flow: Raw }>("settle_visit", { p_organization_id: organizationId, p_visit_id: visitId, p_settle: how,
+    p_payer_kind: payer.kind, p_payer_name: payer.name, p_due_on: payer.dueOn, p_idempotency_key: idempotencyKey })
+    .then((d) => ({ journey: "waiting_doctor", payTag: toPayTag(d.flow?.pay_tag), dueMinor: n(d.flow?.due_minor),
+      hasVitals: d.flow?.has_vitals === true, paymentRequired: false }));

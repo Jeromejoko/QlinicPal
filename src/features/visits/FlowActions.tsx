@@ -13,14 +13,14 @@ import { mayTake, primaryAction, type FlowEntry, type PrimaryAction } from "./fl
 import type { PayTag } from "./journey";
 
 // The popups are downloaded the first time one opens.
-const GateDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.GateDialog })));
 const FinishDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.FinishDialog })));
 export const PaymentDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.PaymentDialog })));
 export const VitalsDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.VitalsDialog })));
 
 /**
  * Reception queue (docs/feature-specs/reception-queue.md): the main button every board card and every Today row share
- * ("Start", "End visit"), the payment tag, and the payment check before the doctor with its quick fixes.
+ * ("Start", "End visit") and the payment tag. Payment never holds the doctor (queue-arrival-controls.md): an unpaid
+ * patient is seen with a red "Unpaid" tag.
  */
 
 const ACTION_LABEL: Record<PrimaryAction, TranslationKey> = { start: "flow.start", endVisit: "flow.endVisit" };
@@ -46,27 +46,25 @@ interface FlowProps {
 
 const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code === "error.INVALID_TRANSITION";
 
-/** The main button: "Start" (the payment is checked first) or "End visit". Hidden from a person who may not take it. */
-export function NextButton({ entry, organizationId, siteId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
+/** The main button: "Start" or "End visit". Hidden from a person who may not take it. */
+export function NextButton({ entry, organizationId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
   const { t } = useI18n();
   const action = primaryAction(entry);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [dialog, setDialog] = useState<null | "gate" | "finish">(null);
+  const [dialog, setDialog] = useState<null | "finish">(null);
   if (!action || !mayTake(action, entry, has)) return null;
 
   async function go() {
     setError(null);
     if (action === "endVisit") return setDialog("finish");
-    if (entry.paymentRequired) return setDialog("gate");
     setBusy(true);
     try {
       await startVisit(organizationId, entry, newIdempotencyKey());
       onChanged(false);
     } catch (caught) {
       const code = errorMessageKey(caught);
-      if (code === "error.PAYMENT_REQUIRED") setDialog("gate");
-      else if (isConflict(code)) onChanged(true);
+      if (isConflict(code)) onChanged(true);
       else setError(code);
     }
     setBusy(false);
@@ -81,10 +79,6 @@ export function NextButton({ entry, organizationId, siteId, timeZone, has, onCha
       </Button>
       {error && <span role="alert" className="basis-full text-[13px] text-danger">{t(error)}</span>}
       <Suspense fallback={null}>
-        {dialog === "gate" && (
-          <GateDialog entry={entry} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
-            onClose={() => setDialog(null)} onChanged={done} />
-        )}
         {dialog === "finish" && (
           <FinishDialog entry={entry} organizationId={organizationId} timeZone={timeZone} onClose={() => setDialog(null)} onChanged={done} />
         )}

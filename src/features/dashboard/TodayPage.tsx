@@ -330,7 +330,7 @@ function PatientList({ rows, now, time, has, organizationId, siteId, timeZone, o
           const status = rowStatus(r);
           const step = nextStep(r);
           // A booked patient arrives by paying: "Take payment" opens on the board (reception-queue.md).
-          const checkIn = step === "checkIn" && mayArrive(has) ? `/visits?${new URLSearchParams({ arrive: r.id })}` : null;
+          const checkIn = step === "checkIn" && mayArrive(has) ? `/visits?${new URLSearchParams({ focus: r.id })}` : null;
           const wait = waitMinutes(r, now);
           const name = patientName(r);
           return (
@@ -356,7 +356,7 @@ function PatientList({ rows, now, time, has, organizationId, siteId, timeZone, o
                 <PayTagBadge tag={r.payTag} dueMinor={r.dueMinor} currency={r.currency} />
               </span>
               <span role="cell" className="ml-auto md:ml-0">
-                {checkIn && <Link to={checkIn} className={buttonClass("secondary", "sm")}>{t("today.next.takePayment")}</Link>}
+                {checkIn && <Link to={checkIn} className={buttonClass("secondary", "sm")}>{t("today.next.openInQueue")}</Link>}
                 {step === "flow" && (
                   <span className="flex flex-wrap items-center gap-1">
                     <NextButton entry={boardFlowEntry(r)} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}

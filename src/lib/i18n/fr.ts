@@ -2409,7 +2409,7 @@ export const fr: Record<TranslationKey, string> = {
   "today.chip.toCollect": "À prélever",
   "today.chip.inProgress": "En cours",
   "today.chip.toValidate": "À valider",
-  "today.next.takePayment": "Encaisser",
+  "today.next.openInQueue": "Ouvrir dans la file",
   "today.labList": "Demandes d'examens",
   "today.labEmpty": "Aucune demande en cours sur ce site.",
   "today.schedule": "Voir tout le planning",

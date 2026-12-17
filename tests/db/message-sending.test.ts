@@ -72,7 +72,8 @@ describe("reminders to send (11.03 part 3)", () => {
 
     // Only the confirmation is due now; the others wait for their time.
     let list = await toSend(c.reception.user, c);
-    expect(list).toMatchObject({ clinic_name: expect.any(String), site_phone: "+237233000111", timezone: "Africa/Douala" });
+    expect(list).toMatchObject({ clinic_name: expect.any(String), site_phone: "+237233000111", timezone: "Africa/Douala",
+      auto_send: false });
     expect(list.due.map((i) => [i.type, i.channel, i.first_name, i.phone, i.language])).toEqual([
       ["appointment_confirmation", "whatsapp", "Hélène", "+237677001122", "fr"]]);
     expect(Object.keys(list.due[0]!)).not.toContain("note"); // nothing medical

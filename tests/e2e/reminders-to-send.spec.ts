@@ -87,6 +87,20 @@ test("the call list: called or no answer; a reminder done by someone else refres
   await expect(page.getByText("Aucun rappel à envoyer pour le moment.")).toBeVisible();
 });
 
+test("once reminders go out automatically, the Appointments page has no reminders tab (reception flow C)", async ({ page }) => {
+  const state = freshState();
+  state.permissions = RECEPTION;
+  state.messaging = { sms_sender_name: null, whatsapp_sender: null, monthly_budget_minor: null, row_version: 1, spent_minor: 0, log: [],
+    auto_send: true };
+  state.toSend = { clinic_name: "Clinique Espoir", site_phone: null, done: [], due: [
+    item("n-1", { type: "appointment_day_before", channel: "whatsapp", target_at: "2027-03-16T13:30:00Z", phone: "+237677001122" })] };
+  await signIn(page, state);
+  await page.goto("/appointments?view=reminders");
+  await expect(page.getByRole("button", { name: /Suivis à planifier/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Rappels à envoyer/ })).toHaveCount(0);
+  await expect(page.getByTestId("reminder-to-send")).toHaveCount(0);
+});
+
 test("doctors without appointment rights see no reminders tab", async ({ page }) => {
   const state = freshState();
   state.permissions = ["patient.read", "visit.assign"];

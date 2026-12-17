@@ -541,4 +541,13 @@ export const opsFr: Record<OpsKey, string> = {
   "prepay.board.prepaid": "Payé d'avance",
   "prepay.board.credit": "Avoir {amount}",
   "prepay.board.creditHelp": "Utilisé pour les frais de cette visite à Suivant.",
+  // Future appointments, part 2 (appointment-access.md).
+  "access.upcoming": "À venir",
+  "access.past": "Passés",
+  "access.noUpcoming": "Aucun rendez-vous à venir.",
+  "access.noPast": "Aucun rendez-vous passé.",
+  "access.done": "Terminé",
+  "access.next": "Prochain rendez-vous : {when} · {name}",
+  "access.reason": "Motif",
+  "access.note": "Note : {note}",
 };

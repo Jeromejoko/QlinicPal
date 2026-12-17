@@ -1830,7 +1830,22 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, state.appointments.filter((a) => a.patient_id === body.p_patient_id)
           .sort((x, y) => x.starts_at.localeCompare(y.starts_at))
           .map((a) => ({ ...appointmentJson(state, a), facility_name: state.facility.name, timezone: state.facility.timezone,
-            clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "" })));
+            clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "",
+            upcoming: a.status === "booked" && localDate(a.starts_at) >= localDate(new Date().toISOString()) })));
+      }
+      if (name === "next_appointments") {
+        state.rpcCalls.push({ name, body });
+        const perms = state.permissions;
+        if (perms && !perms.includes("appointment.manage") && !perms.includes("visit.assign")) return json(route, []);
+        const ids = body.p_patient_ids as string[];
+        const today = localDate(new Date().toISOString());
+        const rows = ids.map((id) => state.appointments
+          .filter((a) => a.patient_id === id && a.status === "booked" && localDate(a.starts_at) >= today)
+          .sort((x, y) => x.starts_at.localeCompare(y.starts_at))[0]).filter((a) => !!a)
+          .map((a) => ({ patient_id: a.patient_id, appointment_id: a.id, starts_at: a.starts_at, timezone: state.facility.timezone,
+            clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "",
+            appointment_type: a.appointment_type, pay_choice: a.pay_choice ?? null }));
+        return json(route, rows);
       }
       if (name === "list_site_clinicians") return json(route, state.clinicians);
       if (name === "check_in_patient") {

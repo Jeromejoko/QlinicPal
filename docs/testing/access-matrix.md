@@ -160,6 +160,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `mark_notices_seen` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `move_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `next_appointments` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `open_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `open_patient_document` |  |  |  |  |  |  |  |  |  |  |  | Needs an uploaded file; covered in `patient-documents-merge.test.ts`. |
 | `open_patient_record` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |

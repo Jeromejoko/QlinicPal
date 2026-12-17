@@ -164,11 +164,26 @@ export async function markNoShow(organizationId: string, a: Appointment, idempot
   }));
 }
 
-export interface PatientAppointment extends Appointment { facilityName: string; timezone: string; clinicianName: string }
+export interface PatientAppointment extends Appointment {
+  facilityName: string; timezone: string; clinicianName: string;
+  /** Booked, from today on (appointment-access.md); the others are past ones. */
+  upcoming: boolean;
+}
 export async function listPatientAppointments(organizationId: string, patientId: string): Promise<PatientAppointment[]> {
-  const rows = await rpc<(AppointmentJson & { facility_name: string; timezone: string; clinician_name: string })[]>(
+  const rows = await rpc<(AppointmentJson & { facility_name: string; timezone: string; clinician_name: string; upcoming?: boolean })[]>(
     "list_patient_appointments", { p_organization_id: organizationId, p_patient_id: patientId });
-  return rows.map((r) => ({ ...toAppointment(r), facilityName: r.facility_name, timezone: r.timezone, clinicianName: r.clinician_name }));
+  return rows.map((r) => ({ ...toAppointment(r), facilityName: r.facility_name, timezone: r.timezone, clinicianName: r.clinician_name,
+    upcoming: r.upcoming ?? r.status === "booked" }));
+}
+
+export interface NextAppointment { patientId: string; appointmentId: string; startsAt: string; timezone: string; clinicianName: string }
+/** The next booked appointment of each patient on a page of search results (appointment-access.md). */
+export async function nextAppointments(organizationId: string, patientIds: string[]): Promise<Map<string, NextAppointment>> {
+  if (patientIds.length === 0) return new Map();
+  const rows = await rpc<{ patient_id: string; appointment_id: string; starts_at: string; timezone: string; clinician_name: string }[]>(
+    "next_appointments", { p_organization_id: organizationId, p_patient_ids: patientIds });
+  return new Map(rows.map((r) => [r.patient_id, { patientId: r.patient_id, appointmentId: r.appointment_id, startsAt: r.starts_at,
+    timezone: r.timezone, clinicianName: r.clinician_name }]));
 }
 
 // ---------------------------------------------------------------------------

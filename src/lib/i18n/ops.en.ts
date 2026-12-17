@@ -548,6 +548,15 @@ export const opsEn = {
   "prepay.board.prepaid": "Paid in advance",
   "prepay.board.credit": "Credit {amount}",
   "prepay.board.creditHelp": "Used for this visit's fee at Next.",
+  // Future appointments, part 2 (appointment-access.md).
+  "access.upcoming": "Upcoming",
+  "access.past": "Past",
+  "access.noUpcoming": "No appointment to come.",
+  "access.noPast": "No past appointment.",
+  "access.done": "Done",
+  "access.next": "Next appointment: {when} · {name}",
+  "access.reason": "Reason",
+  "access.note": "Note: {note}",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
+import { canSeeAppointments, nextAppointments, type NextAppointment } from "@/features/appointments/api";
 import type { TranslationKey } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { getSupabase } from "@/lib/supabase";
@@ -24,8 +25,10 @@ const pick = <T extends string>(value: string | null, allowed: readonly T[]): T 
 /** Patient directory: search by name, number, phone or document, with filters (02.03, 02.04). */
 export function PatientsPage() {
   const { t, locale } = useI18n();
+  const ops = useI18nArea("ops");
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
+  const seeAppointments = canSeeAppointments(clinic?.permissions);
   const canRead = clinic?.permissions.has("patient.read") ?? false;
   const canCreate = clinic?.permissions.has("patient.create") ?? false;
   const canMerge = clinic?.permissions.has("patient.merge") ?? false;
@@ -86,6 +89,24 @@ export function PatientsPage() {
         if (request === latest.current) setError(errorMessageKey(caught));
       });
   }, [organizationId, canRead, filterKey]);
+
+  // Appointment-access: each patient's next appointment, as a second line under the name.
+  const [next, setNext] = useState<Map<string, NextAppointment>>(new Map());
+  const shownIds = (result?.patients ?? []).map((p) => p.id).join(",");
+  useEffect(() => {
+    if (!organizationId || !seeAppointments || !shownIds) return;
+    let live = true;
+    nextAppointments(organizationId, shownIds.split(",").slice(0, 100))
+      .then((m) => { if (live) setNext(m); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, seeAppointments, shownIds]);
+  const nextLine = (patientId: string) => {
+    const n = next.get(patientId);
+    if (!n || !ops) return null;
+    const when = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { weekday: "short", day: "numeric", month: "short",
+      hour: "2-digit", minute: "2-digit", timeZone: n.timezone }).format(new Date(n.startsAt));
+    return <span className="block text-[13px] text-muted" data-testid="next-appointment">{t("access.next", { when, name: n.clinicianName })}</span>;
+  };
 
   async function showMore() {
     if (!organizationId || !result) return;
@@ -198,6 +219,7 @@ export function PatientsPage() {
                         <div className="text-sm text-muted">
                           {t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}{p.phone ? ` · ${formatPhone(p.phone)}` : ""}
                         </div>
+                        {nextLine(p.id)}
                         {matchBadge(p)}
                       </Card>
                     </li>
@@ -223,6 +245,7 @@ export function PatientsPage() {
                           <td className="border-b border-line-soft px-5 py-3">
                             <Link to={`/patients/${p.id}`} state={{ search: currentSearch }}
                               className="font-semibold text-brand-hover underline-offset-2 hover:underline">{patientName(p)}</Link> {matchBadge(p)}
+                            {nextLine(p.id)}
                           </td>
                           <td className="border-b border-line-soft px-5 py-3">{t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}</td>
                           <td className="border-b border-line-soft px-5 py-3">{formatPhone(p.phone)}</td>

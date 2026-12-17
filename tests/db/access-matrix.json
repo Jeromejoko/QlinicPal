@@ -35,6 +35,14 @@
   "nurse",
   "doctor"
  ],
+ "add_walk_in_card": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "advance_visit": [
   "owner",
   "clinic_admin",
@@ -74,7 +82,9 @@
  ],
  "bill_visit_later": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "receptionist",
+  "cashier"
  ],
  "book_appointment": [
   "owner",
@@ -877,6 +887,7 @@
   "nurse",
   "doctor"
  ],
+ "remove_walk_in_card": [],
  "reopen_visit": [
   "doctor"
  ],
@@ -1087,6 +1098,14 @@
  "set_visit_type_service": [
   "owner",
   "clinic_admin"
+ ],
+ "settle_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
  ],
  "setup_progress": [
   "owner",

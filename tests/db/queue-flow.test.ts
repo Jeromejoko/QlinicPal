@@ -235,10 +235,10 @@ describe("taking payment from the queue", () => {
 });
 
 describe("bill to invoice", () => {
-  it("is for the owner and the clinic admin; asks who pays; the balance goes to Finance → Unpaid", async () => {
+  it("is for the desk (owner, admin, reception, cashier: 20270218000001); asks who pays; the balance goes to Finance → Unpaid", async () => {
     const c = await clinic("Flow-Later");
     const v = await c.arrive("Alpha");
-    for (const who of [c.reception.user, c.cashier.user, c.nurse.user, c.doctor.user]) {
+    for (const who of [c.nurse.user, c.doctor.user]) {
       await expect(billLater(who, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
     }
     await expect(billLater(c.admin.user, c.org, v, "neighbour")).rejects.toThrow("INVALID_PAYER");

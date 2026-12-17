@@ -23,13 +23,14 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `add_patient_document` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_time_off` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `add_walk_in_card` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `advance_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `archive_patient_segment` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `arrival_quote` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `arrive_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `begin_test_message` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `bill_visit_later` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `bill_visit_later` | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
 | `book_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `book_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `can_invite_staff` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -183,6 +184,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `remove_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `remove_patient_document` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `remove_time_off` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `remove_walk_in_card` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `reopen_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `report_consultations` | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |  |  |
 | `report_expenses` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -229,6 +231,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_patient_news_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_visit_type_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `settle_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `setup_progress` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `sign_note` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `start_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |  |

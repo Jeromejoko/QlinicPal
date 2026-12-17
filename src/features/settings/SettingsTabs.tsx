@@ -13,6 +13,8 @@ export function SettingsTabs() {
   const tabs = [
     ...(manage ? [{ to: "/settings", label: t("settings.tabClinic") },
       { to: "/settings/departments", label: t("settings.tabDepartments") },
+      // Reception flow A: the appointment length and the opening hours.
+      ...(opsText ? [{ to: "/settings/appointments", label: t("apptset.tab") }] : []),
       // Backlog task 17: sending settings and the message log.
       ...(opsText ? [{ to: "/settings/messages", label: t("msgset.tab") }] : [])] : []),
     ...(canSeePrices(clinic?.permissions) ? [{ to: "/settings/services", label: t("billing.tabServices") }] : []),

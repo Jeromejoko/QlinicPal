@@ -2,18 +2,31 @@ import { useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
-import { searchPatients, type PatientListItem } from "@/features/patients/api";
+import {
+  findSimilarPatients, loadRegistrationSetup, registerPatient, searchPatients, SEXES, type NewPatient, type PatientListItem, type Sex,
+  type SimilarPatient,
+} from "@/features/patients/api";
 import { patientName } from "@/features/patients/format";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
+import { normalizePhone } from "@/lib/phone";
+import { newIdempotencyKey } from "@/lib/supabase";
 import type { TranslationKey } from "@/lib/i18n";
 import { addDays, listFreeSlots, siteTime, siteToday, type ClinicianSchedule } from "./api";
 
-export interface ChosenPatient { id: string; name: string; patientNumber: string }
+/** `incomplete`: known to have no address (reception flow A); undefined when not checked yet. */
+export interface ChosenPatient { id: string; name: string; patientNumber: string; incomplete?: boolean }
 
-/** Find a patient by name, number, phone or document (02.03 search). */
-export function PatientPicker({ organizationId, onChoose }: { organizationId: string; onChoose: (p: ChosenPatient) => void }) {
+/**
+ * Find a patient by name, number, phone or document (02.03 search). Reception flow A: when nobody is found and the
+ * person may register patients (`registerAt` is the site), offer to register the caller here.
+ */
+export function PatientPicker({ organizationId, registerAt, onChoose }: {
+  organizationId: string; registerAt?: string | null; onChoose: (p: ChosenPatient) => void;
+}) {
   const { t } = useI18n();
+  const opsText = useI18nArea("ops");
+  const [registering, setRegistering] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PatientListItem[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -44,7 +57,17 @@ export function PatientPicker({ organizationId, onChoose }: { organizationId: st
         <Button variant="secondary" disabled={busy || query.trim().length < 2} onClick={() => void search()}>{t("book.search")}</Button>
       </div>
       {error && <Alert>{t(error)}</Alert>}
-      {results && results.length === 0 && <p className="text-muted">{t("book.noPatient")}</p>}
+      {results && results.length === 0 && !registering && (registerAt && opsText ? (
+        <div>
+          <Button variant="secondary" onClick={() => setRegistering(query.trim())} data-testid="quick-register">
+            {t("quick.register", { query: query.trim() })}
+          </Button>
+        </div>
+      ) : <p className="text-muted">{t("book.noPatient")}</p>)}
+      {registering !== null && registerAt && (
+        <QuickRegister organizationId={organizationId} facilityId={registerAt} query={registering}
+          onChoose={onChoose} onCancel={() => setRegistering(null)} />
+      )}
       {results && results.length > 0 && (
         <ul className="flex flex-col rounded-lg border border-line">
           {results.map((p) => (
@@ -123,5 +146,110 @@ export function SlotPicker({ organizationId, facilityId, timezone, clinicians, i
         )}
       </fieldset>
     </div>
+  );
+}
+
+const looksLikePhone = (q: string) => /^[\d\s+().-]+$/.test(q) && q.replace(/\D/g, "").length >= 6;
+
+/**
+ * Reception flow A: register a caller in a few fields without leaving the booking form (no <form>: it sits inside the
+ * booking form). The phone is checked first; a patient already using it is offered instead of a new record.
+ */
+function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }: {
+  organizationId: string; facilityId: string; query: string; onChoose: (p: ChosenPatient) => void; onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const year = new Date().getFullYear();
+  const [name, setName] = useState(looksLikePhone(query) ? "" : query);
+  const [phone, setPhone] = useState(looksLikePhone(query) ? query : "");
+  const [sex, setSex] = useState<Sex | "">("");
+  const [born, setBorn] = useState("");
+  const [needYear, setNeedYear] = useState(false);
+  const [errors, setErrors] = useState<Partial<Record<"name" | "phone" | "born", string>>>({});
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [same, setSame] = useState<SimilarPatient | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [requestKey] = useState(newIdempotencyKey);
+
+  useEffect(() => {
+    let live = true;
+    loadRegistrationSetup(organizationId).then((s) => { if (live) setNeedYear(s.requireDateOfBirth); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId]);
+
+  function check(): NewPatient | null {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    const e: typeof errors = {};
+    if (words.length < 2) e.name = t("quick.nameTwoWords");
+    const normalized = normalizePhone(phone);
+    if (!phone.trim()) e.phone = t("quick.phoneRequired");
+    else if (!normalized) e.phone = t("error.INVALID_PHONE");
+    const y = born.trim() ? Number(born.trim()) : null;
+    if (y === null && needYear) e.born = t("quick.yearRequired");
+    else if (y !== null && (!Number.isInteger(y) || y < year - 130 || y > year)) e.born = t("quick.yearInvalid", { min: year - 130, max: year });
+    setErrors(e);
+    if (Object.keys(e).length > 0) return null;
+    return {
+      facilityId, familyName: words[0]!, givenNames: words.slice(1).join(" "), sex: sex || "unknown",
+      dateOfBirth: null, estimatedAgeYears: y === null ? null : year - y, phonePrimary: normalized, phoneSecondary: null,
+      addressText: null, city: null, preferredLanguage: null, occupation: null, identifiers: [],
+    };
+  }
+
+  async function save(skipPhoneCheck: boolean) {
+    const p = check();
+    if (!p) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!skipPhoneCheck) {
+        const match = (await findSimilarPatients(organizationId, p)).find((x) => x.reason === "phone");
+        if (match) {
+          setSame(match);
+          setBusy(false);
+          return;
+        }
+      }
+      const r = await registerPatient(organizationId, p, requestKey);
+      onChoose({ id: r.patient_id, name: patientName(p), patientNumber: r.patient_number, incomplete: true });
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border-2 border-line p-4" aria-label={t("quick.title")} data-testid="quick-form">
+      <h3 className="font-bold">{t("quick.title")}</h3>
+      {error && <Alert>{t(error)}</Alert>}
+      {same ? (
+        <div className="flex flex-col gap-3" data-testid="quick-same">
+          <Alert tone="info">{t("quick.samePhone", { name: patientName(same) })}</Alert>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => onChoose({ id: same.id, name: patientName(same), patientNumber: same.patientNumber })}>{t("quick.useThem")}</Button>
+            <Button variant="secondary" disabled={busy} onClick={() => { setSame(null); void save(true); }}>{t("quick.registerAnyway")}</Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label={t("quick.fullName")} hint={t("quick.fullNameHint")} value={name} required error={errors.name}
+              onChange={(e) => setName(e.target.value)} />
+            <TextField label={t("quick.phone")} type="tel" inputMode="tel" value={phone} required error={errors.phone}
+              onChange={(e) => setPhone(e.target.value)} />
+            <SelectField label={t("quick.sex")} value={sex} onChange={(e) => setSex(e.target.value as Sex | "")}>
+              <option value="">{t("quick.sexNone")}</option>
+              {SEXES.filter((x) => x !== "unknown").map((x) => <option key={x} value={x}>{t(`patients.sex.${x}`)}</option>)}
+            </SelectField>
+            <TextField label={t("quick.birthYear")} hint={t("quick.birthYearHint")} inputMode="numeric" maxLength={4} value={born}
+              required={needYear} error={errors.born} onChange={(e) => setBorn(e.target.value)} />
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" onClick={onCancel}>{t("common.cancel")}</Button>
+            <Button disabled={busy} onClick={() => void save(false)} data-testid="quick-save">{busy ? t("common.loading") : t("quick.save")}</Button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

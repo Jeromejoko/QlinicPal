@@ -96,6 +96,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_receipt` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `get_visit_billing` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `hand_over_counter_sale` |  |  |  |  |  |  |  |  |  |  |  | Needs a paid counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
+| `incomplete_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `invite_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `issue_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `issue_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
@@ -204,6 +205,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `search_lab_patients` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `set_appointment_slot_minutes` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |

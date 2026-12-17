@@ -213,7 +213,7 @@ export interface MockState {
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
     message_confirmation?: boolean; message_day_before?: boolean; message_hour_before?: boolean; message_recall?: boolean;
-    message_evening_time?: string; row_version: number };
+    message_evening_time?: string; appointment_slot_minutes?: number; row_version: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null; registered_at_lab?: boolean }[];
@@ -726,7 +726,26 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           dob_is_estimated: age !== null, phone_primary: (body.p_phone_primary as string | null) ?? null,
           created_at: new Date().toISOString(), status: "active", ids,
         });
+        state.details[`p-${state.patients.length}`] = { address_text: (body.p_address_text as string | null) ?? null };
         return json(route, { patient_id: `p-${state.patients.length}`, patient_number: number });
+      }
+      // Reception flow A: patients with no address ("Incomplete"). Seeded patients have one (see recordJson).
+      if (name === "incomplete_patients") {
+        if (!(state.permissions ?? []).includes("patient.read")) return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        const ids = body.p_patient_ids as string[];
+        return json(route, ids.filter((id) => { const d = state.details[id]; return !!d && "address_text" in d && !d.address_text?.trim(); }));
+      }
+      if (name === "set_appointment_slot_minutes") {
+        if (!(state.permissions ?? []).includes("clinic.settings.manage")) return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        const m = Number(body.p_minutes);
+        if (![15, 20, 30, 45, 60].includes(m)) return json(route, { code: "P0001", message: "INVALID_SLOT_LENGTH", details: null, hint: null }, 400);
+        if (state.schedules.some((sc) => sc.blocks.some((b) => minutes(b.end) - minutes(b.start) < m))) {
+          return json(route, { code: "P0001", message: "SLOT_LONGER_THAN_HOURS", details: null, hint: null }, 400);
+        }
+        state.org.appointment_slot_minutes = m;
+        for (const sc of state.schedules) { sc.slot_minutes = m; sc.row_version += 1; }
+        state.rpcCalls.push({ name, body });
+        return json(route, { slot_minutes: m, outside_count: 0 });
       }
       if (name === "open_patient_record") {
         const p = state.patients.find((x) => x.id === body.p_patient_id);
@@ -1654,7 +1673,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           sc = { membership_id: String(body.p_membership_id), slot_minutes: 20, blocks: [], row_version: 0, time_off: [] };
           state.schedules.push(sc);
         }
-        Object.assign(sc, { slot_minutes: Number(body.p_slot_minutes), blocks, row_version: sc.row_version + 1 });
+        // Reception flow A: the person's length is always the clinic's.
+        Object.assign(sc, { slot_minutes: state.org.appointment_slot_minutes ?? 20, blocks, row_version: sc.row_version + 1 });
         return json(route, { slot_minutes: sc.slot_minutes, blocks, row_version: sc.row_version, outside_count: 0 });
       }
       if (name === "add_time_off") {
@@ -2201,7 +2221,9 @@ export function freshState(): MockState {
     removed: [],
     org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null,
       require_date_of_birth: false, patient_identifier_types: ["national_id", "passport", "insurance_number", "other"],
-      payment_timing: "before_doctor", discount_threshold_percent: 10, discount_threshold_minor: null, row_version: 1 },
+      // Reception flow A: the clinic's appointment length. The browser tests were written with 20-minute slots.
+      payment_timing: "before_doctor", discount_threshold_percent: 10, discount_threshold_minor: null, appointment_slot_minutes: 20,
+      row_version: 1 },
     patients: [],
     facility: { id: "f-1", name: "Clinique Espoir", code: "ESP", timezone: "Africa/Douala", address: null, phone: null, email: null, row_version: 1 },
     invitations: [],
@@ -2216,7 +2238,7 @@ export function freshState(): MockState {
 function recordJson(state: MockState, p: MockState["patients"][number]) {
   const d = state.details[p.id] ?? {};
   return {
-    ...p, phone_secondary: d.phone_secondary ?? null, address_text: d.address_text ?? "Akwa, près de la pharmacie",
+    ...p, phone_secondary: d.phone_secondary ?? null, address_text: "address_text" in d ? d.address_text ?? null : "Akwa, près de la pharmacie",
     city: d.city ?? "Douala", preferred_language: "fr", occupation: d.occupation ?? null, merged_into_number: p.merged_into_number ?? null,
     row_version: d.row_version ?? 1, updated_at: new Date().toISOString(),
     registered_site: { id: state.facility.id, name: state.facility.name, code: state.facility.code, timezone: state.facility.timezone },

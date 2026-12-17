@@ -613,7 +613,7 @@ export const fr: Record<TranslationKey, string> = {
   "hours.savedOutside": "Heures de travail enregistrées. {count} rendez-vous réservé(s) ne correspondent plus : ils sont signalés dans l'agenda.",
   "hours.title": "Heures de travail de la semaine",
   "hours.intro": "Les heures où cette personne peut être réservée sur ce site, à l'heure du site.",
-  "hours.slot": "Durée d'un rendez-vous",
+  "hours.clinicSlot": "Durée d'un rendez-vous : {n} min, la même pour toute la clinique (Paramètres → Rendez-vous).",
   "hours.minutes": "{n} min",
   "hours.closed": "Ne travaille pas",
   "hours.from": "De",

@@ -63,6 +63,7 @@ type Tab = (typeof TABS)[number];
 /** A patient's record (02.05), with editing (02.06), emergency contacts (02.07) and insurance (02.08). */
 export function PatientProfilePage() {
   const { t, locale } = useI18n();
+  const opsText = useI18nArea("ops");
   const { clinic } = useClinic();
   const { patientId = "" } = useParams();
   const location = useLocation();
@@ -79,7 +80,9 @@ export function PatientProfilePage() {
   const [access, setAccess] = useState<AccessEntry[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   // "?checkin=1" (from the registration confirmation) opens the check-in form straight away.
-  const [editing, setEditing] = useState<Editing>(params.get("checkin") === "1" ? "checkin" : null);
+  // "?edit=details" (reception flow A: "Complete the record") opens the details form.
+  const [editing, setEditing] = useState<Editing>(
+    params.get("checkin") === "1" ? "checkin" : params.get("edit") === "details" && canUpdate ? "details" : null);
   const [setup, setSetup] = useState<RegistrationSetup | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   // Open each record once per visit, so the log shows real openings, not screen refreshes.
@@ -228,6 +231,10 @@ export function PatientProfilePage() {
               <h1 className="text-[26px] font-bold">{patientName(record)}</h1>
               {record.status !== "active" && <Badge tone="danger">{t(`profile.status.${record.status}`)}</Badge>}
               {record.registeredAtLab && <Badge tone="neutral">{t("profile.registeredAtLab")}</Badge>}
+              {/* Reception flow A: no address = "Incomplete". */}
+              {opsText && record.status === "active" && !record.addressText?.trim() && (
+                <span title={t("incomplete.why")}><Badge tone="warning" data-testid="profile-incomplete">{t("incomplete.badge")}</Badge></span>
+              )}
             </div>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
               <span className="font-mono text-[15px] font-semibold text-ink" data-testid="profile-number">{record.patientNumber}</span>

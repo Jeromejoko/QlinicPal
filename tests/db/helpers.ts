@@ -92,6 +92,8 @@ export async function createClinic(label: string) {
     [`Clinique ${label}`, slug, `${label} Centre`, label.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase(), key()],
   );
   const r = rows[0]!.r;
+  // Most tests were written with 20-minute appointments; new clinics default to 30 (reception-booking.md), tested there.
+  await asSuperuser("update organizations set appointment_slot_minutes = 20 where id = $1", [r.organization_id]);
   return { owner, slug, org: r.organization_id, facility: r.facility_id, ownerMembership: r.membership_id };
 }
 

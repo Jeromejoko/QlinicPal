@@ -49,7 +49,9 @@ test("reception sets a doctor's working hours and a day off on the doctor's Staf
   await row.getByRole("link", { name: "Dr Daniel" }).click();
   await expect(page.getByRole("heading", { name: "Dr Daniel", level: 1 })).toBeVisible();
   const week = page.getByRole("form", { name: "Heures de travail de la semaine" });
-  await week.getByLabel("Durée d'un rendez-vous").selectOption("30");
+  // Reception flow A: the length is the clinic's (Settings → Appointments), shown here, not chosen per person.
+  await expect(page.getByTestId("hours-slot")).toHaveText(
+    "Durée d'un rendez-vous : 20 min, la même pour toute la clinique (Paramètres → Rendez-vous).");
   await page.getByTestId("day-1").getByRole("button", { name: "Ajouter des heures" }).click();
   await page.getByTestId("day-1").getByRole("button", { name: "Ajouter des heures" }).click();
   await page.getByTestId("day-1").getByLabel("De").nth(1).fill("14:00");
@@ -58,7 +60,7 @@ test("reception sets a doctor's working hours and a day off on the doctor's Staf
   await week.getByRole("button", { name: "Enregistrer la semaine" }).click();
   await expect(page.getByText("Heures de travail enregistrées.")).toBeVisible();
   expect(state.rpcCalls.find((c) => c.name === "set_clinician_schedule")!.body).toMatchObject({
-    p_membership_id: "m-doctor", p_row_version: null, p_slot_minutes: 30,
+    p_membership_id: "m-doctor", p_row_version: null, p_slot_minutes: 20,
     p_blocks: [{ day: 1, start: "08:00", end: "12:00" }, { day: 1, start: "14:00", end: "17:00" }, { day: 3, start: "08:00", end: "12:00" }],
   });
 
@@ -459,7 +461,11 @@ test.describe("appointments v2", () => {
     withHours(state); // Dr Daniel: every day 08:00-18:00
     state.members.push({ id: "m-doctor", user_id: "u-doctor", status: "active", job_title: null, full_name: "Dr Daniel", roles: ["doctor"] });
     await signIn(page, state);
+    // Reception flow A: opening hours moved to Settings → Appointments.
     await page.goto("/settings");
+    await expect(page.getByRole("form", { name: "Horaires d'ouverture" })).toHaveCount(0);
+    await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Rendez-vous" }).click();
+    await expect(page).toHaveURL(/\/settings\/appointments$/);
     const form = page.getByRole("form", { name: "Horaires d'ouverture" });
     await expect(form).toContainText("Pas encore définis");
     // Monday to Friday 08:00-17:00 would leave Dr Daniel's hours outside: refused.

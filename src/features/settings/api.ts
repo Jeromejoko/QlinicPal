@@ -23,6 +23,8 @@ export interface ClinicProfile {
   requireSecondFactor: boolean;
   /** 11.03: which patient reminders the clinic sends, and when the evening reminder goes out ("HH:MM", clinic time). */
   messages: MessageSettings;
+  /** Reception flow A: one appointment length for the whole clinic (minutes). */
+  appointmentSlotMinutes: number;
   rowVersion: number;
 }
 
@@ -52,7 +54,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   const [org, facilities] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, require_second_factor, message_confirmation, message_day_before, message_hour_before, message_recall, message_evening_time, row_version")
+      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, require_second_factor, message_confirmation, message_day_before, message_hour_before, message_recall, message_evening_time, appointment_slot_minutes, row_version")
       .eq("id", organizationId)
       .single(),
     supabase
@@ -79,6 +81,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
         hourBefore: o.message_hour_before ?? true, recall: o.message_recall ?? true,
         eveningTime: String(o.message_evening_time ?? "18:00").slice(0, 5),
       },
+      appointmentSlotMinutes: o.appointment_slot_minutes ?? 30,
       rowVersion: o.row_version,
     },
     facilities: (facilities.data ?? []).map((f) => ({

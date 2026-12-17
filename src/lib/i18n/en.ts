@@ -611,7 +611,7 @@ export const en = {
   "hours.savedOutside": "Working hours saved. {count} booked appointment(s) no longer fit: they are marked on the calendar.",
   "hours.title": "Weekly working hours",
   "hours.intro": "The times this person can be booked at this site, in the site's time.",
-  "hours.slot": "Length of one appointment",
+  "hours.clinicSlot": "Length of one appointment: {n} min, the same for the whole clinic (Settings → Appointments).",
   "hours.minutes": "{n} min",
   "hours.closed": "Not working",
   "hours.from": "From",

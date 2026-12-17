@@ -358,6 +358,14 @@
   "refund_approver"
  ],
  "hand_over_counter_sale": [],
+ "incomplete_patients": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "invite_staff_member": [
   "owner",
   "clinic_admin"
@@ -932,6 +940,10 @@
   "doctor"
  ],
  "send_news": [],
+ "set_appointment_slot_minutes": [
+  "owner",
+  "clinic_admin"
+ ],
  "set_auto_reminders": [
   "owner",
   "clinic_admin"

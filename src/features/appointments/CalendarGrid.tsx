@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "rea
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
@@ -69,6 +69,7 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, walk
   onMoved: () => void;
 }) {
   const { t, locale } = useI18n();
+  const ops = useI18nArea("ops");
   const [move, setMove] = useState<Move | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -211,10 +212,13 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, walk
                       <button key={x.key} type="button" draggable={movable} data-testid="grid-appointment"
                         onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; }}
                         onClick={() => onSelect(a.id)} aria-pressed={selected === a.id}
-                        aria-label={`${siteTime(a.startsAt, timezone)} ${name} · ${t(statusLabel(s))}${colourOrder ? ` · ${a.clinicianName}` : ""}`}
+                        aria-label={`${siteTime(a.startsAt, timezone)} ${name} · ${t(statusLabel(s))}${ops && a.payChoice === "paid" && a.money === "held" ? ` · ${t("prepay.tag")}` : ""}${colourOrder ? ` · ${a.clinicianName}` : ""}`}
                         className={`absolute overflow-hidden rounded border-l-4 border px-1.5 text-left text-[12px] leading-tight ${STATUS_CLASS[s]} ${colourOf(a.membershipId)} ${s === "cancelled" ? "right-1 w-1/3 opacity-80" : ""} ${selected === a.id ? "ring-2 ring-brand" : ""} ${movable ? "cursor-grab" : ""}`}
                         style={place}>
-                        <span className="block truncate"><span className="font-semibold tabular-nums">{siteTime(a.startsAt, timezone)}</span> · {t(statusLabel(s))}</span>
+                        <span className="block truncate"><span className="font-semibold tabular-nums">{siteTime(a.startsAt, timezone)}</span> · {t(statusLabel(s))}
+                          {ops && a.payChoice === "paid" && a.money === "held" && (
+                            <span className="ml-1 rounded bg-success-soft px-1 font-semibold text-success" data-testid="grid-paid">{t("prepay.tag")}</span>
+                          )}</span>
                         <span className="block truncate font-semibold">{name}</span>
                         {colourOrder && <span className="block truncate text-muted">{short(a.clinicianName)}</span>}
                       </button>

@@ -34,6 +34,12 @@ export interface BookedCard {
   /** The fee of the visit type, and whether it must be settled now (the clinic takes payment before the doctor). */
   feeMinor: number;
   payFirst: boolean;
+  /** Set before the day (appointment-prepay.md): shown already chosen on the card. */
+  storedChoice: "paid" | "invoiced" | "free" | null;
+  payer: { kind: string | null; name: string | null; dueOn: string | null };
+  /** Paid in advance for this appointment, and the patient's credit: both pay the fee at Next. */
+  prepaidMinor: number;
+  creditMinor: number;
 }
 
 /** The card's key on the board (an appointment or a walk-in card). */
@@ -154,6 +160,9 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       startsAt: String(a.starts_at),
       appointmentType: String(a.appointment_type ?? "consultation"), doctorName: s(a.doctor_name), patient: patientOf(a),
       incomplete: a.incomplete === true, feeMinor: n(a.fee_minor), payFirst: a.pay_first === true,
+      storedChoice: a.pay_choice === "paid" || a.pay_choice === "invoiced" || a.pay_choice === "free" ? a.pay_choice : null,
+      payer: { kind: s(a.payer_kind), name: s(a.payer_name), dueOn: s(a.payer_due_on) },
+      prepaidMinor: n(a.prepaid_minor), creditMinor: n(a.credit_minor),
     })),
     visits: ((r.visits ?? []) as Raw[]).map((v) => ({
       kind: "visit", id: String(v.visit_id), rowVersion: n(v.row_version), ticketNumber: n(v.ticket_number),
@@ -237,3 +246,15 @@ export const settleVisit = (organizationId: string, visitId: string, how: "bill"
     p_payer_kind: payer.kind, p_payer_name: payer.name, p_due_on: payer.dueOn, p_idempotency_key: idempotencyKey })
     .then((d) => ({ journey: "waiting_doctor", payTag: toPayTag(d.flow?.pay_tag), dueMinor: n(d.flow?.due_minor),
       hasVitals: d.flow?.has_vitals === true, paymentRequired: false }));
+
+/**
+ * What a Booked card starts with (appointment-prepay.md): money paid in advance (or the patient's credit) that covers the
+ * fee is "Paid" (Next sends nothing to pay: the server uses the money); a stored Invoiced or Free is preselected.
+ */
+export function storedDraft(c: BookedCard): { choice: PayChoice; prepaid?: boolean; payerKind?: string | null;
+  payerName?: string | null; dueOn?: string | null } | null {
+  if (c.feeMinor > 0 && (c.prepaidMinor >= c.feeMinor || c.creditMinor >= c.feeMinor)) return { choice: "paid", prepaid: true };
+  if (c.storedChoice === "invoiced") return { choice: "invoiced", payerKind: c.payer.kind, payerName: c.payer.name, dueOn: c.payer.dueOn };
+  if (c.storedChoice === "free") return { choice: "free" };
+  return null;
+}

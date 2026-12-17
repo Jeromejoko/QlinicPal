@@ -8,11 +8,9 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  addTimeOff, listSchedules, removeTimeOff, setClinicianSchedule, siteToday, TIME_OFF_REASONS, WEEK_DAYS,
+  addTimeOff, getClinicSlotMinutes, listSchedules, removeTimeOff, setClinicianSchedule, siteToday, TIME_OFF_REASONS, WEEK_DAYS,
   type Block, type ClinicianSchedule, type TimeOffReason,
 } from "./api";
-
-const SLOT_LENGTHS = [10, 15, 20, 30, 45, 60, 90, 120];
 
 /**
  * 03.01: a nurse's or doctor's weekly working hours at a site, and their days off. Appointments v2: shown on the person's
@@ -23,13 +21,16 @@ export function PersonHours({ organizationId, facilityId, timezone, membershipId
 }) {
   const { t } = useI18n();
   const [people, setPeople] = useState<ClinicianSchedule[] | null>(null);
+  const [slot, setSlot] = useState<number | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   // Kept here: saving redraws the week editor, which would lose its own message.
   const [weekNotice, setWeekNotice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      setPeople(await listSchedules(organizationId, facilityId));
+      const [list, minutes] = await Promise.all([listSchedules(organizationId, facilityId), getClinicSlotMinutes(organizationId)]);
+      setPeople(list);
+      setSlot(minutes);
     } catch (caught) {
       setError(errorMessageKey(caught));
     }
@@ -41,30 +42,28 @@ export function PersonHours({ organizationId, facilityId, timezone, membershipId
   }, [refresh]);
 
   if (error) return <Alert>{t(error)}</Alert>;
-  if (!people) return <p className="text-muted">{t("common.loading")}</p>;
+  if (!people || slot === null) return <p className="text-muted">{t("common.loading")}</p>;
   const person = people.find((p) => p.membershipId === membershipId);
   if (!person) return <Alert tone="info">{t("hours.nobody")}</Alert>;
   return (
     <div className="flex flex-col gap-4">
       <WeekEditor key={`${person.membershipId}-${person.schedule?.rowVersion ?? 0}`} organizationId={organizationId}
-        facilityId={facilityId} person={person} canManage={canManage} notice={weekNotice} onNotice={setWeekNotice} onSaved={refresh} />
+        facilityId={facilityId} person={person} slot={slot} canManage={canManage} notice={weekNotice} onNotice={setWeekNotice} onSaved={refresh} />
       <TimeOffEditor key={`off-${person.membershipId}`} organizationId={organizationId} facilityId={facilityId}
         timezone={timezone} person={person} canManage={canManage} onSaved={refresh} />
     </div>
   );
 }
 
-function WeekEditor({ organizationId, facilityId, person, canManage, notice, onNotice, onSaved }: {
-  organizationId: string; facilityId: string; person: ClinicianSchedule; canManage: boolean; notice: string | null;
+function WeekEditor({ organizationId, facilityId, person, slot, canManage, notice, onNotice, onSaved }: {
+  organizationId: string; facilityId: string; person: ClinicianSchedule; slot: number; canManage: boolean; notice: string | null;
   onNotice: (n: string | null) => void; onSaved: () => Promise<void>;
 }) {
   const { t } = useI18n();
-  const [slot, setSlot] = useState(person.schedule?.slotMinutes ?? 20);
   const [blocks, setBlocks] = useState<Block[]>(person.schedule?.blocks ?? []);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
-  const lengths = SLOT_LENGTHS.includes(slot) ? SLOT_LENGTHS : [...SLOT_LENGTHS, slot].sort((a, b) => a - b);
 
   const change = (index: number, patch: Partial<Block>) => setBlocks(blocks.map((b, i) => (i === index ? { ...b, ...patch } : b)));
 
@@ -94,11 +93,8 @@ function WeekEditor({ organizationId, facilityId, person, canManage, notice, onN
         </div>
         {error && <Alert>{t(error)}</Alert>}
         {notice && <Alert tone="info">{notice}</Alert>}
-        <div className="max-w-xs">
-          <SelectField label={t("hours.slot")} value={slot} disabled={!canManage} onChange={(e) => setSlot(Number(e.target.value))}>
-            {lengths.map((m) => <option key={m} value={m}>{t("hours.minutes", { n: m })}</option>)}
-          </SelectField>
-        </div>
+        {/* Reception flow A: one length for the clinic, set in Settings → Appointments. */}
+        <p className="text-[15px]" data-testid="hours-slot">{t("hours.clinicSlot", { n: slot })}</p>
         <ul className="flex flex-col">
           {WEEK_DAYS.map((day) => {
             const mine = blocks.map((b, i) => ({ b, i })).filter((x) => x.b.day === day);

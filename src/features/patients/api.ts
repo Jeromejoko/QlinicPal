@@ -142,6 +142,14 @@ export async function findSimilarPatients(organizationId: string, p: NewPatient)
     .map((r) => ({ ...toSummary({ ...r, id: r.patient_id, created_at: "" }), reason: r.reason }));
 }
 
+/** Reception flow A: which of these patients are "Incomplete" (no address). At most 100 ids. */
+export async function incompletePatients(organizationId: string, patientIds: string[]): Promise<Set<string>> {
+  if (patientIds.length === 0) return new Set();
+  const { data, error } = await getSupabase().rpc("incomplete_patients", { p_organization_id: organizationId, p_patient_ids: patientIds });
+  if (error) throw error;
+  return new Set(((data ?? []) as (string | { incomplete_patients: string })[]).map((x) => (typeof x === "string" ? x : x.incomplete_patients)));
+}
+
 export async function registerPatient(organizationId: string, p: NewPatient, idempotencyKey: string) {
   const { data, error } = await getSupabase().rpc("register_patient", {
     p_organization_id: organizationId,

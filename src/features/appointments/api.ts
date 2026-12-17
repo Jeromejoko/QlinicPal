@@ -258,6 +258,20 @@ export async function listCalendarRange(organizationId: string, facilityId: stri
 }
 
 /** Settings: a site's opening hours (clinic.settings.manage). Staff hours must stay inside them. */
+/** Reception flow A: the appointment length is one value for the whole clinic (15, 20, 30, 45 or 60 minutes). */
+export const CLINIC_SLOT_LENGTHS = [15, 20, 30, 45, 60] as const;
+
+export async function getClinicSlotMinutes(organizationId: string): Promise<number> {
+  const { data, error } = await getSupabase().from("organizations").select("appointment_slot_minutes").eq("id", organizationId).single();
+  if (error) throw error;
+  return (data as { appointment_slot_minutes: number }).appointment_slot_minutes;
+}
+
+export async function setClinicSlotMinutes(organizationId: string, minutes: number, idempotencyKey: string) {
+  return rpc<{ slot_minutes: number; outside_count: number }>("set_appointment_slot_minutes", {
+    p_organization_id: organizationId, p_minutes: minutes, p_idempotency_key: idempotencyKey });
+}
+
 export async function setOpeningHours(organizationId: string, facilityId: string, rowVersion: number, hours: Block[],
   idempotencyKey: string) {
   return rpc<{ opening_hours: Block[]; row_version: number }>("set_opening_hours", { p_organization_id: organizationId,

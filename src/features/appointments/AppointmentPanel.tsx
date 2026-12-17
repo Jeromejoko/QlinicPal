@@ -8,7 +8,9 @@ import { SelectField, TextField } from "@/components/ui/Field";
 import { formatPhone } from "@/lib/phone";
 import { listSiteDepartments, type Visit, type WaitingFor } from "@/features/visits/api";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
+import { useClinic } from "@/lib/clinic-context";
+import { incompletePatients } from "@/features/patients/api";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
@@ -198,6 +200,7 @@ export function BookForm({ organizationId, facilityId, timezone, clinicians, slo
   slot?: ChosenSlot; patient?: ChosenPatient; onDone: (startsAt: string) => void; onCancel: () => void;
 }) {
   const { t, locale } = useI18n();
+  const { clinic } = useClinic();
   const [patient, setPatient] = useState<ChosenPatient | null>(initialPatient ?? null);
   const [slot, setSlot] = useState<ChosenSlot | null>(initialSlot ?? null);
   const [type, setType] = useState<AppointmentType>("consultation");
@@ -235,11 +238,15 @@ export function BookForm({ organizationId, facilityId, timezone, clinicians, slo
       )}
       {patient ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-3 py-2">
-          <span><span className="font-semibold">{patient.name}</span> <span className="font-mono text-sm text-muted">{patient.patientNumber}</span></span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">{patient.name}</span> <span className="font-mono text-sm text-muted">{patient.patientNumber}</span>
+            <IncompleteBadge organizationId={organizationId} patient={patient} />
+          </span>
           {!initialPatient && <Button variant="secondary" size="sm" onClick={() => setPatient(null)}>{t("book.changePatient")}</Button>}
         </div>
       ) : (
-        <PatientPicker organizationId={organizationId} onChoose={setPatient} />
+        <PatientPicker organizationId={organizationId} onChoose={setPatient}
+          registerAt={clinic?.permissions.has("patient.create") ? facilityId : null} />
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField label={t("checkin.type")} value={type} onChange={(e) => setType(e.target.value as AppointmentType)}>
@@ -252,5 +259,33 @@ export function BookForm({ organizationId, facilityId, timezone, clinicians, slo
         <Button type="submit" disabled={busy || !patient || !slot}>{busy ? t("common.loading") : t("book.submit")}</Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Reception flow A: "Incomplete" (no address) next to the chosen patient, with a link to complete the record. Checked on
+ * the server unless the caller already knows (a patient just registered here has no address).
+ */
+export function IncompleteBadge({ organizationId, patient }: { organizationId: string; patient: ChosenPatient }) {
+  const { t } = useI18n();
+  const opsText = useI18nArea("ops");
+  const [checked, setChecked] = useState<{ id: string; incomplete: boolean } | null>(null);
+  useEffect(() => {
+    if (patient.incomplete !== undefined) return;
+    let live = true;
+    incompletePatients(organizationId, [patient.id])
+      .then((s) => { if (live) setChecked({ id: patient.id, incomplete: s.has(patient.id) }); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, patient.id, patient.incomplete]);
+  const incomplete = patient.incomplete ?? (checked?.id === patient.id && checked.incomplete);
+  if (!incomplete || !opsText) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-2" data-testid="patient-incomplete">
+      <Badge tone="warning">{t("incomplete.badge")}</Badge>
+      <span className="text-sm text-muted">{t("incomplete.why")}</span>
+      <Link to={`/patients/${patient.id}?edit=details`} className="text-sm font-semibold text-brand underline hover:text-brand-hover">
+        {t("incomplete.complete")}
+      </Link>
+    </span>
   );
 }

@@ -25,7 +25,7 @@ import { SettingsTabs } from "./SettingsTabs";
 import { getMessageSender, SUPPORT_EMAIL, type MessageSender } from "@/features/patients/messages-api";
 import { MessageLog } from "@/features/messages/MessageLog";
 import { buttonClass } from "@/components/ui/styles";
-import { setOpeningHours } from "@/features/appointments/api";
+import { CLINIC_SLOT_LENGTHS, setClinicSlotMinutes, setOpeningHours } from "@/features/appointments/api";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
 
@@ -94,13 +94,98 @@ export function SettingsPage() {
                 single={data.facilities.length === 1}
                 onSaved={afterSave}
               />
-              <OpeningHoursSection key={`open-${facility.id}-${facility.rowVersion}`} organizationId={data.clinic.id}
-                facility={facility} single={data.facilities.length === 1} onSaved={afterSave} />
             </Fragment>
           ))}
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Reception flow A (docs/feature-specs/reception-booking.md): Settings → Appointments. One appointment length for the
+ * clinic, then each site's opening hours (moved here from the Clinic tab).
+ */
+export function AppointmentSettingsPage() {
+  const { t } = useI18n();
+  const opsText = useI18nArea("ops");
+  const { clinic } = useClinic();
+  const organizationId = clinic?.organizationId;
+  const [data, setData] = useState<Awaited<ReturnType<typeof loadSettings>> | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!organizationId) return;
+    try {
+      setData(await loadSettings(organizationId));
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+    }
+  }, [organizationId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
+    void refresh();
+  }, [refresh]);
+
+  if (clinic && !clinic.permissions.has("clinic.settings.manage")) {
+    return <Navigate to={settingsHome(clinic.permissions) ?? "/today"} replace />;
+  }
+  const afterSave = (outcome: TranslationKey | null, message?: string) => {
+    setError(outcome && isConflict(outcome) ? outcome : null);
+    setNotice(outcome === null ? message ?? t("settings.saved") : null);
+    void refresh();
+  };
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-6">
+      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
+      <SettingsTabs />
+      {error && <Alert>{t(error)}</Alert>}
+      {notice && <Alert tone="info">{notice}</Alert>}
+      {(!data || !opsText) && !error && <p className="text-muted">{t("common.loading")}</p>}
+      {data && opsText && (
+        <>
+          <SlotLengthSection key={`slot-${data.clinic.appointmentSlotMinutes}`} clinic={data.clinic} onSaved={afterSave} />
+          {data.facilities.map((facility) => (
+            <OpeningHoursSection key={`open-${facility.id}-${facility.rowVersion}`} organizationId={data.clinic.id}
+              facility={facility} single={data.facilities.length === 1} onSaved={(o) => afterSave(o)} />
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function SlotLengthSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null, message?: string) => void }) {
+  const { t } = useI18n();
+  const [minutes, setMinutes] = useState(clinic.appointmentSlotMinutes);
+  const [message, setMessage] = useState<string | undefined>();
+  const { busy, error, run } = useSave((o) => onSaved(o, message));
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void run(async (key) => {
+      const r = await setClinicSlotMinutes(clinic.id, minutes, key);
+      setMessage(r.outside_count > 0 ? t("apptset.slot.outside", { count: r.outside_count }) : undefined);
+    });
+  }
+
+  return (
+    <Section title={t("apptset.slot.title")} intro={t("apptset.slot.intro")}>
+      <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-3" aria-label={t("apptset.slot.title")} data-testid="slot-length">
+        {error && <div className="w-full"><Alert>{t(error)}</Alert></div>}
+        <div className="w-56">
+          <SelectField label={t("apptset.slot.label")} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+            {CLINIC_SLOT_LENGTHS.map((m) => <option key={m} value={m}>{t("hours.minutes", { n: m })}</option>)}
+          </SelectField>
+        </div>
+        <Button type="submit" disabled={busy || minutes === clinic.appointmentSlotMinutes}>
+          {busy ? t("common.loading") : t("apptset.slot.save")}
+        </Button>
+      </form>
+    </Section>
   );
 }
 

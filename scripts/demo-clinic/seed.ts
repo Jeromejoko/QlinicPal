@@ -106,6 +106,8 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
   await db.call(as("owner"), "update_facility", { p_organization_id: org, p_facility_id: facility, p_row_version: 1,
     p_name: "Douala – Akwa", p_code: "DEMO", p_timezone: "Africa/Douala", p_address: "Rue Joss, Akwa, Douala",
     p_phone: "+237233000111", p_email: null, p_idempotency_key: key() });
+  // The demo day is laid out on 20-minute slots (reception flow A: one length for the clinic).
+  await db.call(as("owner"), "set_appointment_slot_minutes", { p_organization_id: org, p_minutes: 20, p_idempotency_key: key() });
   const members = {} as Record<StaffKey, string>;
   for (const s of STAFF) {
     if (s.key === "owner") continue;

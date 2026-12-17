@@ -15,10 +15,12 @@ const register = (user: string, org: string, facility: string, family: string) =
     "select public.register_patient($1, $2, $3, 'Synthia', 'female', null, 30, null, null, null, null, null, null, '[]', $4) as r",
     [org, facility, family, key()]).then((r) => r.rows[0]!.r.patient_id);
 const ALL_WEEK = (start: string, end: string): Block[] => [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, start, end }));
-const setSchedule = (user: string, org: string, facility: string, member: string, version: number | null, slot: number, blocks: unknown) =>
+// Reception flow A: the length is the clinic's; the helper sets it first so these tests keep their per-call length.
+const setSchedule = async (user: string, org: string, facility: string, member: string, version: number | null, slot: number, blocks: unknown) =>
+  (await asSuperuser("update organizations set appointment_slot_minutes = $2 where id = $1 and $2 in (15, 20, 30, 45, 60)", [org, slot]),
   asUser<{ r: { row_version: number; outside_count: number; blocks: Block[] } }>(user,
     "select public.set_clinician_schedule($1, $2, $3, $4, $5, $6, $7) as r",
-    [org, facility, member, version, slot, JSON.stringify(blocks), key()]).then((r) => r.rows[0]!.r);
+    [org, facility, member, version, slot, JSON.stringify(blocks), key()]).then((r) => r.rows[0]!.r));
 const free = (user: string, org: string, facility: string, member: string, date: string) =>
   asUser<{ t: Date }>(user, "select t from public.list_free_slots($1, $2, $3, $4) t", [org, facility, member, date])
     .then((r) => r.rows.map((x) => x.t.toISOString()));

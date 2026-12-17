@@ -2407,7 +2407,7 @@ export const en = {
   "today.chip.toCollect": "To collect",
   "today.chip.inProgress": "In progress",
   "today.chip.toValidate": "To validate",
-  "today.next.takePayment": "Take payment",
+  "today.next.openInQueue": "Open in queue",
   "today.labList": "Lab requests",
   "today.labEmpty": "No open request at this site.",
   "today.schedule": "View full schedule",

@@ -1,5 +1,9 @@
 # Reception queue — one board, payment is arrival
 
+> **Updated by `queue-arrival-controls.md`:** the Booked card now has Pay, Vital signs and Next; Next is the arrival, payment
+> never holds the doctor, and walk-ins get a card on Booked. The rest of this spec (columns, Start, End visit, tags, end of
+> day) still applies.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Replaces the columns and the
 "Next" button of `queue-v2.md` and `queue-flow.md`; their payment tag, bill-later and vital-signs parts stay.
 

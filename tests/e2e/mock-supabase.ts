@@ -64,7 +64,11 @@ export interface MockState {
     /** Queue v2: off the queue since; a prescription with medicine still to give out. */
     left_queue_at?: string | null; rx_note_id?: string | null;
     /** Reception queue: the tags left after the visit (Lab, Pharmacy). */
-    after_lab?: boolean; after_pharmacy?: boolean }[];
+    after_lab?: boolean; after_pharmacy?: boolean;
+    /** Queue arrival controls: the place in line for the doctor today, and the payment chosen at Next. */
+    line_number?: number | null; pay_choice?: string | null }[];
+  /** Queue arrival controls: walk-ins on "Booked" until Next. */
+  walkIns?: { id: string; patient_id: string; created_at: string; visit_id: string | null; removed: boolean }[];
   /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
   clinical: Record<string, { vitals: Record<string, unknown>[]; items: Record<string, unknown>[];
     no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null;
@@ -627,7 +631,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             ...flow, ticket_date: day, earlier: day < today, closed_at: v.closed_at ?? null, closed_by: v.closed_by_me ? USER.id : null };
         }));
       }
-      if (["reception_board", "arrival_quote", "arrive_visit", "start_visit", "end_visit", "clear_visit_tag"].includes(name)) {
+      if (["reception_board", "arrival_quote", "arrive_visit", "start_visit", "end_visit", "clear_visit_tag", "add_walk_in_card",
+        "remove_walk_in_card", "settle_visit"].includes(name)) {
         return receptionRpc(route, state, name, body);
       }
       if (["advance_visit", "step_back_visit", "take_visit_payment", "bill_visit_later"].includes(name)) {
@@ -2491,19 +2496,27 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         const f = mockFee(state, a.appointment_type);
         return { appointment_id: a.id, row_version: a.row_version, starts_at: a.starts_at, appointment_type: a.appointment_type,
           membership_id: a.membership_id, doctor_name: doctorName(a.membership_id), ...person(a.patient_id),
-          incomplete: mockIncomplete(state, a.patient_id), fee_minor: f, pay_first: mockPayFirst(state, f), already_in: isOpen(a.patient_id) };
+          incomplete: mockIncomplete(state, a.patient_id), fee_minor: f, pay_first: mockPayFirst(state, f), walk_in_id: null };
       });
+    for (const c of (state.walkIns ?? []).filter((x) => !x.visit_id && !x.removed)) {
+      booked.push({ appointment_id: null as unknown as string, walk_in_id: c.id as unknown as null, row_version: 1, starts_at: c.created_at,
+        appointment_type: "consultation", membership_id: null as unknown as string, doctor_name: null, ...person(c.patient_id),
+        incomplete: mockIncomplete(state, c.patient_id), fee_minor: fee, pay_first: mockPayFirst(state, fee) });
+    }
     const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
     const visits = state.visits.filter((v) => (v.ticket_date ?? localDate(v.checked_in_at)) === today
       && ((["checked_in", "in_care"].includes(v.status) && v.waiting_for !== "lab")
-        || (v.status === "clinically_closed" && !v.left_queue_at && v.outcome !== "left_open")))
-      .sort((a, b) => order(a) - order(b) || a.checked_in_at.localeCompare(b.checked_in_at) || a.ticket_number - b.ticket_number)
+        || (v.status === "clinically_closed" && v.outcome !== "left_open"
+          && (!v.left_queue_at || visitPayment(state, v).pay_tag === "to_pay"))))
+      .sort((a, b) => order(a) - order(b) || (a.line_number ?? 1e9) - (b.line_number ?? 1e9)
+        || a.checked_in_at.localeCompare(b.checked_in_at) || a.ticket_number - b.ticket_number)
       .map((v) => {
         const dept = state.departments.find((d) => d.id === v.department_id);
         const appt = state.appointments.find((a) => a.visit_id === v.id);
         const { journey: _journey, to_pay: _toPay, ...flow } = visitFlow(state, v);
         void _journey; void _toPay;
         return { ...flow, visit_id: v.id, row_version: v.row_version, ticket_number: v.ticket_number, visit_type: v.visit_type,
+          line_number: v.line_number ?? null, pay_choice: v.pay_choice ?? null, appointment_id: appt?.id ?? null,
           priority: v.priority, status: v.status, waiting_for: v.waiting_for, checked_in_at: v.checked_in_at, called_at: v.called_at,
           closed_at: v.closed_at ?? null,
           column: v.status === "checked_in" ? "waiting" : v.status === "in_care" ? "with_doctor" : "after",
@@ -2523,33 +2536,75 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
       incomplete: mockIncomplete(state, patientId), already_in: isOpen(patientId) });
   }
   state.rpcCalls.push({ name, body });
+  const desk = may("visit.checkin", "payment.record", "invoice.bill_later");
+  const walkIns = (state.walkIns ??= []);
+  if (name === "add_walk_in_card") {
+    if (!desk) return fail("PERMISSION_DENIED");
+    const patientId = String(body.p_patient_id);
+    if (isOpen(patientId)) return fail("ALREADY_CHECKED_IN");
+    const open = walkIns.find((c) => c.patient_id === patientId && !c.visit_id && !c.removed);
+    const card = open ?? { id: `wi-${walkIns.length + 1}`, patient_id: patientId, created_at: new Date().toISOString(), visit_id: null,
+      removed: false };
+    if (!open) walkIns.push(card);
+    return json({ walk_in_id: card.id, row_version: 1 });
+  }
+  if (name === "remove_walk_in_card") {
+    if (!desk) return fail("PERMISSION_DENIED");
+    const card = walkIns.find((c) => c.id === body.p_walk_in_id);
+    if (!card) return fail("NOT_FOUND");
+    if (card.visit_id || card.removed) return fail("INVALID_TRANSITION");
+    card.removed = true;
+    return json({ walk_in_id: card.id, removed: true });
+  }
   if (name === "arrive_visit") {
     const settle = String(body.p_settle);
+    if (!["pay", "bill", "free", "none"].includes(settle)) return fail("INVALID_REQUEST");
     if (settle === "pay" && !may("payment.record")) return fail("PERMISSION_DENIED");
     if (settle === "bill" && !may("invoice.bill_later")) return fail("PERMISSION_DENIED");
-    if (!may("visit.checkin", "payment.record", "invoice.bill_later")) return fail("PERMISSION_DENIED");
+    if (!desk) return fail("PERMISSION_DENIED");
     const a = body.p_appointment_id ? state.appointments.find((x) => x.id === body.p_appointment_id) : null;
+    const card = body.p_walk_in_id ? walkIns.find((c) => c.id === body.p_walk_in_id) : null;
+    if (!a && !card) return fail("INVALID_REQUEST");
     if (a && a.row_version !== body.p_appointment_row_version) return fail("CONFLICT");
     if (a && a.status !== "booked") return fail("APPOINTMENT_CLOSED");
-    const patientId = a?.patient_id ?? String(body.p_patient_id);
+    if (card && (card.visit_id || card.removed)) return fail("INVALID_TRANSITION");
+    const patientId = a?.patient_id ?? card!.patient_id;
     const type = a?.appointment_type ?? "consultation";
     if (isOpen(patientId)) return fail("ALREADY_CHECKED_IN");
     const urgent = body.p_urgent === true;
-    if (settle === "none" && !urgent && mockPayFirst(state, mockFee(state, type)) && billingInUse(state)) return fail("PAYMENT_REQUIRED");
     if (settle === "pay" && body.p_method === "mobile_money" && !body.p_reference) return fail("REFERENCE_REQUIRED");
     if (settle === "bill" && body.p_payer_kind !== "patient" && String(body.p_payer_name ?? "").trim().length < 2) return fail("PAYER_NAME_REQUIRED");
     const v = mockOpenVisit(state, patientId, type, urgent ? "urgent" : "normal", "doctor", null, a?.membership_id ?? null);
+    v.line_number = state.visits.filter((x) => x.id !== v.id && x.assigned_membership_id === v.assigned_membership_id
+      && (x.ticket_date ?? localDate(x.checked_in_at)) === today).reduce((m, x) => Math.max(m, x.line_number ?? 0), 0) + 1;
+    v.pay_choice = { pay: "paid", bill: "invoiced", free: "free", none: "unpaid" }[settle as "pay"];
     if (a) Object.assign(a, { status: "checked_in", visit_id: v.id, row_version: a.row_version + 1 });
-    if (settle !== "none") settleVisit(state, v, settle === "pay" ? "take_visit_payment" : "bill_visit_later", body);
-    return json({ ...visitJson(state, v), flow: visitFlow(state, v), appointment_id: a?.id ?? null });
+    if (card) card.visit_id = v.id;
+    if (settle === "pay" || settle === "bill") settleVisit(state, v, settle === "pay" ? "take_visit_payment" : "bill_visit_later", body);
+    else if (settle === "free") mockWaive(state, v);
+    else mockIssue(state, v);
+    return json({ ...visitJson(state, v), flow: visitFlow(state, v), appointment_id: a?.id ?? null, line_number: v.line_number,
+      pay_choice: v.pay_choice });
   }
   const v = state.visits.find((x) => x.id === body.p_visit_id);
   if (!v) return fail("NOT_FOUND");
+  if (name === "settle_visit") {
+    if (!desk) return fail("PERMISSION_DENIED");
+    if (body.p_settle === "bill") {
+      const done = settleVisit(state, v, "bill_visit_later", body);
+      if ("error" in done) return fail(done.error);
+      v.pay_choice = "invoiced";
+    } else if (body.p_settle === "free") {
+      if (mockWaive(state, v) === 0) return fail("NOTHING_TO_PAY");
+      v.pay_choice = "free";
+    } else return fail("INVALID_REQUEST");
+    v.row_version += 1;
+    return json({ ...visitJson(state, v), flow: visitFlow(state, v), pay_choice: v.pay_choice });
+  }
   if (name === "start_visit") {
     if (!may("visit.close_clinical")) return fail("PERMISSION_DENIED");
     if (body.p_row_version !== v.row_version) return fail("CONFLICT");
     if (v.status !== "checked_in" || v.waiting_for === "lab") return fail("INVALID_TRANSITION");
-    if (paymentRequired(state, v)) return fail("PAYMENT_REQUIRED");
     Object.assign(v, { status: "in_care", waiting_for: "doctor", called_at: new Date().toISOString(), with_name: "Aline Mbarga",
       row_version: v.row_version + 1 });
     return json({ ...visitJson(state, v), flow: visitFlow(state, v) });
@@ -2587,6 +2642,27 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     return json({ ...visitJson(state, v), after_lab: v.after_lab, after_pharmacy: v.after_pharmacy, left_queue_at: v.left_queue_at ?? null });
   }
   return fail("NOT_FOUND");
+}
+
+/** Free: the visit's fee is waived (a draft discounted to 0 and issued paid; an issued bill with nothing paid voided). */
+function mockWaive(state: MockState, v: MockState["visits"][number]): number {
+  const open = state.invoices.filter((i) => i.visit_id === v.id && ["draft", "issued", "partially_paid"].includes(i.status)
+    && i.total_minor > i.paid_minor);
+  for (const i of open) {
+    if (i.status === "draft") Object.assign(i, { discount_minor: i.total_minor, discount_reason: "Free visit", total_minor: 0, status: "paid",
+      issued_at: new Date().toISOString() });
+    else Object.assign(i, { status: "void", voided_at: new Date().toISOString(), void_reason: "Free visit" });
+    i.row_version += 1;
+  }
+  return open.length;
+}
+
+/** Unpaid: the visit's drafts are issued, a debt in Finance → Unpaid. */
+function mockIssue(state: MockState, v: MockState["visits"][number]) {
+  for (const i of state.invoices.filter((x) => x.visit_id === v.id && x.status === "draft" && x.total_minor > 0)) {
+    i.invoice_number = `${state.facility.code}-INV-2026-${String(state.invoices.filter((x) => x.invoice_number).length + 1).padStart(6, "0")}`;
+    Object.assign(i, { status: "issued", issued_at: new Date().toISOString(), row_version: i.row_version + 1 });
+  }
 }
 
 function invoiceJson(state: MockState, i: MockState["invoices"][number]) {

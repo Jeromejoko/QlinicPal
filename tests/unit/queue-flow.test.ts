@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrivalOptions, boardColumns, mayArrive, mayClear, toReceptionBoard } from "@/features/visits/board";
+import { bookedKey, boardColumns, mayArrive, mayClear, payChoices, settleOf, toReceptionBoard, visitTags } from "@/features/visits/board";
 import { mayTake, primaryAction, type FlowEntry } from "@/features/visits/flow";
 import { toPayTag, type Journey } from "@/features/visits/journey";
 
@@ -31,14 +31,22 @@ describe("the main button", () => {
   });
 });
 
-describe("arrival", () => {
-  it("asks to settle a fee due before the doctor, never for an urgent patient", () => {
-    const reception = has(["visit.checkin"]);
-    expect(arrivalOptions(true, false, reception)).toEqual({ mustSettle: true, canPay: false, canBill: false, canComeIn: false });
-    expect(arrivalOptions(true, true, reception)).toMatchObject({ mustSettle: false, canComeIn: true });
-    expect(arrivalOptions(false, false, reception)).toMatchObject({ mustSettle: false, canComeIn: true });
-    expect(arrivalOptions(true, false, has(["payment.record"]))).toMatchObject({ canPay: true, canBill: false });
-    expect(arrivalOptions(true, false, has(["invoice.bill_later", "visit.checkin"]))).toMatchObject({ canPay: false, canBill: true });
+describe("arrival (queue-arrival-controls.md)", () => {
+  it("offers Pay now to the cashier, Invoice with the right, Free and Unpaid to anyone at the desk; never blocks", () => {
+    expect(payChoices(has(["visit.checkin", "invoice.bill_later"]))).toEqual({ paid: false, invoiced: true, free: true, unpaid: true });
+    expect(payChoices(has(["payment.record", "invoice.bill_later"]))).toEqual({ paid: true, invoiced: true, free: true, unpaid: true });
+    expect(payChoices(has(["visit.checkin"]))).toMatchObject({ invoiced: false, unpaid: true });
+    expect(payChoices(has(["lab.worklist.read"]))).toEqual({ paid: false, invoiced: false, free: false, unpaid: false });
+    expect(["paid", "invoiced", "free", "unpaid"].map((c) => settleOf(c as "paid"))).toEqual(["pay", "bill", "free", "none"]);
+  });
+
+  it("tags a visit: Unpaid while money is due, Invoiced, Free, Vitals done", () => {
+    expect(visitTags({ payTag: "to_pay", payChoice: "unpaid", hasVitals: true })).toEqual(["unpaid", "vitals"]);
+    expect(visitTags({ payTag: "invoiced", payChoice: "invoiced", hasVitals: false })).toEqual(["invoiced"]);
+    expect(visitTags({ payTag: null, payChoice: "free", hasVitals: false })).toEqual(["free"]);
+    expect(visitTags({ payTag: "paid", payChoice: "paid", hasVitals: false })).toEqual([]);
+    // Something added after a free visit (a lab test) is to pay again.
+    expect(visitTags({ payTag: "to_pay", payChoice: "free", hasVitals: false })).toEqual(["unpaid"]);
   });
 
   it("is offered to the desk only; tags are cleared by their own desk", () => {
@@ -53,9 +61,12 @@ describe("the board", () => {
   const raw = {
     today: "2026-12-17", timezone: "Africa/Douala", currency: "XAF", closes_at: "17:00", walk_in_pay_first: true,
     booked: [{ appointment_id: "a", row_version: 1, starts_at: "2026-12-17T08:00:00Z", patient_id: "p1", family_name: "Fictif",
-      given_names: "Ana", sex: "female", fee_minor: 5000, pay_first: true, incomplete: true }],
+      given_names: "Ana", sex: "female", fee_minor: 5000, pay_first: true, incomplete: true },
+      { appointment_id: null, walk_in_id: "c", row_version: 1, starts_at: "2026-12-17T08:05:00Z", patient_id: "p5",
+        family_name: "Fictif", given_names: "Bea", sex: "female", fee_minor: 5000 }],
     visits: [
-      { visit_id: "w", column: "waiting", ticket_number: 1, patient_id: "p2", pay_tag: "paid", status: "checked_in" },
+      { visit_id: "w", column: "waiting", ticket_number: 1, line_number: 2, pay_choice: "paid", appointment_id: "a0",
+        patient_id: "p2", pay_tag: "paid", status: "checked_in" },
       { visit_id: "d", column: "with_doctor", ticket_number: 2, patient_id: "p3", status: "in_care" },
       { visit_id: "x", column: "after", ticket_number: 3, patient_id: "p4", after_lab: true, status: "clinically_closed" },
     ],
@@ -64,7 +75,10 @@ describe("the board", () => {
     const b = toReceptionBoard(raw);
     const cols = boardColumns(b);
     expect(Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v.map((c) => (c.kind === "booked" ? c.appointmentId : c.id))])))
-      .toEqual({ booked: ["a"], waiting: ["w"], with_doctor: ["d"], after: ["x"] });
+      .toEqual({ booked: ["a", null], waiting: ["w"], with_doctor: ["d"], after: ["x"] });
+    expect(b.booked.map(bookedKey)).toEqual(["a", "walk-in:c"]);
+    expect(b.visits[0]).toMatchObject({ lineNumber: 2, payChoice: "paid", appointmentId: "a0" });
+    expect(b.visits[1]).toMatchObject({ lineNumber: null, payChoice: null });
     expect(b.booked[0]).toMatchObject({ feeMinor: 5000, payFirst: true, incomplete: true });
     expect(b.visits[2]).toMatchObject({ afterLab: true, afterPharmacy: false });
     expect(b.closesAt).toBe("17:00");

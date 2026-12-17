@@ -155,7 +155,7 @@ test.describe("phone list", () => {
     await expect(page.getByTestId("patient-appointments")).toContainText("Annulé");
   });
 
-  test("a booked patient arrives by paying: Take payment opens the queue's payment window for this appointment", async ({ page }) => {
+  test("Open in queue shows the booked card on the board; Next with Unpaid makes the arrival", async ({ page }) => {
     const state = freshState();
     seed(state, [...RECEPTION, "payment.record", "invoice.read"]);
     withHours(state);
@@ -165,20 +165,22 @@ test.describe("phone list", () => {
     await page.getByTestId("calendar-appointment").click();
     const panel = page.getByTestId("appointment-panel");
     await expect(panel).toContainText("Note : Vient avec sa mère");
-    // Reception flow C: taking the payment is the arrival; Move and Cancel stay.
+    // Queue arrival controls: "Open in queue" jumps to the card on the board; Move and Cancel stay.
     await expect(panel.getByRole("button", { name: "Déplacer" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Annuler le rendez-vous" })).toBeVisible();
-    await panel.getByRole("link", { name: "Encaisser" }).click();
-    const dialog = page.getByTestId("arrival-dialog");
-    await expect(dialog).toContainText("NGO TESTA Hélène");
-    await dialog.getByTestId("arrival-come-in").click();
+    await panel.getByRole("link", { name: "Ouvrir dans la file" }).click();
+    const booked = page.getByTestId("booked-card").filter({ hasText: "NGO TESTA Hélène" });
+    await expect(booked).toHaveClass(/ring-brand/);
+    await booked.getByTestId("booked-next").click();
+    const dialog = page.getByTestId("pay-dialog");
+    await dialog.getByTestId("pay-choice-unpaid").click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId("board-col-waiting")).toContainText("NGO TESTA Hélène");
     expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_appointment_id: "a-1", p_settle: "none" });
     expect(state.visits[0]).toMatchObject({ assigned_membership_id: "m-doctor", visit_type: "follow_up" });
   });
 
-  test("without arrival rights there is no Take payment", async ({ page }) => {
+  test("without arrival rights there is no Open in queue", async ({ page }) => {
     const state = freshState();
     seed(state, ["patient.read", "appointment.manage"]);
     withHours(state);
@@ -187,7 +189,7 @@ test.describe("phone list", () => {
     await page.goto("/appointments");
     await page.getByTestId("calendar-appointment").click();
     await expect(page.getByTestId("appointment-panel").getByRole("button", { name: "Déplacer" })).toBeVisible();
-    await expect(page.getByTestId("appt-take-payment")).toHaveCount(0);
+    await expect(page.getByTestId("appt-open-in-queue")).toHaveCount(0);
   });
 
   test("the owner sees the calendar but cannot book, move or cancel", async ({ page }) => {

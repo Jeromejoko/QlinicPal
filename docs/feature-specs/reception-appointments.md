@@ -1,5 +1,8 @@
 # Reception flow C — Appointments page
 
+> **Updated by `queue-arrival-controls.md`:** the appointment card's "Take payment" is now **Open in queue**
+> (`/visits?focus=<id>`), which shows the card on the board.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Part C of the reception flow; builds on
 `reception-queue.md` (part B: payment is arrival) and 03.11 follow-ups.
 

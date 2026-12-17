@@ -110,8 +110,8 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
       {booked && mode === null && (
         <div className="flex flex-wrap gap-3">
           {canArrive && isToday && (
-            <Link to={`/visits?arrive=${encodeURIComponent(a.id)}`} className={buttonClass()} data-testid="appt-take-payment">
-              {t("today.next.takePayment")}
+            <Link to={`/visits?focus=${encodeURIComponent(a.id)}`} className={buttonClass()} data-testid="appt-open-in-queue">
+              {t("today.next.openInQueue")}
             </Link>
           )}
           {canManage && <Button variant="secondary" onClick={() => open("move")}>{t("appt.move")}</Button>}

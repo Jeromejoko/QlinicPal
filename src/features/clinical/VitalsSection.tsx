@@ -132,13 +132,19 @@ function VitalsSet({ organizationId, set, ageYears, onChange }: {
   );
 }
 
-/** 05.01: the vital-signs form, also opened from the queue card and the "before the doctor" check (queue flow). */
-export function VitalsForm({ organizationId, visit, onSaved, onCancel }: {
-  organizationId: string; visit: { id: string; ticketNumber: number }; onSaved: (c: Clinical) => void; onCancel: () => void;
+/**
+ * 05.01: the vital-signs form, also opened from the queue card. With `onCapture` (a Booked card, before the visit
+ * exists: queue-arrival-controls.md) the measures are handed back instead of saved; Next saves them to the visit.
+ */
+export function VitalsForm({ organizationId, visit, onSaved, onCancel, onCapture, initial }: {
+  organizationId: string; onCancel: () => void;
+  visit?: { id: string; ticketNumber: number }; onSaved?: (c: Clinical) => void;
+  onCapture?: (measures: Measures, note: string) => void; initial?: { measures: Measures; note: string };
 }) {
   const { t } = useI18n();
-  const [values, setValues] = useState<Partial<Record<Measure, string>>>({});
-  const [note, setNote] = useState("");
+  const [values, setValues] = useState<Partial<Record<Measure, string>>>(() =>
+    Object.fromEntries(Object.entries(initial?.measures ?? {}).map(([k, v]) => [k, String(v)])));
+  const [note, setNote] = useState(initial?.note ?? "");
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
@@ -154,10 +160,12 @@ export function VitalsForm({ organizationId, visit, onSaved, onCancel }: {
       measures[m] = n;
     }
     if (Object.keys(measures).length === 0) { setError("error.NO_MEASURE"); return; }
+    if (onCapture) { onCapture(measures, note); return; }
+    if (!visit) return;
     setBusy(true);
     setError(null);
     try {
-      onSaved(await recordVitalSigns(organizationId, visit.id, measures, note, requestKey));
+      onSaved?.(await recordVitalSigns(organizationId, visit.id, measures, note, requestKey));
     } catch (caught) {
       setError(errorMessageKey(caught));
       setRequestKey(newIdempotencyKey());
@@ -175,7 +183,7 @@ export function VitalsForm({ organizationId, visit, onSaved, onCancel }: {
 
   return (
     <form onSubmit={(e) => void save(e)} aria-label={t("vitals.record")} className="flex flex-col gap-3 rounded-lg bg-canvas p-4">
-      <p className="text-sm text-muted">{t("vitals.forVisit", { n: visit.ticketNumber })}</p>
+      {visit && <p className="text-sm text-muted">{t("vitals.forVisit", { n: visit.ticketNumber })}</p>}
       {error && <p className="text-[13px] text-danger" role="alert">{t(error)}</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         {field("temperature")}

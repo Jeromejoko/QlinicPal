@@ -38,8 +38,6 @@ export const billingFr: Record<BillingKey, string> = {
   "medicine.priceFor": "Prix de vente de {item} ({currency})",
   "medicine.savePrice": "Enregistrer",
   "medicine.unpriced": "{count} médicament(s) sans prix de vente : ils ne peuvent pas être vendus ni facturés tant qu'un prix n'est pas fixé.",
-  "gate.title": "Avant que {name} voie le médecin :",
-  "gate.notPaid": "Pas encore payé — {amount}",
   "gate.takePayment": "Encaisser",
   "gate.billLater": "Mettre sur facture",
   "gate.askCashier": "Demandez au caissier d'encaisser le paiement.",

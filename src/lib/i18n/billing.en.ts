@@ -41,8 +41,6 @@ export const billingEn = {
   "medicine.priceFor": "Selling price of {item} ({currency})",
   "medicine.savePrice": "Save",
   "medicine.unpriced": "{count} medicine(s) have no selling price: they cannot be sold or added to bills until you set one.",
-  "gate.title": "Before {name} sees the doctor:",
-  "gate.notPaid": "Not paid yet — {amount}",
   "gate.takePayment": "Take payment",
   "gate.billLater": "Bill to invoice",
   "gate.askCashier": "Ask the cashier to take the payment.",

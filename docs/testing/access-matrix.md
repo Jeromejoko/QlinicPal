@@ -26,6 +26,8 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `advance_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `archive_patient_segment` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `arrival_quote` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `arrive_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `begin_test_message` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `bill_visit_later` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `book_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -45,6 +47,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `cash_flow` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `check_in_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `check_in_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `clear_visit_tag` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `close_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
@@ -70,6 +73,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `dispense_prescription` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `end_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `end_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `end_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `enter_lab_result` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `export_finance` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -165,6 +169,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `preview_news` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `receive_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
+| `reception_board` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `record_lab_delivery` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `record_lab_extra_use` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -231,6 +236,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `start_note` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `start_patient_bill` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `start_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `start_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `step_back_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |

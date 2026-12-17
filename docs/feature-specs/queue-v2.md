@@ -1,5 +1,8 @@
 # Queue v2: simpler waiting room, one visit status, "after the doctor"
 
+> **Superseded in part** by [reception-queue.md](reception-queue.md): the board now has four columns (Booked, Waiting for
+> doctor, With doctor, After visit), payment is arrival, and the doctor uses Start and End visit.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Changes 03.08–03.12 (queue, closure),
 D12 (payment timing) and Today v2 (docs/feature-specs/today-v2.md).
 

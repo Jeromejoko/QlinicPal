@@ -85,7 +85,7 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(rows.nth(0)).toContainText("MBALLA FICTIF");
   await expect(rows.nth(0)).toContainText("Terminé");
   await expect(rows.nth(3)).toContainText("EKANI FICTIF");
-  await expect(rows.nth(3)).toContainText("Attendu");
+  await expect(rows.nth(3)).toContainText("Réservé");
   // Wait: minutes since check-in while waiting; amber over 30, red over 60.
   await expect(rows.nth(2).getByTestId("today-wait")).toHaveText("75 min");
   await expect(rows.nth(2).getByTestId("today-wait")).toHaveClass(/text-danger/);
@@ -93,12 +93,11 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(rows.nth(4).getByTestId("today-wait")).toHaveClass(/text-warning/);
   await expect(rows.nth(5).getByTestId("today-wait")).toHaveClass(/text-muted/);
   await expect(rows.nth(1).getByTestId("today-wait")).toHaveText("");
-  // One next step per row: the queue's own button (queue flow), greyed out when the person may not take it.
-  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Appeler");
-  await expect(rows.nth(2).getByTestId("flow-next")).toBeDisabled();
-  await expect(rows.nth(3).getByRole("link", { name: "Accueillir" })).toHaveAttribute("href", "/appointments?view=day&date=2026-12-11");
-  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Terminer");
-  await expect(rows.nth(1).getByTestId("flow-next")).toBeDisabled();
+  // One next step per row, shown only to who may take it: a booked patient arrives by paying (reception-queue.md);
+  // Start and End visit are the doctor's.
+  await expect(rows.nth(2).getByTestId("flow-next")).toHaveCount(0);
+  await expect(rows.nth(3).getByRole("link", { name: "Encaisser" })).toHaveAttribute("href", "/visits?arrive=a-1");
+  await expect(rows.nth(1).getByTestId("flow-next")).toHaveCount(0);
   await expect(rows.nth(0).getByTestId("flow-next")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Patients du jour" }).getByRole("link", { name: "Voir tout le planning" })).toBeVisible();
 
@@ -118,9 +117,8 @@ test("a doctor: Dr and the family name, finish the consultation, lab results to 
   await signIn(page, state);
   await expect(page.getByTestId("today-greeting")).toHaveText("Bonjour, Dr Mbarga");
   const rows = page.getByTestId("today-row");
-  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Terminer");
-  await expect(rows.nth(1).getByTestId("flow-next")).toBeEnabled();
-  await expect(rows.nth(2).getByTestId("flow-next")).toBeEnabled();  // "Call in"
+  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Terminer la visite");
+  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Commencer");
   await expect(page.getByTestId("tile-waiting")).toBeVisible();
   await expect(page.getByTestId("tile-toPay")).toHaveCount(0);
   await expect(page.getByTestId("today-needs").getByRole("link", { name: /Résultats de labo à lire/ })).toContainText("2");
@@ -178,7 +176,7 @@ test("ADR 0006: the owner also runs the front desk: register a patient and check
   const main = page.getByRole("main");
   // Checking in is the main (filled) button; registering stays secondary (backlog task 3).
   const checkIn = main.getByRole("link", { name: "Enregistrer une arrivée" });
-  await expect(checkIn).toHaveAttribute("href", "/visits");
+  await expect(checkIn).toHaveAttribute("href", "/visits?arrive=walk-in");
   await expect(checkIn).toHaveClass(/(^|\s)bg-brand(\s|$)/);
   await expect(main.getByRole("link", { name: "Enregistrer un patient" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
   await main.getByRole("link", { name: "Enregistrer un patient" }).click();
@@ -224,7 +222,7 @@ test("greeting actions: no patient yet, the sentence links to booking and to che
   await signIn(page, as(RECEPTION));
   const empty = page.getByTestId("today-patients-empty");
   await expect(empty).toHaveText("Aucun patient pour l'instant aujourd'hui. Prenez un rendez-vous ou enregistrez l'arrivée d'un patient sans rendez-vous.");
-  await expect(empty.getByRole("link", { name: "enregistrez l'arrivée d'un patient sans rendez-vous" })).toHaveAttribute("href", "/visits");
+  await expect(empty.getByRole("link", { name: "enregistrez l'arrivée d'un patient sans rendez-vous" })).toHaveAttribute("href", "/visits?arrive=walk-in");
   await empty.getByRole("link", { name: "Prenez un rendez-vous" }).click();
   await expect(page).toHaveURL(/\/appointments\/book$/);
 });

@@ -47,6 +47,27 @@
   "cashier"
  ],
  "archive_patient_segment": [],
+ "arrival_quote": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "arrive_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
+ ],
  "begin_test_message": [
   "owner",
   "clinic_admin"
@@ -120,6 +141,19 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "clear_visit_tag": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
  ],
  "close_cash_session": [
   "cashier"
@@ -236,6 +270,19 @@
  "end_purchase_order": [
   "owner",
   "inventory_officer"
+ ],
+ "end_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver"
  ],
  "enrol_chronic": [
   "doctor"
@@ -767,6 +814,16 @@
   "pharmacist",
   "inventory_officer"
  ],
+ "reception_board": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
+ ],
  "reconcile_cash_session": [
   "owner"
  ],
@@ -1056,6 +1113,9 @@
  "start_stock_count": [
   "owner",
   "inventory_officer"
+ ],
+ "start_visit": [
+  "doctor"
  ],
  "step_back_visit": [
   "doctor"

@@ -29,11 +29,11 @@ async function signIn(page: Page, state: MockState) {
 test("the nurse records vital signs from the waiting room and sees high marks and BMI", async ({ page }) => {
   const state = freshState();
   seed(state, NURSE);
+  Object.assign(state.visits[0]!, { status: "checked_in", called_at: null, with_name: null });
   await signIn(page, state);
   await page.goto("/visits");
-  // "Vital signs" is in every card's "⋯" menu; the form opens over the queue (queue flow).
-  await page.getByRole("button", { name: /^Autres actions pour/ }).click();
-  await page.getByRole("menuitem", { name: "Signes vitaux" }).click();
+  // "Vitals" is an optional button on waiting cards; it never blocks the doctor (reception-queue.md).
+  await page.getByTestId("board-vitals").click();
   const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
   await expect(form).toContainText("ticket 7");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();

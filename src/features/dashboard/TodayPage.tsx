@@ -19,6 +19,7 @@ import { SetupChecklist } from "./SetupChecklist";
 import { NextButton, PayTagBadge } from "@/features/visits/FlowActions";
 import { APPROVAL_KINDS, boardFlowEntry, loadDashboard, loadTodayBoard, type ApprovalKind, type BoardRow, type DashboardSummary, type TodayBoard } from "./api";
 import { WAIT_CLASS } from "@/features/visits/journey";
+import { mayArrive } from "@/features/visits/board";
 import {
   greetingFor, greetingName, labRequests, nextStep, rowStatus, sortRows, waitMinutes, waitTone, type LabChip, type LabRow,
   type Status,
@@ -157,7 +158,7 @@ export function TodayPage() {
                 {t("book.button")}
               </Link>
             )}
-            {has("visit.checkin") && (
+            {mayArrive(has) && (
               <Link to={CHECK_IN_TO} className={`${buttonClass("primary")} order-1 w-full md:order-none md:w-auto`}>
                 {t("today.action.checkIn")}
               </Link>
@@ -193,8 +194,8 @@ export function TodayPage() {
                   {t("today.schedule")}
                 </Link>
               </div>
-              {rows.length === 0 ? <EmptyPatients t={t} canBook={has("appointment.manage")} canCheckIn={has("visit.checkin")} /> : (
-                <PatientList rows={rows} now={now} time={time} has={has} today={board?.today ?? ""}
+              {rows.length === 0 ? <EmptyPatients t={t} canBook={has("appointment.manage")} canCheckIn={mayArrive(has)} /> : (
+                <PatientList rows={rows} now={now} time={time} has={has}
                   organizationId={organizationId!} siteId={facility} timeZone={zone} onChanged={() => setReload((n) => n + 1)} />
               )}
             </section>
@@ -249,8 +250,8 @@ function TileBox({ to, children }: { to?: string; children: ReactNode }) {
 
 type T = ReturnType<typeof useI18n>["t"];
 
-/** Where "Check a patient in" leads: the queue, where arrivals are checked in. */
-const CHECK_IN_TO = "/visits";
+/** "Check a patient in" opens its popup on the queue board (reception-queue.md): find the patient, then take payment. */
+const CHECK_IN_TO = "/visits?arrive=walk-in";
 
 const inlineLink = "font-semibold text-brand underline hover:text-brand-hover";
 
@@ -311,8 +312,8 @@ function needsAction(b: TodayBoard | null, d: DashboardSummary | null, t: T): Ac
 }
 
 /** Today's patients: a table on a computer, one card per patient on a phone. */
-function PatientList({ rows, now, time, has, today, organizationId, siteId, timeZone, onChanged }: { rows: BoardRow[]; now: Date;
-  time: Intl.DateTimeFormat; has: (k: string) => boolean; today: string; organizationId: string; siteId: string; timeZone: string;
+function PatientList({ rows, now, time, has, organizationId, siteId, timeZone, onChanged }: { rows: BoardRow[]; now: Date;
+  time: Intl.DateTimeFormat; has: (k: string) => boolean; organizationId: string; siteId: string; timeZone: string;
   onChanged: () => void }) {
   const { t } = useI18n();
   const clock = (iso: string | null) => (iso ? time.format(new Date(iso)) : "–");
@@ -328,8 +329,8 @@ function PatientList({ rows, now, time, has, today, organizationId, siteId, time
         {rows.map((r) => {
           const status = rowStatus(r);
           const step = nextStep(r);
-          const checkIn = step === "checkIn" && has("visit.checkin")
-            ? `/appointments?${new URLSearchParams({ view: "day", date: today })}` : null;
+          // A booked patient arrives by paying: "Take payment" opens on the board (reception-queue.md).
+          const checkIn = step === "checkIn" && mayArrive(has) ? `/visits?${new URLSearchParams({ arrive: r.id })}` : null;
           const wait = waitMinutes(r, now);
           const name = patientName(r);
           return (
@@ -355,7 +356,7 @@ function PatientList({ rows, now, time, has, today, organizationId, siteId, time
                 <PayTagBadge tag={r.payTag} dueMinor={r.dueMinor} currency={r.currency} />
               </span>
               <span role="cell" className="ml-auto md:ml-0">
-                {checkIn && <Link to={checkIn} className={buttonClass("secondary", "sm")}>{t("today.next.checkIn")}</Link>}
+                {checkIn && <Link to={checkIn} className={buttonClass("secondary", "sm")}>{t("today.next.takePayment")}</Link>}
                 {step === "flow" && (
                   <span className="flex flex-wrap items-center gap-1">
                     <NextButton entry={boardFlowEntry(r)} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}

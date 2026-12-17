@@ -1,5 +1,8 @@
 # Queue flow — one card, one "Next" button, a gate before the doctor, one payment tag
 
+> **Superseded in part** by [reception-queue.md](reception-queue.md): the board now has four columns (Booked, Waiting for
+> doctor, With doctor, After visit), payment is arrival, and the doctor uses Start and End visit.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Builds on Queue v2 (queue-v2.md).
 
 | Field | Content |

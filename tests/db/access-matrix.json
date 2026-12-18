@@ -1150,6 +1150,11 @@
   "inventory_officer"
  ],
  "start_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
   "doctor"
  ],
  "step_back_visit": [

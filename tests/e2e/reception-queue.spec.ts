@@ -184,7 +184,7 @@ test("a new walk-in is quick-registered; vital signs on the card are saved at Ne
   await walkIn.getByTestId("booked-next").click();
   const ewane = card(page, "EWANE");
   await expect(ewane.getByTestId("tag-free")).toHaveText("Gratuit");
-  await expect(ewane.getByTestId("tag-vitals")).toHaveText("Signes vitaux pris");
+  await expect(ewane.getByTestId("tag-vitals")).toHaveText(/^Signes vitaux ✓ \d\d:\d\d$/);
   // No doctor chosen for a walk-in: its own line (#1); MBALLA keeps #1 with Dr Daniel.
   await expect(ewane.getByTestId("queue-line")).toHaveText("#1");
   await expect(card(page, "MBALLA").getByTestId("queue-line")).toHaveText("#1");
@@ -225,7 +225,10 @@ test("the doctor starts and ends a visit; lab and pharmacy each clear their own 
   await page.goto("/visits");
   // No booked column actions and no check-in for a doctor.
   await expect(page.getByTestId("board-check-in")).toHaveCount(0);
-  await card(page, "MBALLA").getByRole("button", { name: /^Commencer/ }).click();
+  // No vital signs yet: one question, never a block (queue-board-buttons.md).
+  await card(page, "MBALLA").getByRole("button", { name: /^Envoyer au médecin/ }).click();
+  await expect(page.getByTestId("send-anyway-dialog")).toContainText("Signes vitaux non pris. Envoyer quand même ?");
+  await page.getByTestId("send-anyway").click();
   await expect(col(page, "with_doctor")).toContainText("MBALLA Fictive");
   await expect(card(page, "MBALLA").getByTestId("in-progress")).toBeVisible();
 
@@ -270,7 +273,7 @@ test("in English, and on a phone the columns are tabs", async ({ page }) => {
   const tabs = page.getByRole("tab");
   await expect(tabs).toHaveText([/^Booked/, /^Waiting for doctor/, /^With doctor/, /^After visit/]);
   await expect(page.getByTestId("booked-card").getByTestId("booked-pay")).toHaveText("Pay");
-  await expect(page.getByTestId("booked-card").getByTestId("booked-next")).toHaveText("Next →");
+  await expect(page.getByTestId("booked-card").getByTestId("booked-next")).toHaveText("Check in");
   await page.getByRole("tab", { name: /^Waiting for doctor/ }).click();
   await expect(col(page, "waiting")).toBeVisible();
   await expect(col(page, "waiting")).toContainText("MBALLA Fictive");

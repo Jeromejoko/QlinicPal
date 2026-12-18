@@ -175,11 +175,11 @@ test("queue arrival controls: payment never holds the doctor; Unpaid stays in re
   const normal = doctor.getByTestId("queue-card").filter({ hasText: "NGO TESTA Hélène" });
   await expect(normal.getByTestId("tag-unpaid")).toHaveText("Non payé");
   // The doctor starts at once: no payment check.
-  await normal.getByRole("button", { name: /^Commencer/ }).click();
+  await normal.getByRole("button", { name: /^Envoyer au médecin/ }).click();
   const withDoctor = page.getByRole("region", { name: /Avec le médecin/ });
   await expect(withDoctor).toContainText("NGO TESTA Hélène");
   await expect(withDoctor.getByTestId("queue-card").filter({ hasText: "NGO TESTA" }).getByTestId("tag-unpaid")).toBeVisible();
-  await doctor.getByTestId("queue-card").filter({ hasText: "MBALLA Paul" }).getByRole("button", { name: /^Commencer/ }).click();
+  await doctor.getByTestId("queue-card").filter({ hasText: "MBALLA Paul" }).getByRole("button", { name: /^Envoyer au médecin/ }).click();
   await expect(withDoctor).toContainText("MBALLA Paul");
 
   // Once paid, the tag goes.
@@ -217,8 +217,8 @@ test("with 'after the visit' the doctor calls an unpaid patient, the same for ev
   await page.goto("/visits");
   const doctor = page.getByRole("region", { name: /En attente du médecin/ });
   await expect(doctor.getByTestId("tag-unpaid")).toHaveText(["Non payé", "Non payé"]);
-  await expect(doctor.getByRole("button", { name: /^Commencer/ })).toHaveCount(2);
-  await doctor.getByRole("button", { name: /^Commencer · NGO TESTA/ }).click();
+  await expect(doctor.getByRole("button", { name: /^Envoyer au médecin/ })).toHaveCount(2);
+  await doctor.getByRole("button", { name: /^Envoyer au médecin · NGO TESTA/ }).click();
   await expect(page.getByRole("region", { name: /Avec le médecin/ })).toContainText("NGO TESTA Hélène");
   await expect(page.getByTestId("gate-dialog")).toHaveCount(0);
 });

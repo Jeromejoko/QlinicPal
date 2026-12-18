@@ -16,10 +16,11 @@ import type { PayTag } from "./journey";
 const FinishDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.FinishDialog })));
 export const PaymentDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.PaymentDialog })));
 export const VitalsDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.VitalsDialog })));
+const SendAnywayDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.SendAnywayDialog })));
 
 /**
  * Reception queue (docs/feature-specs/reception-queue.md): the main button every board card and every Today row share
- * ("Start", "End visit") and the payment tag. Payment never holds the doctor (queue-arrival-controls.md): an unpaid
+ * ("Send to doctor", "Finish visit": queue-board-buttons.md) and the payment tag. Payment never holds the doctor (queue-arrival-controls.md): an unpaid
  * patient is seen with a red "Unpaid" tag.
  */
 
@@ -46,18 +47,26 @@ interface FlowProps {
 
 const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code === "error.INVALID_TRANSITION";
 
-/** The main button: "Start" or "End visit". Hidden from a person who may not take it. */
+/**
+ * The main button: "Send to doctor" or "Finish visit". Hidden from a person who may not take it. Without vital signs,
+ * "Send to doctor" asks "Send anyway?" first (never a block).
+ */
 export function NextButton({ entry, organizationId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
   const { t } = useI18n();
   const action = primaryAction(entry);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [dialog, setDialog] = useState<null | "finish">(null);
+  const [dialog, setDialog] = useState<null | "finish" | "ask" | "vitals">(null);
   if (!action || !mayTake(action, entry, has)) return null;
 
-  async function go() {
+  function press() {
     setError(null);
     if (action === "endVisit") return setDialog("finish");
+    if (!entry.hasVitals) return setDialog("ask");
+    void send();
+  }
+  async function send() {
+    setDialog(null);
     setBusy(true);
     try {
       await startVisit(organizationId, entry, newIdempotencyKey());
@@ -73,12 +82,19 @@ export function NextButton({ entry, organizationId, timeZone, has, onChanged, si
   const done = (conflict: boolean) => { setDialog(null); onChanged(conflict); };
   return (
     <>
-      <Button size={size} disabled={busy} onClick={() => void go()} data-testid="flow-next"
+      <Button size={size} disabled={busy} onClick={press} data-testid="flow-next"
         aria-label={`${t(ACTION_LABEL[action])} · ${entry.patientName}`}>
         {t(ACTION_LABEL[action])}
       </Button>
       {error && <span role="alert" className="basis-full text-[13px] text-danger">{t(error)}</span>}
       <Suspense fallback={null}>
+        {dialog === "ask" && (
+          <SendAnywayDialog entry={entry} canDoVitals={has("triage.record")} onSend={() => void send()}
+            onVitals={() => setDialog("vitals")} onClose={() => setDialog(null)} />
+        )}
+        {dialog === "vitals" && (
+          <VitalsDialog entry={entry} organizationId={organizationId} onClose={() => setDialog(null)} onChanged={() => done(false)} />
+        )}
         {dialog === "finish" && (
           <FinishDialog entry={entry} organizationId={organizationId} timeZone={timeZone} onClose={() => setDialog(null)} onChanged={done} />
         )}

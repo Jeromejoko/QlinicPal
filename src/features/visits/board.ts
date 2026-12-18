@@ -76,6 +76,8 @@ export interface VisitCard {
   currency: string;
   feeMissing: boolean;
   hasVitals: boolean;
+  /** When the latest vital signs were taken (not struck out), for "Vitals ✓ 09:42". */
+  vitalsAt: string | null;
   paymentRequired: boolean;
 }
 
@@ -118,13 +120,15 @@ export function payChoices(has: (p: string) => boolean): Record<PayChoice, boole
   return { paid: has("payment.record"), invoiced: has("invoice.bill_later"), free: desk, unpaid: desk };
 }
 
-/** The small tags of a visit card: Unpaid (red) while money is due, Invoiced, Free, Vitals done. */
-export function visitTags(c: Pick<VisitCard, "payTag" | "payChoice" | "hasVitals">): ("unpaid" | "invoiced" | "free" | "vitals")[] {
-  const tags: ("unpaid" | "invoiced" | "free" | "vitals")[] = [];
+/**
+ * The small payment tags of a visit card: Unpaid (red) while money is due, Invoiced, Free. Vital signs have their own
+ * tag (queue-board-buttons.md: "Vitals not done" / "Vitals ✓ 09:42").
+ */
+export function visitTags(c: Pick<VisitCard, "payTag" | "payChoice" | "hasVitals">): ("unpaid" | "invoiced" | "free")[] {
+  const tags: ("unpaid" | "invoiced" | "free")[] = [];
   if (c.payTag === "to_pay") tags.push("unpaid");
   else if (c.payTag === "invoiced") tags.push("invoiced");
   else if (c.payChoice === "free") tags.push("free");
-  if (c.hasVitals) tags.push("vitals");
   return tags;
 }
 
@@ -177,6 +181,7 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       withName: s(v.with_name), afterLab: v.after_lab === true, afterPharmacy: v.after_pharmacy === true,
       labOrderId: s(v.lab_order_id), payTag: toPayTag(v.pay_tag), dueMinor: n(v.due_minor), currency: String(v.currency ?? "XAF"),
       feeMissing: v.fee_missing === true, hasVitals: v.has_vitals === true, paymentRequired: v.payment_required === true,
+      vitalsAt: s(v.vitals_at),
     })),
   };
 }

@@ -136,10 +136,10 @@ export async function rescheduleAppointment(organizationId: string, a: Appointme
 
 /** A paid appointment needs `money`: a refund request in Finance, or the patient's credit (appointment-prepay.md). */
 export async function cancelAppointment(organizationId: string, a: Appointment, reason: AppointmentCancelReason, idempotencyKey: string,
-  money: CancelMoney | null = null) {
+  money: CancelMoney | null = null, note: string | null = null) {
   return toAppointment(await rpc<AppointmentJson>("cancel_appointment", {
     p_organization_id: organizationId, p_appointment_id: a.id, p_row_version: a.rowVersion, p_reason: reason,
-    p_idempotency_key: idempotencyKey, p_money: money,
+    p_idempotency_key: idempotencyKey, p_money: money, p_note: note,
   }));
 }
 

@@ -242,3 +242,28 @@ export function FinishDialog({ entry, organizationId, timeZone, onClose, onChang
     </FlowDialog>
   );
 }
+
+/**
+ * Queue board buttons (queue-board-buttons.md): "Send to doctor" without vital signs asks once. Never a block: "Send
+ * anyway" always works; "Do vitals first" opens the vital signs form for those who may record them.
+ */
+export function SendAnywayDialog({ entry, canDoVitals, onSend, onVitals, onClose }: {
+  entry: FlowEntry; canDoVitals: boolean; onSend: () => void; onVitals: () => void; onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const ready = useI18nArea("ops");
+  return (
+    <FlowDialog title={ready ? t("qb.sendTitle", { name: entry.patientName }) : ""} onClose={onClose} testId="send-anyway-dialog">
+      {!ready ? <p className="text-muted">{t("common.loading")}</p> : (
+        <>
+          <p className="text-[15px] font-semibold text-danger">{t("qb.sendNoVitals")}</p>
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button variant="secondary" onClick={onClose}>{t("qb.back")}</Button>
+            {canDoVitals && <Button variant="secondary" onClick={onVitals} data-testid="send-vitals-first">{t("qb.vitalsFirst")}</Button>}
+            <Button onClick={onSend} data-testid="send-anyway">{t("qb.sendAnyway")}</Button>
+          </div>
+        </>
+      )}
+    </FlowDialog>
+  );
+}

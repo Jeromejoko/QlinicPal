@@ -55,8 +55,8 @@ test("reception checks a patient in from the record and sees them in the waiting
   await expect(doctorColumn.getByTestId("doctor-chip")).toHaveText("Dr Daniel");
   // A follow-up is not a consultation: its type shows.
   await expect(doctorColumn).toContainText("Contrôle / suivi");
-  // Only the doctor starts a visit: reception does not see the button (reception-queue.md).
-  await expect(doctorColumn.getByTestId("flow-next")).toHaveCount(0);
+  // Reception sends the patient to the doctor too (queue-board-buttons.md).
+  await expect(doctorColumn.getByTestId("flow-next")).toHaveText("Envoyer au médecin");
 });
 
 test("an emergency is always urgent and goes to the top of the queue", async ({ page }) => {
@@ -98,10 +98,11 @@ test("the nurse takes vitals without moving anyone; a patient who left is remove
 
   const waiting = page.getByRole("region", { name: /En attente du médecin/ });
   const card = (name: string) => page.getByTestId("queue-card").filter({ hasText: name });
-  // One doctor at the site: no doctor chip; a consultation: no visit type. The nurse cannot start a visit.
+  // One doctor at the site: no doctor chip; a consultation: no visit type. The nurse may send the patient to the doctor.
   await expect(page.getByTestId("doctor-chip")).toHaveCount(0);
   await expect(card("NGO TESTA Hélène")).not.toContainText("Consultation");
-  await expect(card("NGO TESTA Hélène").getByTestId("flow-next")).toHaveCount(0);
+  await expect(card("NGO TESTA Hélène").getByTestId("flow-next")).toHaveText("Envoyer au médecin");
+  await expect(card("NGO TESTA Hélène").getByTestId("tag-vitals")).toHaveText("Signes vitaux non pris");
   // Vitals are optional and never move the patient.
   await card("NGO TESTA Hélène").getByTestId("board-vitals").click();
   const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
@@ -109,6 +110,7 @@ test("the nurse takes vitals without moving anyone; a patient who left is remove
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
   await expect(form).toHaveCount(0);
   await expect(waiting).toContainText("NGO TESTA Hélène");
+  await expect(card("NGO TESTA Hélène").getByTestId("tag-vitals")).toHaveText(/^Signes vitaux ✓ \d\d:\d\d$/);
 
   // "Patient left" is in the card's "⋯" menu.
   await card("MBALLA Paul").getByRole("button", { name: "Autres actions pour MBALLA Paul" }).click();
@@ -127,9 +129,10 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
     department_id: null, assigned_membership_id: null }];
   await signIn(page, state);
   await page.goto("/visits");
-  await expect(page.getByRole("button", { name: /^Commencer/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /^Envoyer au médecin/ })).toBeEnabled();
   state.visits[0]!.row_version = 5; // a colleague acted on another screen
-  await page.getByRole("button", { name: /^Commencer/ }).click();
+  await page.getByRole("button", { name: /^Envoyer au médecin/ }).click();
+  await page.getByTestId("send-anyway").click();
   await expect(page.getByRole("status")).toContainText("Un collègue a mis à jour ce patient");
 });
 

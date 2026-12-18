@@ -94,8 +94,8 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(rows.nth(5).getByTestId("today-wait")).toHaveClass(/text-muted/);
   await expect(rows.nth(1).getByTestId("today-wait")).toHaveText("");
   // One next step per row, shown only to who may take it: a booked patient arrives by paying (reception-queue.md);
-  // Start and End visit are the doctor's.
-  await expect(rows.nth(2).getByTestId("flow-next")).toHaveCount(0);
+  // the desk sends a waiting patient to the doctor (queue-board-buttons.md); Finish visit is the doctor's.
+  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Envoyer au médecin");
   await expect(rows.nth(3).getByRole("link", { name: "Ouvrir dans la file" })).toHaveAttribute("href", "/visits?focus=a-1");
   await expect(rows.nth(1).getByTestId("flow-next")).toHaveCount(0);
   await expect(rows.nth(0).getByTestId("flow-next")).toHaveCount(0);
@@ -118,7 +118,7 @@ test("a doctor: Dr and the family name, finish the consultation, lab results to 
   await expect(page.getByTestId("today-greeting")).toHaveText("Bonjour, Dr Mbarga");
   const rows = page.getByTestId("today-row");
   await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Terminer la visite");
-  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Commencer");
+  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Envoyer au médecin");
   await expect(page.getByTestId("tile-waiting")).toBeVisible();
   await expect(page.getByTestId("tile-toPay")).toHaveCount(0);
   await expect(page.getByTestId("today-needs").getByRole("link", { name: /Résultats de labo à lire/ })).toContainText("2");

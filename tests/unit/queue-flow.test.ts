@@ -13,18 +13,20 @@ const entry = (over: Partial<FlowEntry>): FlowEntry => ({
 const has = (perms: string[]) => (p: string) => perms.includes(p);
 
 describe("the main button", () => {
-  it("is Start while waiting, End visit with the doctor, nothing after the visit", () => {
+  it("is Send to doctor while waiting, Finish visit with the doctor, nothing after the visit", () => {
     const cases: [Journey, string | null][] = [["waiting_nurse", "start"], ["waiting_doctor", "start"], ["being_seen", "endVisit"],
       ["after_doctor", null], ["done", null], ["expected", null]];
     for (const [journey, action] of cases) expect(primaryAction(entry({ journey }))).toBe(action);
   });
 
-  it("is for the doctor; a nurse ends procedure and lab-only visits", () => {
+  it("sends to the doctor from the desk, the nurse or the doctor; a nurse ends procedure and lab-only visits", () => {
     const nurse = has(["queue.manage", "triage.record"]);
     const doctor = has(["visit.close_clinical"]);
     const reception = has(["queue.manage", "visit.checkin"]);
-    expect([mayTake("start", entry({}), doctor), mayTake("start", entry({}), nurse), mayTake("start", entry({}), reception)])
-      .toEqual([true, false, false]);
+    const cashier = has(["payment.record"]);
+    const lab = has(["lab.worklist.read"]);
+    expect([doctor, nurse, reception, cashier, lab].map((who) => mayTake("start", entry({}), who)))
+      .toEqual([true, true, true, true, false]);
     expect(mayTake("endVisit", entry({}), nurse)).toBe(false);
     expect(mayTake("endVisit", entry({ visitType: "procedure" }), nurse)).toBe(true);
     expect(mayTake("endVisit", entry({}), doctor)).toBe(true);
@@ -40,8 +42,8 @@ describe("arrival (queue-arrival-controls.md)", () => {
     expect(["paid", "invoiced", "free", "unpaid"].map((c) => settleOf(c as "paid"))).toEqual(["pay", "bill", "free", "none"]);
   });
 
-  it("tags a visit: Unpaid while money is due, Invoiced, Free, Vitals done", () => {
-    expect(visitTags({ payTag: "to_pay", payChoice: "unpaid", hasVitals: true })).toEqual(["unpaid", "vitals"]);
+  it("tags a visit: Unpaid while money is due, Invoiced, Free (vital signs have their own tag)", () => {
+    expect(visitTags({ payTag: "to_pay", payChoice: "unpaid", hasVitals: true })).toEqual(["unpaid"]);
     expect(visitTags({ payTag: "invoiced", payChoice: "invoiced", hasVitals: false })).toEqual(["invoiced"]);
     expect(visitTags({ payTag: null, payChoice: "free", hasVitals: false })).toEqual(["free"]);
     expect(visitTags({ payTag: "paid", payChoice: "paid", hasVitals: false })).toEqual([]);

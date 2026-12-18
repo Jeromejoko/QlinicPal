@@ -326,7 +326,8 @@ export function PatientProfilePage() {
 
             {record.status !== "merged" && organizationId && canSeeAppointments(clinic?.permissions) && editing === null && (
               <PatientAppointments organizationId={organizationId} canBook={clinic?.permissions.has("appointment.manage") ?? false}
-                patient={{ id: record.id, name: patientName(record), patientNumber: record.patientNumber }} />
+                patient={{ id: record.id, name: patientName(record), patientNumber: record.patientNumber,
+                  familyName: record.familyName, givenNames: record.givenNames, phone: record.phone ?? null }} />
             )}
 
             {editing === "details" ? (

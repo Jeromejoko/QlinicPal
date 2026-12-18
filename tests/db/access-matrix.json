@@ -776,6 +776,14 @@
   "nurse",
   "doctor"
  ],
+ "next_appointments": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "open_cash_session": [
   "owner",
   "cashier"

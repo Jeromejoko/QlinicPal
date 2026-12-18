@@ -25,16 +25,19 @@ import type { CancelMoney } from "./api";
 
 const AppointmentPayDialog = lazy(() => import("@/features/visits/ArrivalDialog").then((m) => ({ default: m.AppointmentPayDialog })));
 
-type Mode = null | "move" | "cancel" | "pay";
+export type PanelMode = null | "move" | "cancel" | "pay";
+type Mode = PanelMode;
 
 /**
  * One appointment: details and what can be done with it (03.03, 03.04). Reception flow (reception-queue.md): taking the
  * payment is the arrival, so "Take payment" opens the queue's arrival dialog for this appointment.
  */
 export function AppointmentPanel({ organizationId, timezone, appointment, clinicians, canManage, canArrive, canOpenRecord,
-  onChanged, onClose }: {
+  initialMode = null, onChanged, onClose }: {
   organizationId: string; timezone: string; appointment: CalendarAppointment; clinicians: ClinicianSchedule[];
   canManage: boolean; canArrive: boolean; canOpenRecord: boolean;
+  /** Opened from the patient page on one action (Move, Cancel or Take payment). */
+  initialMode?: PanelMode;
   onChanged: (notice: TranslationKey) => void; onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -45,7 +48,7 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
   const has = (p: string) => clinic?.permissions.has(p) ?? false;
   const a = appointment;
   const [cancelMoney, setCancelMoney] = useState<CancelMoney | null>(null);
-  const [mode, setMode] = useState<Mode>(null);
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);

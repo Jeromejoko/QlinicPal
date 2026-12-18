@@ -540,4 +540,7 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
   receipt) needs `payment.record`. **Cancel** (`appointment.manage`) of a paid appointment asks Refund or Keep as
   credit; Refund raises a refund request itself (no `billing.adjustment.request` needed), decided by an approver as any
   other request (never the person who asked).
+- **Finding future appointments** (docs/feature-specs/appointment-access.md, 20270220000001): search results show each
+  patient's next appointment (`next_appointments`) only to people who see appointments (`appointment.manage` or
+  `visit.assign`); others get nothing, without an error. The patient page's Appointments block uses the same rights.
 

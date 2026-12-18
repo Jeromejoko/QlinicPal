@@ -63,7 +63,7 @@ describe("numbers per service", () => {
     expect(bd.services.map((s) => `${s.prefix}:${s.service}`)).toEqual(["C:consultation", "L:lab", "P:pharmacy", "I:imaging"]);
     // The next day starts again at 1 (another day's counter).
     const next = await asSuperuser<{ n: number }>(
-      "select private.next_number($1, $2, 'service_ticket', (current_date + 1)::text || ':lab') as n", [c.org, c.facility]);
+      "select private.next_number($1, $2, 'service_ticket', ((now() at time zone 'Africa/Douala')::date + 1)::text || ':lab') as n", [c.org, c.facility]);
     expect(Number(next.rows[0]!.n)).toBe(1);
   });
 });

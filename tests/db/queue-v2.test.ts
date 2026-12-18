@@ -178,7 +178,7 @@ describe("after the doctor: medicine to give out", () => {
 });
 
 describe("visits from earlier days", () => {
-  it("show apart until the nightly job closes them; bills stay open; running it again changes nothing", async () => {
+  it("show apart and stay open after the nightly job (never closed silently); bills stay open", async () => {
     const c = await clinic("Queue-Nightly");
     const reg = (name: string) => patient(c.reception.user, c.org, c.facility, name);
     const yesterdayWaiting = await checkIn(c.reception.user, c.org, c.facility, await reg("Kilo"));
@@ -203,29 +203,24 @@ describe("visits from earlier days", () => {
 
     // Only the service key runs the job.
     await expect(asUser(c.owner, "select public.close_stale_visits()")).rejects.toThrow(/permission denied/);
-    const run = await asServiceRole<{ r: { closed: number; left_queue: number } }>("select public.close_stale_visits() as r");
-    expect(run.rows[0]!.r.closed).toBeGreaterThanOrEqual(2);
+    // Queue moves (03.08b): the job never closes a visit; it counts those left open for the board to flag.
+    const run = await asServiceRole<{ r: { closed: number; left_queue: number; to_close: number } }>(
+      "select public.close_stale_visits() as r");
+    expect(run.rows[0]!.r).toMatchObject({ closed: 0, left_queue: 0 });
+    expect(run.rows[0]!.r.to_close).toBeGreaterThanOrEqual(3);
 
-    for (const v of [yesterdayWaiting, yesterdayInCare]) {
-      expect(await visitRow(v)).toMatchObject({ status: "clinically_closed", outcome: "left_open", closed_by: null });
-      expect((await visitRow(v)).left_queue_at).toBeTruthy();
-    }
-    expect((await visitRow(yesterdayAfter)).outcome).toBe("home");
-    expect((await visitRow(yesterdayAfter)).left_queue_at).toBeTruthy();
+    expect(await visitRow(yesterdayWaiting)).toMatchObject({ status: "checked_in", outcome: null, left_queue_at: null });
+    expect(await visitRow(yesterdayInCare)).toMatchObject({ status: "in_care", outcome: null, left_queue_at: null });
+    expect(await visitRow(yesterdayAfter)).toMatchObject({ outcome: "home", left_queue_at: null });
     expect((await visitRow(today)).status).toBe("checked_in");
-    expect((await queue(c.reception.user, c.org, c.facility)).map((r) => r.family_name)).toEqual(["November"]);
+    expect((await queue(c.reception.user, c.org, c.facility)).filter((r) => r.earlier).map((r) => r.family_name).sort())
+      .toEqual(["Kilo", "Lima", "Mike"]);
     // The bill is untouched: still due in Finance.
     const i = await asSuperuser<{ status: string; paid_minor: number }>("select status, paid_minor::int as paid_minor from invoices where id = $1", [inv.id]);
     expect(i.rows[0]).toEqual({ status: "issued", paid_minor: 0 });
     const audit = await asSuperuser("select 1 from audit_events where organization_id = $1 and action = 'visit.closed' and summary->>'by' = 'nightly'",
       [c.org]);
-    expect(audit.rowCount).toBe(2);
-
-    // Idempotent: nothing more for this clinic.
-    await asServiceRole("select public.close_stale_visits()");
-    const again = await asSuperuser("select 1 from audit_events where organization_id = $1 and action = 'visit.closed' and summary->>'by' = 'nightly'",
-      [c.org]);
-    expect(again.rowCount).toBe(2);
+    expect(audit.rowCount).toBe(0);
   });
 
   it("uses the site's time zone: a visit from today in Douala is not touched", async () => {
@@ -234,10 +229,10 @@ describe("visits from earlier days", () => {
     const v = await checkIn(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Oscar"));
     await asServiceRole("select public.close_stale_visits()");
     expect((await visitRow(v)).status).toBe("checked_in");
-    // Moved to the previous site day, it is closed.
+    // Moved to the previous site day, it is still never closed (03.08b): the board flags it "to close".
     await asSuperuser("update visits set ticket_date = (now() at time zone 'Africa/Douala')::date - 1 where id = $1", [v]);
     await asServiceRole("select public.close_stale_visits()");
-    expect((await visitRow(v)).outcome).toBe("left_open");
+    expect((await visitRow(v)).status).toBe("checked_in");
   });
 });
 

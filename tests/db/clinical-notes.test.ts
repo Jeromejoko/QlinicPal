@@ -75,7 +75,7 @@ describe("consultation notes (05.04-05.06)", () => {
     const idem = key();
     const signed = await sign(c.doctor.user, c.org, n, NOTE, idem);
     expect(signed).toMatchObject({ status: "signed", current_version: 1, draft: null });
-    expect(signed.versions).toEqual([expect.objectContaining({ version: 1, content: NOTE, amendment_reason: null, signed_by_name: "Dr Daniel" })]);
+    expect(signed.versions).toEqual([expect.objectContaining({ version: 1, content: NOTE, amendment_reason: null, signed_by_name: "Daniel" })]);
     expect((await sign(c.doctor.user, c.org, n, NOTE, idem)).row_version).toBe(signed.row_version);
     await expect(sign(c.doctor.user, c.org, signed, NOTE)).rejects.toThrow("INVALID_TRANSITION");
     await expect(save(c.doctor.user, c.org, signed, NOTE)).rejects.toThrow("INVALID_TRANSITION");

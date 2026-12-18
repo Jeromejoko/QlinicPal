@@ -150,7 +150,8 @@ describe("one patient per doctor", () => {
     const b = await c.arrive("Bravo");
     await c.start(c.doctor.user, a.id);
     const bd = await board(c.reception.user, c.org, c.facility);
-    expect(bd.in_room).toEqual([{ membership_id: c.doctor.membership, name: "Daniel Tchoua", ticket: "C-001", visit_id: a.id }]);
+    expect(bd.in_room).toEqual([{ membership_id: c.doctor.membership, name: "Daniel Tchoua", ticket: "C-001", visit_id: a.id,
+      patient: "Alpha Synthia" }]);
     expect(bd.visits.find((v) => v.visit_id === a.id)).toMatchObject({ column: "with_doctor", with_membership_id: c.doctor.membership });
 
     await expect(c.start(c.doctor.user, b.id)).rejects.toThrow("DOCTOR_BUSY");

@@ -14,6 +14,7 @@ export const fr: Record<TranslationKey, string> = {
 
   "common.loading": "Chargement…",
   "common.cancel": "Annuler",
+  "common.dr": "Dr {name}",
   "common.save": "Enregistrer",
   "common.signOut": "Se déconnecter",
   "common.comingSoon": "Bientôt",
@@ -2266,7 +2267,6 @@ export const fr: Record<TranslationKey, string> = {
   "today.greeting.afternoon": "Bon après-midi",
   "today.greeting.evening": "Bonsoir",
   "today.greetingName": "{greeting}, {name}",
-  "today.doctor": "Dr {name}",
   "today.siteLabel": "Site",
   "today.action.checkIn": "Enregistrer une arrivée",
   "today.numbers": "Aujourd'hui en chiffres",

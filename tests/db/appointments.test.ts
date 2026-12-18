@@ -206,7 +206,7 @@ describe("booking, moving and cancelling (03.02-03.04)", () => {
     // A patient's own list shows both.
     const list = await asUser<{ r: { id: string; status: string; clinician_name: string }[] }>(c.nurse.user,
       "select public.list_patient_appointments($1, $2) as r", [c.org, c.b]);
-    expect(list.rows[0]!.r).toEqual([expect.objectContaining({ id: later.id, status: "booked", clinician_name: "Dr Daniel" })]);
+    expect(list.rows[0]!.r).toEqual([expect.objectContaining({ id: later.id, status: "booked", clinician_name: "Daniel" })]);
   });
 
   it("a merged patient's appointments move to the record that is kept", async () => {
@@ -269,7 +269,7 @@ describe("calendar range for the grid (backlog task 16)", () => {
     const both = await range(c.nurse.user, d1, d2);
     expect(both.timezone).toBe("Africa/Douala");
     expect(both.appointments.map((a) => [a.family_name, a.status, a.clinician_name])).toEqual([
-      ["Alpha", "booked", "Dr Daniel"], ["Bravo", "cancelled", "Dr Daniel"], ["Bravo", "booked", "Dr Eve"]]);
+      ["Alpha", "booked", "Daniel"], ["Bravo", "cancelled", "Daniel"], ["Bravo", "booked", "Eve"]]);
     expect((await range(c.reception.user, d1, d2, c.doctor2.membership)).appointments).toHaveLength(1);
     expect((await range(c.reception.user, d2, d2, c.doctor.membership)).appointments).toHaveLength(0);
     expect(both.appointments[0]!.visit_status).toBeNull();

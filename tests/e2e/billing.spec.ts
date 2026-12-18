@@ -183,7 +183,7 @@ test("queue arrival controls: payment never holds the doctor; Unpaid stays in re
   // The doctor has a patient in the room: the next one waits.
   const mballa = doctor.getByTestId("queue-card").filter({ hasText: "Mballa Paul" });
   await expect(mballa.getByTestId("call-in")).toBeDisabled();
-  await expect(mballa.getByTestId("call-in")).toHaveText("Dr Aline Mbarga est avec 1");
+  await expect(mballa.getByTestId("call-in")).toHaveText("Dr Aline Mbarga est avec C-001");
 
   // Once paid, the chip says so.
   Object.assign(state.invoices[0]!, { status: "paid", paid_minor: 5000 });

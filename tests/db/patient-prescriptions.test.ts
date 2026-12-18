@@ -66,7 +66,7 @@ describe("a patient's prescriptions (UX restructure PR 7)", () => {
 
     const rows = await list(c.doctor.user, c.org, c.patient);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ visit_id: v1, version: 2, amended: true, doctor_name: "Dr Daniel", ticket_number: 1 });
+    expect(rows[0]).toMatchObject({ visit_id: v1, version: 2, amended: true, doctor_name: "Daniel", ticket_number: 1 });
     expect(rows[0]!.medicines.map((m) => m.medicine)).toEqual(["Amoxicilline", "Paracétamol"]);
     // Nurses read it too.
     expect(await list(c.nurse.user, c.org, c.patient)).toHaveLength(1);

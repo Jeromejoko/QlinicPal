@@ -33,7 +33,7 @@ describe("printing a patient's whole record (TD-171)", () => {
     const r = await call<Exported>(d.doctor.user, exportSql, [d.org, patient, "patient_request"]);
     expect(r.patient.id).toBe(patient);
     expect(r.reason).toBe("patient_request");
-    expect(r.printed_by).toBe("Dr Daniel Médecin");
+    expect(r.printed_by).toBe("Daniel Médecin");
     expect(r.sites).toHaveLength(1);
     expect(r.visits.map((v) => v.id)).toContain(d.visitId);
     const notes = r.visits.flatMap((v) => v.notes);

@@ -82,7 +82,7 @@ describe("lab orders from the consultation (06.03, 06.02)", () => {
       { ...TEXT, requests: [GE, OUTSIDE, { ...GE, note: null }, { category: "lab", test: "Sans prix", test_id: c.free }] });
     let [o] = await visitOrders(c.nurse.user, c.org, c.visit.id);
     expect(o!.order_number).toMatch(/-LAB-\d{4}-000001$/);
-    expect(o).toMatchObject({ source: "consultation", urgent: true, clinical_info: "B54 Paludisme", prescriber: "Dr Daniel" });
+    expect(o).toMatchObject({ source: "consultation", urgent: true, clinical_info: "B54 Paludisme", prescriber: "Daniel" });
     expect(o!.items.map((i) => [i.test_name, i.note, i.status, i.price_minor, i.billing])).toEqual([
       ["Goutte épaisse", "Avant traitement", "requested", 2000, "draft"], ["Test sans prix", null, "requested", null, "no_price"]]);
     let [inv] = await invoices(c.visit.id);
@@ -135,8 +135,8 @@ describe("walk-in and external requests, cancelling, worklist (06.04, 06.05)", (
     for (const who of [c.reception.user, c.nurse.user, c.cashier.user]) {
       await expect(order(who, c.org, lv.id, "walk_in", null, [c.ge])).rejects.toThrow("PERMISSION_DENIED");
     }
-    let o = await order(c.lab.user, c.org, lv.id, "external", "Dr Ekane, Hôpital Laquintinie", [c.ge, c.nfs], true, "Fièvre");
-    expect(o).toMatchObject({ source: "external", prescriber: "Dr Ekane, Hôpital Laquintinie", urgent: true, clinical_info: "Fièvre" });
+    let o = await order(c.lab.user, c.org, lv.id, "external", "Ekane, Hôpital Laquintinie", [c.ge, c.nfs], true, "Fièvre");
+    expect(o).toMatchObject({ source: "external", prescriber: "Ekane, Hôpital Laquintinie", urgent: true, clinical_info: "Fièvre" });
     expect((await invoices(lv.id))[0]).toMatchObject({ total_minor: 7000 });
 
     w = await worklist(c.lab.user, c.org, c.facility);

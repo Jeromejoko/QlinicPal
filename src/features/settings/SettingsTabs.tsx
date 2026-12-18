@@ -1,5 +1,6 @@
 import { NavLink } from "react-router";
 import { canSeeLabTests, canSeePrices } from "@/features/finance/access";
+import { canImportBulk } from "@/features/imports/access";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 
@@ -17,6 +18,8 @@ export function SettingsTabs() {
       ...(opsText ? [{ to: "/settings/appointments", label: t("apptset.tab") }] : []),
       // Backlog task 17: sending settings and the message log.
       ...(opsText ? [{ to: "/settings/messages", label: t("msgset.tab") }] : [])] : []),
+    // 02.12 phase 2: bulk import of the paper register (owner and clinic admin).
+    ...(opsText && canImportBulk(clinic?.permissions) ? [{ to: "/settings/import", label: t("imp.bulkTab") }] : []),
     ...(canSeePrices(clinic?.permissions) ? [{ to: "/settings/services", label: t("billing.tabServices") }] : []),
     ...(canSeeLabTests(clinic?.permissions) ? [{ to: "/settings/lab-tests", label: t("lab.tabTests") }] : []),
   ];

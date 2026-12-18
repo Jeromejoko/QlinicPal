@@ -45,6 +45,7 @@ async function attempt(user: string, fn: string, args: unknown[], commit = false
 const TEXT: Record<string, string> = {
   "request_adjustment.p_kind": "discount", "set_member_status.p_status": "active", "record_report_export.p_report": "volume",
   "record_report_export.p_format": "xlsx", "export_patient_record.p_reason": "patient_request",
+  "create_import_batch.p_kind": "spreadsheet", "decide_import_row.p_decision": "skip", "review_import_row.p_action": "reject",
 };
 
 let a: Awaited<ReturnType<typeof runClinicDay>>;
@@ -158,6 +159,21 @@ beforeAll(async () => {
   const purchase = await call(a.store.user, "select public.save_purchase_order($1, null, null, $2, $3, null, 'Commande mensuelle', $4, $5) as r",
     [a.org, a.facility, supplier.id, JSON.stringify([{ item_id: a.item, quantity: 10, unit_cost_minor: 1500 }]), key()]);
 
+  // Import batches (02.12): a spreadsheet with one staged line, register photos with one page and one typed line.
+  const sheet = await call(a.owner, "select public.create_import_batch($1, $2, 'spreadsheet', 'registre.xlsx', $3) as r", [a.org, a.facility, key()]);
+  const staged = await call<{ rows: { id: string }[] }>(a.owner, "select public.stage_import_rows($1, $2, $3, $4) as r", [a.org, sheet.id,
+    JSON.stringify([{ line: 2, record: { family_name: "Ndzi", given_names: "Import Balayage", sex: "female", estimated_age_years: 40,
+      legacy_register_number: "B-77" } }]), key()]);
+  // Reviewing photos needs both bulk import and reading patient documents: here a clinic admin who is also a doctor.
+  const reviewer = (await addStaff(a.owner, a.org, ["clinic_admin", "doctor"], "Relecture Sweep")).user;
+  const photos = await call(reviewer, "select public.create_import_batch($1, $2, 'photos', null, $3) as r", [a.org, a.facility, key()]);
+  const pageId = randomUUID();
+  await asUser(reviewer, "insert into storage.objects (bucket_id, name, owner, metadata) values ('clinic-files', $1, auth.uid(), $2)",
+    [`org/${a.org}/imports/${photos.id}/${pageId}.jpg`, JSON.stringify({ mimetype: "image/jpeg", size: 2048 })]);
+  await call(reviewer, "select public.add_import_page($1, $2, $3, 'Livre 1', '12', $4) as r", [a.org, photos.id, pageId, key()]);
+  const typed = await call(reviewer, "select public.add_page_row($1, $2, $3, $4) as r", [a.org, pageId,
+    JSON.stringify({ family_name: "Abena", given_names: "Page Balayage", sex: "male", estimated_age_years: 30, legacy_register_number: "P-12" }), key()]);
+
   b = await createClinic("Sweep-B");
   await asUser(b.owner, "select public.set_member_roles($1, $2, $3, $4)", [b.org, b.ownerMembership, [...ROLES], key()]);
   outsider = await createUser("Personne Extérieure");
@@ -179,6 +195,7 @@ beforeAll(async () => {
     p_appointment_id: await ids("select id from appointments where organization_id = $1"),
     p_vital_signs_id: await ids("select id from vital_signs where organization_id = $1"),
     p_specimen_id: await ids("select id from lab_specimens where organization_id = $1"),
+    p_batch_id: [sheet.id, photos.id], p_page_id: [pageId], p_row_id: [staged.rows[0]!.id, typed.id], p_row_ids: [staged.rows[0]!.id],
     p_patient_a: [a.patient], p_patient_b: [a.patient], p_keep_id: [a.patient], p_merge_id: [a.patient], p_user_id: [a.doctor.user],
   };
 

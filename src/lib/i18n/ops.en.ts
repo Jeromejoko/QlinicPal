@@ -695,6 +695,8 @@ export const opsEn = {
   "board.noPrice": "No price set",
   "board.pickApprover": "Choose…",
   // 02.12 register import
+  "imp.bulkTab": "Import patients",
+  "imp.bulkLink": "Import in bulk",
   "imp.link": "Add from register",
   "imp.pageTitle": "Add a patient from the paper register",
   "imp.title": "Add from register",

@@ -3,6 +3,17 @@ import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 
 /** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
 const KNOWN_CODES = [
+  // Register import in bulk (docs/feature-specs/02.12-register-import-phase-2.md); texts in the "imports" area.
+  "PATIENT_REMOVED",
+  "NOT_REVIEWED",
+  "NOT_READY",
+  "UNDO_EXPIRED",
+  "BATCH_UNDONE",
+  "NOTHING_TO_UNDO",
+  "ALREADY_IMPORTED",
+  "TOO_MANY_ROWS",
+  "TOO_MANY_PAGES",
+  "AI_OFF",
   // Queue fixes (docs/feature-specs/03.08-queue-fixes.md).
   "NO_SERVICE_PRICE",
   "DOCTOR_BUSY",

@@ -11,6 +11,8 @@ import { queueEn } from "@/lib/i18n/queue.en";
 import { queueFr } from "@/lib/i18n/queue.fr";
 import { stockEn } from "@/lib/i18n/stock.en";
 import { stockFr } from "@/lib/i18n/stock.fr";
+import { importsEn } from "@/lib/i18n/imports.en";
+import { importsFr } from "@/lib/i18n/imports.fr";
 
 describe("translations", () => {
   it("has a non-empty French string for every English key", () => {
@@ -42,5 +44,10 @@ describe("translations", () => {
       expect([en, messagesEn, billingEn, opsEn, queueEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);
     }
     expect(Object.keys(stockFr).sort()).toEqual(Object.keys(stockEn).sort());
+    for (const key of Object.keys(importsEn) as (keyof typeof importsEn)[]) {
+      expect(importsFr[key], key).toBeTruthy();
+      expect([en, messagesEn, billingEn, opsEn, queueEn, stockEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);
+    }
+    expect(Object.keys(importsFr).sort()).toEqual(Object.keys(importsEn).sort());
   });
 });

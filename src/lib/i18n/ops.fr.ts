@@ -688,6 +688,8 @@ export const opsFr: Record<OpsKey, string> = {
   "board.noPrice": "Pas de prix",
   "board.pickApprover": "Choisir…",
   // 02.12 register import
+  "imp.bulkTab": "Importer des patients",
+  "imp.bulkLink": "Importer en nombre",
   "imp.link": "Ajouter depuis le registre",
   "imp.pageTitle": "Ajouter un patient depuis le registre papier",
   "imp.title": "Ajouter depuis le registre",

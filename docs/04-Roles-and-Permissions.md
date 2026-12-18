@@ -59,6 +59,7 @@ Legend:
 | `patient.create`, `patient.update` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
 | `patient.merge` | ✓ | | | | | ✓ | | |
 | `patient.documents.read` / `.upload` | upload | upload | upload | | ✓ | ✓ | | |
+| `patient.import_bulk` (02.12 phase 2) | ✓ | ✓ | | | | | | |
 | `patient.record.export` (print the whole record, TD-171) | | | | | | ✓ | | |
 | **Visits** | | | | | | | | |
 | `appointment.manage` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
@@ -161,6 +162,14 @@ and the photos are clinical: only a person with `clinical.read` and `clinical.wr
 and only `patient.documents.read` (nurse, doctor) opens a photo, each reading logged. Reception can type them in but not
 read them back (they see a count). The key diagnoses stay "From register: to confirm" until a nurse or doctor starts the
 chronic follow-up.
+
+**Bulk register import (02.12 phase 2, migration `20270227000001_register_import_bulk.sql`).** New key
+`patient.import_bulk` (owner, clinic admin), always together with `patient.create` and `patient.read` at a site the
+person works at: create a spreadsheet or photos batch, check and decide lines, import, undo within 24 hours, see the
+batch list and counts. **Reviewing photo rows and opening page photos also needs `patient.documents.read`**, which only
+nurses and doctors have by default: a person checking register photos therefore holds the admin role and a clinical role
+(e.g. clinic admin + doctor). An owner or admin without it sees counts only. Turning AI reading of photos on or off
+(ADR 0009) needs the owner role and `clinic.settings.manage`. Every page opening is logged (`import.page_open`).
 
 ### 4. Rules that cut across roles
 1. **No self-approval.** The person who requests a discount above the threshold, a void, a refund, an expense or a stock adjustment cannot approve it. This holds even if they hold the approving role, for example an owner who is also the cashier.

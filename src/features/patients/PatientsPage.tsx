@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
+import { canImportBulk } from "@/features/imports/access";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -145,6 +146,11 @@ export function PatientsPage() {
             <Link to="/patients/duplicates"
               className={buttonClass("secondary", "md")}>
               {t("duplicates.link")}
+            </Link>
+          )}
+          {ops && canImportBulk(clinic?.permissions) && (
+            <Link to="/settings/import" className={buttonClass("secondary", "md")} data-testid="import-bulk">
+              {t("imp.bulkLink")}
             </Link>
           )}
           {canCreate && canRead && ops && (

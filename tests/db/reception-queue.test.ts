@@ -253,7 +253,8 @@ describe("Start, End visit and the after-visit tags", () => {
     const c = await clinic("Rq-Flow", "after_visit");
     const p = await patient(c.reception.user, c.org, c.facility, "Golf");
     const v = await arrive(c.reception.user, c.org, c.facility, { patient: p, settle: "none" });
-    await expect(start(c.nurse.user, c.org, v.id)).rejects.toThrow("PERMISSION_DENIED");
+    // The lab desk does not send patients to the doctor (queue-board-buttons.md: desk, nurse or doctor).
+    await expect(start(c.lab.user, c.org, v.id)).rejects.toThrow("PERMISSION_DENIED");
     const started = await start(c.doctor.user, c.org, v.id);
     expect(started.status).toBe("in_care");
     expect((await board(c.doctor.user, c.org, c.facility)).visits[0]).toMatchObject({ column: "with_doctor" });

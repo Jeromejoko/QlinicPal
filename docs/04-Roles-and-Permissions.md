@@ -543,4 +543,10 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
 - **Finding future appointments** (docs/feature-specs/appointment-access.md, 20270220000001): search results show each
   patient's next appointment (`next_appointments`) only to people who see appointments (`appointment.manage` or
   `visit.assign`); others get nothing, without an error. The patient page's Appointments block uses the same rights.
+- **Queue board buttons** (docs/feature-specs/queue-board-buttons.md, 20270221000001): **Send to doctor**
+  (`start_visit`) is for the desk (`visit.checkin`, `payment.record` or `invoice.bill_later`), the nurse
+  (`triage.record`) or the doctor (`visit.close_clinical`); before, the doctor alone. A doctor who presses it takes the
+  patient; anyone else sends the patient to the doctor of the booking or assignment. The lab and the pharmacy cannot.
+  Missing vital signs never block it (the screen asks "Send anyway?"). Cancelling an appointment for **Other** needs a
+  short note (`cancel_appointment`, `appointment.manage`); the note stays on the appointment's history, not in the audit.
 

@@ -1806,7 +1806,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const a = state.appointments.find((x) => x.id === body.p_appointment_id)!;
         if (a.row_version !== body.p_row_version) return fail("CONFLICT");
         if (a.status !== "booked") return fail("APPOINTMENT_CLOSED");
-        if (name === "cancel_appointment") state.rpcCalls.push({ name, body });
+        if (name === "cancel_appointment") {
+          if (body.p_reason === "other" && !String(body.p_note ?? "").trim()) return fail("REASON_REQUIRED");
+          state.rpcCalls.push({ name, body });
+        }
+        if (name === "mark_no_show" && new Date(a.starts_at).getTime() > Date.now()) return fail("TOO_EARLY");
         if (name === "cancel_appointment" && a.money === "held") {
           if (body.p_money !== "refund" && body.p_money !== "credit") return fail("MONEY_CHOICE_REQUIRED");
           a.money = body.p_money === "refund" ? "refund_requested" : "credit";
@@ -2394,9 +2398,10 @@ function visitFlow(state: MockState, v: MockState["visits"][number]) {
     : v.status === "checked_in" ? (v.waiting_for === "doctor" ? "waiting_doctor" : "waiting_nurse")
     : v.status === "in_care" ? "being_seen"
     : !v.left_queue_at && (sameDay || lab || rx || pay.due_minor > 0) ? "after_doctor" : "done";
-  const hasVitals = Object.values(state.clinical).some((c) => c.vitals.some((x) => x.visit_id === v.id && !x.struck_at));
-  return { journey, lab_order_id: lab, rx_note_id: rx, to_pay: pay.due_minor > 0, ...pay, has_vitals: hasVitals,
-    payment_required: paymentRequired(state, v) };
+  const taken = Object.values(state.clinical).flatMap((c) => c.vitals).filter((x) => x.visit_id === v.id && !x.struck_at)
+    .map((x) => x.recorded_at).sort();
+  return { journey, lab_order_id: lab, rx_note_id: rx, to_pay: pay.due_minor > 0, ...pay, has_vitals: taken.length > 0,
+    vitals_at: taken.at(-1) ?? null, payment_required: paymentRequired(state, v) };
 }
 
 function paymentRequired(state: MockState, v: MockState["visits"][number]): boolean {
@@ -2681,7 +2686,10 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     return json({ ...visitJson(state, v), flow: visitFlow(state, v), pay_choice: v.pay_choice });
   }
   if (name === "start_visit") {
-    if (!may("visit.close_clinical")) return fail("PERMISSION_DENIED");
+    // Queue board buttons: the desk, the nurse or the doctor sends the patient to the doctor.
+    if (!(may("visit.close_clinical") || may("triage.record") || may("visit.checkin") || may("payment.record")
+      || may("invoice.bill_later"))) return fail("PERMISSION_DENIED");
+    state.rpcCalls.push({ name, body: { ...body, has_vitals: visitFlow(state, v).has_vitals } });
     if (body.p_row_version !== v.row_version) return fail("CONFLICT");
     if (v.status !== "checked_in" || v.waiting_for === "lab") return fail("INVALID_TRANSITION");
     Object.assign(v, { status: "in_care", waiting_for: "doctor", called_at: new Date().toISOString(), with_name: "Aline Mbarga",

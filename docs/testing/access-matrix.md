@@ -241,7 +241,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `start_note` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `start_patient_bill` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `start_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
-| `start_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
+| `start_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `step_back_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |

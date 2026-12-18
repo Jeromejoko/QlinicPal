@@ -54,6 +54,8 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
   const [slot, setSlot] = useState<ChosenSlot | null>(null);
   const [reason, setReason] = useState<AppointmentCancelReason>("patient_request");
+  const [cancelNote, setCancelNote] = useState("");
+  const noteNeeded = reason === "other" && cancelNote.trim() === "";
   const booked = a.status === "booked";
   const isToday = siteToday(timezone) === siteToday(timezone, new Date(a.startsAt));
   const [loadedAt] = useState(() => Date.now());
@@ -89,8 +91,9 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
   const submitCancel = (event: FormEvent) => {
     event.preventDefault();
     if (held && !cancelMoney) return setError("error.MONEY_CHOICE_REQUIRED");
+    if (noteNeeded) return setError("qb.cancelNoteNeeded");
     void run(async () => {
-      await cancelAppointment(organizationId, a, reason, requestKey, held ? cancelMoney : null);
+      await cancelAppointment(organizationId, a, reason, requestKey, held ? cancelMoney : null, cancelNote.trim() || null);
       onChanged(!held ? "appt.cancelled" : cancelMoney === "refund" ? "prepay.cancelledRefund" : "prepay.cancelledCredit");
     });
   };
@@ -199,8 +202,13 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
               </SelectField>
             </div>
             <Button variant="secondary" onClick={() => setMode(null)}>{t("appt.keep")}</Button>
-            <Button type="submit" variant="danger" disabled={busy || (held && !cancelMoney)}>{t("appt.cancelConfirm")}</Button>
+            <Button type="submit" variant="danger" disabled={busy || (held && !cancelMoney) || noteNeeded}>{t("appt.cancelConfirm")}</Button>
           </div>
+          {ops && (
+            <TextField label={t("qb.cancelNote")} value={cancelNote} maxLength={300} required={reason === "other"}
+              onChange={(e) => setCancelNote(e.target.value)} data-testid="cancel-note"
+              hint={reason === "other" && noteNeeded ? t("qb.cancelNoteNeeded") : undefined} />
+          )}
         </form>
       )}
 

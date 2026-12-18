@@ -28,8 +28,8 @@ export interface FlowEntry {
 }
 
 /**
- * Reception queue (docs/feature-specs/reception-queue.md): the main button of a visit. "Start" while waiting (the
- * doctor takes the patient), "End visit" while with the doctor; nothing after the visit (each desk clears its tag).
+ * Reception queue (docs/feature-specs/reception-queue.md, queue-board-buttons.md): the main button of a visit. "Send to
+ * doctor" while waiting, "Finish visit" while with the doctor; nothing after the visit (each desk clears its tag).
  */
 export type PrimaryAction = "start" | "endVisit";
 export function primaryAction(e: Pick<FlowEntry, "journey">): PrimaryAction | null {
@@ -38,10 +38,14 @@ export function primaryAction(e: Pick<FlowEntry, "journey">): PrimaryAction | nu
   return null;
 }
 
-/** May this person press the main button? The server checks again. A nurse ends procedure and lab-only visits alone. */
+/**
+ * May this person press the main button? The server checks again. The desk, the nurse or the doctor sends a patient to
+ * the doctor (queue-board-buttons.md); a nurse ends procedure and lab-only visits alone.
+ */
 export function mayTake(action: PrimaryAction, entry: Pick<FlowEntry, "visitType">, has: (p: string) => boolean): boolean {
   switch (action) {
-    case "start": return has("visit.close_clinical");
+    case "start": return has("visit.close_clinical") || has("triage.record")
+      || has("visit.checkin") || has("payment.record") || has("invoice.bill_later");
     case "endVisit": return has("visit.close_clinical") || (has("triage.record") && ["procedure", "lab_only"].includes(entry.visitType));
   }
 }

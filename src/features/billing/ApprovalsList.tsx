@@ -13,6 +13,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { billPath, decideAdjustment, listPendingAdjustments, type PendingAdjustment } from "./billing-api";
 import { describe, useMoney } from "./format";
+import { AreaTexts } from "@/components/AreaTexts";
 
 interface PendingWaiver {
   id: string; visitId: string; reason: string; requestedAt: string; requestedByName: string; approverName: string;
@@ -135,7 +136,7 @@ function WaiverApprovals({ organizationId }: { organizationId: string }) {
 export function ApprovalsList({ organizationId }: { organizationId: string }) {
   return (
     <div className="flex flex-col gap-4">
-      <WaiverApprovals organizationId={organizationId} />
+      <AreaTexts areas="queue" quiet><WaiverApprovals organizationId={organizationId} /></AreaTexts>
       <AdjustmentApprovals organizationId={organizationId} />
     </div>
   );

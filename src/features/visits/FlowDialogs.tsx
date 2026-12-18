@@ -51,6 +51,7 @@ export function PaymentDialog({ entry, organizationId, siteId, onClose, onChange
   entry: FlowEntry; organizationId: string; siteId: string; onClose: () => void; onChanged: () => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ready = useI18nArea("billing");
   return (
     <FlowDialog title={ready ? t("pay.title", { name: entry.patientName }) : ""} onClose={onClose} testId="payment-dialog">
@@ -86,6 +87,7 @@ export function TakePaymentForm({ organizationId, siteId, dueMinor, currency, su
   onPaid: (flow: FlowState) => void; onCancel: () => void; submitLabel?: string;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const money = useMoney();
   const [register, setRegister] = useState<"loading" | "open" | "closed" | "unknown">("loading");
   const [float, setFloat] = useState("0");
@@ -236,6 +238,7 @@ export function FinishDialog({ entry, organizationId, siteId, timeZone, onClose,
   onClose: () => void; onChanged: (conflict: boolean) => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   return (
     <FlowDialog title={t("board.sendOnTitle", { name: entry.patientName })} onClose={onClose} testId="end-dialog">
       <EndVisitForm entry={entry} organizationId={organizationId} siteId={siteId} timezone={timeZone} onDone={onChanged}

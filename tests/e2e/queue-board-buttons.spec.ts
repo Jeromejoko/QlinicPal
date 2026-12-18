@@ -165,3 +165,22 @@ test("Cancel needs a reason, and Other needs a note; Did not come only once the 
   await expect(booked(page, "Bello")).toHaveCount(0);
   expect(state.appointments.find((a) => a.id === "a-3")!.status).toBe("no_show");
 });
+
+test("the board waits for its texts: no raw key while they download, Try again if the download failed", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  await signIn(page, state);
+  // The queue texts (03.08) are a file of their own; after the reload, its first download fails as if the connection
+  // dropped.
+  let blocked = 0;
+  await page.route(/\/assets\/queue\.fr-[\w-]+\.js$/, (route) => (blocked++ === 0 ? route.abort("internetdisconnected") : route.continue()));
+  await page.goto("/visits");
+  const failed = page.getByTestId("area-texts-failed");
+  await expect(failed).toContainText("Cet écran n'a pas pu être téléchargé");
+  await expect(page.getByTestId("queue-card")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("board.");
+  await failed.getByRole("button", { name: "Réessayer" }).click();
+  await expect(card(page, "Mballa").getByTestId("queue-number")).toHaveText("C-001");
+  await expect(page.locator("main")).not.toContainText(/\b(board|waivers|error)\.[A-Za-z_]+/);
+  expect(blocked).toBe(2);
+});

@@ -19,6 +19,7 @@ import {
   billPrescription, dispensePrescription, getPrescriptionDispensing, listBatchRecipients, listDispensations, listPharmacyQueue, returnDispensed,
   type Decision, type Dispensation, type LineState, type Recipient, type Rx, type SaleRecipient, type RxGiven, type RxLine, type RxPatient,
 } from "./pharmacy-api";
+import { AreaTexts } from "@/components/AreaTexts";
 
 const STATE_TONE: Record<LineState, "brand" | "success" | "neutral" | "danger"> = {
   open: "brand", partial: "brand", done: "success", closed: "neutral",
@@ -107,7 +108,11 @@ export function DispenseQueue({ organizationId, location }: { organizationId: st
 }
 
 /** One prescription: what was given, take back, and give out what is still open. */
-export function RxPanel({ organizationId, location, noteId, onBack }: {
+export function RxPanel(props: { organizationId: string; location: Location; noteId: string; onBack: () => void }) {
+  return <AreaTexts areas="queue"><RxPanelBody {...props} /></AreaTexts>;
+}
+
+function RxPanelBody({ organizationId, location, noteId, onBack }: {
   organizationId: string; location: Location; noteId: string; onBack: () => void;
 }) {
   const { t } = useI18n();

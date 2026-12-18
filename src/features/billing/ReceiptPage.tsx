@@ -10,9 +10,14 @@ import type { TranslationKey } from "@/lib/i18n";
 import { billPath, getReceipt, type Receipt } from "./billing-api";
 import { useMoney } from "./format";
 import { ReceiptShare } from "./ReceiptShare";
+import { AreaTexts } from "@/components/AreaTexts";
 
 /** 04.12: a payment receipt, printable on A4 or a narrow receipt printer (the app menu is hidden when printing). */
 export function ReceiptPage() {
+  return <AreaTexts areas="queue"><Receipt /></AreaTexts>;
+}
+
+function Receipt() {
   const { receiptId = "" } = useParams();
   const { t, locale } = useI18n();
   const { clinic } = useClinic();

@@ -49,6 +49,7 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
   onAdded: (name: string, sent?: { service: OtherService; label: string }) => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ops = useI18nArea("ops");
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,6 +132,7 @@ export function PayDialog(props: {
 )) {
   const { name, organizationId, siteId, timeZone, has, dueMinor, currency, onClose } = props;
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ops = useI18nArea("ops");
   const billing = useI18nArea("billing");
   const money = useMoney();
@@ -251,6 +253,7 @@ export function AppointmentPayDialog({ name, organizationId, siteId, timeZone, h
   appointment: Appointment; currency: string; onClose: () => void; onSaved: (a: Appointment) => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ops = useI18nArea("ops");
   const billing = useI18nArea("billing");
   const money = useMoney();

@@ -3,7 +3,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/Field";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
@@ -17,6 +17,7 @@ export function CheckInForm({ organizationId, patientId, onDone, onCancel }: {
   organizationId: string; patientId: string; onDone: (v: Visit, siteName: string) => void; onCancel: () => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const [sites, setSites] = useState<Site[] | null>(null);
   const [facilityId, setFacilityId] = useState("");
   const [visitType, setVisitType] = useState<VisitType>("consultation");

@@ -27,6 +27,7 @@ export function EndVisitForm({ entry, organizationId, siteId, timezone, onDone, 
   sendOn?: boolean;
 }) {
   const { t, locale } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ready = useI18nArea("ops");
   const today = siteToday(timezone);
   const [outcome, setOutcome] = useState<Outcome>("home");

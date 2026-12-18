@@ -52,6 +52,7 @@ const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code =
  */
 export function NextButton({ entry, organizationId, siteId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   // "Call in" and "Send on" live in the ops strings, which the Today page does not load on its own.
   const ops = useI18nArea("ops");
   const action = primaryAction(entry);

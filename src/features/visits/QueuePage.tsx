@@ -27,6 +27,7 @@ import { PaymentDialog, VitalsDialog } from "./FlowActions";
 import { rememberedSite, rememberSite } from "./site";
 import type { PayDraft, VitalsDraft } from "./ArrivalDialog";
 import { mayCheckIn } from "./services";
+import { AreaTexts } from "@/components/AreaTexts";
 
 const WalkInDialog = lazy(() => import("./ArrivalDialog").then((m) => ({ default: m.WalkInDialog })));
 const PayDialog = lazy(() => import("./ArrivalDialog").then((m) => ({ default: m.PayDialog })));
@@ -60,6 +61,11 @@ const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code =
  * id>` shows that patient's card.
  */
 export function QueuePage() {
+  return <AreaTexts areas={QUEUE_AREAS}><QueueBoard /></AreaTexts>;
+}
+const QUEUE_AREAS = ["ops", "queue"] as const;
+
+function QueueBoard() {
   const { t } = useI18n();
   const ops = useI18nArea("ops");
   const { clinic } = useClinic();

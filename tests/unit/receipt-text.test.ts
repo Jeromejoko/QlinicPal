@@ -15,7 +15,7 @@ const receipt = (over: Partial<Receipt> = {}, due = 0): Receipt => ({
   patient: { patientNumber: "ESP-000001", familyName: "Ngo Testa", givenNames: "Hélène" }, counterSale: false, buyerName: null,
   parts: [{ method: "cash", provider: null, reference: null, amountMinor: 15000 }],
   invoices: [{ items: [{ description: "Test VIH" }], dueMinor: due } as unknown as Receipt["invoices"][number]],
-  contact: { whatsappPhone: null, phone: null, language: null }, ...over,
+  contact: { whatsappPhone: null, phone: null, language: null }, ticket: null, waiver: null, ...over,
 });
 const plain = (s: string) => s.replace(/\u202f|\u00a0/g, " ");
 
@@ -25,6 +25,14 @@ describe("receipt text (04.12, rule 1)", () => {
       "Bonjour, ici Clinique Espoir. Reçu ESP-REC-2027-000012 du 16 mars 2027 à 14:30 : 15 000 FCFA reçus. Facture réglée. Merci.");
     expect(plain(receiptText(receipt({}, 5000), "en"))).toBe(
       "Hello, this is Clinique Espoir. Receipt ESP-REC-2027-000012 of 16 March 2027 at 14:30: FCFA 15,000 received. Still to pay: FCFA 5,000. Thank you.");
+  });
+
+  it("says Waived for a waived visit's 0 receipt, never the reason (03.08-queue-fixes.md)", () => {
+    const waived = receipt({ totalMinor: 0, waiver: { reason: "Indigent patient", approvedBy: "Owner", requestedBy: "Desk", approvedAt: null } });
+    expect(plain(receiptText(waived, "en"))).toBe(
+      "Hello, this is Clinique Espoir. Receipt ESP-REC-2027-000012 of 16 March 2027 at 14:30: waived, nothing to pay. Thank you.");
+    expect(receiptText(waived, "fr")).toContain("exonéré, rien à payer");
+    expect(receiptText(waived, "fr")).not.toContain("Indigent");
   });
 
   it("never names a service, test or the patient", () => {

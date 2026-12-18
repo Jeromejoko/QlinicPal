@@ -6,18 +6,25 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { finishVisit, FOLLOW_UP_PICKS } from "./board";
+import { finishVisit, FOLLOW_UP_PICKS, sendVisitOn, type NextStop } from "./board";
 import { OUTCOMES, type Outcome } from "./closure";
 import type { FlowEntry } from "./flow";
 
+const STOPS = ["lab", "imaging", "pharmacy", "cashier", "done"] as const;
+type Stop = NextStop | "done";
+
 /**
+ * "Send on" (docs/feature-specs/03.08-queue-fixes.md): one next stop (Lab when tests were asked, Pharmacy when the
+ * signed note has a prescription, Imaging, the cashier) or Finish, which leaves the board once the bill is settled.
  * Finish visit (docs/feature-specs/finish-visit.md). Lab is ticked when tests were asked, Medication when the signed note
  * has a prescription; each gets its number of the day (L-004, P-002) and stays on "Lab & meds" until complete. The
  * follow-up is booked at a free time with the doctor when one is chosen, else it waits for reception to book it.
  */
-export function EndVisitForm({ entry, organizationId, siteId, timezone, onDone, onCancel }: {
+export function EndVisitForm({ entry, organizationId, siteId, timezone, onDone, onCancel, sendOn = true }: {
   entry: Pick<FlowEntry, "id" | "rowVersion" | "labOrderId" | "rxNoteId" | "doctorId">; organizationId: string; siteId: string;
   timezone: string; onDone: (conflict: boolean) => void; onCancel: () => void;
+  /** One next stop (the board's "Send on"); false keeps the older Lab / Medication tags. */
+  sendOn?: boolean;
 }) {
   const { t, locale } = useI18n();
   const ready = useI18nArea("ops");
@@ -25,6 +32,7 @@ export function EndVisitForm({ entry, organizationId, siteId, timezone, onDone, 
   const [outcome, setOutcome] = useState<Outcome>("home");
   const [lab, setLab] = useState(!!entry.labOrderId);
   const [pharmacy, setPharmacy] = useState(!!entry.rxNoteId);
+  const [stop, setStop] = useState<Stop>(entry.labOrderId ? "lab" : entry.rxNoteId ? "pharmacy" : "done");
   const [followUp, setFollowUp] = useState(false);
   const [dueOn, setDueOn] = useState("");
   const [slots, setSlots] = useState<string[] | null>(null);
@@ -51,8 +59,10 @@ export function EndVisitForm({ entry, organizationId, siteId, timezone, onDone, 
     setBusy(true);
     setError(null);
     try {
-      await finishVisit(organizationId, entry, { outcome, lab, pharmacy, followUpOn: followUp ? dueOn : null,
-        followUpAt: followUp ? at : null, followUpNote: followUp && reason.trim() ? reason.trim() : null }, requestKey);
+      const follow = { followUpOn: followUp ? dueOn : null, followUpAt: followUp ? at : null,
+        followUpNote: followUp && reason.trim() ? reason.trim() : null };
+      if (sendOn) await sendVisitOn(organizationId, entry, { outcome, stop, ...follow }, requestKey);
+      else await finishVisit(organizationId, entry, { outcome, lab, pharmacy, ...follow }, requestKey);
       onDone(false);
     } catch (caught) {
       const code = errorMessageKey(caught);
@@ -79,12 +89,35 @@ export function EndVisitForm({ entry, organizationId, siteId, timezone, onDone, 
   return (
     <form onSubmit={(e) => void submit(e)} aria-label={t("queue.close")} className="flex flex-col gap-3">
       {error && <p role="alert" className="text-[13px] text-danger">{t(error)}</p>}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-semibold">{t("endv.next")}</legend>
-        {tag("endv.lab", entry.labOrderId ? "fin.labAsked" : "fin.labHint", lab, setLab, "end-lab")}
-        {tag("fin.meds", entry.rxNoteId ? "fin.medsFromNote" : "fin.medsNoNote", pharmacy, setPharmacy, "end-pharmacy")}
-        {tag("endv.followUp", doctor ? "fin.followHint" : "fin.followDateOnly", followUp, setFollowUp, "end-followup")}
-      </fieldset>
+      {sendOn ? (
+        <>
+          <fieldset className="flex flex-col gap-2" data-testid="send-on-stops">
+            <legend className="mb-1 text-sm font-semibold">{t("board.sendTo")}</legend>
+            {STOPS.map((s) => {
+              const off = (s === "lab" && !entry.labOrderId) || (s === "pharmacy" && !entry.rxNoteId);
+              return (
+                <label key={s} className={`flex min-h-11 items-center gap-2 rounded-lg border-2 px-3 py-2 text-[15px] ${
+                  off ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${stop === s ? "border-brand bg-brand-soft" : "border-line bg-surface"}`}>
+                  <input type="radio" name="send-on-stop" value={s} checked={stop === s} disabled={off} onChange={() => setStop(s)}
+                    className="size-4 accent-brand" data-testid={`stop-${s}`} />
+                  <span className="flex flex-col">
+                    <span className="font-semibold">{t(`board.sendTo.${s}`)}</span>
+                    {off && <span className="text-[13px] text-muted">{t(s === "lab" ? "board.sendTo.labOff" : "board.sendTo.pharmacyOff")}</span>}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
+          {tag("endv.followUp", doctor ? "fin.followHint" : "fin.followDateOnly", followUp, setFollowUp, "end-followup")}
+        </>
+      ) : (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-semibold">{t("endv.next")}</legend>
+          {tag("endv.lab", entry.labOrderId ? "fin.labAsked" : "fin.labHint", lab, setLab, "end-lab")}
+          {tag("fin.meds", entry.rxNoteId ? "fin.medsFromNote" : "fin.medsNoNote", pharmacy, setPharmacy, "end-pharmacy")}
+          {tag("endv.followUp", doctor ? "fin.followHint" : "fin.followDateOnly", followUp, setFollowUp, "end-followup")}
+        </fieldset>
+      )}
       {followUp && (
         <div className="flex flex-col gap-3 border-l-2 border-brand pl-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("end.when")}>

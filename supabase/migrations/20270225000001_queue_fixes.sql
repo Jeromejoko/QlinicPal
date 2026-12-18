@@ -478,7 +478,7 @@ begin
      or not private.billing_in_use(p_organization_id) then
     return;
   end if;
-  if private.visit_type_fee(p_organization_id, p_visit_type) is null then raise exception 'NO_PRICE'; end if;
+  if private.visit_type_fee(p_organization_id, p_visit_type) is null then raise exception 'NO_SERVICE_PRICE'; end if;
 end $$;
 
 -- ---------------------------------------------------------------------------

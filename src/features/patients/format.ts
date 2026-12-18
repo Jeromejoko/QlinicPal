@@ -14,3 +14,15 @@ export function patientAge(t: T, p: Pick<PatientSummary, "dateOfBirth" | "dobIsE
   const years = ageInYears(p.dateOfBirth);
   return p.dobIsEstimated ? t("patients.ageApprox", { years }) : t("patients.age", { years });
 }
+
+/** "Ngo Testa Hélène": each word with one capital, for the queue board's small cards (ADR 0007: Title Case on board
+ *  cards only; documents keep the family name in capitals). Hyphens and apostrophes start a new capital. */
+export const titleCaseName = (p: Pick<PatientSummary, "familyName" | "givenNames">) =>
+  `${p.familyName} ${p.givenNames}`.trim().split(/\s+/)
+    .map((word) => word.toLocaleLowerCase("fr").replace(/(^|[-'’])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toLocaleUpperCase("fr")))
+    .join(" ");
+
+/** "41 y" or "≈ 41 y"; null when the age is unknown (the board omits it rather than show "—"). */
+export function knownAge(t: T, p: Pick<PatientSummary, "dateOfBirth" | "dobIsEstimated">): string | null {
+  return p.dateOfBirth ? patientAge(t, p) : null;
+}

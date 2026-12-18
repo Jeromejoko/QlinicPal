@@ -120,9 +120,9 @@ describe("ticket numbers", () => {
 });
 
 describe("prices come from the service list", () => {
-  it("refuses a non-urgent check-in without a price (NO_PRICE); urgent always goes through", async () => {
+  it("refuses a non-urgent check-in without a price (NO_SERVICE_PRICE); urgent always goes through", async () => {
     const c = await clinic("Qf-Price");
-    await expect(c.service("India", "imaging")).rejects.toThrow("NO_PRICE");
+    await expect(c.service("India", "imaging")).rejects.toThrow("NO_SERVICE_PRICE");
     const urgent = await c.service("Juliet", "imaging", true);
     expect(urgent.service_label).toBe("I-001");
     // Lab and pharmacy are priced per test or medicine, not at check-in.

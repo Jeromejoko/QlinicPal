@@ -16,7 +16,7 @@ import { formatPhone } from "@/lib/phone";
 import { parseQuantity, stockOnHand, type Location, type OnHand } from "./api";
 import { useDay, useQuantity } from "./helpers";
 import {
-  dispensePrescription, getPrescriptionDispensing, listBatchRecipients, listDispensations, listPharmacyQueue, returnDispensed,
+  billPrescription, dispensePrescription, getPrescriptionDispensing, listBatchRecipients, listDispensations, listPharmacyQueue, returnDispensed,
   type Decision, type Dispensation, type LineState, type Recipient, type Rx, type SaleRecipient, type RxGiven, type RxLine, type RxPatient,
 } from "./pharmacy-api";
 
@@ -183,6 +183,26 @@ function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }:
   const draft = (i: number): LineDraft => drafts[i] ?? { choice: "later", itemId: "", quantity: "", lotId: "" };
   const set = (i: number, patch: Partial<LineDraft>) => setDrafts((d) => ({ ...d, [i]: { ...draft(i), ...patch } }));
 
+  // Pay before service: the priced lines being given that have no bill yet, or a bill for another medicine or quantity.
+  const toBill = rx.payFirst ? openLines.flatMap((l) => {
+    const d = draft(l.index);
+    const row = usable.find((r) => r.item.id === d.itemId);
+    const amount = parseQuantity(d.quantity);
+    if (!(d.choice === "full" || d.choice === "partial") || !row || row.item.priceMinor === null || amount === null) return [];
+    const bill = rx.bills.find((b) => b.index === l.index);
+    return bill && bill.itemId === d.itemId && bill.quantity >= amount ? [] : [{ index: l.index, itemId: d.itemId, quantity: amount }];
+  }) : [];
+  async function bill() {
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await billPrescription(organizationId, rx.noteId, toBill, newIdempotencyKey()));
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     const decisions: Decision[] = [];
@@ -270,11 +290,29 @@ function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }:
                     : t("pharmacy.noPrice")}
                 </p>
               )}
+              {(() => {
+                const b = rx.bills.find((x) => x.index === l.index);
+                return rx.payFirst && b ? (
+                  <p data-testid="rx-bill-state">
+                    <Badge tone={b.settled ? "success" : "danger"}>
+                      {b.settled ? t("pharmacy.rxBillPaid", { qty: b.quantity }) : t("pharmacy.rxBillUnpaid", { qty: b.quantity })}
+                    </Badge>
+                  </p>
+                ) : null;
+              })()}
             </li>
           );
         })}
       </ol>
-      <div><Button type="submit" disabled={busy}>{t("pharmacy.confirm")}</Button></div>
+      {rx.payFirst && <p className="text-sm text-muted">{t("pharmacy.payFirstHelp")}</p>}
+      <div className="flex flex-wrap gap-2">
+        {toBill.length > 0 && (
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => void bill()} data-testid="rx-bill">
+            {t("pharmacy.billFirst")}
+          </Button>
+        )}
+        <Button type="submit" disabled={busy}>{t("pharmacy.confirm")}</Button>
+      </div>
     </form>
   );
 }

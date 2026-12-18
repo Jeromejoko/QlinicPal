@@ -8,7 +8,8 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 
 /** The part of the SDK client this reader uses (`client.messages.create`). */
 export interface MessagesClient {
-  messages: { create(params: Record<string, unknown>): Promise<unknown> };
+  // `object`, not Record<string, unknown>: the SDK's typed params (interfaces) are not assignable to an index signature.
+  messages: { create(params: object): Promise<unknown> };
 }
 
 interface Answer {

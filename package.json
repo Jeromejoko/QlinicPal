@@ -17,6 +17,7 @@
     "secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.137.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.89.0",

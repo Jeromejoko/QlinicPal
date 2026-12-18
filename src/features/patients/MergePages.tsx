@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
@@ -40,6 +40,7 @@ function Summary({ p }: { p: DuplicateSide }) {
 /** 02.10: records that may belong to the same person. */
 export function DuplicatesPage() {
   const { t } = useI18n();
+  const ops = useI18nArea("ops");
   const { clinic, organizationId, allowed } = useMergeAccess();
   const [pairs, setPairs] = useState<PossibleDuplicate[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -83,7 +84,8 @@ export function DuplicatesPage() {
             return (
               <li key={id}>
                 <Card className="flex flex-col gap-3 p-4" data-testid="duplicate-pair">
-                  <Badge tone="neutral">{t(pair.reason === "name" ? "duplicates.sameName" : "duplicates.samePhone")}</Badge>
+                  <Badge tone="neutral">{pair.reason === "register" ? (ops ? t("imp.sameRegister") : null)
+                    : t(pair.reason === "name" ? "duplicates.sameName" : "duplicates.samePhone")}</Badge>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Summary p={pair.a} />
                     <Summary p={pair.b} />

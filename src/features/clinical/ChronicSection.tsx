@@ -6,7 +6,9 @@ import { SelectField, TextField } from "@/components/ui/Field";
 import { loadSites, type Site } from "@/features/visits/api";
 import { rememberedSite } from "@/features/visits/site";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
+import { listRegisterDiagnoses } from "@/features/patients/register-api";
+import type { KeyDiagnosis } from "@/features/patients/register-import";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { programmeName, useDates } from "./chronic-format";
@@ -26,6 +28,21 @@ function latestVsTarget(f: ChronicFollowup, vitals: VitalSigns[]) {
   };
 }
 
+/** 02.12: the register's key diagnoses without a follow-up yet (empty until the "ops" texts are there). */
+function useRegisterDiagnoses(organizationId: string, patientId: string, openCount: number): KeyDiagnosis[] {
+  const ready = useI18nArea("ops");
+  const [list, setList] = useState<{ key: string; programmes: KeyDiagnosis[] } | null>(null);
+  const key = `${patientId}:${openCount}`;
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    listRegisterDiagnoses(organizationId, patientId).then(
+      (rows) => { if (live) setList({ key, programmes: [...new Set(rows.map((r) => r.programme))] }); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, patientId, key, ready]);
+  return ready && list?.key === key ? list.programmes : [];
+}
+
 /** 05.15: chronic follow-up programmes on the clinical card. Doctors enrol, change and end; nurses read. */
 export function ChronicSection({ organizationId, patientId, clinical, canManage, onChange }: {
   organizationId: string; patientId: string; clinical: Clinical; canManage: boolean; onChange: (c: Clinical) => void;
@@ -33,18 +50,38 @@ export function ChronicSection({ organizationId, patientId, clinical, canManage,
   const { t } = useI18n();
   const d = useDates();
   const [enrolling, setEnrolling] = useState(false);
+  const [initialProgramme, setInitialProgramme] = useState<Programme>("hypertension");
   const [showEnded, setShowEnded] = useState(false);
   const open = clinical.chronic.filter((f) => !f.endedAt);
+  const waiting = useRegisterDiagnoses(organizationId, patientId, open.length);
   const ended = clinical.chronic.filter((f) => f.endedAt);
 
   return (
     <section aria-labelledby="chronic-title" className="flex flex-col gap-2" data-testid="chronic">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="chronic-title" className="font-bold">{t("chronic.title")}</h3>
-        {canManage && !enrolling && <Button variant="secondary" size="sm" onClick={() => setEnrolling(true)}>{t("chronic.enrol")}</Button>}
+        {canManage && !enrolling && (
+          <Button variant="secondary" size="sm" onClick={() => { setInitialProgramme("hypertension"); setEnrolling(true); }}>{t("chronic.enrol")}</Button>
+        )}
       </div>
+      {waiting.length > 0 && !enrolling && (
+        // 02.12: key diagnoses copied from the paper register, until a nurse or doctor starts the follow-up.
+        <ul className="flex flex-col rounded-lg border border-dashed border-line-strong" data-testid="chronic-to-confirm">
+          {waiting.map((p) => (
+            <li key={p} className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft px-3 py-2 first:border-t-0">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{t(`chronic.programme.${p}`)}</span>
+                <Badge tone="warning">{t("imp.toConfirm")}</Badge>
+              </span>
+              {canManage && (
+                <Button variant="secondary" size="sm" onClick={() => { setInitialProgramme(p); setEnrolling(true); }}>{t("imp.startFollowup")}</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {enrolling && (
-        <EnrolForm organizationId={organizationId} patientId={patientId} onCancel={() => setEnrolling(false)}
+        <EnrolForm key={initialProgramme} organizationId={organizationId} patientId={patientId} initialProgramme={initialProgramme} onCancel={() => setEnrolling(false)}
           onSaved={(c) => { onChange(c); setEnrolling(false); }} />
       )}
       {open.length === 0 && !enrolling && <p className="text-muted">{t("chronic.none")}</p>}
@@ -164,11 +201,11 @@ function EndForm({ organizationId, followup, onCancel, onChange }: {
   );
 }
 
-function EnrolForm({ organizationId, patientId, onSaved, onCancel }: {
-  organizationId: string; patientId: string; onSaved: (c: Clinical) => void; onCancel: () => void;
+function EnrolForm({ organizationId, patientId, initialProgramme = "hypertension", onSaved, onCancel }: {
+  organizationId: string; patientId: string; initialProgramme?: Programme; onSaved: (c: Clinical) => void; onCancel: () => void;
 }) {
   const { t } = useI18n();
-  const [programme, setProgramme] = useState<Programme>("hypertension");
+  const [programme, setProgramme] = useState<Programme>(initialProgramme);
   const [otherName, setOtherName] = useState("");
   const [sites, setSites] = useState<Site[]>([]);
   const [siteId, setSiteId] = useState("");

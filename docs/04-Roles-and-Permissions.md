@@ -154,6 +154,14 @@ owner reading consultation notes, prescriptions and lab results and recording vi
 work with clinical roles, and the product owner confirmed it stays that way (14 Dec 2026): the page marks those cells
 "✗ *" with a footnote.
 
+**Register import (02.12, migration `20270226000001_register_import.sql`).** No new permission keys. *Add from register*
+needs `patient.create` and `patient.read` (owner, admin, receptionist, nurse, doctor); editing the old register number,
+book and page needs `patient.update`; adding a register page photo needs `patient.documents.upload`. The imported history
+and the photos are clinical: only a person with `clinical.read` and `clinical.write` (nurse, doctor) reads the history,
+and only `patient.documents.read` (nurse, doctor) opens a photo, each reading logged. Reception can type them in but not
+read them back (they see a count). The key diagnoses stay "From register: to confirm" until a nurse or doctor starts the
+chronic follow-up.
+
 ### 4. Rules that cut across roles
 1. **No self-approval.** The person who requests a discount above the threshold, a void, a refund, an expense or a stock adjustment cannot approve it. This holds even if they hold the approving role, for example an owner who is also the cashier.
 2. **Cash sessions:** a cashier can only see and close their own session. Only an owner can accept a shortfall or surplus, and that owner must not be the cashier of the session.

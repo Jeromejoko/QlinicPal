@@ -58,6 +58,7 @@ Priority: P0 | Depends on: 01
 - **02.09** — Document attachments
 - **02.10** — Duplicate patient detection and controlled merge
 - **02.11** — Patient activity and visit history
+- **02.12** — Register import, phase 1: add a returning patient from the paper register book (old register number, book, page, page photos, imported history)
 
 Exit criterion: Staff can register and retrieve patients without duplicate IDs or unauthorized access.
 

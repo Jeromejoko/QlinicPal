@@ -12,6 +12,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { addWalkInCard, PAY_CHOICES, payChoices, settleVisit, type PayChoice } from "./board";
+import { checkInService, desk, mayCheckIn, type OtherService, type QueueService, type ServiceSetting } from "./services";
 import { BillLaterForm, FlowDialog, TakePaymentForm } from "./FlowDialogs";
 import { takeVisitPayment, type FlowState, type QuickMethod } from "./flow";
 
@@ -34,20 +35,33 @@ export interface VitalsDraft { measures: Measures; note: string }
 const HELD: FlowState = { journey: "waiting_doctor", payTag: null, dueMinor: 0, hasVitals: false, paymentRequired: false };
 
 /** "Check a patient in": find or register the walk-in; their card goes on "Booked" with the same controls. */
-export function WalkInDialog({ organizationId, siteId, has, onClose, onAdded }: {
-  organizationId: string; siteId: string; has: (p: string) => boolean; onClose: () => void; onAdded: (name: string) => void;
+export function WalkInDialog({ organizationId, siteId, has, services = [], onClose, onAdded }: {
+  organizationId: string; siteId: string; has: (p: string) => boolean;
+  /** The clinic's services that are on (queue-services.md); Consultation only when empty. */
+  services?: ServiceSetting[];
+  onClose: () => void;
+  /** `label` is the service number (L-001…) when the patient went straight to Lab, Pharmacy or Imaging. */
+  onAdded: (name: string, sent?: { service: OtherService; label: string }) => void;
 }) {
   const { t } = useI18n();
   const ops = useI18nArea("ops");
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const choices = services.filter((s) => s.enabled && mayCheckIn(s.service, has));
+  const [service, setService] = useState<QueueService>(() => (desk(has) ? "consultation" : choices[0]?.service ?? "consultation"));
+  const [urgent, setUrgent] = useState(false);
 
   async function add(patient: ChosenPatient) {
     setBusy(true);
     setError(null);
     try {
-      await addWalkInCard(organizationId, siteId, patient.id, newIdempotencyKey());
-      onAdded(patient.name);
+      if (service === "consultation") {
+        await addWalkInCard(organizationId, siteId, patient.id, newIdempotencyKey());
+        onAdded(patient.name);
+      } else {
+        const v = await checkInService(organizationId, siteId, patient.id, service, urgent, newIdempotencyKey());
+        onAdded(patient.name, { service, label: v.label });
+      }
     } catch (caught) {
       setError(errorMessageKey(caught));
       setBusy(false);
@@ -58,6 +72,28 @@ export function WalkInDialog({ organizationId, siteId, has, onClose, onAdded }: 
     <FlowDialog title={ops ? t("arrive.title") : ""} onClose={onClose} testId="walk-in-dialog">
       {!ops ? <p className="text-muted">{t("common.loading")}</p> : (
         <>
+          {choices.length > 1 && (
+            <fieldset className="flex flex-col gap-2" data-testid="service-choice">
+              <legend className="mb-1 font-semibold">{t("svc.which")}</legend>
+              <div className="flex flex-wrap gap-2">
+                {choices.map((s) => (
+                  <label key={s.service} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-[15px] ${
+                    service === s.service ? "border-brand bg-brand-soft font-semibold" : "border-line"}`}>
+                    <input type="radio" name="walk-in-service" className="sr-only" value={s.service} checked={service === s.service}
+                      onChange={() => setService(s.service)} data-testid={`service-${s.service}`} />
+                    {t(`svc.name.${s.service}`)} <span className="font-mono text-sm text-muted">{s.prefix}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-sm text-muted">{t(service === "consultation" ? "svc.consultHelp" : "svc.directHelp")}</p>
+              {service !== "consultation" && (
+                <label className="flex min-h-11 items-center gap-2 text-[15px]">
+                  <input type="checkbox" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} className="size-4 accent-brand" />
+                  {t("checkin.urgent")}
+                </label>
+              )}
+            </fieldset>
+          )}
           <p className="text-sm text-muted">{t("arrive.find")}</p>
           {error && <Alert>{t(error)}</Alert>}
           {busy ? <p className="text-muted">{t("common.loading")}</p> : (

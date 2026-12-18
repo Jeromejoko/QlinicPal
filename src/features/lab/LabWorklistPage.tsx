@@ -99,7 +99,7 @@ export function LabWorklistPage() {
                 {list.waiting.map((v) => (
                   <li key={v.visitId} className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4" data-testid="lab-waiting">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <PatientLine patient={v} extra={t("queue.ticket", { n: v.ticketNumber })} urgent={v.priority === "urgent"} />
+                      <PatientLine patient={v} extra={v.serviceLabel ?? t("queue.ticket", { n: v.ticketNumber })} urgent={v.priority === "urgent"} />
                       {entering !== v.visitId && <Button size="sm" onClick={() => setEntering(v.visitId)}>{t("worklist.enter")}</Button>}
                     </div>
                     {entering === v.visitId && (
@@ -146,6 +146,9 @@ export function LabRequestCard({ order, timezone, extra }: { order: WorklistOrde
           className="font-mono font-semibold text-brand-hover underline after:absolute after:inset-0 after:content-['']">
           {order.orderNumber}
         </Link>
+        {order.serviceLabel && (
+          <span className="font-mono text-lg font-bold" data-testid="lab-number">{order.serviceLabel}</span>
+        )}
         {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
         <Badge tone={order.source === "consultation" ? "brand" : "neutral"}>{requesterLabel(t, order)}</Badge>
         {order.payFirst && <Badge tone="danger">{t("labx.payFirst")}</Badge>}

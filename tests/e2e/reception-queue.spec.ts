@@ -192,6 +192,24 @@ test("a new walk-in is quick-registered; vital signs on the card are saved at Ne
   expect(state.rpcCalls.find((c) => c.name === "record_vital_signs")!.body).toMatchObject({ p_measures: { temperature: 37.8 } });
 });
 
+test("+ New patient in Check-in: registered without a search, with an age, and checked in", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  state.appointments = [];
+  await signIn(page, state);
+  await page.goto("/visits");
+  await page.getByTestId("board-check-in").click();
+  const dialog = page.getByTestId("walk-in-dialog");
+  await dialog.getByTestId("new-patient").click();
+  await dialog.getByLabel("Nom complet").fill("EWANE Fictive");
+  await dialog.getByLabel("Téléphone").fill("677000222");
+  await dialog.getByLabel("Âge ou date de naissance").fill("34");
+  await dialog.getByRole("button", { name: "Enregistrer et choisir" }).click();
+  await expect(col(page, "booked").getByTestId("booked-card")).toContainText("EWANE");
+  expect(state.rpcCalls.find((c) => c.name === "register_patient")!.body)
+    .toMatchObject({ p_family_name: "EWANE", p_estimated_age_years: 34, p_date_of_birth: null });
+});
+
 test("a walk-in who left before Next is removed from Booked", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
@@ -214,7 +232,7 @@ test("Open in queue from Today shows the patient's card", async ({ page }) => {
   await expect(booked).toHaveClass(/ring-brand/);
 });
 
-test("the doctor starts and ends a visit; lab and pharmacy each clear their own tag", async ({ page }) => {
+test("the doctor starts and finishes a visit; Done once the lab and the pharmacy are complete", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   state.appointments = [];
@@ -237,29 +255,32 @@ test("the doctor starts and ends a visit; lab and pharmacy each clear their own 
   await form.getByTestId("end-lab").check();
   await form.getByTestId("end-pharmacy").check();
   await form.getByTestId("end-confirm").click();
+  // "Lab & meds" (finish-visit.md): each tag with its number; Done only once both are complete.
   const after = col(page, "after");
-  await expect(after.getByTestId("tag-lab")).toBeVisible();
-  await expect(after.getByTestId("tag-pharmacy")).toBeVisible();
-  // The doctor cannot clear the lab's or the pharmacy's tag.
-  await expect(after.getByTestId("clear-lab")).toHaveCount(0);
-  await expect(after.getByTestId("clear-pharmacy")).toHaveCount(0);
-  expect(state.rpcCalls.find((c) => c.name === "end_visit")!.body).toMatchObject({ p_lab: true, p_pharmacy: true, p_follow_up_on: null });
+  await expect(after.getByTestId("tag-lab")).toHaveText(/Labo L-001 : en cours/);
+  await expect(after.getByTestId("tag-pharmacy")).toHaveText(/Médicaments P-001 : à donner/);
+  await expect(after.getByTestId("after-done")).toBeDisabled();
+  expect(state.rpcCalls.find((c) => c.name === "finish_visit")!.body).toMatchObject({ p_lab: true, p_pharmacy: true,
+    p_follow_up_on: null, p_follow_up_at: null });
 
-  // The lab technician sees the board with only their action.
+  // The lab finishes: Lab is ready, Done still waits for the medicine.
   state.permissions = LAB;
+  const v = state.visits.find((x) => x.id === "v-2")!;
+  v.lab_finished = true;
   await page.reload();
   await expect(page.getByTestId("board-check-in")).toHaveCount(0);
-  await expect(page.getByTestId("clear-pharmacy")).toHaveCount(0);
-  await page.getByTestId("clear-lab").click();
-  await expect(page.getByTestId("tag-lab")).toHaveCount(0);
-  await expect(page.getByTestId("tag-pharmacy")).toBeVisible();
+  await expect(page.getByTestId("tag-lab")).toHaveText(/Labo L-001 : résultats prêts/);
+  await expect(page.getByTestId("after-done")).toBeDisabled();
 
-  // The pharmacy clears the last tag: the card leaves the board.
+  // The pharmacy gives the medicine out: Done takes the card off the board.
   state.permissions = PHARMACY;
+  v.rx_note_id = "note-2";
+  v.rx_given = true;
   await page.reload();
-  await page.getByTestId("clear-pharmacy").click();
+  await expect(page.getByTestId("tag-pharmacy")).toHaveText(/Médicaments P-001 : donnés/);
+  await page.getByTestId("after-done").click();
   await expect(page.getByTestId("queue-card")).toHaveCount(0);
-  expect(state.rpcCalls.filter((c) => c.name === "clear_visit_tag").map((c) => c.body.p_tag)).toEqual(["lab", "pharmacy"]);
+  expect(state.rpcCalls.filter((c) => c.name === "complete_after_visit")).toHaveLength(1);
 });
 
 test("in English, and on a phone the columns are tabs", async ({ page }) => {
@@ -271,7 +292,7 @@ test("in English, and on a phone the columns are tabs", async ({ page }) => {
   await page.goto("/visits");
   await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
   const tabs = page.getByRole("tab");
-  await expect(tabs).toHaveText([/^Booked/, /^Waiting for doctor/, /^With doctor/, /^After visit/]);
+  await expect(tabs).toHaveText([/^Booked/, /^Waiting for doctor/, /^With doctor/, /^Lab & meds/]);
   await expect(page.getByTestId("booked-card").getByTestId("booked-pay")).toHaveText("Pay");
   await expect(page.getByTestId("booked-card").getByTestId("booked-next")).toHaveText("Check in");
   await page.getByRole("tab", { name: /^Waiting for doctor/ }).click();

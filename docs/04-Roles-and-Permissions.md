@@ -550,3 +550,20 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
   Missing vital signs never block it (the screen asks "Send anyway?"). Cancelling an appointment for **Other** needs a
   short note (`cancel_appointment`, `appointment.manage`); the note stays on the appointment's history, not in the audit.
 
+- **Queue services** (docs/feature-specs/queue-services.md, 20270222000001): a walk-in for **Lab, Pharmacy or
+  Imaging** (`check_in_service`) gets that service's own number of the day (L-001, P-001, I-001; Consultation C-001).
+  The desk (`visit.checkin`, `payment.record` or `invoice.bill_later`) checks in for any service; the lab
+  (`lab.walk_in`) for Lab only; the pharmacy (`pharmacy.dispense`) for Pharmacy only. The service lists
+  (`service_queue`) are for everyone who works the board. **Done** (`finish_service_visit`): Pharmacy for the desk or
+  `pharmacy.dispense`; Imaging for the desk, `triage.record` or `visit.close_clinical`; the lab finishes on its
+  worklist. Turning services on or off and their letters (`set_queue_services`) needs `clinic.settings.manage`.
+- **Finish visit** (docs/feature-specs/finish-visit.md, 20270223000001): `finish_visit` keeps End visit's rights
+  (`visit.close_clinical`; `triage.record` for procedure and lab-only visits) and may book the follow-up at a free time
+  with the doctor **without** `appointment.manage` (only the follow-up of the visit being finished; the booking checks
+  are the same). The doctor reads free times (`list_free_slots`) for that. **Done** on Lab & meds
+  (`complete_after_visit`) is for whoever works the board, and only once the lab's tests are finished and the signed
+  prescription given out; the lab and the pharmacy can no longer clear their tag before their work is complete.
+- **New patient and appointment search** (docs/feature-specs/new-patient-search.md, 20270224000001): "+ New patient"
+  in booking and check-in needs `patient.create` (as the quick register). The appointment search
+  (`search_upcoming_appointments`) is for those who see appointments (`appointment.manage` or `visit.assign`) and read
+  patients (`patient.read`). **Confirm** (`confirm_appointment`) needs `appointment.manage`, like Move and Cancel.

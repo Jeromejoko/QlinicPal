@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getSupabase, newIdempotencyKey } from "@/lib/supabase";
+import { toServices, type ServiceSetting } from "@/features/visits/services";
 
 export const FILES_BUCKET = "clinic-files";
 export const LOGO_MAX_BYTES = 1024 * 1024;
@@ -19,6 +20,7 @@ export interface ClinicProfile {
   discountThresholdMinor: number | null;
   /** D9: a second technician validates lab results. */
   labSecondValidation: boolean;
+  queueServices: ServiceSetting[];
   /** ADR 0004: people with sensitive permissions must use the authenticator app. */
   requireSecondFactor: boolean;
   /** 11.03: which patient reminders the clinic sends, and when the evening reminder goes out ("HH:MM", clinic time). */
@@ -54,7 +56,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   const [org, facilities] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, require_second_factor, message_confirmation, message_day_before, message_hour_before, message_recall, message_evening_time, appointment_slot_minutes, row_version")
+      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, queue_services, require_second_factor, message_confirmation, message_day_before, message_hour_before, message_recall, message_evening_time, appointment_slot_minutes, row_version")
       .eq("id", organizationId)
       .single(),
     supabase
@@ -75,6 +77,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
       discountThresholdPercent: o.discount_threshold_percent ?? 10,
       discountThresholdMinor: o.discount_threshold_minor == null ? null : Number(o.discount_threshold_minor),
       labSecondValidation: o.lab_second_validation ?? false,
+      queueServices: toServices(o.queue_services),
       requireSecondFactor: o.require_second_factor ?? false,
       messages: {
         confirmation: o.message_confirmation ?? true, dayBefore: o.message_day_before ?? true,

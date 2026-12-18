@@ -231,14 +231,15 @@ export function BillLaterForm({ timeZone, submit, onBilled, onCancel, kinds = PA
   );
 }
 
-/** "End visit": the outcome, what is left after the visit (Lab, Pharmacy) and maybe a follow-up. */
-export function FinishDialog({ entry, organizationId, timeZone, onClose, onChanged }: Omit<FlowProps, "has" | "onChanged" | "siteId"> & {
+/** "Finish visit" (finish-visit.md): the outcome, Lab and Medication with their numbers, and maybe a follow-up. */
+export function FinishDialog({ entry, organizationId, siteId, timeZone, onClose, onChanged }: Omit<FlowProps, "has" | "onChanged"> & {
   onClose: () => void; onChanged: (conflict: boolean) => void;
 }) {
   const { t } = useI18n();
   return (
     <FlowDialog title={`${t("queue.close")} · ${entry.patientName}`} onClose={onClose} testId="end-dialog">
-      <EndVisitForm entry={entry} organizationId={organizationId} timezone={timeZone} onDone={onChanged} onCancel={onClose} />
+      <EndVisitForm entry={entry} organizationId={organizationId} siteId={siteId} timezone={timeZone} onDone={onChanged}
+        onCancel={onClose} />
     </FlowDialog>
   );
 }

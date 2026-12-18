@@ -511,7 +511,7 @@ export const opsEn = {
   "board.settleTitle": "Settle payment · {name}",
   "board.remove": "Remove",
   "board.removeFor": "Remove {name} from Booked",
-  "board.added": "{name} is on Booked.",
+  "board.added": "{name} is in Checked in.",
   "board.vitals": "Vitals",
   "board.clear": "Done",
   "board.clearFor": "{tag} done: {name}",

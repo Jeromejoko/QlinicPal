@@ -504,7 +504,7 @@ export const opsFr: Record<OpsKey, string> = {
   "board.settleTitle": "Régler le paiement · {name}",
   "board.remove": "Retirer",
   "board.removeFor": "Retirer {name} des rendez-vous",
-  "board.added": "{name} est dans Rendez-vous.",
+  "board.added": "{name} est dans Arrivés.",
   "board.vitals": "Signes vitaux",
   "board.clear": "Terminé",
   "board.clearFor": "{tag} terminé : {name}",

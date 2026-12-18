@@ -50,13 +50,12 @@ test("reception checks a patient in from the record and sees them in the waiting
 
   await page.getByRole("link", { name: "Ouvrir la salle d'attente" }).click();
   const doctorColumn = page.getByRole("region", { name: /En attente du médecin/ });
-  await expect(doctorColumn).toContainText("NGO TESTA Hélène");
-  await expect(doctorColumn).toContainText("Pédiatrie");
-  await expect(doctorColumn.getByTestId("doctor-chip")).toHaveText("Dr Daniel");
-  // A follow-up is not a consultation: its type shows.
-  await expect(doctorColumn).toContainText("Contrôle / suivi");
-  // Reception sends the patient to the doctor too (queue-board-buttons.md).
-  await expect(doctorColumn.getByTestId("flow-next")).toHaveText("Envoyer au médecin");
+  // The card's four rows: ticket and position, name in Title Case, "F · 36 ans · Dr …", chips, one button.
+  await expect(doctorColumn.getByTestId("card-name")).toHaveText("Ngo Testa Hélène");
+  await expect(doctorColumn.getByTestId("card-meta")).toHaveText(/^F · \d+ ans · Dr .*Daniel$/);
+  await expect(doctorColumn.getByTestId("queue-position")).toHaveText("1er dans la file");
+  // Reception calls the patient in too (queue-board-buttons.md).
+  await expect(doctorColumn.getByTestId("call-in")).toHaveText("Faire entrer");
 });
 
 test("an emergency is always urgent and goes to the top of the queue", async ({ page }) => {
@@ -79,8 +78,9 @@ test("an emergency is always urgent and goes to the top of the queue", async ({ 
   await page.goto("/visits");
   const waiting = page.getByRole("region", { name: /En attente du médecin/ }).getByTestId("queue-card");
   await expect(waiting).toHaveCount(2);
-  await expect(waiting.first()).toContainText("ÉBODÉ Hélène");
-  await expect(waiting.first()).toContainText("Urgent");
+  await expect(waiting.first().getByTestId("card-name")).toHaveText("Ébodé Hélène");
+  await expect(waiting.first()).toHaveClass(/border-danger/);
+  await expect(waiting.first().getByTestId("queue-position")).toHaveText("1er dans la file");
 });
 
 test("the nurse takes vitals without moving anyone; a patient who left is removed with a reason", async ({ page }) => {
@@ -98,27 +98,28 @@ test("the nurse takes vitals without moving anyone; a patient who left is remove
 
   const waiting = page.getByRole("region", { name: /En attente du médecin/ });
   const card = (name: string) => page.getByTestId("queue-card").filter({ hasText: name });
-  // One doctor at the site: no doctor chip; a consultation: no visit type. The nurse may send the patient to the doctor.
-  await expect(page.getByTestId("doctor-chip")).toHaveCount(0);
-  await expect(card("NGO TESTA Hélène")).not.toContainText("Consultation");
-  await expect(card("NGO TESTA Hélène").getByTestId("flow-next")).toHaveText("Envoyer au médecin");
-  await expect(card("NGO TESTA Hélène").getByTestId("tag-vitals")).toHaveText("Signes vitaux non pris");
+  // No doctor yet: the meta has no doctor; the nurse may still call the patient in.
+  await expect(card("Ngo Testa Hélène").getByTestId("card-meta")).toHaveText(/^F · \d+ ans$/);
+  await expect(card("Ngo Testa Hélène").getByTestId("call-in")).toHaveText("Faire entrer");
+  await expect(card("Ngo Testa Hélène").getByTestId("tag-vitals")).toHaveText("Constantes à prendre");
   // Vitals are optional and never move the patient.
-  await card("NGO TESTA Hélène").getByTestId("board-vitals").click();
-  const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
+  await card("Ngo Testa Hélène").getByTestId("tag-vitals").click();
+  const form = page.getByTestId("vitals-dialog");
   await form.getByLabel("Température (°C)").fill("37");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
   await expect(form).toHaveCount(0);
-  await expect(waiting).toContainText("NGO TESTA Hélène");
-  await expect(card("NGO TESTA Hélène").getByTestId("tag-vitals")).toHaveText(/^Signes vitaux ✓ \d\d:\d\d$/);
+  await expect(waiting).toContainText("Ngo Testa Hélène");
+  await expect(card("Ngo Testa Hélène").getByTestId("tag-vitals")).toHaveText("Constantes prises");
 
-  // "Patient left" is in the card's "⋯" menu.
-  await card("MBALLA Paul").getByRole("button", { name: "Autres actions pour MBALLA Paul" }).click();
-  await page.getByRole("menuitem", { name: "Patient parti" }).click();
-  await page.getByLabel("Motif").selectOption("left_without_being_seen");
-  await page.getByRole("button", { name: "Retirer de la file" }).click();
-  await expect(card("MBALLA Paul")).toHaveCount(0);
-  expect(state.rpcCalls.at(-1)!.body).toMatchObject({ p_action: "cancel", p_cancel_reason: "left_without_being_seen" });
+  // "Patient left" is in the card's "⋯" menu; from Waiting the only reason is "left before being seen".
+  await card("Mballa Paul").getByRole("button", { name: "Autres actions pour Mballa Paul" }).click();
+  await page.getByRole("menuitem", { name: "Le patient est parti" }).click();
+  const left = page.getByTestId("left-dialog");
+  await expect(left.getByTestId("choice-finished")).toHaveCount(0);
+  await left.getByTestId("choice-left_before_seen").click();
+  await expect(waiting.getByTestId("queue-card").filter({ hasText: "Mballa" })).toHaveCount(0);
+  await expect(page.getByTestId("board-count-done")).toHaveText("1");
+  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "patient_left", body: { p_visit_id: "v-2", p_reason: "left_before_seen" } });
 });
 
 test("if a colleague moved the patient first, the board refreshes and says so", async ({ page }) => {
@@ -129,10 +130,11 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
     department_id: null, assigned_membership_id: null }];
   await signIn(page, state);
   await page.goto("/visits");
-  await expect(page.getByRole("button", { name: /^Envoyer au médecin/ })).toBeEnabled();
+  // No doctor on the visit and the caller is not a doctor: Call in asks which doctor.
+  await expect(page.getByTestId("call-in")).toBeEnabled();
   state.visits[0]!.row_version = 5; // a colleague acted on another screen
-  await page.getByRole("button", { name: /^Envoyer au médecin/ }).click();
-  await page.getByTestId("send-anyway").click();
+  await page.getByTestId("call-in").click();
+  await page.getByTestId("call-in-dialog").getByTestId("call-in-doctor").click();
   await expect(page.getByRole("status")).toContainText("Un collègue a mis à jour ce patient");
 });
 

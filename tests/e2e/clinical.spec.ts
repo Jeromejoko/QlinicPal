@@ -32,8 +32,8 @@ test("the nurse records vital signs from the waiting room and sees high marks an
   Object.assign(state.visits[0]!, { status: "checked_in", called_at: null, with_name: null });
   await signIn(page, state);
   await page.goto("/visits");
-  // "Vitals" is an optional button on waiting cards; it never blocks the doctor (reception-queue.md).
-  await page.getByTestId("board-vitals").click();
+  // "Vitals due" is an optional button on waiting cards; it never blocks the doctor (03.08-queue-fixes.md).
+  await page.getByTestId("tag-vitals").click();
   const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
   await expect(form).toContainText("ticket 7");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();

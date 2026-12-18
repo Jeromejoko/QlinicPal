@@ -977,7 +977,7 @@ begin
   return v_response;
 end $$;
 
--- Pharmacy and Imaging walk-ins: Done (replaced from 20270222000001) only with a settled bill.
+-- Lab, Pharmacy and Imaging walk-ins: Done (replaced from 20270222000001) only with a settled bill (Lab added here).
 create or replace function public.finish_service_visit(
   p_organization_id uuid, p_visit_id uuid, p_row_version integer, p_idempotency_key text
 ) returns jsonb
@@ -992,7 +992,7 @@ begin
   v_existing := private.idempotency_lookup('finish_service_visit', p_idempotency_key, v_request);
   if v_existing is not null then return v_existing; end if;
   if not (private.can_arrive(p_organization_id) or app.has_permission(p_organization_id, 'pharmacy.dispense')
-          or app.has_permission(p_organization_id, 'triage.record')
+          or app.has_permission(p_organization_id, 'lab.walk_in') or app.has_permission(p_organization_id, 'triage.record')
           or app.has_permission(p_organization_id, 'visit.close_clinical')) then
     raise exception 'PERMISSION_DENIED';
   end if;
@@ -1000,13 +1000,14 @@ begin
   if not found then raise exception 'NOT_FOUND'; end if;
   if not (private.can_arrive(p_organization_id)
           or (v_visit.service = 'pharmacy' and app.has_permission(p_organization_id, 'pharmacy.dispense'))
+          or (v_visit.service = 'lab' and app.has_permission(p_organization_id, 'lab.walk_in'))
           or (v_visit.service = 'imaging' and (app.has_permission(p_organization_id, 'triage.record')
                                                or app.has_permission(p_organization_id, 'visit.close_clinical')))) then
     raise exception 'PERMISSION_DENIED';
   end if;
   perform private.require_site_member(p_organization_id, v_visit.facility_id);
   if v_visit.row_version <> p_row_version then raise exception 'CONFLICT'; end if;
-  if v_visit.service not in ('pharmacy', 'imaging') or v_visit.status <> 'checked_in' or v_visit.waiting_for <> v_visit.service then
+  if v_visit.service not in ('lab', 'pharmacy', 'imaging') or v_visit.status <> 'checked_in' or v_visit.waiting_for <> v_visit.service then
     raise exception 'INVALID_TRANSITION';
   end if;
   if not private.visit_settled(v_visit) then raise exception 'NOT_SETTLED'; end if;

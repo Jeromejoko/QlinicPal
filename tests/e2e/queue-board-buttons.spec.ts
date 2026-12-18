@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Queue board buttons (docs/feature-specs/queue-board-buttons.md): one main button per card plus "⋯"; the vitals tag;
-// Send to doctor for the desk, the nurse or the doctor, asking once when vitals are missing; Reschedule, Cancel (with a
-// reason) and Did not come from a booked card. Synthetic patients only.
+// Queue board buttons (docs/feature-specs/queue-board-buttons.md, 03.08-queue-fixes.md): one main button per card plus
+// "⋯"; the vitals chip never blocks; Call in for the desk, the nurse or the doctor; Send on with the doctor; Reschedule,
+// Cancel (with a reason) and Did not come from a booked card. Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const NURSE = ["patient.read", "queue.manage", "triage.record"];
 const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical", "clinical.write", "triage.record"];
@@ -31,7 +31,7 @@ function seed(state: MockState, permissions: string[]) {
   state.appointments = [booked("a-1", "p-1", inMinutes(30)), booked("a-3", "p-3", ago(40))];
   state.visits.push({ id: "v-2", patient_id: "p-2", ticket_number: 2, visit_type: "consultation", priority: "normal",
     status: "checked_in", waiting_for: "doctor", checked_in_at: ago(20), called_at: null, row_version: 1, with_name: null,
-    department_id: null, assigned_membership_id: "m-doctor", ticket_date: siteDay(Date.now()), pay_choice: "free" });
+    department_id: null, assigned_membership_id: "m-doctor", ticket_date: siteDay(Date.now()), pay_choice: "waived", waiver: "approved", service_label: "C-001" });
   state.schedules.push({ membership_id: "m-doctor", slot_minutes: 30, row_version: 1, time_off: [],
     blocks: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, start: "08:00", end: "18:00" })) });
 }
@@ -49,65 +49,68 @@ const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
 const card = (page: Page, name: string) => page.getByTestId("queue-card").filter({ hasText: name });
 const booked = (page: Page, name: string) => page.getByTestId("booked-card").filter({ hasText: name });
 
-test("reception sends a patient to the doctor without vitals after one question", async ({ page }) => {
+test("reception calls a patient in without vitals: no question, the vitals chip never blocks", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
   await page.goto("/visits");
-  const mballa = card(page, "MBALLA");
-  await expect(mballa.getByTestId("tag-vitals")).toHaveText("Signes vitaux non pris");
-  // Reception may not record vitals: no "Do vitals" button, and the dialog offers only Back and Send anyway.
-  await expect(mballa.getByTestId("board-vitals")).toHaveCount(0);
-  await mballa.getByTestId("flow-next").click();
-  const ask = page.getByTestId("send-anyway-dialog");
-  await expect(ask).toContainText("Signes vitaux non pris. Envoyer quand même ?");
-  await expect(ask.getByTestId("send-vitals-first")).toHaveCount(0);
-  await ask.getByRole("button", { name: "Retour" }).click();
-  await expect(col(page, "waiting")).toContainText("MBALLA Fictive");
-  expect(state.rpcCalls.some((c) => c.name === "start_visit")).toBe(false);
-
-  await mballa.getByTestId("flow-next").click();
-  await page.getByTestId("send-anyway").click();
-  await expect(col(page, "with_doctor")).toContainText("MBALLA Fictive");
-  expect(state.rpcCalls.filter((c) => c.name === "start_visit").at(-1)!.body).toMatchObject({ p_visit_id: "v-2", has_vitals: false });
-  // "Assign" is now "Send to service", in the "⋯" menu.
-  await card(page, "MBALLA").getByRole("button", { name: "Autres actions pour MBALLA Fictive" }).click();
+  const mballa = card(page, "Mballa");
+  await expect(mballa.getByTestId("queue-number")).toHaveText("C-001");
+  await expect(mballa.getByTestId("pay-chip")).toHaveText("Exonéré");
+  // Reception may not record vitals: a plain chip, not a button.
+  await expect(mballa.getByTestId("tag-vitals")).toHaveText("Constantes à prendre");
+  await expect(mballa.locator("button[data-testid=tag-vitals]")).toHaveCount(0);
+  // "Send to service" is in the "⋯" menu while waiting.
+  await mballa.getByRole("button", { name: "Autres actions pour Mballa Fictive" }).click();
   await expect(page.getByRole("menuitem", { name: "Envoyer vers un service" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(mballa.getByTestId("call-in")).toHaveText("Faire entrer");
+  await mballa.getByTestId("call-in").click();
+  await expect(col(page, "with_doctor")).toContainText("Mballa Fictive");
+  await expect(page.getByTestId("send-anyway-dialog")).toHaveCount(0);
+  // The ticket stays C-001 with the doctor.
+  await expect(col(page, "with_doctor").getByTestId("queue-number")).toHaveText("C-001");
+  expect(state.rpcCalls.filter((c) => c.name === "start_visit").at(-1)!.body)
+    .toMatchObject({ p_visit_id: "v-2", p_doctor_membership_id: "m-doctor", has_vitals: false });
 });
 
-test("the nurse does the vitals from the question; the tag turns green with the time and Send asks nothing", async ({ page }) => {
+test("the nurse takes the vitals from the Vitals due chip, then calls in; with the doctor the nurse may send on", async ({ page }) => {
   const state = freshState();
   seed(state, NURSE);
   await signIn(page, state);
   await page.goto("/visits");
-  const mballa = card(page, "MBALLA");
-  await expect(mballa.getByTestId("flow-next")).toHaveText("Envoyer au médecin");
-  await mballa.getByTestId("flow-next").click();
-  await page.getByTestId("send-vitals-first").click();
-  const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
+  const mballa = card(page, "Mballa");
+  await expect(mballa.getByTestId("call-in")).toHaveText("Faire entrer");
+  await mballa.getByTestId("tag-vitals").click();
+  const form = page.getByTestId("vitals-dialog");
   await form.getByLabel("Température (°C)").fill("37");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
-  await expect(mballa.getByTestId("tag-vitals")).toHaveText(/^Signes vitaux ✓ \d\d:\d\d$/);
-  await mballa.getByTestId("flow-next").click();
-  await expect(col(page, "with_doctor")).toContainText("MBALLA Fictive");
-  await expect(page.getByTestId("send-anyway-dialog")).toHaveCount(0);
+  await expect(mballa.getByTestId("tag-vitals")).toHaveText("Constantes prises");
+  await mballa.getByTestId("call-in").click();
+  await expect(col(page, "with_doctor")).toContainText("Mballa Fictive");
   expect(state.rpcCalls.filter((c) => c.name === "start_visit").at(-1)!.body).toMatchObject({ has_vitals: true });
-  // With the doctor, the nurse cannot finish a consultation.
-  await expect(card(page, "MBALLA").getByTestId("flow-next")).toHaveCount(0);
+  // With the doctor: Send on, but no consultation notes for a nurse.
+  await expect(card(page, "Mballa").getByTestId("send-on")).toHaveText("Orienter");
+  await expect(card(page, "Mballa").getByTestId("card-menu")).toHaveCount(0);
 });
 
-test("the doctor: Send to doctor, then Finish visit and the consultation link on the card", async ({ page }) => {
+test("the doctor: Call in, then Send on and the consultation notes in the card menu", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/visits");
-  await card(page, "MBALLA").getByTestId("flow-next").click();
-  await page.getByTestId("send-anyway").click();
-  const mballa = card(page, "MBALLA");
-  await expect(mballa.getByTestId("flow-next")).toHaveText("Terminer la visite");
-  await expect(mballa.getByRole("link", { name: "Consultation" })).toHaveAttribute("href", "/visits/v-2/notes?start=consultation");
-  await mballa.getByTestId("flow-next").click();
+  await card(page, "Mballa").getByTestId("call-in").click();
+  const mballa = card(page, "Mballa");
+  await expect(mballa.getByTestId("send-on")).toHaveText("Orienter");
+  await expect(mballa.getByTestId("in-room")).toHaveText(/^En salle depuis \d+ min$/);
+  await mballa.getByTestId("card-menu").click();
+  await page.getByTestId("menu-notes").click();
+  await expect(page).toHaveURL(/\/visits\/v-2\/notes\?start=consultation$/);
+  await page.goBack();
+  await card(page, "Mballa").getByTestId("send-on").click();
   await expect(page.getByTestId("end-dialog")).toBeVisible();
+  await expect(page.getByTestId("end-dialog").getByTestId("stop-done")).toBeChecked();
 });
 
 test("a booked card's menu: Reschedule moves it to another day", async ({ page }) => {
@@ -115,10 +118,10 @@ test("a booked card's menu: Reschedule moves it to another day", async ({ page }
   seed(state, RECEPTION);
   await signIn(page, state);
   await page.goto("/visits");
-  const achu = booked(page, "ACHU");
+  const achu = booked(page, "Achu");
   // Not yet its time: no "Did not come".
-  await achu.getByRole("button", { name: "Autres actions pour ACHU Kevin" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Reporter", "Annuler le rendez-vous"]);
+  await achu.getByRole("button", { name: "Autres actions pour Achu Kevin" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Paiement", "Reporter", "Annuler le rendez-vous"]);
   await page.getByRole("menuitem", { name: "Reporter" }).click();
   const dialog = page.getByTestId("booked-appointment-dialog");
   const move = dialog.getByRole("form", { name: "Déplacer à un autre moment" });
@@ -126,7 +129,7 @@ test("a booked card's menu: Reschedule moves it to another day", async ({ page }
   await move.getByRole("button", { name: "10:00" }).click();
   await move.getByRole("button", { name: "Déplacer à 10:00 avec Dr Daniel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(booked(page, "ACHU")).toHaveCount(0);
+  await expect(booked(page, "Achu")).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "reschedule_appointment")!.body)
     .toMatchObject({ p_appointment_id: "a-1", p_starts_at: at(day(2), "10:00"), p_row_version: 1 });
   expect(state.appointments.find((a) => a.id === "a-1")!.reschedule_count).toBe(1);
@@ -137,7 +140,7 @@ test("Cancel needs a reason, and Other needs a note; Did not come only once the 
   seed(state, RECEPTION);
   await signIn(page, state);
   await page.goto("/visits");
-  await booked(page, "ACHU").getByRole("button", { name: "Autres actions pour ACHU Kevin" }).click();
+  await booked(page, "Achu").getByRole("button", { name: "Autres actions pour Achu Kevin" }).click();
   await page.getByRole("menuitem", { name: "Annuler le rendez-vous" }).click();
   const dialog = page.getByTestId("booked-appointment-dialog");
   const form = dialog.getByRole("form", { name: "Annuler le rendez-vous" });
@@ -148,16 +151,17 @@ test("Cancel needs a reason, and Other needs a note; Did not come only once the 
   await form.getByTestId("cancel-note").fill("Voyage imprévu");
   await confirm.click();
   await expect(dialog).toHaveCount(0);
-  await expect(booked(page, "ACHU")).toHaveCount(0);
+  await expect(booked(page, "Achu")).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "cancel_appointment")!.body)
     .toMatchObject({ p_appointment_id: "a-1", p_reason: "other", p_note: "Voyage imprévu" });
 
   // BELLO's time is past: Did not come, after a confirmation.
-  const bello = booked(page, "BELLO");
-  await bello.getByRole("button", { name: "Autres actions pour BELLO Fictif" }).click();
+  const bello = booked(page, "Bello");
+  await bello.getByRole("button", { name: "Autres actions pour Bello Fictif" }).click();
   await page.getByRole("menuitem", { name: "N'est pas venu" }).click();
-  await expect(bello.getByTestId("no-show-confirm")).toContainText("Marquer BELLO Fictif comme absent ?");
-  await bello.getByTestId("no-show-yes").click();
-  await expect(booked(page, "BELLO")).toHaveCount(0);
+  const absent = page.getByTestId("no-show-confirm");
+  await expect(absent).toContainText("Marquer Bello Fictif comme absent ?");
+  await absent.getByTestId("no-show-yes").click();
+  await expect(booked(page, "Bello")).toHaveCount(0);
   expect(state.appointments.find((a) => a.id === "a-3")!.status).toBe("no_show");
 });

@@ -251,8 +251,13 @@ describe("pay before service", () => {
     const v = await c.service("Lima", "lab");
     const collect = await order(v.id, false);
     await expect(collect()).rejects.toThrow("NOT_PAID");
+    const finishWalkIn = async () => call<{ left_queue_at: string | null }>(c.lab.user,
+      "select public.finish_service_visit($1, $2, $3, $4) as r", [c.org, v.id, await version(v.id), key()]);
+    await expect(finishWalkIn()).rejects.toThrow("NOT_SETTLED");
     await c.pay(v.id);
     await collect();
+    // The lab walk-in's Finish on the board (finish_service_visit) once paid.
+    expect((await finishWalkIn()).left_queue_at).not.toBeNull();
 
     const u = await c.service("Uniform", "lab", true);
     await (await order(u.id, true))();

@@ -94,7 +94,6 @@ describe("Lab, Pharmacy and Imaging walk-ins", () => {
     const done = (user: string, r: Row) => call<{ status: string; left_queue_at: string }>(user,
       "select public.finish_service_visit($1, $2, $3, $4) as r", [c.org, r.visit_id, r.row_version, key()]);
     await expect(done(c.lab.user, rows[1]!)).rejects.toThrow("PERMISSION_DENIED");
-    await expect(done(c.reception.user, rows[0]!)).rejects.toThrow("INVALID_TRANSITION");
     expect(await done(c.pharmacist.user, rows[1]!)).toMatchObject({ status: "clinically_closed" });
     await expect(done(c.pharmacist.user, rows[1]!)).rejects.toThrow("CONFLICT");
     expect(await done(c.reception.user, rows[2]!)).toMatchObject({ status: "clinically_closed" });
@@ -102,10 +101,12 @@ describe("Lab, Pharmacy and Imaging walk-ins", () => {
     const audit = await asSuperuser<{ n: number }>(
       "select count(*)::int as n from audit_events where organization_id = $1 and action = 'visit.service_done'", [c.org]);
     expect(audit.rows[0]!.n).toBe(2);
-    // No bill when the clinic does not bill; Done takes them off the board, the lab walk-in stays until the lab is done.
+    // No bill when the clinic does not bill; Done takes them off the board; the lab walk-in stays until finished.
     const bills = await asSuperuser("select 1 from invoices where visit_id = any($1)", [[p.id, i.id]]);
     expect(bills.rowCount).toBe(0);
     expect((await board(c.reception.user, c.org, c.facility)).visits.map((v) => v.service_label)).toEqual(["L-001"]);
+    // Lab walk-ins are finished from the board too (queue fixes), by the desk or the lab.
+    expect(await done(c.lab.user, rows[0]!)).toMatchObject({ status: "clinically_closed" });
     // Another clinic sees nothing.
     const other = await createClinic("Qs-Other");
     await expect(list(other.owner, c.org, c.facility)).rejects.toThrow("PERMISSION_DENIED");

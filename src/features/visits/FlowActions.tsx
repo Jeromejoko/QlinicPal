@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import type { Size } from "@/components/ui/styles";
 import { useMoney } from "@/features/billing/format";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
@@ -52,11 +52,13 @@ const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code =
  */
 export function NextButton({ entry, organizationId, siteId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
   const { t } = useI18n();
+  // "Call in" and "Send on" live in the ops strings, which the Today page does not load on its own.
+  const ops = useI18nArea("ops");
   const action = primaryAction(entry);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [dialog, setDialog] = useState<null | "finish">(null);
-  if (!action || !mayTake(action, entry, has)) return null;
+  if (!action || !mayTake(action, entry, has) || !ops) return null;
 
   function press() {
     setError(null);

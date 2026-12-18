@@ -37,18 +37,18 @@ async function signIn(page: Page, state: MockState) {
 test("the doctor ends a visit with its outcome, sends the patient to the pharmacy and asks for a follow-up", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
-  visit(state, "p-1");
+  visit(state, "p-1").rx_note_id = "note-1";
   await signIn(page, state);
   await page.goto("/visits");
-  await page.getByRole("region", { name: /Avec le médecin/ }).getByRole("button", { name: /^Terminer la visite/ }).click();
-  const form = page.getByRole("form", { name: "Terminer la visite" });
+  await page.getByRole("region", { name: /Avec le médecin/ }).getByTestId("send-on").click();
+  const form = page.getByTestId("end-dialog");
   await form.getByLabel("Issue").selectOption("referred");
-  await form.getByTestId("end-pharmacy").check();
+  await form.getByTestId("stop-pharmacy").check();
   await form.getByTestId("end-followup").check();
   // A follow-up needs a target date (reception-queue.md).
   await form.getByTestId("end-confirm").click();
   await expect(form).toBeVisible();
-  expect(state.rpcCalls.some((c) => c.name === "finish_visit")).toBe(false);
+  expect(state.rpcCalls.some((c) => c.name === "send_visit_on")).toBe(false);
   await form.getByRole("button", { name: "Dans 3 mois" }).click();
   await expect(form.getByLabel("Date du suivi")).toHaveValue(day(91));
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
@@ -56,14 +56,13 @@ test("the doctor ends a visit with its outcome, sends the patient to the pharmac
   await form.getByLabel("Motif (pour l'accueil)").fill("Contrôle tension");
   await form.getByTestId("end-confirm").click();
 
-  // Only the chosen tags show in "After the visit"; the follow-up is already in the list, so it has no tag.
-  await expect(page.getByRole("region", { name: /Avec le médecin/ })).not.toContainText("NGO TESTA Hélène");
-  const after = page.getByRole("region", { name: /Labo & médicaments/ });
-  await expect(after).toContainText("NGO TESTA Hélène");
-  await expect(after.getByTestId("tag-pharmacy")).toBeVisible();
-  await expect(after.getByTestId("tag-lab")).toHaveCount(0);
-  expect(state.rpcCalls.find((c) => c.name === "finish_visit")!.body).toMatchObject({
-    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_lab: false, p_pharmacy: true, p_follow_up_on: day(14),
+  // After consultation shows the one next stop; the follow-up is already in the list, so it has no chip.
+  await expect(page.getByRole("region", { name: /Avec le médecin/ })).not.toContainText("Ngo Testa Hélène");
+  const after = page.getByRole("region", { name: /Après consultation/ });
+  await expect(after).toContainText("Ngo Testa Hélène");
+  await expect(after.getByTestId("stop-pharmacy")).toHaveText("Pharmacie");
+  expect(state.rpcCalls.find((c) => c.name === "send_visit_on")!.body).toMatchObject({
+    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_next_stop: "pharmacy", p_follow_up_on: day(14),
     p_follow_up_at: null, p_follow_up_note: "Contrôle tension",
   });
   expect(state.followUps).toHaveLength(1);

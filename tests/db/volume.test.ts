@@ -40,7 +40,8 @@ beforeAll(async () => {
   // One round through the real check-in command, moved to past days and ended…
   await checkIn(PATIENTS, 1);
   await asSuperuser(`update visits v set status = 'clinically_closed', outcome = 'home', ticket_date = x.day,
-      checked_in_at = x.day + time '08:00' + (x.n % 600) * interval '1 minute', ticket_number = 100000 + x.n
+      checked_in_at = x.day + time '08:00' + (x.n % 600) * interval '1 minute', ticket_number = 100000 + x.n,
+      service_number = null, service_prefix = null
     from (select id, row_number() over (order by id) as n, current_date - 1 - (abs(hashtext(id::text)) % 364) as day
           from visits where organization_id = $1 and status = 'checked_in') x
     where v.id = x.id`, [c.org]);

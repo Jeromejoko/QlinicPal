@@ -99,7 +99,7 @@ export function LabWorklistPage() {
                 {list.waiting.map((v) => (
                   <li key={v.visitId} className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4" data-testid="lab-waiting">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <PatientLine patient={v} extra={t("queue.ticket", { n: v.ticketNumber })} urgent={v.priority === "urgent"} />
+                      <PatientLine patient={v} extra={v.serviceLabel ?? t("queue.ticket", { n: v.ticketNumber })} urgent={v.priority === "urgent"} />
                       {entering !== v.visitId && <Button size="sm" onClick={() => setEntering(v.visitId)}>{t("worklist.enter")}</Button>}
                     </div>
                     {entering === v.visitId && (

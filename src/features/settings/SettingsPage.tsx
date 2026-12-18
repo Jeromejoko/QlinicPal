@@ -26,6 +26,7 @@ import { getMessageSender, SUPPORT_EMAIL, type MessageSender } from "@/features/
 import { MessageLog } from "@/features/messages/MessageLog";
 import { buttonClass } from "@/components/ui/styles";
 import { CLINIC_SLOT_LENGTHS, setClinicSlotMinutes, setOpeningHours } from "@/features/appointments/api";
+import { servicesValid, setQueueServices, type ServiceSetting } from "@/features/visits/services";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
 
@@ -78,6 +79,7 @@ export function SettingsPage() {
           <PatientRegistrationSection key={`patients-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <LabSettingsSection key={`lab-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          <QueueServicesSection key={`services-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <SecuritySection key={`security-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <MessagesSection key={`messages-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <SenderSection clinic={data.clinic} />
@@ -373,6 +375,49 @@ function LabSettingsSection({ clinic, onSaved }: { clinic: ClinicProfile; onSave
             <span className="block text-sm text-muted">{t("settings.labSecondHint")}</span>
           </span>
         </label>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+/** Queue services (queue-services.md): which services take walk-ins, and the letter before each daily number. */
+function QueueServicesSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const ops = useI18nArea("ops");
+  const [list, setList] = useState<ServiceSetting[]>(clinic.queueServices);
+  const { busy, error, setError, run } = useSave(onSaved);
+  if (!ops) return null;
+  const change = (n: number, patch: Partial<ServiceSetting>) => setList((l) => l.map((s, i) => (i === n ? { ...s, ...patch } : s)));
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!servicesValid(list)) { setError("error.INVALID_SERVICES"); return; }
+    void run((key) => setQueueServices(clinic.id, clinic.rowVersion, list, key));
+  }
+
+  return (
+    <Section title={t("svc.settingsTitle")} intro={t("svc.settingsIntro")}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="queue-services-form">
+        {error && <Alert>{t(error)}</Alert>}
+        <ul className="flex flex-col gap-3">
+          {list.map((s, n) => (
+            <li key={s.service} className="flex flex-wrap items-end gap-3" data-testid={`queue-service-${s.service}`}>
+              <span className="min-w-32 flex-1 pb-3 font-semibold">{t(`svc.name.${s.service}`)}</span>
+              <div className="w-24">
+                <TextField label={t("svc.prefix")} value={s.prefix} maxLength={3} autoCapitalize="characters"
+                  onChange={(e) => change(n, { prefix: e.target.value.toUpperCase() })} />
+              </div>
+              <label className="flex min-h-11 items-center gap-2 text-[15px]">
+                <input type="checkbox" className="size-5 accent-brand" checked={s.enabled} disabled={s.service === "consultation"}
+                  onChange={(e) => change(n, { enabled: e.target.checked })} />
+                {t("svc.on")}
+              </label>
+            </li>
+          ))}
+        </ul>
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
         </div>

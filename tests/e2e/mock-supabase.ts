@@ -68,7 +68,9 @@ export interface MockState {
     /** Queue arrival controls: the place in line for the doctor today, and the payment chosen at Next. */
     line_number?: number | null; pay_choice?: string | null;
     /** Paid in advance (appointment-prepay.md): the fee line left the bill. */
-    prepaid?: boolean }[];
+    prepaid?: boolean;
+    /** Queue services (queue-services.md): the service and its number of the day (L-001). */
+    service?: string; service_label?: string | null }[];
   /** Queue arrival controls: walk-ins on "Booked" until Next. */
   walkIns?: { id: string; patient_id: string; created_at: string; visit_id: string | null; removed: boolean }[];
   /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
@@ -224,7 +226,8 @@ export interface MockState {
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
     message_confirmation?: boolean; message_day_before?: boolean; message_hour_before?: boolean; message_recall?: boolean;
-    message_evening_time?: string; appointment_slot_minutes?: number; row_version: number };
+    message_evening_time?: string; appointment_slot_minutes?: number; row_version: number;
+    queue_services?: { service: string; prefix: string; enabled: boolean }[] };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null; registered_at_lab?: boolean }[];
@@ -954,7 +957,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const waiting = state.visits.filter((v) => v.visit_type === "lab_only" && ["checked_in", "in_care"].includes(v.status)
           && !state.labOrders.some((o) => o.visit_id === v.id))
           .map((v) => ({ visit_id: v.id, ticket_number: v.ticket_number, checked_in_at: v.checked_in_at, priority: v.priority,
-            ...labPatient(v.patient_id) }));
+            service_label: v.service_label ?? null, ...labPatient(v.patient_id) }));
         return json(route, { orders, waiting, counts });
       }
       if (name === "list_visit_lab_orders") {
@@ -1309,6 +1312,71 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.org.require_second_factor = Boolean(body.p_require_second_factor);
         state.org.row_version += 1;
         return json(route, { require_second_factor: state.org.require_second_factor, row_version: state.org.row_version });
+      }
+      // Queue services (queue-services.md): walk-ins for Lab, Pharmacy or Imaging, each with its own number of the day.
+      if (["check_in_service", "service_queue", "finish_service_visit", "set_queue_services"].includes(name)) {
+        const perms = state.permissions ?? [];
+        const has = (...k: string[]) => k.some((x) => perms.includes(x));
+        const desk = has("visit.checkin", "payment.record", "invoice.bill_later");
+        const services = state.org.queue_services ?? ["consultation", "lab", "pharmacy", "imaging"]
+          .map((service, n) => ({ service, prefix: "CLPI"[n]!, enabled: true }));
+        const kind = (v: MockState["visits"][number]) => v.service ?? (v.visit_type === "lab_only" ? "lab" : "consultation");
+        if (name === "set_queue_services") {
+          if (!has("clinic.settings.manage")) return fail("PERMISSION_DENIED");
+          if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
+          const list = (body.p_services as { service: string; prefix: string; enabled: boolean }[]).map((s) => ({
+            service: s.service, prefix: String(s.prefix).trim().toUpperCase(), enabled: s.service === "consultation" || s.enabled !== false }));
+          if (list.length !== 4 || list.some((s) => !/^[A-Z]{1,3}$/.test(s.prefix)) || new Set(list.map((s) => s.prefix)).size !== 4) {
+            return fail("INVALID_SERVICES");
+          }
+          state.org.queue_services = list;
+          state.org.row_version += 1;
+          return json(route, { queue_services: list, row_version: state.org.row_version });
+        }
+        if (name === "check_in_service") {
+          const service = String(body.p_service);
+          if (!(desk || (service === "lab" && has("lab.walk_in")) || (service === "pharmacy" && has("pharmacy.dispense")))) {
+            return fail("PERMISSION_DENIED");
+          }
+          const setting = services.find((s) => s.service === service);
+          if (!setting?.enabled) return fail("SERVICE_OFF");
+          if (state.visits.some((v) => v.patient_id === body.p_patient_id && ["checked_in", "in_care"].includes(v.status))) {
+            return fail("ALREADY_CHECKED_IN");
+          }
+          const n = state.visits.filter((v) => kind(v) === service && v.service_label).length + 1;
+          const label = `${setting.prefix}-${String(n).padStart(3, "0")}`;
+          const v: MockState["visits"][number] = { id: `v-${service}-${state.visits.length + 1}`, patient_id: String(body.p_patient_id),
+            ticket_number: state.visits.length + 1, visit_type: `${service}_only`, priority: body.p_urgent ? "urgent" : "normal",
+            status: "checked_in", waiting_for: service, checked_in_at: new Date().toISOString(), called_at: null, row_version: 1,
+            with_name: null, department_id: null, assigned_membership_id: null, service, service_label: label };
+          state.visits.push(v);
+          return json(route, { id: v.id, ticket_number: v.ticket_number, status: v.status, service, service_label: label });
+        }
+        if (name === "service_queue") {
+          const rows = state.visits.filter((v) => v.status === "checked_in" && ["lab", "pharmacy", "imaging"].includes(v.waiting_for))
+            .map((v) => {
+              const pt = state.patients.find((x) => x.id === v.patient_id)!;
+              return { visit_id: v.id, row_version: v.row_version, service: v.waiting_for, service_label: v.service_label ?? null,
+                ticket_number: v.ticket_number, priority: v.priority, checked_in_at: v.checked_in_at,
+                has_tests: state.labOrders.some((o) => o.visit_id === v.id), patient_id: pt.id, patient_number: pt.patient_number,
+                family_name: pt.family_name, given_names: pt.given_names, sex: pt.sex, date_of_birth: pt.date_of_birth,
+                dob_is_estimated: pt.dob_is_estimated };
+            });
+          return json(route, rows);
+        }
+        const v = state.visits.find((x) => x.id === body.p_visit_id);
+        if (!v) return fail("NOT_FOUND");
+        const ok = v.waiting_for === "pharmacy" ? desk || has("pharmacy.dispense")
+          : v.waiting_for === "imaging" ? desk || has("triage.record", "visit.close_clinical") : true;
+        if (!ok) return fail("PERMISSION_DENIED");
+        if (v.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (v.status !== "checked_in" || !["pharmacy", "imaging"].includes(v.waiting_for)) return fail("INVALID_TRANSITION");
+        v.status = "clinically_closed";
+        v.outcome = "home";
+        v.closed_at = new Date().toISOString();
+        v.left_queue_at = v.closed_at;
+        v.row_version += 1;
+        return json(route, { id: v.id, status: v.status, row_version: v.row_version });
       }
       if (name === "update_lab_settings") {
         if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
@@ -2573,7 +2641,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     }
     const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
     const visits = state.visits.filter((v) => (v.ticket_date ?? localDate(v.checked_in_at)) === today
-      && ((["checked_in", "in_care"].includes(v.status) && v.waiting_for !== "lab")
+      && ((["checked_in", "in_care"].includes(v.status) && !["lab", "pharmacy", "imaging"].includes(v.waiting_for))
         || (v.status === "clinically_closed" && v.outcome !== "left_open"
           && (!v.left_queue_at || visitPayment(state, v).pay_tag === "to_pay"))))
       .sort((a, b) => order(a) - order(b) || (a.line_number ?? 1e9) - (b.line_number ?? 1e9)
@@ -2590,10 +2658,12 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
           column: v.status === "checked_in" ? "waiting" : v.status === "in_care" ? "with_doctor" : "after",
           after_lab: v.after_lab ?? false, after_pharmacy: v.after_pharmacy ?? false, ...person(v.patient_id),
           assigned_membership_id: v.assigned_membership_id, assigned_name: doctorName(v.assigned_membership_id), with_name: v.with_name,
-          department_id: dept?.id ?? null, department_name: dept?.name ?? null, appointment_at: appt?.starts_at ?? null };
+          department_id: dept?.id ?? null, department_name: dept?.name ?? null, appointment_at: appt?.starts_at ?? null,
+          service: v.service ?? "consultation", service_label: v.service_label ?? null };
       });
     return json({ today, timezone: state.facility.timezone, currency: state.org.default_currency, closes_at: null,
-      walk_in_pay_first: mockPayFirst(state, fee), booked, visits });
+      walk_in_pay_first: mockPayFirst(state, fee), booked, visits,
+      ...(state.org.queue_services ? { services: state.org.queue_services.filter((s) => s.enabled) } : {}) });
   }
   if (name === "arrival_quote") {
     if (!may("visit.checkin", "payment.record", "invoice.bill_later")) return fail("PERMISSION_DENIED");

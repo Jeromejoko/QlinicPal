@@ -152,6 +152,16 @@
   "nurse",
   "doctor"
  ],
+ "check_in_service": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
+ ],
  "clear_visit_tag": [
   "owner",
   "clinic_admin",
@@ -314,6 +324,14 @@
   "clinic_admin"
  ],
  "find_similar_patients": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "finish_service_visit": [
   "owner",
   "clinic_admin",
   "receptionist",
@@ -1016,6 +1034,16 @@
   "doctor"
  ],
  "send_news": [],
+ "service_queue": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
+ ],
  "set_appointment_payment": [
   "owner",
   "clinic_admin",
@@ -1106,6 +1134,10 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "set_queue_services": [
+  "owner",
+  "clinic_admin"
  ],
  "set_service_price": [
   "owner",

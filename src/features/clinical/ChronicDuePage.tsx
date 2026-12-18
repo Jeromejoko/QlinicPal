@@ -9,7 +9,8 @@ import { loadSites, type Site } from "@/features/visits/api";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
+import { listRegisterDiagnoses, type WaitingDiagnosis } from "@/features/patients/register-api";
 import type { TranslationKey } from "@/lib/i18n";
 import { canReadClinical, listChronicDue, type ChronicDue } from "./api";
 import { programmeName, useDates } from "./chronic-format";
@@ -30,6 +31,16 @@ export function ChronicDuePage() {
   const [rows, setRows] = useState<{ key: string; list: ChronicDue[] } | null>(null);
   const [error, setError] = useState<{ key: string; message: TranslationKey } | null>(null);
   const requestKey = `${siteId}:${within}`;
+  const opsReady = useI18nArea("ops");
+  const [waiting, setWaiting] = useState<WaitingDiagnosis[] | null>(null);
+
+  // 02.12: diagnoses copied from the paper register that no follow-up has started for yet.
+  useEffect(() => {
+    if (!organizationId || !allowed) return;
+    let live = true;
+    listRegisterDiagnoses(organizationId).then((list) => { if (live) setWaiting(list); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, allowed]);
 
   useEffect(() => {
     if (!organizationId || !allowed) return;
@@ -114,6 +125,30 @@ export function ChronicDuePage() {
             </tbody>
           </table>
         </Card>
+      )}
+      {opsReady && waiting && waiting.length > 0 && (
+        <section className="flex flex-col gap-2" data-testid="register-to-confirm">
+          <div>
+            <h2 className="text-xl font-bold">{t("imp.waitingTitle")}</h2>
+            <p className="text-muted">{t("imp.waitingIntro")}</p>
+          </div>
+          <Card className="p-0">
+            <ul className="flex flex-col">
+              {waiting.map((w) => (
+                <li key={`${w.patientId}-${w.programme}`} className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft px-4 py-2 first:border-t-0">
+                  <span>
+                    <Link to={`/patients/${w.patientId}`} className="font-semibold text-brand-hover underline">{patientName(w)}</Link>
+                    <span className="ml-2 font-mono text-sm text-muted">{w.patientNumber}</span>
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {t(`chronic.programme.${w.programme}`)}
+                    <Badge tone="warning">{t("imp.toConfirm")}</Badge>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </section>
       )}
     </div>
   );

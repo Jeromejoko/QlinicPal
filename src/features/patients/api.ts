@@ -58,7 +58,7 @@ export interface PatientListItem extends PatientSummary {
   city: string | null;
   facilityId: string;
   /** How a search found this patient (null when not searching). */
-  match: "number" | "document" | "phone" | "name" | null;
+  match: "number" | "document" | "phone" | "name" | "register" | null;
 }
 
 /** One page of the patient directory, filtered and searched on the server (02.03, 02.04). */
@@ -89,13 +89,15 @@ export async function searchPatients(organizationId: string, f: PatientFilters, 
 export interface RegistrationSetup {
   requireDateOfBirth: boolean;
   identifierTypes: IdentifierType[];
+  /** The clinic's country (ISO 3166-1 alpha-2): local phone numbers are read with its calling code. */
+  countryCode: string;
   sites: { id: string; name: string; code: string }[];
 }
 
 export async function loadRegistrationSetup(organizationId: string): Promise<RegistrationSetup> {
   const supabase = getSupabase();
   const [org, sites] = await Promise.all([
-    supabase.from("organizations").select("require_date_of_birth, patient_identifier_types").eq("id", organizationId).single(),
+    supabase.from("organizations").select("require_date_of_birth, patient_identifier_types, country_code").eq("id", organizationId).single(),
     supabase.from("facilities").select("id, name, code").eq("organization_id", organizationId).is("archived_at", null).order("created_at"),
   ]);
   if (org.error) throw org.error;
@@ -103,6 +105,7 @@ export async function loadRegistrationSetup(organizationId: string): Promise<Reg
   return {
     requireDateOfBirth: org.data.require_date_of_birth,
     identifierTypes: org.data.patient_identifier_types,
+    countryCode: org.data.country_code ?? "CM",
     sites: sites.data ?? [],
   };
 }

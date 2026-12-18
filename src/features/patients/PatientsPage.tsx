@@ -134,7 +134,7 @@ export function PatientsPage() {
   const matchBadge = (p: PatientListItem) =>
     p.match === "phone" || p.match === "document"
       ? <Badge tone="neutral">{t(`patients.foundBy.${p.match}`)}</Badge>
-      : null;
+      : p.match === "register" && ops ? <Badge tone="neutral" data-testid="found-by-register">{t("imp.foundBy")}</Badge> : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -145,6 +145,11 @@ export function PatientsPage() {
             <Link to="/patients/duplicates"
               className={buttonClass("secondary", "md")}>
               {t("duplicates.link")}
+            </Link>
+          )}
+          {canCreate && canRead && ops && (
+            <Link to="/patients/from-register" className={buttonClass("secondary", "md")} data-testid="add-from-register">
+              {t("imp.link")}
             </Link>
           )}
           {canCreate && (

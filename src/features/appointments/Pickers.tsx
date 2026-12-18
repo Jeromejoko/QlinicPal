@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
@@ -16,6 +16,9 @@ import { addDays, listFreeSlots, siteTime, siteToday, type ClinicianSchedule } f
 import { looksLikePhone, matchKey, readBorn } from "./quick";
 
 /** `incomplete`: known to have no address (reception flow A); undefined when not checked yet. */
+// 02.12: loaded only when someone opens it.
+const RegisterImportForm = lazy(() => import("@/features/patients/RegisterImportForm"));
+
 export interface ChosenPatient { id: string; name: string; patientNumber: string; incomplete?: boolean }
 
 /**
@@ -31,6 +34,7 @@ export function PatientPicker({ organizationId, registerAt, startRegistering = n
   const { t } = useI18n();
   const opsText = useI18nArea("ops");
   const [registering, setRegistering] = useState<string | null>(registerAt ? startRegistering : null);
+  const [importing, setImporting] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PatientListItem[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -65,13 +69,24 @@ export function PatientPicker({ organizationId, registerAt, startRegistering = n
         )}
       </div>
       {error && <Alert>{t(error)}</Alert>}
-      {results && results.length === 0 && !registering && (registerAt && opsText ? (
-        <div>
+      {results && results.length === 0 && registering === null && importing === null && (registerAt && opsText ? (
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setRegistering(query.trim())} data-testid="quick-register">
             {t("quick.register", { query: query.trim() })}
           </Button>
+          <Button variant="secondary" onClick={() => setImporting(query.trim())} data-testid="import-from-register">
+            {t("imp.notFound")}
+          </Button>
         </div>
       ) : <p className="text-muted">{t("book.noPatient")}</p>)}
+      {importing !== null && registerAt && (
+        <Suspense fallback={<p className="text-muted">{t("common.loading")}</p>}>
+          <RegisterImportForm organizationId={organizationId} facilityId={registerAt}
+            initialName={/\d/.test(importing) ? "" : importing}
+            onDone={(p) => onChoose({ id: p.id, name: p.name, patientNumber: p.patientNumber })}
+            onCancel={() => setImporting(null)} />
+        </Suspense>
+      )}
       {registering !== null && registerAt && (
         <QuickRegister organizationId={organizationId} facilityId={registerAt} query={registering}
           onChoose={onChoose} onCancel={() => setRegistering(null)} />

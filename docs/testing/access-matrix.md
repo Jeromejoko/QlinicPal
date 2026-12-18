@@ -21,6 +21,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `add_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `add_medicine` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `add_patient_document` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `add_register_page` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_time_off` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_walk_in_card` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
@@ -50,6 +51,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `check_in_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `check_in_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `check_in_service` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
+| `check_patient_import` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `clear_visit_tag` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `close_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -106,8 +108,10 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_prescription` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `get_prescription_dispensing` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `get_receipt` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
+| `get_register_info` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `get_visit_billing` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `hand_over_counter_sale` |  |  |  |  |  |  |  |  |  |  |  | Needs a paid counter sale; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
+| `import_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `incomplete_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `invite_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `issue_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
@@ -150,6 +154,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_possible_duplicates` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `list_purchase_orders` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
 | `list_queue` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `list_register_diagnoses` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_schedules` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_service_prices` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: prices are shown wherever a service is chosen. |
 | `list_services` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: prices are shown wherever a service is chosen. |
@@ -246,6 +251,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_patient_insurance` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_message_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_news_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `set_patient_register` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_queue_services` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_visit_type_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -283,6 +289,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `update_message_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `update_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `update_patient_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `update_register_import` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `update_security_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `update_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `update_specialty` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |

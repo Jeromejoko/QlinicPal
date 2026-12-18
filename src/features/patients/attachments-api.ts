@@ -16,19 +16,22 @@ export const DOCUMENT_ACCEPT = Object.keys(DOCUMENT_TYPES).join(",");
 
 export interface PatientDocument {
   id: string;
-  category: DocumentCategory;
+  /** "register_page": a photo of a paper register page (02.12), shown under "Register pages", not here. */
+  category: DocumentCategory | "register_page";
   title: string;
   mimeType: string;
   sizeBytes: number;
   uploadedAt: string;
   uploadedBy: string | null;
+  registerBook?: string | null;
+  registerPage?: string | null;
 }
 
-interface DocumentJson { id: string; category: DocumentCategory; title: string; mime_type: string; size_bytes: number;
-  uploaded_at: string; uploaded_by: string | null }
-const toDocument = (d: DocumentJson): PatientDocument => ({
+interface DocumentJson { id: string; category: PatientDocument["category"]; title: string; mime_type: string; size_bytes: number;
+  uploaded_at: string; uploaded_by: string | null; register_book?: string | null; register_page?: string | null }
+export const toDocument = (d: DocumentJson): PatientDocument => ({
   id: d.id, category: d.category, title: d.title, mimeType: d.mime_type, sizeBytes: d.size_bytes,
-  uploadedAt: d.uploaded_at, uploadedBy: d.uploaded_by,
+  uploadedAt: d.uploaded_at, uploadedBy: d.uploaded_by, registerBook: d.register_book ?? null, registerPage: d.register_page ?? null,
 });
 
 /** Nurses and doctors only. */

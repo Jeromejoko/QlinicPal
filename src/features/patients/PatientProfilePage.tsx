@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -33,6 +33,9 @@ import { canViewBilling, newBillPath } from "@/features/billing/billing-api";
 import { PatientBillingPanel } from "@/features/billing/PatientBillingPage";
 import { PatientPrescriptions } from "@/features/clinical/PatientPrescriptions";
 import { canExportRecord } from "./record-export-api";
+
+// 02.12: the paper register block, loaded with the record's overview only.
+const RegisterSection = lazy(() => import("./RegisterSection"));
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -469,6 +472,13 @@ export function PatientProfilePage() {
                 </ul>
               )}
             </Section>
+
+            {organizationId && (canRead || canUploadFiles) && (
+              <Suspense fallback={null}>
+                <RegisterSection organizationId={organizationId} patientId={record.id} canUpdate={canUpdate} canReadFiles={canReadFiles}
+                  canUploadFiles={canUploadFiles} closed={record.status === "merged"} dateTime={dateTime} onChange={refreshAccess} />
+              </Suspense>
+            )}
 
             {organizationId && (
               <Attachments organizationId={organizationId} patientId={record.id} canRead={canReadFiles} canUpload={canUploadFiles}

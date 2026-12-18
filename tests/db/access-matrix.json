@@ -24,6 +24,13 @@
   "nurse",
   "doctor"
  ],
+ "add_register_page": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "add_staff_member": [
   "owner",
   "clinic_admin"
@@ -165,6 +172,13 @@
   "doctor",
   "lab_technician",
   "pharmacist"
+ ],
+ "check_patient_import": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
  ],
  "clear_visit_tag": [
   "owner",
@@ -452,6 +466,14 @@
   "discount_approver",
   "refund_approver"
  ],
+ "get_register_info": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "get_visit_billing": [
   "owner",
   "cashier",
@@ -459,6 +481,13 @@
   "refund_approver"
  ],
  "hand_over_counter_sale": [],
+ "import_patient": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "incomplete_patients": [
   "owner",
   "clinic_admin",
@@ -696,6 +725,10 @@
   "owner",
   "clinic_admin",
   "receptionist",
+  "nurse",
+  "doctor"
+ ],
+ "list_register_diagnoses": [
   "nurse",
   "doctor"
  ],
@@ -1210,6 +1243,13 @@
   "nurse",
   "doctor"
  ],
+ "set_patient_register": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "set_queue_services": [
   "owner",
   "clinic_admin"
@@ -1396,6 +1436,10 @@
  "update_patient_settings": [
   "owner",
   "clinic_admin"
+ ],
+ "update_register_import": [
+  "nurse",
+  "doctor"
  ],
  "update_security_settings": [
   "owner",

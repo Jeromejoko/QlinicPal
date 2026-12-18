@@ -48,7 +48,8 @@ export function Attachments({ organizationId, patientId, canRead, canUpload, clo
     if (!canRead) return;
     let active = true;
     listPatientDocuments(organizationId, patientId).then(
-      (list) => { if (active) setDocuments(list); },
+      // Register page photos have their own block (02.12 "Register pages").
+      (list) => { if (active) setDocuments(list.filter((d) => d.category !== "register_page")); },
       (caught: unknown) => { if (active) setError(errorMessageKey(caught)); });
     return () => { active = false; };
   }, [organizationId, patientId, canRead]);
@@ -107,7 +108,7 @@ export function Attachments({ organizationId, patientId, canRead, canUpload, clo
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{d.title}</span>
-                    <Badge tone="neutral">{t(`attachments.category.${d.category}`)}</Badge>
+                    <Badge tone="neutral">{t(`attachments.category.${d.category as DocumentCategory}`)}</Badge>
                   </span>
                   <span className="text-sm text-muted">
                     {dateTime.format(new Date(d.uploadedAt))}{d.uploadedBy ? ` · ${d.uploadedBy}` : ""}
@@ -208,7 +209,7 @@ function AddForm({ organizationId, patientId, onAdded, onCancel }: {
   );
 }
 
-function RemoveForm({ organizationId, document, onRemoved, onCancel }: {
+export function RemoveForm({ organizationId, document, onRemoved, onCancel }: {
   organizationId: string; document: PatientDocument; onRemoved: () => void; onCancel: () => void;
 }) {
   const { t } = useI18n();

@@ -97,7 +97,11 @@ export interface MockState {
     appointment_id: string | null; close_reason: string | null; row_version: number }[];
   /** Files attached to patient records (02.09). */
   documents: { id: string; patient_id: string; category: string; title: string; mime_type: string; size_bytes: number;
-    uploaded_at: string; uploaded_by: string; removed?: string }[];
+    uploaded_at: string; uploaded_by: string; removed?: string; register_book?: string | null; register_page?: string | null }[];
+  /** 02.12: imports from the paper register (rows of register_imports). */
+  registerImports?: { id: string; patient_id: string; decision: string; legacy_register_number: string | null; register_book: string | null;
+    register_page: string | null; first_visit_on: string | null; first_visit_approximate: boolean; history_summary: string | null;
+    key_diagnoses: string[]; override_reason: string | null; imported_at: string; row_version: number }[];
   /** Billable services (04.01) with their price history, newest first (04.02). */
   /** Backlog task 8: the service billed at check-in, per type of visit. */
   checkInServices?: Record<string, string>;
@@ -241,7 +245,10 @@ export interface MockState {
     queue_services?: { service: string; prefix: string; enabled: boolean }[] };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
-    merged_into_number?: string | null; registered_at_lab?: boolean }[];
+    merged_into_number?: string | null; registered_at_lab?: boolean;
+    /** 02.12: the old paper register number, book and page; source "register" when imported. */
+    legacy_register_number?: string | null; register_book?: string | null; register_page?: string | null; source?: string;
+    imported_at?: string | null; register_rv?: number }[];
   facility: { id: string; name: string; code: string; timezone: string; address: string | null; phone: string | null; email: string | null; row_version: number;
     /** Appointments v2: one block per open weekday; null when not set. */
     opening_hours?: { day: number; start: string; end: string }[] | null };
@@ -681,6 +688,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (q) {
             if (p.patient_number.toLowerCase() === q || (/^\d{1,6}$/.test(q) && p.patient_number.endsWith(`-${q.padStart(6, "0")}`))) match = "number";
             else if (digits.length >= 6 && digits.length === q.replace(/[\s+().-]/g, "").length && p.phone_primary?.includes(digits)) match = "phone";
+            else if (p.legacy_register_number && registerKey(p.legacy_register_number) === registerKey(q)) match = "register";
             else if (q.split(/\s+/).every((w) => fold(`${p.family_name} ${p.given_names}`).includes(w))) match = "name";
           }
           return { ...p, match };
@@ -855,7 +863,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "list_patient_access") return json(route, state.access);
       const fail = (code: string) => json(route, { code: "P0001", message: code, details: null, hint: null }, 400);
       const docJson = (d: MockState["documents"][number]) => ({ id: d.id, category: d.category, title: d.title, mime_type: d.mime_type,
-        size_bytes: d.size_bytes, uploaded_at: d.uploaded_at, uploaded_by: d.uploaded_by });
+        size_bytes: d.size_bytes, uploaded_at: d.uploaded_at, uploaded_by: d.uploaded_by,
+        register_book: d.register_book ?? null, register_page: d.register_page ?? null });
       const logAccess = (action: string, section: string | null) =>
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action, section, fields: [] });
       const serviceJson = (x: MockState["services"][number]) => ({ id: x.id, name: x.name, code: x.code, category: x.category,
@@ -1428,6 +1437,131 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         x.prices.unshift({ amount_minor: Number(body.p_amount_minor), valid_from: new Date().toISOString(), set_by: "Aline Mbarga" });
         x.row_version += 1;
         return json(route, serviceJson(x));
+      }
+      // 02.12 register import (docs/feature-specs/02.12-register-import.md), simplified.
+      if (["check_patient_import", "import_patient", "add_register_page", "get_register_info", "list_register_diagnoses",
+        "set_patient_register", "update_register_import"].includes(name)) {
+        const perms = state.permissions ?? ["patient.create", "patient.read", "patient.update", "clinical.read", "clinical.write",
+          "patient.documents.read", "patient.documents.upload"];
+        const clinician = perms.includes("clinical.read") && perms.includes("clinical.write");
+        const imports = (state.registerImports ??= []);
+        const importJson = (i: (typeof imports)[number], withHistory: boolean) => ({
+          id: i.id, legacy_register_number: i.legacy_register_number, register_book: i.register_book, register_page: i.register_page,
+          decision: i.decision, imported_at: i.imported_at, imported_by: "Aline Mbarga", row_version: i.row_version,
+          ...(withHistory ? { first_visit_on: i.first_visit_on, first_visit_approximate: i.first_visit_approximate,
+            history_summary: i.history_summary, key_diagnoses: i.key_diagnoses, override_reason: i.override_reason } : {}),
+        });
+        const record = (body.p_record ?? {}) as Record<string, unknown>;
+        const matchesFor = () => {
+          const family = String(record.family_name ?? "").trim().toLowerCase();
+          const given = String(record.given_names ?? "").trim().toLowerCase();
+          const key = record.legacy_register_number ? registerKey(String(record.legacy_register_number)) : null;
+          return state.patients.filter((p) => p.status !== "merged").map((p) => ({ p, reasons: [
+            p.family_name.toLowerCase() === family && p.given_names.toLowerCase() === given ? "name" : null,
+            record.phone && p.phone_primary === record.phone ? "phone" : null,
+            key && p.legacy_register_number && registerKey(p.legacy_register_number) === key ? "register" : null,
+          ].filter(Boolean) })).filter((m) => m.reasons.length > 0).slice(0, 5);
+        };
+        if (name === "check_patient_import" || name === "import_patient") {
+          if (!perms.includes("patient.create") || !perms.includes("patient.read")) return fail("PERMISSION_DENIED");
+          if (!record.sex) return fail("SEX_REQUIRED");
+          if (!record.phone && !record.legacy_register_number) return fail("PHONE_OR_REGISTER_REQUIRED");
+        }
+        if (name === "check_patient_import") {
+          return json(route, { matches: matchesFor().map(({ p, reasons }) => ({ patient_id: p.id, patient_number: p.patient_number,
+            family_name: p.family_name, given_names: p.given_names, sex: p.sex, date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated,
+            phone: p.phone_primary, legacy_register_number: p.legacy_register_number ?? null, register_book: p.register_book ?? null, reasons })) });
+        }
+        if (name === "import_patient") {
+          state.rpcCalls.push({ name, body });
+          let patient: (typeof state.patients)[number] | undefined;
+          let decision = "linked";
+          if (body.p_decision === "use_existing") {
+            patient = state.patients.find((p) => p.id === body.p_patient_id);
+            if (!patient) return fail("NOT_FOUND");
+            if (!patient.legacy_register_number) Object.assign(patient, { legacy_register_number: record.legacy_register_number ?? null,
+              register_book: record.register_book ?? null, register_page: record.register_page ?? null });
+          } else {
+            const matches = matchesFor();
+            const reason = String(body.p_reason ?? "").trim();
+            if (matches.length > 0 && !reason) return fail("POSSIBLE_DUPLICATE");
+            if (reason && (reason.length < 3 || reason.length > 300)) return fail("REASON_REQUIRED");
+            decision = matches.length > 0 ? "created_anyway" : "created";
+            const age = (record.estimated_age_years as number | null) ?? null;
+            patient = { id: `p-${state.patients.length + 1}`, patient_number: `${state.facility.code}-${String(state.patients.length + 1).padStart(6, "0")}`,
+              family_name: String(record.family_name), given_names: String(record.given_names), sex: String(record.sex),
+              date_of_birth: (record.date_of_birth as string | null) ?? (age !== null ? `${new Date().getFullYear() - age}-01-01` : null),
+              dob_is_estimated: age !== null, phone_primary: (record.phone as string | null) ?? null, created_at: new Date().toISOString(),
+              status: "active", ids: [], legacy_register_number: (record.legacy_register_number as string | null) ?? null,
+              register_book: (record.register_book as string | null) ?? null, register_page: (record.register_page as string | null) ?? null,
+              source: "register", imported_at: new Date().toISOString() };
+            state.patients.push(patient);
+          }
+          const imp = { id: `imp-${imports.length + 1}`, patient_id: patient.id, decision,
+            legacy_register_number: (record.legacy_register_number as string | null) ?? null, register_book: (record.register_book as string | null) ?? null,
+            register_page: (record.register_page as string | null) ?? null, first_visit_on: (record.first_visit_on as string | null) ?? null,
+            first_visit_approximate: record.first_visit_approximate === true, history_summary: (record.history_summary as string | null) ?? null,
+            key_diagnoses: (record.key_diagnoses as string[] | undefined) ?? [], override_reason: decision === "created_anyway" ? String(body.p_reason) : null,
+            imported_at: new Date().toISOString(), row_version: 1 };
+          imports.push(imp);
+          logAccess("patient.import", null);
+          return json(route, { patient_id: patient.id, patient_number: patient.patient_number, import_id: imp.id, decision });
+        }
+        if (name === "add_register_page") {
+          if (!perms.includes("patient.documents.upload")) return fail("PERMISSION_DENIED");
+          const upload = state.uploads.find((u) => u.includes(`/patients/${String(body.p_patient_id)}/${String(body.p_document_id)}.`));
+          if (!upload) return fail("FILE_NOT_FOUND");
+          state.rpcCalls.push({ name, body });
+          const existing = state.documents.find((d) => d.id === body.p_document_id);
+          if (existing) return json(route, docJson(existing));
+          const book = (body.p_book as string | null) ?? null;
+          const page = (body.p_page as string | null) ?? null;
+          const d = { id: String(body.p_document_id), patient_id: String(body.p_patient_id), category: "register_page",
+            title: ["Register", book, page].filter(Boolean).join(" · "), mime_type: "image/jpeg", size_bytes: 245_760,
+            uploaded_at: new Date().toISOString(), uploaded_by: "Aline Mbarga", register_book: book, register_page: page };
+          state.documents.push(d);
+          logAccess("patient.document_add", "register_page");
+          return json(route, docJson(d));
+        }
+        const p = state.patients.find((x) => x.id === body.p_patient_id);
+        if (name === "get_register_info") {
+          if (!p) return fail("NOT_FOUND");
+          const mine = imports.filter((i) => i.patient_id === p.id);
+          if (clinician && mine.length > 0) logAccess("patient.import_open", null);
+          return json(route, { row_version: p.register_rv ?? 1, legacy_register_number: p.legacy_register_number ?? null,
+            register_book: p.register_book ?? null, register_page: p.register_page ?? null, source: p.source ?? "qlinicpal",
+            imported_at: p.imported_at ?? null, imported_by: p.imported_at ? "Aline Mbarga" : null,
+            page_count: state.documents.filter((d) => d.patient_id === p.id && d.category === "register_page" && !d.removed).length,
+            with_history: clinician, imports: mine.map((i) => importJson(i, clinician)) });
+        }
+        if (name === "list_register_diagnoses") {
+          if (!clinician) return fail("PERMISSION_DENIED");
+          const open = (pid: string) => (state.clinical[pid]?.chronic ?? []).filter((c) => !c.ended_at).map((c) => c.programme);
+          return json(route, imports.filter((i) => !body.p_patient_id || i.patient_id === body.p_patient_id).flatMap((i) => {
+            const pt = state.patients.find((x) => x.id === i.patient_id)!;
+            return i.key_diagnoses.filter((d) => !open(pt.id).includes(d)).map((programme) => ({ patient_id: pt.id, patient_number: pt.patient_number,
+              family_name: pt.family_name, given_names: pt.given_names, programme, imported_at: i.imported_at }));
+          }));
+        }
+        if (name === "set_patient_register") {
+          if (!p) return fail("NOT_FOUND");
+          if ((p.register_rv ?? 1) !== body.p_row_version) return fail("CONFLICT");
+          state.rpcCalls.push({ name, body });
+          Object.assign(p, { legacy_register_number: body.p_number ?? null, register_book: body.p_book ?? null, register_page: body.p_page ?? null,
+            register_rv: (p.register_rv ?? 1) + 1 });
+          logAccess("patient.register_edit", null);
+          return json(route, { row_version: p.register_rv });
+        }
+        // update_register_import
+        if (!clinician) return fail("PERMISSION_DENIED");
+        const i = imports.find((x) => x.id === body.p_import_id);
+        if (!i) return fail("NOT_FOUND");
+        if (i.row_version !== body.p_row_version) return fail("CONFLICT");
+        state.rpcCalls.push({ name, body });
+        Object.assign(i, { first_visit_on: body.p_first_visit_on ?? null, first_visit_approximate: body.p_first_visit_approximate === true,
+          history_summary: body.p_history_summary ?? null, key_diagnoses: body.p_key_diagnoses ?? [], row_version: i.row_version + 1 });
+        logAccess("patient.import_edit", null);
+        return json(route, importJson(i, true));
       }
       if (name === "list_patient_documents") {
         return json(route, state.documents.filter((d) => d.patient_id === body.p_patient_id && !d.removed).reverse().map(docJson));
@@ -3955,4 +4089,9 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
   if (inv.status !== "issued" || inv.paid_minor > 0) return fail("NOT_CANCELLABLE");
   Object.assign(inv, { status: "void", voided_at: new Date().toISOString(), void_reason: String(body.p_reason) });
   return json(route, saleJson(sale));
+}
+
+/** 02.12: the register number as the database compares it (patients.legacy_register_key). */
+function registerKey(v: string): string {
+  return v.replace(/[\s./-]/g, "").toUpperCase();
 }

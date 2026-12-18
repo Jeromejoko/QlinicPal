@@ -6,7 +6,7 @@ export interface DuplicateSide {
   id: string; patientNumber: string; familyName: string; givenNames: string; sex: Sex;
   dateOfBirth: string | null; dobIsEstimated: boolean; phone: string | null;
 }
-export interface PossibleDuplicate { a: DuplicateSide; b: DuplicateSide; reason: "name" | "phone" }
+export interface PossibleDuplicate { a: DuplicateSide; b: DuplicateSide; reason: "name" | "phone" | "register" }
 
 type Row = Record<string, string | boolean | null>;
 const side = (r: Row, p: "a" | "b"): DuplicateSide => ({
@@ -23,7 +23,7 @@ const side = (r: Row, p: "a" | "b"): DuplicateSide => ({
 export async function listPossibleDuplicates(organizationId: string): Promise<PossibleDuplicate[]> {
   const { data, error } = await getSupabase().rpc("list_possible_duplicates", { p_organization_id: organizationId });
   if (error) throw error;
-  return ((data ?? []) as Row[]).map((r) => ({ a: side(r, "a"), b: side(r, "b"), reason: r.reason as "name" | "phone" }));
+  return ((data ?? []) as Row[]).map((r) => ({ a: side(r, "a"), b: side(r, "b"), reason: r.reason as PossibleDuplicate["reason"] }));
 }
 
 export async function dismissPossibleDuplicate(organizationId: string, a: string, b: string) {

@@ -77,6 +77,7 @@ const PrescriptionPage = lazy(() => import("@/features/clinical/PrescriptionPage
 const DocumentPage = lazy(() => import("@/features/clinical/DocumentPage").then((m) => ({ default: m.DocumentPage })));
 const SegmentsPage = lazy(() => import("@/features/patients/SegmentsPage").then((m) => ({ default: m.SegmentsPage })));
 const PatientsPage = lazy(() => import("@/features/patients/PatientsPage").then((m) => ({ default: m.PatientsPage })));
+const RegisterImportPage = lazy(() => import("@/features/patients/RegisterImportPage").then((m) => ({ default: m.RegisterImportPage })));
 const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatientPage").then((m) => ({ default: m.RegisterPatientPage })));
 const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
 const MessagingPage = lazy(() => import("@/features/messages/MessagingPage").then((m) => ({ default: m.MessagingPage })));
@@ -114,6 +115,7 @@ export default function App() {
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
                   <Route path="/patients/new" element={<RegisterPatientPage />} />
+                  <Route path="/patients/from-register" element={<RegisterImportPage />} />
                   <Route path="/patients/chronic" element={<ChronicDuePage />} />
                   <Route path="/patients/segments" element={<SegmentsPage />} />
                   <Route path="/patients/duplicates" element={<DuplicatesPage />} />

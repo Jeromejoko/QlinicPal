@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookedKey, boardColumns, mayArrive, mayClear, payChoices, settleOf, toReceptionBoard, visitTags } from "@/features/visits/board";
+import { bookedKey, boardColumns, mayArrive, payChoices, settleOf, toReceptionBoard, visitTags } from "@/features/visits/board";
 import { mayTake, primaryAction, type FlowEntry } from "@/features/visits/flow";
 import { toPayTag, type Journey } from "@/features/visits/journey";
 
@@ -51,11 +51,9 @@ describe("arrival (queue-arrival-controls.md)", () => {
     expect(visitTags({ payTag: "to_pay", payChoice: "free", hasVitals: false })).toEqual(["unpaid"]);
   });
 
-  it("is offered to the desk only; tags are cleared by their own desk", () => {
+  it("is offered to the desk only", () => {
     expect([mayArrive(has(["visit.checkin"])), mayArrive(has(["payment.record"])), mayArrive(has(["lab.worklist.read"]))])
       .toEqual([true, true, false]);
-    expect([mayClear("lab", has(["lab.worklist.read"])), mayClear("lab", has(["pharmacy.dispense"])),
-      mayClear("pharmacy", has(["pharmacy.dispense"]))]).toEqual([true, false, true]);
   });
 });
 

@@ -70,7 +70,10 @@ export interface MockState {
     /** Paid in advance (appointment-prepay.md): the fee line left the bill. */
     prepaid?: boolean;
     /** Queue services (queue-services.md): the service and its number of the day (L-001). */
-    service?: string; service_label?: string | null }[];
+    service?: string; service_label?: string | null;
+    /** Finish visit (finish-visit.md): the after-visit numbers, the doctor, and medicine given out (mock only). */
+    after_lab_label?: string | null; after_pharmacy_label?: string | null; doctor_membership_id?: string | null;
+    rx_given?: boolean; lab_finished?: boolean }[];
   /** Queue arrival controls: walk-ins on "Booked" until Next. */
   walkIns?: { id: string; patient_id: string; created_at: string; visit_id: string | null; removed: boolean }[];
   /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
@@ -640,6 +643,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }));
       }
       if (["reception_board", "arrival_quote", "arrive_visit", "start_visit", "end_visit", "clear_visit_tag", "add_walk_in_card",
+        "finish_visit", "complete_after_visit",
         "remove_walk_in_card", "settle_visit"].includes(name)) {
         return receptionRpc(route, state, name, body);
       }
@@ -951,7 +955,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const today = new Date().toISOString().slice(0, 10);
         const orders = state.labOrders.filter((o) => labStage(o) !== "cancelled" && (!o.delivered_at || o.delivered_at.startsWith(today)))
           .sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.created_at.localeCompare(b.created_at))
-          .map((o) => ({ ...enrich(o), requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id) }));
+          .map((o) => ({ ...enrich(o), requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id),
+            service_label: visitOf(o.visit_id).after_lab_label ?? (visitOf(o.visit_id).service === "lab" ? visitOf(o.visit_id).service_label : null) ?? null }));
         const counts = Object.fromEntries(["to_sample", "in_progress", "to_validate", "done"]
           .map((k) => [k, orders.filter((o) => o.stage === k).length]));
         const waiting = state.visits.filter((v) => v.visit_type === "lab_only" && ["checked_in", "in_care"].includes(v.status)
@@ -2468,8 +2473,12 @@ function visitFlow(state: MockState, v: MockState["visits"][number]) {
     : !v.left_queue_at && (sameDay || lab || rx || pay.due_minor > 0) ? "after_doctor" : "done";
   const taken = Object.values(state.clinical).flatMap((c) => c.vitals).filter((x) => x.visit_id === v.id && !x.struck_at)
     .map((x) => x.recorded_at).sort();
+  const asked = state.labOrders.some((o) => o.visit_id === v.id && !o.cancelled_at);
   return { journey, lab_order_id: lab, rx_note_id: rx, to_pay: pay.due_minor > 0, ...pay, has_vitals: taken.length > 0,
-    vitals_at: taken.at(-1) ?? null, payment_required: paymentRequired(state, v) };
+    vitals_at: taken.at(-1) ?? null, payment_required: paymentRequired(state, v),
+    doctor_membership_id: v.doctor_membership_id ?? v.assigned_membership_id ?? null,
+    after_lab_label: v.after_lab_label ?? null, after_pharmacy_label: v.after_pharmacy_label ?? null,
+    lab_done: v.lab_finished === true || (asked && !lab), meds_done: !!rx && v.rx_given === true };
 }
 
 function paymentRequired(state: MockState, v: MockState["visits"][number]): boolean {
@@ -2765,6 +2774,52 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     Object.assign(v, { status: "in_care", waiting_for: "doctor", called_at: new Date().toISOString(), with_name: "Aline Mbarga",
       row_version: v.row_version + 1 });
     return json({ ...visitJson(state, v), flow: visitFlow(state, v) });
+  }
+  if (name === "finish_visit") {
+    const nurseOnly = ["procedure", "lab_only"].includes(v.visit_type);
+    if (!may("visit.close_clinical") && !(nurseOnly && may("triage.record"))) return fail("PERMISSION_DENIED");
+    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
+    if (v.status !== "in_care") return fail("INVALID_TRANSITION");
+    const at = (body.p_follow_up_at as string | null) ?? null;
+    const member = (body.p_follow_up_membership_id as string | null) ?? v.doctor_membership_id ?? v.assigned_membership_id ?? null;
+    if (at && (!member || !freeSlots(state, member, localDate(at)).includes(new Date(at).toISOString()))) return fail("SLOT_TAKEN");
+    const lab = body.p_lab === true;
+    const pharmacy = body.p_pharmacy === true;
+    const now = new Date().toISOString();
+    const next = (letter: string) => `${letter}-${String(state.visits.filter((x) => [x.service_label, x.after_lab_label,
+      x.after_pharmacy_label].some((l) => l?.startsWith(`${letter}-`))).length + 1).padStart(3, "0")}`;
+    Object.assign(v, { status: "clinically_closed", with_name: null, outcome: body.p_outcome, closed_at: now, closed_by_me: true,
+      after_lab: lab, after_pharmacy: pharmacy, left_queue_at: lab || pharmacy ? null : now, row_version: v.row_version + 3 });
+    v.after_lab_label = lab ? next("L") : null;
+    v.after_pharmacy_label = pharmacy ? next("P") : null;
+    let followUp = null;
+    let appointment = null;
+    const on = at ? localDate(at) : (body.p_follow_up_on as string | null);
+    if (on) {
+      const f = { id: `fu-${state.followUps.length + 1}`, visit_id: v.id, patient_id: v.patient_id, membership_id: member, due_on: on,
+        note: (body.p_follow_up_note as string | null) ?? null, appointment_id: null as string | null, close_reason: null, row_version: 1 };
+      if (at) {
+        const a = { id: `a-fu-${state.appointments.length + 1}`, patient_id: v.patient_id, membership_id: member!, starts_at: at,
+          ends_at: new Date(new Date(at).getTime() + 20 * 60_000).toISOString(), appointment_type: "follow_up", note: f.note,
+          status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 };
+        state.appointments.push(a as (typeof state.appointments)[number]);
+        f.appointment_id = a.id;
+        appointment = a;
+      }
+      state.followUps.push(f as (typeof state.followUps)[number]);
+      followUp = followUpJson(state, f as (typeof state.followUps)[number]);
+    }
+    return json({ ...visitJson(state, v), outcome: v.outcome, after_lab: lab, after_pharmacy: pharmacy,
+      after_lab_label: v.after_lab_label, after_pharmacy_label: v.after_pharmacy_label, left_queue_at: v.left_queue_at,
+      follow_up: followUp, appointment });
+  }
+  if (name === "complete_after_visit") {
+    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
+    if (v.status !== "clinically_closed" || v.left_queue_at || !(v.after_lab || v.after_pharmacy)) return fail("INVALID_TRANSITION");
+    const f = visitFlow(state, v);
+    if ((v.after_lab && !f.lab_done) || (v.after_pharmacy && !f.meds_done)) return fail("NOT_COMPLETE");
+    Object.assign(v, { after_lab: false, after_pharmacy: false, left_queue_at: new Date().toISOString(), row_version: v.row_version + 1 });
+    return json({ ...visitJson(state, v), after_lab: false, after_pharmacy: false, left_queue_at: v.left_queue_at });
   }
   if (name === "end_visit") {
     const nurseOnly = ["procedure", "lab_only"].includes(v.visit_type);

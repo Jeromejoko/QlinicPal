@@ -557,3 +557,9 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
   (`service_queue`) are for everyone who works the board. **Done** (`finish_service_visit`): Pharmacy for the desk or
   `pharmacy.dispense`; Imaging for the desk, `triage.record` or `visit.close_clinical`; the lab finishes on its
   worklist. Turning services on or off and their letters (`set_queue_services`) needs `clinic.settings.manage`.
+- **Finish visit** (docs/feature-specs/finish-visit.md, 20270223000001): `finish_visit` keeps End visit's rights
+  (`visit.close_clinical`; `triage.record` for procedure and lab-only visits) and may book the follow-up at a free time
+  with the doctor **without** `appointment.manage` (only the follow-up of the visit being finished; the booking checks
+  are the same). The doctor reads free times (`list_free_slots`) for that. **Done** on Lab & meds
+  (`complete_after_visit`) is for whoever works the board, and only once the lab's tests are finished and the signed
+  prescription given out; the lab and the pharmacy can no longer clear their tag before their work is complete.

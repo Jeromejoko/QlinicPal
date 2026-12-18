@@ -126,6 +126,7 @@ export const boardFlowEntry = (r: BoardRow): FlowEntry => ({
   visitType: r.visitType, journey: r.journey, earlier: false,
   patientName: `${r.familyName.toLocaleUpperCase("fr")} ${r.givenNames}`, patientId: r.patientId, ticketNumber: r.ticket ?? 0,
   payTag: r.payTag, dueMinor: r.dueMinor, currency: r.currency, hasVitals: r.hasVitals, paymentRequired: r.paymentRequired,
+  rxNoteId: r.rxNoteId,
 });
 
 export const loadTodayBoard = (organizationId: string, facilityId: string) =>

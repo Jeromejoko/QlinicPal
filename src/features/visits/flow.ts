@@ -25,6 +25,10 @@ export interface FlowEntry {
   hasVitals: boolean;
   /** The server's answer: the clinic wants payment before the doctor and this visit is not settled (urgent is exempt). */
   paymentRequired: boolean;
+  /** Finish visit (finish-visit.md): the tests asked, the signed prescription and the doctor, when the screen has them. */
+  labOrderId?: string | null;
+  rxNoteId?: string | null;
+  doctorId?: string | null;
 }
 
 /**
@@ -56,7 +60,7 @@ export const cardFlowEntry = (e: VisitCard): FlowEntry => ({
   journey: e.column === "waiting" ? "waiting_doctor" : e.column === "with_doctor" ? "being_seen" : "after_doctor", earlier: false,
   patientName: patientName(e.patient), patientId: e.patient.id,
   ticketNumber: e.ticketNumber, payTag: e.payTag, dueMinor: e.dueMinor, currency: e.currency, hasVitals: e.hasVitals,
-  paymentRequired: e.paymentRequired,
+  paymentRequired: e.paymentRequired, labOrderId: e.labOrderId, rxNoteId: e.rxNoteId, doctorId: e.doctorId,
 });
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {

@@ -201,6 +201,16 @@
  "collect_lab_samples": [
   "lab_technician"
  ],
+ "complete_after_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
+ ],
  "confirm_no_known_allergies": [
   "nurse",
   "doctor"
@@ -336,6 +346,10 @@
   "clinic_admin",
   "receptionist",
   "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "finish_visit": [
   "nurse",
   "doctor"
  ],

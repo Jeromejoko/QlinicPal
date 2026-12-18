@@ -249,7 +249,7 @@ describe("arrival controls: Next, line numbers, Free, Unpaid, walk-in cards", ()
 });
 
 describe("Start, End visit and the after-visit tags", () => {
-  it("starts without vital signs, ends with Lab, Pharmacy and a follow-up; each desk clears its own tag", async () => {
+  it("starts without vital signs, ends with Lab, Pharmacy and a follow-up; each desk clears its own tag once complete", async () => {
     const c = await clinic("Rq-Flow", "after_visit");
     const p = await patient(c.reception.user, c.org, c.facility, "Golf");
     const v = await arrive(c.reception.user, c.org, c.facility, { patient: p, settle: "none" });
@@ -272,15 +272,14 @@ describe("Start, End visit and the after-visit tags", () => {
     // Each desk clears its own tag only.
     await expect(clearTag(c.reception.user, c.org, v.id, "lab")).rejects.toThrow("PERMISSION_DENIED");
     await expect(clearTag(c.pharmacist.user, c.org, v.id, "lab")).rejects.toThrow("PERMISSION_DENIED");
-    expect((await clearTag(c.lab.user, c.org, v.id, "lab")).left_queue_at).toBeNull();
-    await expect(clearTag(c.lab.user, c.org, v.id, "lab")).rejects.toThrow("INVALID_TRANSITION");
-    expect((await clearTag(c.pharmacist.user, c.org, v.id, "pharmacy")).left_queue_at).not.toBeNull();
-    // Still unpaid: the card stays on the board until the payment is settled.
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toMatchObject([{ visit_id: v.id, pay_tag: "to_pay" }]);
+    // finish-visit.md: a tag is cleared only once its work is complete (no tests asked, no prescription here); the
+    // whole flow with real tests and medicine is in finish-visit.test.ts.
+    await expect(clearTag(c.lab.user, c.org, v.id, "lab")).rejects.toThrow("NOT_COMPLETE");
+    await expect(clearTag(c.pharmacist.user, c.org, v.id, "pharmacy")).rejects.toThrow("NOT_COMPLETE");
     await settle(c.reception.user, c.org, v.id, "free");
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
+    expect((await board(c.reception.user, c.org, c.facility)).visits).toMatchObject([{ visit_id: v.id, column: "after" }]);
     const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v.id]);
-    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "closed", "tag_cleared", "tag_cleared"]);
+    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "closed"]);
   });
 
   it("leaves the board at once with no tag when paid; an unpaid visit is seen, then stays until settled", async () => {

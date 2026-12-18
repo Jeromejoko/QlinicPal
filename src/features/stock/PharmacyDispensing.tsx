@@ -90,7 +90,8 @@ export function DispenseQueue({ organizationId, location }: { organizationId: st
             </Button>
           </div>
           <p className="text-sm text-muted">
-            {t("pharmacy.ticket", { n: rx.ticketNumber })} · {t("pharmacy.rxBy", { name: rx.doctorName ?? "—", when: when(rx.signedAt, rx.timezone) })}
+            {rx.serviceLabel ? <span className="font-mono text-base font-bold text-ink" data-testid="pharmacy-number">{rx.serviceLabel}</span>
+              : t("pharmacy.ticket", { n: rx.ticketNumber })} · {t("pharmacy.rxBy", { name: rx.doctorName ?? "—", when: when(rx.signedAt, rx.timezone) })}
           </p>
           <ul className="flex flex-wrap gap-2">
             {rx.lines.map((l) => (

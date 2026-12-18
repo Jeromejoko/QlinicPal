@@ -146,6 +146,9 @@ export function LabRequestCard({ order, timezone, extra }: { order: WorklistOrde
           className="font-mono font-semibold text-brand-hover underline after:absolute after:inset-0 after:content-['']">
           {order.orderNumber}
         </Link>
+        {order.serviceLabel && (
+          <span className="font-mono text-lg font-bold" data-testid="lab-number">{order.serviceLabel}</span>
+        )}
         {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
         <Badge tone={order.source === "consultation" ? "brand" : "neutral"}>{requesterLabel(t, order)}</Badge>
         {order.payFirst && <Badge tone="danger">{t("labx.payFirst")}</Badge>}

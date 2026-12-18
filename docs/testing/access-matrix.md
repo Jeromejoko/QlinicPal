@@ -54,6 +54,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `close_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
 | `collect_lab_samples` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
+| `complete_after_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `confirm_no_known_allergies` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `create_counter_sale` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `create_department` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -84,6 +85,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `find_segment_patients` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `finish_service_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `finish_visit` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
 | `get_day_calendar` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |

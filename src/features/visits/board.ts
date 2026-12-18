@@ -72,6 +72,14 @@ export interface VisitCard {
   afterLab: boolean;
   afterPharmacy: boolean;
   labOrderId: string | null;
+  /** Finish visit (finish-visit.md): the signed prescription still to give out, the doctor, the after-visit numbers and
+   *  whether each tag's work is complete. */
+  rxNoteId: string | null;
+  doctorId: string | null;
+  afterLabLabel: string | null;
+  afterPharmacyLabel: string | null;
+  labDone: boolean;
+  medsDone: boolean;
   payTag: PayTag | null;
   dueMinor: number;
   currency: string;
@@ -141,10 +149,6 @@ export function visitTags(c: Pick<VisitCard, "payTag" | "payChoice" | "hasVitals
 export const mayArrive = (has: (p: string) => boolean) =>
   has("visit.checkin") || has("payment.record") || has("invoice.bill_later");
 
-/** Who may clear an after-visit tag. */
-export const mayClear = (tag: "lab" | "pharmacy", has: (p: string) => boolean) =>
-  has(tag === "lab" ? "lab.worklist.read" : "pharmacy.dispense");
-
 /** The quick follow-up targets of "End visit", in days. */
 export const FOLLOW_UP_PICKS = [
   { days: 7, label: "end.in1w" }, { days: 14, label: "end.in2w" }, { days: 30, label: "end.in1m" }, { days: 91, label: "end.in3m" },
@@ -187,7 +191,9 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       withName: s(v.with_name), afterLab: v.after_lab === true, afterPharmacy: v.after_pharmacy === true,
       labOrderId: s(v.lab_order_id), payTag: toPayTag(v.pay_tag), dueMinor: n(v.due_minor), currency: String(v.currency ?? "XAF"),
       feeMissing: v.fee_missing === true, hasVitals: v.has_vitals === true, paymentRequired: v.payment_required === true,
-      vitalsAt: s(v.vitals_at), serviceLabel: s(v.service_label),
+      vitalsAt: s(v.vitals_at), serviceLabel: s(v.service_label), rxNoteId: s(v.rx_note_id), doctorId: s(v.doctor_membership_id),
+      afterLabLabel: s(v.after_lab_label), afterPharmacyLabel: s(v.after_pharmacy_label), labDone: v.lab_done === true,
+      medsDone: v.meds_done === true,
     })),
   };
 }
@@ -229,16 +235,20 @@ export const startVisit = (organizationId: string, visit: { id: string; rowVersi
   rpc<Raw>("start_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_idempotency_key: idempotencyKey });
 
-export interface EndVisit { outcome: string; lab: boolean; pharmacy: boolean; followUpOn: string | null; followUpNote: string | null }
-/** "End visit": the outcome, what is left (Lab, Pharmacy) and maybe a follow-up, created at once. */
-export const endVisit = (organizationId: string, visit: { id: string; rowVersion: number }, e: EndVisit, idempotencyKey: string) =>
-  rpc<Raw>("end_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_outcome: e.outcome, p_lab: e.lab, p_pharmacy: e.pharmacy, p_follow_up_on: e.followUpOn,
-    p_follow_up_note: e.followUpNote, p_idempotency_key: idempotencyKey });
+export interface EndVisit {
+  outcome: string; lab: boolean; pharmacy: boolean; followUpOn: string | null; followUpNote: string | null;
+  /** A time with the doctor: the follow-up is booked as an appointment at once (finish-visit.md). */
+  followUpAt: string | null;
+}
+/** "Finish visit": the outcome, Lab and Medication (each with its number), and maybe a follow-up. */
+export const finishVisit = (organizationId: string, visit: { id: string; rowVersion: number }, e: EndVisit, idempotencyKey: string) =>
+  rpc<Raw>("finish_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_outcome: e.outcome, p_lab: e.lab, p_pharmacy: e.pharmacy, p_follow_up_on: e.followUpOn, p_follow_up_at: e.followUpAt,
+    p_follow_up_membership_id: null, p_follow_up_note: e.followUpNote, p_idempotency_key: idempotencyKey });
 
-/** The lab or the pharmacy is done with this patient. */
-export const clearVisitTag = (organizationId: string, visitId: string, tag: "lab" | "pharmacy", idempotencyKey: string) =>
-  rpc<Raw>("clear_visit_tag", { p_organization_id: organizationId, p_visit_id: visitId, p_tag: tag,
+/** "Lab & meds" Done: every tag's work is complete (the server checks: NOT_COMPLETE otherwise). */
+export const completeAfterVisit = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>
+  rpc<Raw>("complete_after_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_idempotency_key: idempotencyKey });
 
 /** "Check a patient in": the walk-in gets a card on "Booked" (the same card if already there). */

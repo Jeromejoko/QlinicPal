@@ -1,6 +1,11 @@
 import { getSupabase } from "@/lib/supabase";
 
 /** Where "Book appointment" goes: the booking page, with the patient already chosen when given (03.03). */
+/** The booking page with the quick-register form open, filled from a search (new-patient-search.md). */
+export function newPatientBookUrl(query: string) {
+  return `/appointments/book?${new URLSearchParams({ new: query })}`;
+}
+
 export function bookUrl(patient?: { id: string; name: string; patientNumber: string }) {
   return patient
     ? `/appointments/book?${new URLSearchParams({ patient: patient.id, name: patient.name, number: patient.patientNumber })}`
@@ -47,6 +52,8 @@ export interface Appointment {
   money: PrepaymentState | null;
   /** The fee of the appointment's type (0 when none is set). */
   feeMinor: number;
+  /** The patient confirmed this time by phone (new-patient-search.md); null once moved. */
+  confirmedAt: string | null;
 }
 export type AppointmentPayChoice = "paid" | "invoiced" | "free";
 export type PrepaymentState = "held" | "credit" | "refund_requested" | "refunded" | "used";
@@ -56,7 +63,7 @@ interface AppointmentJson {
   appointment_type: AppointmentType; note: string | null; status: AppointmentStatus; cancel_reason: AppointmentCancelReason | null;
   visit_id: string | null; reschedule_count: number; row_version: number; fits: boolean;
   pay_choice?: AppointmentPayChoice | null; payer_kind?: string | null; payer_name?: string | null; payer_due_on?: string | null;
-  prepaid_minor?: number; money?: PrepaymentState | null; fee_minor?: number;
+  prepaid_minor?: number; money?: PrepaymentState | null; fee_minor?: number; confirmed_at?: string | null;
 }
 const toAppointment = (a: AppointmentJson): Appointment => ({
   id: a.id, facilityId: a.facility_id, patientId: a.patient_id, membershipId: a.membership_id, startsAt: a.starts_at,
@@ -64,6 +71,7 @@ const toAppointment = (a: AppointmentJson): Appointment => ({
   visitId: a.visit_id, rescheduleCount: a.reschedule_count, rowVersion: a.row_version, fits: a.fits,
   payChoice: a.pay_choice ?? null, payerKind: a.payer_kind ?? null, payerName: a.payer_name ?? null,
   payerDueOn: a.payer_due_on ?? null, prepaidMinor: a.prepaid_minor ?? 0, money: a.money ?? null, feeMinor: a.fee_minor ?? 0,
+  confirmedAt: a.confirmed_at ?? null,
 });
 
 export interface CalendarAppointment extends Appointment {
@@ -162,6 +170,28 @@ export async function markNoShow(organizationId: string, a: Appointment, idempot
   return toAppointment(await rpc<AppointmentJson>("mark_no_show", {
     p_organization_id: organizationId, p_appointment_id: a.id, p_row_version: a.rowVersion, p_idempotency_key: idempotencyKey,
   }));
+}
+
+/** The patient confirmed the appointment by phone (new-patient-search.md). */
+export async function confirmAppointment(organizationId: string, a: Appointment, idempotencyKey: string) {
+  return toAppointment(await rpc<AppointmentJson>("confirm_appointment", {
+    p_organization_id: organizationId, p_appointment_id: a.id, p_row_version: a.rowVersion, p_idempotency_key: idempotencyKey,
+  }));
+}
+
+export interface FoundPatient {
+  id: string; patientNumber: string; familyName: string; givenNames: string; phone: string | null;
+  /** Booked, from today on, soonest first (at most 5). */
+  appointments: PatientAppointment[];
+}
+/** The appointment search (new-patient-search.md): patients found by phone, name or number, with what is to come. */
+export async function searchUpcomingAppointments(organizationId: string, query: string): Promise<FoundPatient[]> {
+  const rows = await rpc<{ patient_id: string; patient_number: string; family_name: string; given_names: string; phone: string | null;
+    appointments: (AppointmentJson & { facility_name: string; timezone: string; clinician_name: string })[] }[]>(
+    "search_upcoming_appointments", { p_organization_id: organizationId, p_query: query });
+  return rows.map((r) => ({ id: r.patient_id, patientNumber: r.patient_number, familyName: r.family_name, givenNames: r.given_names,
+    phone: r.phone, appointments: r.appointments.map((a) => ({ ...toAppointment(a), facilityName: a.facility_name,
+      timezone: a.timezone, clinicianName: a.clinician_name, upcoming: true })) }));
 }
 
 export interface PatientAppointment extends Appointment {

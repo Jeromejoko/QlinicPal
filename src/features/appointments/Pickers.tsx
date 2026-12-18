@@ -13,6 +13,7 @@ import { normalizePhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
 import type { TranslationKey } from "@/lib/i18n";
 import { addDays, listFreeSlots, siteTime, siteToday, type ClinicianSchedule } from "./api";
+import { looksLikePhone, matchKey, readBorn } from "./quick";
 
 /** `incomplete`: known to have no address (reception flow A); undefined when not checked yet. */
 export interface ChosenPatient { id: string; name: string; patientNumber: string; incomplete?: boolean }
@@ -21,12 +22,15 @@ export interface ChosenPatient { id: string; name: string; patientNumber: string
  * Find a patient by name, number, phone or document (02.03 search). Reception flow A: when nobody is found and the
  * person may register patients (`registerAt` is the site), offer to register the caller here.
  */
-export function PatientPicker({ organizationId, registerAt, onChoose }: {
-  organizationId: string; registerAt?: string | null; onChoose: (p: ChosenPatient) => void;
+export function PatientPicker({ organizationId, registerAt, startRegistering = null, onChoose }: {
+  organizationId: string; registerAt?: string | null;
+  /** Open the quick-register form at once, filled from this text (the appointment search's "+ New patient"). */
+  startRegistering?: string | null;
+  onChoose: (p: ChosenPatient) => void;
 }) {
   const { t } = useI18n();
   const opsText = useI18nArea("ops");
-  const [registering, setRegistering] = useState<string | null>(null);
+  const [registering, setRegistering] = useState<string | null>(registerAt ? startRegistering : null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PatientListItem[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -55,6 +59,10 @@ export function PatientPicker({ organizationId, registerAt, onChoose }: {
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(); } }} />
         </div>
         <Button variant="secondary" disabled={busy || query.trim().length < 2} onClick={() => void search()}>{t("book.search")}</Button>
+        {/* Part D: register a new patient without searching first. */}
+        {registerAt && opsText && registering === null && (
+          <Button variant="secondary" onClick={() => setRegistering(query.trim())} data-testid="new-patient">{t("quick.newPatient")}</Button>
+        )}
       </div>
       {error && <Alert>{t(error)}</Alert>}
       {results && results.length === 0 && !registering && (registerAt && opsText ? (
@@ -149,7 +157,6 @@ export function SlotPicker({ organizationId, facilityId, timezone, clinicians, i
   );
 }
 
-const looksLikePhone = (q: string) => /^[\d\s+().-]+$/.test(q) && q.replace(/\D/g, "").length >= 6;
 
 /**
  * Reception flow A: register a caller in a few fields without leaving the booking form (no <form>: it sits inside the
@@ -159,11 +166,14 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
   organizationId: string; facilityId: string; query: string; onChoose: (p: ChosenPatient) => void; onCancel: () => void;
 }) {
   const { t } = useI18n();
-  const year = new Date().getFullYear();
   const [name, setName] = useState(looksLikePhone(query) ? "" : query);
   const [phone, setPhone] = useState(looksLikePhone(query) ? query : "");
   const [sex, setSex] = useState<Sex | "">("");
   const [born, setBorn] = useState("");
+  // A match is kept with the text it was found for, and shown only while that text has not changed.
+  const [found, setFound] = useState<{ key: string; patient: SimilarPatient | null } | null>(null);
+  const lookFor = matchKey(name, phone);
+  const match = found && found.key === lookFor ? found.patient : null;
   const [needYear, setNeedYear] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<"name" | "phone" | "born", string>>>({});
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -177,6 +187,24 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
     return () => { live = false; };
   }, [organizationId]);
 
+  // Part D: while typing, look for the same phone or the same name (400 ms after the last key). Never blocks saving.
+  useEffect(() => {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    const normalized = normalizePhone(phone);
+    if (!lookFor) return;
+    let live = true;
+    const timer = window.setTimeout(() => {
+      findSimilarPatients(organizationId, {
+        facilityId, familyName: words[0] ?? "", givenNames: words.slice(1).join(" "), sex: "unknown", dateOfBirth: null,
+        estimatedAgeYears: null, phonePrimary: normalized, phoneSecondary: null, addressText: null, city: null,
+        preferredLanguage: null, occupation: null, identifiers: [],
+      }).then((list) => {
+        if (live) setFound({ key: lookFor, patient: list.find((x) => x.reason === "phone") ?? list[0] ?? null });
+      }, () => undefined);
+    }, 400);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [organizationId, facilityId, name, phone, lookFor]);
+
   function check(): NewPatient | null {
     const words = name.trim().split(/\s+/).filter(Boolean);
     const e: typeof errors = {};
@@ -184,14 +212,14 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
     const normalized = normalizePhone(phone);
     if (!phone.trim()) e.phone = t("quick.phoneRequired");
     else if (!normalized) e.phone = t("error.INVALID_PHONE");
-    const y = born.trim() ? Number(born.trim()) : null;
-    if (y === null && needYear) e.born = t("quick.yearRequired");
-    else if (y !== null && (!Number.isInteger(y) || y < year - 130 || y > year)) e.born = t("quick.yearInvalid", { min: year - 130, max: year });
+    const age = readBorn(born);
+    if (age === null && needYear) e.born = t("quick.yearRequired");
+    else if (age === "invalid") e.born = t("quick.bornInvalid");
     setErrors(e);
-    if (Object.keys(e).length > 0) return null;
+    if (Object.keys(e).length > 0 || age === "invalid") return null;
     return {
       facilityId, familyName: words[0]!, givenNames: words.slice(1).join(" "), sex: sex || "unknown",
-      dateOfBirth: null, estimatedAgeYears: y === null ? null : year - y, phonePrimary: normalized, phoneSecondary: null,
+      dateOfBirth: age?.dateOfBirth ?? null, estimatedAgeYears: age?.years ?? null, phonePrimary: normalized, phoneSecondary: null,
       addressText: null, city: null, preferredLanguage: null, occupation: null, identifiers: [],
     };
   }
@@ -232,6 +260,15 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
         </div>
       ) : (
         <>
+          {match && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning bg-warning-soft px-3 py-2"
+              role="status" data-testid="quick-match">
+              <span>{t("quick.match", { name: patientName(match), number: match.patientNumber })}</span>
+              <Button size="sm" onClick={() => onChoose({ id: match.id, name: patientName(match), patientNumber: match.patientNumber })}>
+                {t("quick.useMatch")}
+              </Button>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField label={t("quick.fullName")} hint={t("quick.fullNameHint")} value={name} required error={errors.name}
               onChange={(e) => setName(e.target.value)} />
@@ -241,7 +278,7 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
               <option value="">{t("quick.sexNone")}</option>
               {SEXES.filter((x) => x !== "unknown").map((x) => <option key={x} value={x}>{t(`patients.sex.${x}`)}</option>)}
             </SelectField>
-            <TextField label={t("quick.birthYear")} hint={t("quick.birthYearHint")} inputMode="numeric" maxLength={4} value={born}
+            <TextField label={t("quick.born")} hint={t("quick.bornHint")} maxLength={10} value={born}
               required={needYear} error={errors.born} onChange={(e) => setBorn(e.target.value)} />
           </div>
           <div className="flex flex-wrap justify-end gap-2">
@@ -253,3 +290,4 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
     </section>
   );
 }
+

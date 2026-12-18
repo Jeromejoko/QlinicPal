@@ -192,6 +192,24 @@ test("a new walk-in is quick-registered; vital signs on the card are saved at Ne
   expect(state.rpcCalls.find((c) => c.name === "record_vital_signs")!.body).toMatchObject({ p_measures: { temperature: 37.8 } });
 });
 
+test("+ New patient in Check-in: registered without a search, with an age, and checked in", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  state.appointments = [];
+  await signIn(page, state);
+  await page.goto("/visits");
+  await page.getByTestId("board-check-in").click();
+  const dialog = page.getByTestId("walk-in-dialog");
+  await dialog.getByTestId("new-patient").click();
+  await dialog.getByLabel("Nom complet").fill("EWANE Fictive");
+  await dialog.getByLabel("Téléphone").fill("677000222");
+  await dialog.getByLabel("Âge ou date de naissance").fill("34");
+  await dialog.getByRole("button", { name: "Enregistrer et choisir" }).click();
+  await expect(col(page, "booked").getByTestId("booked-card")).toContainText("EWANE");
+  expect(state.rpcCalls.find((c) => c.name === "register_patient")!.body)
+    .toMatchObject({ p_family_name: "EWANE", p_estimated_age_years: 34, p_date_of_birth: null });
+});
+
 test("a walk-in who left before Next is removed from Booked", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);

@@ -27,6 +27,7 @@ import { listMessagesToSend } from "@/features/messages/api";
 import { RemindersToSendView } from "@/features/messages/RemindersToSendView";
 import { useI18nArea } from "@/lib/i18n/context";
 import { FollowUpsView } from "./FollowUpsView";
+import { AppointmentSearch } from "./AppointmentSearch";
 import type { ChosenPatient, ChosenSlot } from "./Pickers";
 
 /**
@@ -208,6 +209,7 @@ export function AppointmentsPage() {
         )}
         </div>
       </div>
+      {organizationId && opsText && <AppointmentSearch organizationId={organizationId} canManage={canManage} />}
       <div className="flex flex-wrap gap-1 border-b border-line">
         {(showReminders && messagesText ? ["day", "followups", "reminders"] as const : ["day", "followups"] as const).map((v) => (
           <button key={v} type="button" aria-current={view === v ? "page" : undefined} onClick={() => go({ view: v })}
@@ -463,7 +465,7 @@ export function BookPage() {
       {site && people && organizationId && (
         <Card className="flex flex-col gap-4 p-5">
           <BookForm key={site.id} organizationId={organizationId} facilityId={site.id} timezone={site.timezone} clinicians={people}
-            patient={patient}
+            patient={patient} registerQuery={params.get("new")}
             onDone={(startsAt) => navigate(`/appointments?date=${siteToday(site.timezone, new Date(startsAt))}`)}
             onCancel={() => navigate(back)} />
         </Card>

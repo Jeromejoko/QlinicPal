@@ -224,9 +224,13 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
 }
 
 /** 03.03: book a patient. With a slot (from the calendar) or a patient (from the record) already chosen. */
-export function BookForm({ organizationId, facilityId, timezone, clinicians, slot: initialSlot, patient: initialPatient, onDone, onCancel }: {
+export function BookForm({ organizationId, facilityId, timezone, clinicians, slot: initialSlot, patient: initialPatient, registerQuery,
+  onDone, onCancel }: {
   organizationId: string; facilityId: string; timezone: string; clinicians: ClinicianSchedule[];
-  slot?: ChosenSlot; patient?: ChosenPatient; onDone: (startsAt: string) => void; onCancel: () => void;
+  slot?: ChosenSlot; patient?: ChosenPatient;
+  /** Open the quick-register form at once (the appointment search's "+ New patient"). */
+  registerQuery?: string | null;
+  onDone: (startsAt: string) => void; onCancel: () => void;
 }) {
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
@@ -274,7 +278,7 @@ export function BookForm({ organizationId, facilityId, timezone, clinicians, slo
           {!initialPatient && <Button variant="secondary" size="sm" onClick={() => setPatient(null)}>{t("book.changePatient")}</Button>}
         </div>
       ) : (
-        <PatientPicker organizationId={organizationId} onChoose={setPatient}
+        <PatientPicker organizationId={organizationId} onChoose={setPatient} startRegistering={registerQuery ?? null}
           registerAt={clinic?.permissions.has("patient.create") ? facilityId : null} />
       )}
       <div className="grid gap-4 sm:grid-cols-2">

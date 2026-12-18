@@ -1,5 +1,6 @@
 import type { TranslationKey as MainKey } from "./en";
 import type { BillingKey } from "./billing.en";
+import type { ImportsKey } from "./imports.en";
 import type { MessagesKey } from "./messages.en";
 import type { OpsKey } from "./ops.en";
 import type { QueueKey } from "./queue.en";
@@ -7,7 +8,7 @@ import type { StockKey } from "./stock.en";
 
 export type Locale = "en" | "fr";
 /** Keys of the main language file and of the area files (downloaded with their screens). */
-export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey;
+export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey | ImportsKey;
 export type Dictionary = Record<MainKey, string>;
 
 export const LOCALE_STORAGE_KEY = "qlinicpal.locale";
@@ -46,10 +47,10 @@ export const isLocaleLoaded = (locale: Locale): boolean => Boolean(loaded[locale
 /**
  * TD-201: texts used by a few screens only live in area files, downloaded the first time such a screen opens.
  * Areas: "messages" (11.03), "billing" (backlog 14 Dec 2026, Phase 2), "ops" (backlog tasks 14-23) and "queue"
- * (03.08 queue fixes: its error messages, waivers, receipts, pharmacy pay first) and "stock" (the Stock and Pharmacy
- * screens).
+ * (03.08 queue fixes: its error messages, waivers, receipts, pharmacy pay first), "stock" (the Stock and Pharmacy
+ * screens) and "imports" (02.12 phase 2: Settings → Import patients).
  */
-export type Area = "messages" | "billing" | "ops" | "queue" | "stock";
+export type Area = "messages" | "billing" | "ops" | "queue" | "stock" | "imports";
 const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, string>>>> = {
   messages: {
     en: () => import("./messages.en").then((m) => m.messagesEn),
@@ -70,6 +71,10 @@ const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, stri
   stock: {
     en: () => import("./stock.en").then((m) => m.stockEn),
     fr: () => import("./stock.fr").then((m) => m.stockFr),
+  },
+  imports: {
+    en: () => import("./imports.en").then((m) => m.importsEn),
+    fr: () => import("./imports.fr").then((m) => m.importsFr),
   },
 };
 const areaTexts: Partial<Record<Locale, Record<string, string>>> = {};

@@ -9,6 +9,10 @@
   "nurse",
   "doctor"
  ],
+ "add_import_page": [
+  "owner",
+  "clinic_admin"
+ ],
  "add_invoice_item": [
   "owner",
   "cashier"
@@ -17,6 +21,7 @@
   "owner",
   "pharmacist"
  ],
+ "add_page_row": [],
  "add_patient_document": [
   "owner",
   "clinic_admin",
@@ -180,6 +185,7 @@
   "nurse",
   "doctor"
  ],
+ "claim_import_page": [],
  "clear_visit_tag": [
   "owner",
   "clinic_admin",
@@ -236,6 +242,10 @@
   "nurse",
   "doctor"
  ],
+ "confirm_import_batch": [
+  "owner",
+  "clinic_admin"
+ ],
  "confirm_no_known_allergies": [
   "nurse",
   "doctor"
@@ -253,6 +263,10 @@
   "clinic_admin",
   "cashier",
   "inventory_officer"
+ ],
+ "create_import_batch": [
+  "owner",
+  "clinic_admin"
  ],
  "create_lab_order": [
   "doctor",
@@ -300,6 +314,10 @@
  ],
  "decide_expense": [
   "owner"
+ ],
+ "decide_import_row": [
+  "owner",
+  "clinic_admin"
  ],
  "decide_stock_adjustment": [
   "owner"
@@ -390,6 +408,10 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "get_import_batch": [
+  "owner",
+  "clinic_admin"
  ],
  "get_lab_order": [
   "lab_technician"
@@ -597,6 +619,10 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "list_import_batches": [
+  "owner",
+  "clinic_admin"
  ],
  "list_lab_history": [
   "lab_technician"
@@ -877,6 +903,7 @@
   "owner",
   "cashier"
  ],
+ "open_import_page": [],
  "open_patient_document": [],
  "open_patient_record": [
   "owner",
@@ -1050,6 +1077,7 @@
  ],
  "return_counter_sale": [],
  "return_dispensed": [],
+ "review_import_row": [],
  "save_expense_category": [
   "owner",
   "clinic_admin"
@@ -1169,6 +1197,9 @@
   "nurse",
   "doctor"
  ],
+ "set_import_ai": [
+  "owner"
+ ],
  "set_lab_test_price": [
   "owner",
   "clinic_admin"
@@ -1276,6 +1307,10 @@
  ],
  "sign_note": [
   "doctor"
+ ],
+ "stage_import_rows": [
+  "owner",
+  "clinic_admin"
  ],
  "start_amendment": [
   "doctor"
@@ -1385,6 +1420,10 @@
   "lab_technician",
   "pharmacist",
   "inventory_officer"
+ ],
+ "undo_import_batch": [
+  "owner",
+  "clinic_admin"
  ],
  "undo_message_sent": [],
  "update_background_item": [

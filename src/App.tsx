@@ -77,6 +77,8 @@ const PrescriptionPage = lazy(() => import("@/features/clinical/PrescriptionPage
 const DocumentPage = lazy(() => import("@/features/clinical/DocumentPage").then((m) => ({ default: m.DocumentPage })));
 const SegmentsPage = lazy(() => import("@/features/patients/SegmentsPage").then((m) => ({ default: m.SegmentsPage })));
 const PatientsPage = lazy(() => import("@/features/patients/PatientsPage").then((m) => ({ default: m.PatientsPage })));
+const ImportsPage = lazy(() => import("@/features/imports/ImportsPage").then((m) => ({ default: m.ImportsPage })));
+const ImportBatchPage = lazy(() => import("@/features/imports/BatchPage").then((m) => ({ default: m.BatchPage })));
 const RegisterImportPage = lazy(() => import("@/features/patients/RegisterImportPage").then((m) => ({ default: m.RegisterImportPage })));
 const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatientPage").then((m) => ({ default: m.RegisterPatientPage })));
 const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
@@ -178,6 +180,8 @@ export default function App() {
                   <Route path="/settings/departments" element={<DepartmentsPage />} />
                   <Route path="/settings/appointments" element={<AppointmentSettingsPage />} />
                   <Route path="/settings/messages" element={<MessagingPage />} />
+                  <Route path="/settings/import" element={<AreaTexts areas={["ops", "imports"]}><ImportsPage /></AreaTexts>} />
+                  <Route path="/settings/import/:batchId" element={<AreaTexts areas={["ops", "imports"]}><ImportBatchPage /></AreaTexts>} />
                   <Route path="/settings/services" element={<ServicesPage />} />
                   <Route path="/settings/lab-tests" element={<LabTestsPage />} />
                   <Route path="/settings/lab-tests/new" element={<LabTestPage />} />

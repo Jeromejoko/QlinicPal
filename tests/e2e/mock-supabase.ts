@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Route } from "@playwright/test";
+import { BULK_RPCS, bulkImportRpc, readPageFunction, type MockBulk } from "./mock-imports";
 
 /** Simulated Supabase for browser tests. Synthetic data only. */
 export const USER = { id: "11111111-1111-4111-8111-111111111111", email: "aline@example.test", fullName: "Aline Mbarga" };
@@ -98,6 +99,8 @@ export interface MockState {
   /** Files attached to patient records (02.09). */
   documents: { id: string; patient_id: string; category: string; title: string; mime_type: string; size_bytes: number;
     uploaded_at: string; uploaded_by: string; removed?: string; register_book?: string | null; register_page?: string | null }[];
+  /** 02.12 phase 2: bulk import batches and the clinic's AI reading setting. */
+  bulk?: MockBulk;
   /** 02.12: imports from the paper register (rows of register_imports). */
   registerImports?: { id: string; patient_id: string; decision: string; legacy_register_number: string | null; register_book: string | null;
     register_page: string | null; first_visit_on: string | null; first_visit_approximate: boolean; history_summary: string | null;
@@ -386,7 +389,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     if (path === "/rest/v1/departments") return json(route, state.departments);
     if (path === "/rest/v1/specialties") return json(route, state.specialties);
     if (path === "/rest/v1/organizations") {
-      const row = { id: ORG_ID, ...state.org };
+      const row = { id: ORG_ID, country_code: "CM", ...state.org };
       // .single() asks for one object rather than a list.
       return json(route, (request.headers()["accept"] ?? "").includes("vnd.pgrst.object") ? row : [row]);
     }
@@ -420,6 +423,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       state.members.push({ id, user_id: `u-${id}`, status: "invited", job_title: (body.job_title as string | null) ?? null,
         full_name: body.full_name as string, roles: body.role_keys as string[] });
       return json(route, { membership_id: id, delivery: "email_sent" });
+    }
+    if (path === "/functions/v1/register-page-read") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      state.functionCalls.push({ name: "register-page-read", body, authorization: request.headers()["authorization"] ?? null });
+      const answer = readPageFunction(state, body);
+      return json(route, answer.body, answer.status);
     }
     if (path === "/functions/v1/send-test-message") {
       const body = request.postDataJSON() as Record<string, unknown>;
@@ -1438,6 +1447,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         x.row_version += 1;
         return json(route, serviceJson(x));
       }
+      if (BULK_RPCS.includes(name)) return bulkImportRpc(route, state, name, body, logAccess);
       // 02.12 register import (docs/feature-specs/02.12-register-import.md), simplified.
       if (["check_patient_import", "import_patient", "add_register_page", "get_register_info", "list_register_diagnoses",
         "set_patient_register", "update_register_import"].includes(name)) {

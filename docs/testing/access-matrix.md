@@ -18,8 +18,10 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `accounts_payable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `accounts_receivable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `add_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
+| `add_import_page` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `add_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `add_medicine` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `add_page_row` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `add_patient_document` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_register_page` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -52,6 +54,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `check_in_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `check_in_service` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `check_patient_import` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `claim_import_page` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `clear_visit_tag` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `close_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -59,10 +62,12 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `collect_lab_samples` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `complete_after_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `confirm_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `confirm_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `confirm_no_known_allergies` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `create_counter_sale` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `create_department` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `create_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
+| `create_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `create_lab_order` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
 | `create_lab_test` | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |  |
 | `create_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -72,6 +77,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `dashboard_summary` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each sees only the tiles of their own role (`dashboard.test.ts`). |
 | `decide_adjustment` | ✓ |  |  |  |  |  |  |  |  | ✓ | ✓ |  |
 | `decide_expense` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `decide_import_row` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `decide_stock_adjustment` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `decide_stock_count` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `decide_supplier_bill` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -94,6 +100,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
 | `get_day_calendar` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `get_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `get_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -132,6 +139,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_expenses` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `list_follow_ups` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_free_slots` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `list_import_batches` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_lab_history` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
@@ -176,6 +184,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `move_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `next_appointments` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `open_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `open_import_page` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `open_patient_document` |  |  |  |  |  |  |  |  |  |  |  | Needs an uploaded file; covered in `patient-documents-merge.test.ts`. |
 | `open_patient_record` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `open_visit_notes` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -215,6 +224,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `reschedule_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `return_counter_sale` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
+| `review_import_row` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |
 | `save_messaging_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -237,6 +247,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `set_import_ai` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_lab_test_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ |  | ✓ |  |  |  |
 | `set_lapsed_after_months` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -258,6 +269,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `settle_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `setup_progress` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `sign_note` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
+| `stage_import_rows` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `start_amendment` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `start_invoice` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `start_note` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -276,6 +288,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `today_trends` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member, by design: each gets only the figures of their own role; money is the whole site's only with `finance.reports.read` (`today-trends.test.ts`). |
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `transfer_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
+| `undo_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `undo_message_sent` |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder marked today; the day has none. Reception, nurses and doctors: `message-sending.test.ts`. |
 | `update_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `update_billing_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |

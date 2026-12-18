@@ -1,0 +1,33 @@
+# 0009 — AI reading of paper register photos (deviation)
+
+- **Status:** accepted for development, 18 December 2026; **not cleared for production use** until the review below
+- **Context:** clinics move from paper register books to QlinicPal (02.12). Typing a book of thousands of lines is the
+  main obstacle; the product owner asked for photos of whole pages to be read by an AI vision model, with every row
+  checked by staff. docs/02-Software-Architecture.md says "Do not send medical content to telemetry or AI tools" and
+  lists AI features as deferred "until privacy, clinical evaluation, consent and provider review". Register pages hold
+  names, phone numbers and short histories, so this is a deviation.
+- **Decision:**
+  - The photo import works fully without AI: staff type the rows beside the page image. AI reading is an option on top.
+  - AI reading is **off by default**. Only a clinic owner can turn it on (Settings → Register import), and the database
+    records who and when. With it off, the server function refuses before reading any file.
+  - The page is sent from the server (Supabase Edge Function `register-page-read`), never from the browser, to the
+    provider set on the server (`VISION_PROVIDER`: `off`, `anthropic` or `fake` for tests; `VISION_MODEL`). The key is a
+    server secret. Default model `claude-opus-5-5` (Anthropic API: no training on API data under commercial terms;
+    zero data retention requires an agreement with Anthropic, available for this model).
+  - Only the page and fixed instructions are sent; the model returns the template fields with a confidence per field.
+    No page image or text goes to logs, telemetry or error reports; only token counts are kept, for cost.
+  - Nothing read by the model is imported without a person confirming or correcting every row (server-enforced).
+  - No automatic switch to another model: the provider's server-side fallbacks are not used, so pages only ever go to the
+    one model the operator configured (and agreed retention terms for). A refused or failed reading is shown to staff,
+    who retry or type the rows.
+  - Cost (Anthropic list prices, December 2026: image at most 2 576 px ≈ 4 800 input tokens plus about 1 000 for the
+    instructions; about 3 000–5 000 output tokens for a full page, the model's reasoning included, at effort "medium"):
+    about US$0.09–0.13 per page with the default model, ≈ US$0.06 with
+    `claude-sonnet-5-5`, under US$0.01 with `claude-haiku-5-5` (accuracy not measured). A 200-page book ≈ US$25 with
+    the default. Token counts per page are stored (`import_pages`) so the real cost can be checked.
+- **Before production use (open, docs/tech-debt.md):** confirm with local counsel whether sending patient pages to a
+  provider outside Cameroon is allowed and under which contract (cross-border health data, open decision in docs/02 §14);
+  sign the provider's zero-data-retention terms; decide whether patients must be informed or consent; measure the reader
+  on synthetic handwritten pages before relying on its confidence (TD-243).
+- **Consequences:** the clinic chooses between typing (slower, no data leaves) and AI reading (faster, data goes to the
+  provider). The provider can be changed by server settings; another provider needs a new adapter and the same review.

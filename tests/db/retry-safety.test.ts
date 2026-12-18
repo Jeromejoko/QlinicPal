@@ -57,7 +57,8 @@ describe("pressing again after a lost answer records nothing twice (10.06)", () 
       .filter((name) => !/^(get_|list_|open_|report_|export_|accounts_|cash_|dashboard_|finance_|lab_revenue|stock_|transaction_)/.test(name));
     // dismiss_possible_duplicate: dismissing twice leaves one dismissal. record_report_export: notes an export attempt.
     // mark_notices_seen: moves the caller's own "seen up to" marker forward only, so a repeat changes nothing.
-    expect(writes.sort()).toEqual(["dismiss_possible_duplicate", "mark_notices_seen", "record_report_export"]);
+    // claim_import_page: holds a register page for the AI reader for 5 minutes; a repeat within them is refused (READING).
+    expect(writes.sort()).toEqual(["claim_import_page", "dismiss_possible_duplicate", "mark_notices_seen", "record_report_export"]);
   });
 
   it("registering a patient, then arriving: one patient, one visit", async () => {

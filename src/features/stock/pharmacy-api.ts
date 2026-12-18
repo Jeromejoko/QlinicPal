@@ -20,7 +20,7 @@ export interface RxGiven {
 export interface RxLine { index: number; item: PrescriptionItem; state: LineState; given: RxGiven[] }
 export interface Rx {
   noteId: string; visitId: string; version: number; amended: boolean; signedAt: string; doctorName: string | null;
-  timezone: string; ticketNumber: number; state: "open" | "partial" | "done"; patient: RxPatient; lines: RxLine[];
+  timezone: string; ticketNumber: number; serviceLabel: string | null; state: "open" | "partial" | "done"; patient: RxPatient; lines: RxLine[];
 }
 
 type PatientJson = { patient_id: string; patient_number: string; family_name: string; given_names: string; sex: string;
@@ -31,7 +31,7 @@ type GivenJson = { line_id: string; outcome: Outcome; item_id: string | null; it
   batches: { lot_id: string; batch_number: string | null; expiry_date: string | null; quantity: number | string }[] };
 type LineJson = PrescriptionItem & { index: number; state: LineState; given: GivenJson[] };
 export type RxJson = { note_id: string; visit_id: string; version: number; amended: boolean; signed_at: string;
-  doctor_name: string | null; timezone: string; ticket_number: number; state: Rx["state"]; patient: PatientJson; lines: LineJson[];
+  doctor_name: string | null; timezone: string; ticket_number: number; service_label?: string | null; state: Rx["state"]; patient: PatientJson; lines: LineJson[];
   credited_minor?: number; refund_due_minor?: number };
 
 export const toPatient = (p: PatientJson): RxPatient => ({ patientId: p.patient_id, patientNumber: p.patient_number,
@@ -42,7 +42,7 @@ const toGiven = (g: GivenJson): RxGiven => ({ lineId: g.line_id, outcome: g.outc
   currency: g.currency, invoiceStatus: g.invoice_status, dispensedAt: g.dispensed_at, dispensedByName: g.dispensed_by_name,
   batches: g.batches.map((b) => ({ lotId: b.lot_id, batchNumber: b.batch_number, expiryDate: b.expiry_date, quantity: Number(b.quantity) })) });
 export const toRx = (r: RxJson): Rx => ({ noteId: r.note_id, visitId: r.visit_id, version: r.version, amended: r.amended,
-  signedAt: r.signed_at, doctorName: r.doctor_name, timezone: r.timezone, ticketNumber: r.ticket_number, state: r.state,
+  signedAt: r.signed_at, doctorName: r.doctor_name, timezone: r.timezone, ticketNumber: r.ticket_number, serviceLabel: r.service_label ?? null, state: r.state,
   patient: toPatient(r.patient),
   lines: r.lines.map((l) => {
     const { index, state, given, ...item } = l;

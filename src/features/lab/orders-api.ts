@@ -65,7 +65,8 @@ export interface LabPatient {
   registeredAtLab: boolean;
 }
 
-export interface WorklistOrder extends LabOrder, LabPatient {}
+/** `serviceLabel`: the patient's L-number of the day (finish-visit.md), when they have one. */
+export interface WorklistOrder extends LabOrder, LabPatient { serviceLabel: string | null }
 export interface WaitingVisit extends LabPatient { visitId: string; ticketNumber: number; serviceLabel: string | null; checkedInAt: string; priority: string }
 export type StageCounts = Record<Exclude<OrderStage, "cancelled">, number>;
 export interface Worklist { orders: WorklistOrder[]; waiting: WaitingVisit[]; counts: StageCounts }
@@ -122,10 +123,10 @@ async function call<T>(name: string, args: Record<string, unknown>): Promise<T> 
 
 /** Opening the worklist is audited with counts only. */
 export async function listLabWorklist(organizationId: string, facilityId: string): Promise<Worklist> {
-  const r = await call<{ orders: (OrderJson & PatientJson)[]; waiting: ({ visit_id: string; ticket_number: number; service_label?: string | null;
+  const r = await call<{ orders: (OrderJson & PatientJson & { service_label?: string | null })[]; waiting: ({ visit_id: string; ticket_number: number; service_label?: string | null;
     checked_in_at: string; priority: string } & PatientJson)[]; counts?: Record<string, number | string> }>("list_lab_worklist",
     { p_organization_id: organizationId, p_facility_id: facilityId });
-  const orders = r.orders.map((o) => ({ ...toOrder(o), ...toPatient(o) }));
+  const orders = r.orders.map((o) => ({ ...toOrder(o), ...toPatient(o), serviceLabel: o.service_label ?? null }));
   const count = (stage: OrderStage) => r.counts?.[stage] !== undefined ? Number(r.counts[stage]) : orders.filter((o) => o.stage === stage).length;
   return {
     counts: { to_sample: count("to_sample"), in_progress: count("in_progress"), to_validate: count("to_validate"), done: count("done") },
@@ -318,4 +319,4 @@ export const listLabHistory = (organizationId: string, facilityId: string, o: { 
   call<{ orders: (OrderJson & PatientJson)[]; total: number | string; timezone: string }>("list_lab_history", {
     p_organization_id: organizationId, p_facility_id: facilityId, p_query: o.query.trim() || null, p_from: o.from || null,
     p_to: o.to || null, p_limit: 50, p_offset: o.offset,
-  }).then((r) => ({ orders: r.orders.map((x): WorklistOrder => ({ ...toOrder(x), ...toPatient(x) })), total: Number(r.total) }));
+  }).then((r) => ({ orders: r.orders.map((x): WorklistOrder => ({ ...toOrder(x), ...toPatient(x), serviceLabel: null })), total: Number(r.total) }));

@@ -51,7 +51,7 @@ const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code =
  * The main button: "Send to doctor" or "Finish visit". Hidden from a person who may not take it. Without vital signs,
  * "Send to doctor" asks "Send anyway?" first (never a block).
  */
-export function NextButton({ entry, organizationId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
+export function NextButton({ entry, organizationId, siteId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
   const { t } = useI18n();
   const action = primaryAction(entry);
   const [busy, setBusy] = useState(false);
@@ -96,7 +96,8 @@ export function NextButton({ entry, organizationId, timeZone, has, onChanged, si
           <VitalsDialog entry={entry} organizationId={organizationId} onClose={() => setDialog(null)} onChanged={() => done(false)} />
         )}
         {dialog === "finish" && (
-          <FinishDialog entry={entry} organizationId={organizationId} timeZone={timeZone} onClose={() => setDialog(null)} onChanged={done} />
+          <FinishDialog entry={entry} organizationId={organizationId} siteId={siteId} timeZone={timeZone} onClose={() => setDialog(null)}
+            onChanged={done} />
         )}
       </Suspense>
     </>

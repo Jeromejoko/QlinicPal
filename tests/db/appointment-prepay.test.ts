@@ -224,8 +224,12 @@ describe("On the day", () => {
     const b = await c.book("Kilo");
     await setPayment(c.reception.user, c.org, b.id, "free");
     await today(b.id);
-    const w = await arrive(c.reception.user, c.org, c.facility, b.id, "free");
-    expect(w.pay_choice).toBe("free");
+    // Free became Waive at check-in (queue fixes): a reason and someone else who approves.
+    await expect(arrive(c.reception.user, c.org, c.facility, b.id, "free")).rejects.toThrow("INVALID_REQUEST");
+    const w = await call<Visit>(c.reception.user,
+      "select public.arrive_visit($1, $2, $3, $4, null, false, 'waive', null, null, null, null, null, null, $5, 'Indigent patient', $6) as r",
+      [c.org, c.facility, b.id, await apptVersion(b.id), key(), c.owner]);
+    expect(w.pay_choice).toBe("waived");
   });
 
   it("a fee raised since the payment is not covered: the bill stays to pay and the money becomes credit", async () => {

@@ -43,7 +43,7 @@ const byName = (d: { items: Item[] }, name: string) => d.items.find((i) => i.tes
 
 async function clinic(label: string) {
   const c = await createClinic(label);
-  // Patients pay after the visit here: these tests are about validation, not the pay-first rule (lab-redesign.test.ts).
+  // These tests are about validation, not the pay-first rule (lab-redesign.test.ts): each order is paid at once.
   await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
@@ -62,7 +62,7 @@ async function clinic(label: string) {
     "select public.register_patient($1, $2, 'Charlie', 'Synthia', 'female', null, 30, '+237699000003', null, null, null, null, null, '[]', $3) as r",
     [c.org, c.facility, key()]).then((r) => r.patient_id);
   let first = true;
-  const order = async (testIds: string[]) => {
+  const order = async (testIds: string[], pay = true) => {
     // A patient has one open visit at a time: later orders are for new patients.
     const who = first ? patient : await call<{ patient_id: string }>(reception.user,
       "select public.register_patient($1, $2, 'Delta', 'Synthia', 'female', null, 40, null, null, null, null, null, null, '[]', $3) as r",
@@ -72,6 +72,12 @@ async function clinic(label: string) {
       "select public.check_in_patient($1, $2, $3, 'lab_only', 'normal', 'doctor', null, null, $4) as r", [c.org, c.facility, who, key()]);
     const o = await call<{ id: string }>(lab.user, "select public.create_lab_order($1, $2, 'walk_in', null, null, false, $3, $4) as r",
       [c.org, visit.id, testIds, key()]);
+    // Samples wait for payment (queue fixes: pay before service, whatever the clinic's timing): the cashier takes it.
+    const due = await asSuperuser<{ n: string }>("select coalesce(sum(total_minor), 0) as n from invoices where visit_id = $1", [visit.id]);
+    if (pay && Number(due.rows[0]!.n) > 0) {
+      await asUser(cashier.user, "select public.take_visit_payment($1, $2, 'mobile_money', 'mtn', 'MM-TEST-1', $3)",
+        [c.org, visit.id, key()]);
+    }
     return { visit: visit.id, id: o.id };
   };
   return { ...c, reception, cashier, nurse, doctor, lab, lab2, tests, patient, order };
@@ -177,8 +183,8 @@ describe("validation, report and results for readers (06.11-06.13)", () => {
 describe("lab revenue (06.14)", () => {
   it("counts tests and amounts per test: paid, to pay, no price and cancelled tests; owner only", async () => {
     const c = await clinic("LabRevenue");
-    const a = await c.order([c.tests.hb, c.tests.ge, c.tests.free]); // all kept; bill paid
-    const b = await c.order([c.tests.hb, c.tests.ge]); // smear cancelled; bill issued, not paid
+    const a = await c.order([c.tests.hb, c.tests.ge, c.tests.free], false); // all kept; bill paid
+    const b = await c.order([c.tests.hb, c.tests.ge], false); // smear cancelled; bill issued, not paid
     const inv = async (visit: string) => (await asSuperuser<{ id: string; row_version: number }>(
       "select id, row_version from invoices where visit_id = $1", [visit])).rows[0]!;
     let ia = await inv(a.visit);

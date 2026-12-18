@@ -51,6 +51,7 @@ export function PaymentDialog({ entry, organizationId, siteId, onClose, onChange
   entry: FlowEntry; organizationId: string; siteId: string; onClose: () => void; onChanged: () => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ready = useI18nArea("billing");
   return (
     <FlowDialog title={ready ? t("pay.title", { name: entry.patientName }) : ""} onClose={onClose} testId="payment-dialog">
@@ -86,6 +87,7 @@ export function TakePaymentForm({ organizationId, siteId, dueMinor, currency, su
   onPaid: (flow: FlowState) => void; onCancel: () => void; submitLabel?: string;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const money = useMoney();
   const [register, setRegister] = useState<"loading" | "open" | "closed" | "unknown">("loading");
   const [float, setFloat] = useState("0");
@@ -231,40 +233,16 @@ export function BillLaterForm({ timeZone, submit, onBilled, onCancel, kinds = PA
   );
 }
 
-/** "Finish visit" (finish-visit.md): the outcome, Lab and Medication with their numbers, and maybe a follow-up. */
+/** "Send on" (03.08-queue-fixes.md): the outcome, the next stop, and maybe a follow-up. */
 export function FinishDialog({ entry, organizationId, siteId, timeZone, onClose, onChanged }: Omit<FlowProps, "has" | "onChanged"> & {
   onClose: () => void; onChanged: (conflict: boolean) => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   return (
-    <FlowDialog title={`${t("queue.close")} · ${entry.patientName}`} onClose={onClose} testId="end-dialog">
+    <FlowDialog title={t("board.sendOnTitle", { name: entry.patientName })} onClose={onClose} testId="end-dialog">
       <EndVisitForm entry={entry} organizationId={organizationId} siteId={siteId} timezone={timeZone} onDone={onChanged}
         onCancel={onClose} />
-    </FlowDialog>
-  );
-}
-
-/**
- * Queue board buttons (queue-board-buttons.md): "Send to doctor" without vital signs asks once. Never a block: "Send
- * anyway" always works; "Do vitals first" opens the vital signs form for those who may record them.
- */
-export function SendAnywayDialog({ entry, canDoVitals, onSend, onVitals, onClose }: {
-  entry: FlowEntry; canDoVitals: boolean; onSend: () => void; onVitals: () => void; onClose: () => void;
-}) {
-  const { t } = useI18n();
-  const ready = useI18nArea("ops");
-  return (
-    <FlowDialog title={ready ? t("qb.sendTitle", { name: entry.patientName }) : ""} onClose={onClose} testId="send-anyway-dialog">
-      {!ready ? <p className="text-muted">{t("common.loading")}</p> : (
-        <>
-          <p className="text-[15px] font-semibold text-danger">{t("qb.sendNoVitals")}</p>
-          <div className="flex flex-wrap justify-end gap-3">
-            <Button variant="secondary" onClick={onClose}>{t("qb.back")}</Button>
-            {canDoVitals && <Button variant="secondary" onClick={onVitals} data-testid="send-vitals-first">{t("qb.vitalsFirst")}</Button>}
-            <Button onClick={onSend} data-testid="send-anyway">{t("qb.sendAnyway")}</Button>
-          </div>
-        </>
-      )}
     </FlowDialog>
   );
 }

@@ -83,7 +83,7 @@ export async function listServicePrices(organizationId: string, serviceId: strin
 }
 
 /** Backlog task 8: the service billed at check-in for each type of visit ("lab only" visits bill their tests). */
-export const CHECK_IN_VISIT_TYPES = ["consultation", "follow_up", "emergency", "procedure"] as const;
+export const CHECK_IN_VISIT_TYPES = ["consultation", "follow_up", "emergency", "procedure", "imaging_only"] as const;
 export type CheckInVisitType = (typeof CHECK_IN_VISIT_TYPES)[number];
 export type CheckInServices = Partial<Record<CheckInVisitType, string>>;
 

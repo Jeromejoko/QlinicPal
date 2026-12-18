@@ -5,12 +5,14 @@ import type { FlowState } from "./flow";
 import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
 
 /**
- * Reception queue (docs/feature-specs/reception-queue.md, queue-arrival-controls.md): one board of four columns for
- * today. Booked appointments and walk-ins come first, with Pay, Vital signs and Next; Next is the arrival and gives the
- * patient a line number for their doctor. Pure rules first (unit-tested), then the server calls.
+ * Reception queue (docs/feature-specs/reception-queue.md, 03.08-queue-fixes.md): one board of five columns for today.
+ * Checked in (today's appointments and walk-ins, still to arrive) → Waiting → With doctor → After consultation → Done.
+ * "Check in" is the arrival and gives the ticket (C-001…), which never changes during the visit. Pure rules first
+ * (unit-tested), then the server calls.
  */
 
-export const BOARD_COLUMNS = ["booked", "waiting", "with_doctor", "after"] as const;
+/** "booked" is the "Checked in" column: patients at the desk, not yet given a ticket. */
+export const BOARD_COLUMNS = ["booked", "waiting", "with_doctor", "after", "done"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 
 export interface BoardPatient {
@@ -35,8 +37,11 @@ export interface BookedCard {
   /** The fee of the visit type, and whether it must be settled now (the clinic takes payment before the doctor). */
   feeMinor: number;
   payFirst: boolean;
-  /** Set before the day (appointment-prepay.md): shown already chosen on the card. */
+  /** Set before the day (appointment-prepay.md): shown already chosen on the card. A stored "free" becomes a waiver to
+   *  ask for at check-in (03.08-queue-fixes.md). */
   storedChoice: "paid" | "invoiced" | "free" | null;
+  /** The clinic bills and this visit type has no price: check-in is refused unless urgent (NO_SERVICE_PRICE). */
+  priceMissing: boolean;
   payer: { kind: string | null; name: string | null; dueOn: string | null };
   /** Paid in advance for this appointment, and the patient's credit: both pay the fee at Next. */
   prepaidMinor: number;
@@ -52,14 +57,14 @@ export interface VisitCard {
   id: string;
   rowVersion: number;
   ticketNumber: number;
-  /** The place in line for this doctor today (#1, #2…), given at Next; null for visits opened the earlier way. */
+  /** The place in line for this doctor (older screens); the board shows the live position instead (queuePositions). */
   lineNumber: number | null;
   /** What the desk chose at Next. */
   payChoice: PayChoice | null;
   appointmentId: string | null;
   visitType: string;
   priority: "normal" | "urgent";
-  status: "checked_in" | "in_care" | "clinically_closed";
+  status: "checked_in" | "in_care" | "clinically_closed" | "cancelled";
   waitingFor: string;
   column: Exclude<BoardColumn, "booked">;
   checkedInAt: string;
@@ -90,7 +95,26 @@ export interface VisitCard {
   /** The visit's number of the day in its service ("C-007", queue-services.md); null for visits made before. */
   serviceLabel: string | null;
   paymentRequired: boolean;
+  /** After consultation: where the patient goes next (Lab, Imaging, Pharmacy or the cashier). */
+  nextStop: NextStop | null;
+  /** Paid, waived or invoiced: nothing due now and no waiver waiting. Done needs it. */
+  settled: boolean;
+  /** The latest waiver asked for this visit, if any. */
+  waiver: "pending" | "approved" | "rejected" | null;
+  /** The doctor in the room with the patient (one patient per doctor). */
+  withMembershipId: string | null;
+  /** Done: why the patient left (saved for reports). */
+  leftReason: LeftReason | null;
+  leftAt: string | null;
 }
+
+export const NEXT_STOPS = ["lab", "imaging", "pharmacy", "cashier"] as const;
+export type NextStop = (typeof NEXT_STOPS)[number];
+export const LEFT_REASONS = ["left_before_seen", "finished", "referred"] as const;
+export type LeftReason = (typeof LEFT_REASONS)[number];
+
+/** Who is with which doctor right now (one patient per doctor): "Dr X is with C-001". */
+export interface InRoom { membershipId: string; name: string; ticket: string; visitId: string }
 
 export interface ReceptionBoard {
   today: string;
@@ -100,50 +124,123 @@ export interface ReceptionBoard {
   closesAt: string | null;
   /** A walk-in pays before the doctor (the consultation fee, a clinic paying before the doctor). */
   walkInPayFirst: boolean;
-  /** The clinic's services that are on (queue-services.md), for "Check a patient in". */
-  services: ServiceSetting[];
+  /** The clinic's services that are on (queue-services.md), for "Check a patient in", with the check-in price
+   *  (consultation and imaging; null for lab and pharmacy, priced per test or medicine). */
+  services: (ServiceSetting & { priceMinor: number | null })[];
+  /** The clinic bills here (a price list is in use): payment chips and the price rule apply. */
+  billingInUse: boolean;
+  inRoom: InRoom[];
   booked: BookedCard[];
   visits: VisitCard[];
+  /** Today's visits that left the board (the collapsed Done column). */
+  done: VisitCard[];
 }
 
 /** The cards of each column, in the server's order (booked by time; visits urgent first, then by arrival). */
-export function boardColumns(b: Pick<ReceptionBoard, "booked" | "visits">): Record<BoardColumn, (BookedCard | VisitCard)[]> {
+export function boardColumns(b: Pick<ReceptionBoard, "booked" | "visits" | "done">): Record<BoardColumn, (BookedCard | VisitCard)[]> {
   return {
     booked: b.booked,
     waiting: b.visits.filter((v) => v.column === "waiting"),
     with_doctor: b.visits.filter((v) => v.column === "with_doctor"),
     after: b.visits.filter((v) => v.column === "after"),
+    done: b.done,
   };
 }
 
-/** The four payment choices of a Booked card (stored on the visit as pay_choice). */
-export const PAY_CHOICES = ["paid", "invoiced", "free", "unpaid"] as const;
+/**
+ * Queue position in Waiting ("1st in line"), recalculated from the board each time it is read: one line per doctor
+ * (patients with no doctor yet share one line), urgent first, then by arrival, then by ticket.
+ */
+export function queuePositions(visits: Pick<VisitCard, "id" | "column" | "assigned" | "priority" | "checkedInAt" | "serviceLabel">[]):
+  Map<string, number> {
+  const lines = new Map<string, typeof visits>();
+  for (const v of visits) {
+    if (v.column !== "waiting") continue;
+    const line = v.assigned?.membershipId ?? "";
+    lines.set(line, [...(lines.get(line) ?? []), v]);
+  }
+  const positions = new Map<string, number>();
+  for (const line of lines.values()) {
+    [...line].sort((a, b) => (a.priority === "urgent" ? 0 : 1) - (b.priority === "urgent" ? 0 : 1)
+      || Date.parse(a.checkedInAt) - Date.parse(b.checkedInAt)
+      || (a.serviceLabel ?? "").localeCompare(b.serviceLabel ?? ""))
+      .forEach((v, i) => positions.set(v.id, i + 1));
+  }
+  return positions;
+}
+
+/** The key for "1st in line", "2nd in line"… (French: "1er", "2e"…). */
+export function positionKey(n: number): "board.pos.first" | "board.pos.st" | "board.pos.nd" | "board.pos.rd" | "board.pos.th" {
+  if (n === 1) return "board.pos.first";
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return "board.pos.th";
+  return n % 10 === 1 ? "board.pos.st" : n % 10 === 2 ? "board.pos.nd" : n % 10 === 3 ? "board.pos.rd" : "board.pos.th";
+}
+
+/**
+ * The doctor a "Call in" goes to: the visit's doctor, else the person pressing it when they are a doctor; null means
+ * the desk must pick one. With the doctor already busy, the patient in the room ("Dr X is with C-001").
+ */
+export function callInTarget(card: Pick<VisitCard, "assigned">, me: { membershipId: string; isDoctor: boolean } | null,
+  inRoom: InRoom[]): { membershipId: string | null; busyWith: InRoom | null } {
+  const membershipId = card.assigned?.membershipId ?? (me?.isDoctor ? me.membershipId : null);
+  return { membershipId, busyWith: membershipId ? inRoom.find((r) => r.membershipId === membershipId) ?? null : null };
+}
+
+/** The four payment choices at check-in (stored on the visit as pay_choice). */
+export const PAY_CHOICES = ["paid", "invoiced", "waived", "unpaid"] as const;
 export type PayChoice = (typeof PAY_CHOICES)[number];
-const SETTLE: Record<PayChoice, Settle> = { paid: "pay", invoiced: "bill", free: "free", unpaid: "none" };
-/** How the server settles at Next: pay now, invoice, free, or nothing yet (Unpaid). */
-export type Settle = "pay" | "bill" | "free" | "none";
+const SETTLE: Record<PayChoice, Settle> = { paid: "pay", invoiced: "bill", waived: "waive", unpaid: "none" };
+/** How the server settles at check-in: pay now, invoice, ask for a waiver, or nothing yet (Unpaid). */
+export type Settle = "pay" | "bill" | "waive" | "none";
 export const settleOf = (c: PayChoice) => SETTLE[c];
 
 /**
  * Which payment choices this person may pick. Pay now takes money (the cashier, payment.record); Invoice needs
- * invoice.bill_later (the desk); Free and Unpaid are for anyone at the desk. Never blocking: Unpaid is always there.
+ * invoice.bill_later (the desk); Waive (with a reason and an approver) and Unpaid are for anyone at the desk.
  */
 export function payChoices(has: (p: string) => boolean): Record<PayChoice, boolean> {
   const desk = mayArrive(has);
-  return { paid: has("payment.record"), invoiced: has("invoice.bill_later"), free: desk, unpaid: desk };
+  return { paid: has("payment.record"), invoiced: has("invoice.bill_later"), waived: desk, unpaid: desk };
 }
 
+export type PaymentChip = "unpaid" | "paid" | "waived" | "waiver_pending" | "invoiced";
 /**
- * The small payment tags of a visit card: Unpaid (red) while money is due, Invoiced, Free. Vital signs have their own
- * tag (queue-board-buttons.md: "Vitals not done" / "Vitals ✓ 09:42").
+ * The one payment chip of a card: Waiver pending, Waived, Unpaid (money due now), Invoiced or Paid. None while the
+ * clinic does not bill here.
  */
-export function visitTags(c: Pick<VisitCard, "payTag" | "payChoice" | "hasVitals">): ("unpaid" | "invoiced" | "free")[] {
-  const tags: ("unpaid" | "invoiced" | "free")[] = [];
-  if (c.payTag === "to_pay") tags.push("unpaid");
-  else if (c.payTag === "invoiced") tags.push("invoiced");
-  else if (c.payChoice === "free") tags.push("free");
-  return tags;
+export function paymentChip(c: Pick<VisitCard, "payTag" | "payChoice" | "waiver" | "settled">): PaymentChip | null {
+  if (c.waiver === "pending") return "waiver_pending";
+  if (c.waiver === "approved" && c.payChoice === "waived") return "waived";
+  if (c.payTag === "to_pay" || !c.settled) return "unpaid";
+  if (c.payTag === "invoiced") return "invoiced";
+  if (c.payTag === "paid") return "paid";
+  return null;
 }
+
+/** What the status chip of a card says (row 1, on the right). */
+export type StatusChip =
+  | { kind: "position"; n: number }
+  | { kind: "in_room"; minutes: number }
+  | { kind: "stop"; stop: NextStop }
+  | { kind: "left"; reason: LeftReason | null }
+  | { kind: "none" };
+export function statusChip(c: Pick<VisitCard, "id" | "column" | "calledAt" | "nextStop" | "leftReason">, positions: Map<string, number>,
+  now: number): StatusChip {
+  if (c.column === "waiting") {
+    const n = positions.get(c.id);
+    return n ? { kind: "position", n } : { kind: "none" };
+  }
+  if (c.column === "with_doctor") {
+    return { kind: "in_room", minutes: c.calledAt ? Math.max(0, Math.floor((now - Date.parse(c.calledAt)) / 60_000)) : 0 };
+  }
+  if (c.column === "after") return c.nextStop ? { kind: "stop", stop: c.nextStop } : { kind: "none" };
+  return { kind: "left", reason: c.leftReason };
+}
+
+/** Lab and Pharmacy start only once paid or waived: "Unpaid — send to cashier" (urgent visits are exempt). */
+export const unpaidBeforeService = (c: Pick<VisitCard, "column" | "nextStop" | "settled" | "priority">) =>
+  c.column === "after" && (c.nextStop === "lab" || c.nextStop === "pharmacy") && !c.settled && c.priority !== "urgent";
 
 /** Who sees the board's Pay / Next / "Check a patient in" actions at all. */
 export const mayArrive = (has: (p: string) => boolean) =>
@@ -163,12 +260,45 @@ const patientOf = (r: Raw): BoardPatient => ({
   dobIsEstimated: r.dob_is_estimated === true,
 });
 
-export function toReceptionBoard(r: Raw): ReceptionBoard {
-  const column = (c: unknown): VisitCard["column"] => (c === "with_doctor" || c === "after" ? c : "waiting");
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => ((list as readonly unknown[]).includes(v) ? v as T : null);
+
+function toVisitCard(v: Raw): VisitCard {
+  const column = (c: unknown): VisitCard["column"] => (c === "with_doctor" || c === "after" || c === "done" ? c : "waiting");
   return {
-    today: String(r.today ?? ""), timezone: String(r.timezone ?? "Africa/Douala"), currency: String(r.currency ?? "XAF"),
+    kind: "visit", id: String(v.visit_id), rowVersion: n(v.row_version), ticketNumber: n(v.ticket_number),
+    lineNumber: v.line_number === null || v.line_number === undefined ? null : n(v.line_number),
+    payChoice: oneOf(PAY_CHOICES, v.pay_choice),
+    appointmentId: s(v.appointment_id),
+    visitType: String(v.visit_type ?? "consultation"), priority: v.priority === "urgent" ? "urgent" : "normal",
+    status: String(v.status) as VisitCard["status"], waitingFor: String(v.waiting_for ?? "doctor"), column: column(v.column),
+    checkedInAt: String(v.checked_in_at), calledAt: s(v.called_at), appointmentAt: s(v.appointment_at), patient: patientOf(v),
+    assigned: v.assigned_membership_id ? { membershipId: String(v.assigned_membership_id), name: String(v.assigned_name ?? "") } : null,
+    department: v.department_id ? { id: String(v.department_id), name: String(v.department_name ?? "") } : null,
+    withName: s(v.with_name), afterLab: v.after_lab === true, afterPharmacy: v.after_pharmacy === true,
+    labOrderId: s(v.lab_order_id), payTag: toPayTag(v.pay_tag), dueMinor: n(v.due_minor), currency: String(v.currency ?? ""),
+    feeMissing: v.fee_missing === true, hasVitals: v.has_vitals === true, paymentRequired: v.payment_required === true,
+    vitalsAt: s(v.vitals_at), serviceLabel: s(v.service_label), rxNoteId: s(v.rx_note_id), doctorId: s(v.doctor_membership_id),
+    afterLabLabel: s(v.after_lab_label), afterPharmacyLabel: s(v.after_pharmacy_label), labDone: v.lab_done === true,
+    medsDone: v.meds_done === true,
+    nextStop: oneOf(NEXT_STOPS, v.next_stop), settled: v.settled !== false,
+    waiver: oneOf(["pending", "approved", "rejected"] as const, v.waiver),
+    withMembershipId: s(v.with_membership_id), leftReason: oneOf(LEFT_REASONS, v.left_reason), leftAt: s(v.left_queue_at),
+  };
+}
+
+export function toReceptionBoard(r: Raw): ReceptionBoard {
+  return {
+    today: String(r.today ?? ""), timezone: String(r.timezone ?? "UTC"), currency: String(r.currency ?? ""),
     closesAt: s(r.closes_at), walkInPayFirst: r.walk_in_pay_first === true,
-    services: r.services === undefined ? DEFAULT_SERVICES : toServices(r.services).filter((x) => x.enabled),
+    services: (r.services === undefined ? DEFAULT_SERVICES : toServices(r.services).filter((x) => x.enabled)).map((x) => ({
+      ...x, priceMinor: (() => {
+        const price = ((r.services ?? []) as Raw[]).find((y) => y.service === x.service)?.price_minor;
+        return price === null || price === undefined ? null : Number(price);
+      })(),
+    })),
+    billingInUse: r.billing_in_use === true,
+    inRoom: ((r.in_room ?? []) as Raw[]).map((x) => ({ membershipId: String(x.membership_id), name: String(x.name ?? ""),
+      ticket: String(x.ticket ?? ""), visitId: String(x.visit_id) })),
     booked: ((r.booked ?? []) as Raw[]).map((a) => ({
       kind: "booked", appointmentId: s(a.appointment_id), walkInId: s(a.walk_in_id), rowVersion: n(a.row_version),
       startsAt: String(a.starts_at),
@@ -176,25 +306,10 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       incomplete: a.incomplete === true, feeMinor: n(a.fee_minor), payFirst: a.pay_first === true,
       storedChoice: a.pay_choice === "paid" || a.pay_choice === "invoiced" || a.pay_choice === "free" ? a.pay_choice : null,
       payer: { kind: s(a.payer_kind), name: s(a.payer_name), dueOn: s(a.payer_due_on) },
-      prepaidMinor: n(a.prepaid_minor), creditMinor: n(a.credit_minor),
+      prepaidMinor: n(a.prepaid_minor), creditMinor: n(a.credit_minor), priceMissing: a.price_missing === true,
     })),
-    visits: ((r.visits ?? []) as Raw[]).map((v) => ({
-      kind: "visit", id: String(v.visit_id), rowVersion: n(v.row_version), ticketNumber: n(v.ticket_number),
-      lineNumber: v.line_number === null || v.line_number === undefined ? null : n(v.line_number),
-      payChoice: (PAY_CHOICES as readonly unknown[]).includes(v.pay_choice) ? v.pay_choice as PayChoice : null,
-      appointmentId: s(v.appointment_id),
-      visitType: String(v.visit_type ?? "consultation"), priority: v.priority === "urgent" ? "urgent" : "normal",
-      status: String(v.status) as VisitCard["status"], waitingFor: String(v.waiting_for ?? "doctor"), column: column(v.column),
-      checkedInAt: String(v.checked_in_at), calledAt: s(v.called_at), appointmentAt: s(v.appointment_at), patient: patientOf(v),
-      assigned: v.assigned_membership_id ? { membershipId: String(v.assigned_membership_id), name: String(v.assigned_name ?? "") } : null,
-      department: v.department_id ? { id: String(v.department_id), name: String(v.department_name ?? "") } : null,
-      withName: s(v.with_name), afterLab: v.after_lab === true, afterPharmacy: v.after_pharmacy === true,
-      labOrderId: s(v.lab_order_id), payTag: toPayTag(v.pay_tag), dueMinor: n(v.due_minor), currency: String(v.currency ?? "XAF"),
-      feeMissing: v.fee_missing === true, hasVitals: v.has_vitals === true, paymentRequired: v.payment_required === true,
-      vitalsAt: s(v.vitals_at), serviceLabel: s(v.service_label), rxNoteId: s(v.rx_note_id), doctorId: s(v.doctor_membership_id),
-      afterLabLabel: s(v.after_lab_label), afterPharmacyLabel: s(v.after_pharmacy_label), labDone: v.lab_done === true,
-      medsDone: v.meds_done === true,
-    })),
+    visits: ((r.visits ?? []) as Raw[]).map(toVisitCard),
+    done: ((r.done ?? []) as Raw[]).map(toVisitCard),
   };
 }
 
@@ -215,25 +330,61 @@ export interface Arrival {
   settle: Settle;
   method?: "cash" | "mobile_money" | null; provider?: string | null; reference?: string | null;
   payerKind?: string | null; payerName?: string | null; dueOn?: string | null;
+  /** Waive: the reason and the person asked to approve (discount.approve, not oneself). */
+  waiveReason?: string | null; waiveApprover?: string | null;
 }
 
-/** Next: the visit opens waiting for the doctor with its line number, and is paid, invoiced, free or unpaid, in one step. */
-export async function arriveVisit(organizationId: string, a: Arrival, idempotencyKey: string): Promise<FlowState & { visitId: string }> {
+/** Check in: the visit opens waiting for the doctor with its line number, and is paid, invoiced, free or unpaid, in one step. */
+export async function arriveVisit(organizationId: string, a: Arrival, idempotencyKey: string):
+  Promise<FlowState & { visitId: string; serviceLabel: string | null }> {
   const data = await rpc<Raw & { flow: Raw }>("arrive_visit", {
     p_organization_id: organizationId, p_facility_id: a.facilityId, p_appointment_id: a.appointment?.id ?? null,
     p_appointment_row_version: a.appointment?.rowVersion ?? null, p_walk_in_id: a.walkInId ?? null, p_urgent: a.urgent,
     p_settle: a.settle, p_method: a.method ?? null, p_provider: a.provider ?? null, p_reference: a.reference ?? null,
     p_payer_kind: a.payerKind ?? null, p_payer_name: a.payerName ?? null, p_due_on: a.dueOn ?? null,
-    p_idempotency_key: idempotencyKey,
+    p_idempotency_key: idempotencyKey, p_waive_reason: a.waiveReason ?? null, p_waive_approver: a.waiveApprover ?? null,
   });
   return { visitId: String(data.id), journey: "waiting_doctor", payTag: toPayTag(data.flow?.pay_tag),
-    dueMinor: n(data.flow?.due_minor), hasVitals: data.flow?.has_vitals === true, paymentRequired: data.flow?.payment_required === true };
+    dueMinor: n(data.flow?.due_minor), hasVitals: data.flow?.has_vitals === true, paymentRequired: data.flow?.payment_required === true,
+    serviceLabel: s(data.service_label) };
 }
 
-/** "Start": the doctor takes the patient. Neither payment nor vital signs hold anyone. */
-export const startVisit = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>
+/**
+ * "Call in": the doctor takes the patient. Neither payment nor vital signs hold anyone; a doctor who already has a
+ * patient in the room cannot (DOCTOR_BUSY). `doctorMembershipId` names the doctor when the desk calls the patient in.
+ */
+export const startVisit = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string,
+  doctorMembershipId: string | null = null) =>
   rpc<Raw>("start_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_idempotency_key: idempotencyKey });
+    p_idempotency_key: idempotencyKey, p_doctor_membership_id: doctorMembershipId });
+
+/** "Send on" from With doctor: the outcome, the next stop (or Done) and maybe a follow-up. */
+export const sendVisitOn = (organizationId: string, visit: { id: string; rowVersion: number },
+  e: { outcome: string; stop: NextStop | "done"; followUpOn: string | null; followUpAt: string | null; followUpNote: string | null },
+  idempotencyKey: string) =>
+  rpc<Raw>("send_visit_on", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_outcome: e.outcome, p_next_stop: e.stop, p_follow_up_on: e.followUpOn, p_follow_up_at: e.followUpAt,
+    p_follow_up_note: e.followUpNote, p_idempotency_key: idempotencyKey });
+
+/** After consultation: send the patient to another stop. */
+export const setNextStop = (organizationId: string, visit: { id: string; rowVersion: number }, stop: NextStop, idempotencyKey: string) =>
+  rpc<Raw>("set_next_stop", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_next_stop: stop, p_idempotency_key: idempotencyKey });
+
+/** "Patient left", with the reason (saved for reports). */
+export const patientLeft = (organizationId: string, visit: { id: string; rowVersion: number }, reason: LeftReason, idempotencyKey: string) =>
+  rpc<Raw>("patient_left", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_reason: reason, p_idempotency_key: idempotencyKey });
+
+/** Waive a checked-in visit: a reason and the person asked to approve it in Finance → Approvals. */
+export const requestVisitWaiver = (organizationId: string, visitId: string, reason: string, approverId: string, idempotencyKey: string) =>
+  rpc<Raw>("request_visit_waiver", { p_organization_id: organizationId, p_visit_id: visitId, p_reason: reason,
+    p_approver: approverId, p_idempotency_key: idempotencyKey });
+
+/** Who may approve a waiver at this site (discount approval, never the person asking). */
+export const listWaiverApprovers = (organizationId: string, facilityId: string) =>
+  rpc<Raw[]>("list_waiver_approvers", { p_organization_id: organizationId, p_facility_id: facilityId })
+    .then((list) => (list ?? []).map((a) => ({ userId: String(a.user_id), name: String(a.name ?? "") })));
 
 export interface EndVisit {
   outcome: string; lab: boolean; pharmacy: boolean; followUpOn: string | null; followUpNote: string | null;
@@ -251,6 +402,11 @@ export const completeAfterVisit = (organizationId: string, visit: { id: string; 
   rpc<Raw>("complete_after_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_idempotency_key: idempotencyKey });
 
+/** After consultation → Finish for a Lab, Pharmacy or Imaging walk-in (finish_service_visit; settled first). */
+export const finishServiceVisitCard = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>
+  rpc<Raw>("finish_service_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_idempotency_key: idempotencyKey });
+
 /** "Check a patient in": the walk-in gets a card on "Booked" (the same card if already there). */
 export const addWalkInCard = (organizationId: string, facilityId: string, patientId: string, idempotencyKey: string) =>
   rpc<Raw>("add_walk_in_card", { p_organization_id: organizationId, p_facility_id: facilityId, p_patient_id: patientId,
@@ -260,8 +416,8 @@ export const addWalkInCard = (organizationId: string, facilityId: string, patien
 export const removeWalkInCard = (organizationId: string, walkInId: string, idempotencyKey: string) =>
   rpc<Raw>("remove_walk_in_card", { p_organization_id: organizationId, p_walk_in_id: walkInId, p_idempotency_key: idempotencyKey });
 
-/** An Unpaid card settled later as Invoice or Free (Pay now uses take_visit_payment). */
-export const settleVisit = (organizationId: string, visitId: string, how: "bill" | "free",
+/** An Unpaid card settled later as an invoice (Pay now uses take_visit_payment; Waive, request_visit_waiver). */
+export const settleVisit = (organizationId: string, visitId: string, how: "bill",
   payer: { kind: string | null; name: string | null; dueOn: string | null }, idempotencyKey: string): Promise<FlowState> =>
   rpc<Raw & { flow: Raw }>("settle_visit", { p_organization_id: organizationId, p_visit_id: visitId, p_settle: how,
     p_payer_kind: payer.kind, p_payer_name: payer.name, p_due_on: payer.dueOn, p_idempotency_key: idempotencyKey })
@@ -270,12 +426,17 @@ export const settleVisit = (organizationId: string, visitId: string, how: "bill"
 
 /**
  * What a Booked card starts with (appointment-prepay.md): money paid in advance (or the patient's credit) that covers the
- * fee is "Paid" (Next sends nothing to pay: the server uses the money); a stored Invoiced or Free is preselected.
+ * fee is "Paid" (Check in sends nothing to pay: the server uses the money); a stored Invoiced is preselected. A stored
+ * Free becomes Waive, still to be given a reason and an approver at check-in.
  */
 export function storedDraft(c: BookedCard): { choice: PayChoice; prepaid?: boolean; payerKind?: string | null;
   payerName?: string | null; dueOn?: string | null } | null {
   if (c.feeMinor > 0 && (c.prepaidMinor >= c.feeMinor || c.creditMinor >= c.feeMinor)) return { choice: "paid", prepaid: true };
   if (c.storedChoice === "invoiced") return { choice: "invoiced", payerKind: c.payer.kind, payerName: c.payer.name, dueOn: c.payer.dueOn };
-  if (c.storedChoice === "free") return { choice: "free" };
+  if (c.storedChoice === "free") return { choice: "waived" };
   return null;
 }
+
+/** A held choice that can be sent at once ("Check in" without the popup): Waive needs its reason and approver first. */
+export const draftReady = <D extends { choice: PayChoice; waiveReason?: string | null; waiveApprover?: string | null }>(d: D | null):
+  d is D => !!d && (d.choice !== "waived" || (!!d.waiveReason?.trim() && !!d.waiveApprover));

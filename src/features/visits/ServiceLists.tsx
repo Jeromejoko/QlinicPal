@@ -22,6 +22,7 @@ export function ServiceLists({ organizationId, siteId, has, only, refreshKey = 0
   organizationId: string; siteId: string; has: (p: string) => boolean; only?: OtherService[]; refreshKey?: number;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ops = useI18nArea("ops");
   const [rows, setRows] = useState<ServiceVisit[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookedKey, boardColumns, mayArrive, payChoices, settleOf, toReceptionBoard, visitTags } from "@/features/visits/board";
+import { bookedKey, boardColumns, mayArrive, payChoices, settleOf, toReceptionBoard } from "@/features/visits/board";
 import { mayTake, primaryAction, type FlowEntry } from "@/features/visits/flow";
 import { toPayTag, type Journey } from "@/features/visits/journey";
 
@@ -13,7 +13,7 @@ const entry = (over: Partial<FlowEntry>): FlowEntry => ({
 const has = (perms: string[]) => (p: string) => perms.includes(p);
 
 describe("the main button", () => {
-  it("is Send to doctor while waiting, Finish visit with the doctor, nothing after the visit", () => {
+  it("is Call in while waiting, Send on with the doctor, nothing after the visit", () => {
     const cases: [Journey, string | null][] = [["waiting_nurse", "start"], ["waiting_doctor", "start"], ["being_seen", "endVisit"],
       ["after_doctor", null], ["done", null], ["expected", null]];
     for (const [journey, action] of cases) expect(primaryAction(entry({ journey }))).toBe(action);
@@ -34,21 +34,12 @@ describe("the main button", () => {
 });
 
 describe("arrival (queue-arrival-controls.md)", () => {
-  it("offers Pay now to the cashier, Invoice with the right, Free and Unpaid to anyone at the desk; never blocks", () => {
-    expect(payChoices(has(["visit.checkin", "invoice.bill_later"]))).toEqual({ paid: false, invoiced: true, free: true, unpaid: true });
-    expect(payChoices(has(["payment.record", "invoice.bill_later"]))).toEqual({ paid: true, invoiced: true, free: true, unpaid: true });
+  it("offers Pay now to the cashier, Invoice with the right, Waive and Unpaid to anyone at the desk; never blocks", () => {
+    expect(payChoices(has(["visit.checkin", "invoice.bill_later"]))).toEqual({ paid: false, invoiced: true, waived: true, unpaid: true });
+    expect(payChoices(has(["payment.record", "invoice.bill_later"]))).toEqual({ paid: true, invoiced: true, waived: true, unpaid: true });
     expect(payChoices(has(["visit.checkin"]))).toMatchObject({ invoiced: false, unpaid: true });
-    expect(payChoices(has(["lab.worklist.read"]))).toEqual({ paid: false, invoiced: false, free: false, unpaid: false });
-    expect(["paid", "invoiced", "free", "unpaid"].map((c) => settleOf(c as "paid"))).toEqual(["pay", "bill", "free", "none"]);
-  });
-
-  it("tags a visit: Unpaid while money is due, Invoiced, Free (vital signs have their own tag)", () => {
-    expect(visitTags({ payTag: "to_pay", payChoice: "unpaid", hasVitals: true })).toEqual(["unpaid"]);
-    expect(visitTags({ payTag: "invoiced", payChoice: "invoiced", hasVitals: false })).toEqual(["invoiced"]);
-    expect(visitTags({ payTag: null, payChoice: "free", hasVitals: false })).toEqual(["free"]);
-    expect(visitTags({ payTag: "paid", payChoice: "paid", hasVitals: false })).toEqual([]);
-    // Something added after a free visit (a lab test) is to pay again.
-    expect(visitTags({ payTag: "to_pay", payChoice: "free", hasVitals: false })).toEqual(["unpaid"]);
+    expect(payChoices(has(["lab.worklist.read"]))).toEqual({ paid: false, invoiced: false, waived: false, unpaid: false });
+    expect(["paid", "invoiced", "waived", "unpaid"].map((c) => settleOf(c as "paid"))).toEqual(["pay", "bill", "waive", "none"]);
   });
 
   it("is offered to the desk only", () => {
@@ -75,7 +66,7 @@ describe("the board", () => {
     const b = toReceptionBoard(raw);
     const cols = boardColumns(b);
     expect(Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v.map((c) => (c.kind === "booked" ? c.appointmentId : c.id))])))
-      .toEqual({ booked: ["a", null], waiting: ["w"], with_doctor: ["d"], after: ["x"] });
+      .toEqual({ booked: ["a", null], waiting: ["w"], with_doctor: ["d"], after: ["x"], done: [] });
     expect(b.booked.map(bookedKey)).toEqual(["a", "walk-in:c"]);
     expect(b.visits[0]).toMatchObject({ lineNumber: 2, payChoice: "paid", appointmentId: "a0" });
     expect(b.visits[1]).toMatchObject({ lineNumber: null, payChoice: null });

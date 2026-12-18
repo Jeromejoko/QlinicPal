@@ -30,6 +30,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `arrival_quote` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `arrive_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `begin_test_message` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `bill_prescription` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `bill_visit_later` | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
 | `book_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `book_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -72,6 +73,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `decide_stock_adjustment` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `decide_stock_count` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `decide_supplier_bill` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `decide_visit_waiver` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `dismiss_possible_duplicate` |  |  |  |  |  |  |  |  |  |  |  | Needs two similar patients; the day has one. Covered in `patient-documents-merge.test.ts`. |
 | `dismiss_setup_checklist` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `dispense_prescription` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
@@ -143,6 +145,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_patient_segments` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_patient_visits` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `list_pending_waivers` | ✓ |  |  |  |  |  |  |  |  | ✓ |  |  |
 | `list_pharmacy_queue` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `list_possible_duplicates` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `list_purchase_orders` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |
@@ -160,6 +163,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_unpaid_invoices` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `list_visit_lab_orders` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `list_visit_type_services` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `list_waiver_approvers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `mark_message_sent` |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`. |
 | `mark_no_show` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `mark_notices_seen` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -170,6 +174,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `open_patient_document` |  |  |  |  |  |  |  |  |  |  |  | Needs an uploaded file; covered in `patient-documents-merge.test.ts`. |
 | `open_patient_record` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `open_visit_notes` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
+| `patient_left` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `place_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
@@ -201,6 +206,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `report_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ |  |  |
 | `request_stock_adjustment` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `request_visit_waiver` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `reschedule_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `return_counter_sale` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
@@ -219,6 +225,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `search_upcoming_appointments` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `send_visit_on` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `service_queue` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `set_appointment_payment` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `set_appointment_slot_minutes` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -233,6 +240,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_member_status` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_message_sender` |  |  |  |  |  |  |  |  |  |  |  | Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`. |
+| `set_next_stop` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `set_opening_hours` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_patient_emergency_contacts` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_insurance` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |

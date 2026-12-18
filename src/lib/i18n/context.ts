@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { isAreaLoaded, loadArea, type Area, type Locale, type TranslationKey } from "./index";
 
 export interface I18nValue {
@@ -17,22 +17,39 @@ export function useI18n(): I18nValue {
   return value;
 }
 
+export type AreaStatus = "loading" | "ready" | "failed";
+
+/**
+ * Makes sure areas' texts (TD-201) are downloaded in the current language, and in `also`. "failed" when a download
+ * failed (connection lost): `retry` asks again. Several areas are waited for together.
+ */
+export function useI18nAreaStatus(areas: Area | readonly Area[], also: readonly Locale[] = []):
+  { status: AreaStatus; retry: () => void } {
+  const { locale } = useI18n();
+  const [, setTick] = useState(0);
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const list = typeof areas === "string" ? [areas] : areas;
+  const wanted = [...new Set([locale, ...also])];
+  const ready = list.every((area) => wanted.every((l) => isAreaLoaded(area, l)));
+  const key = `${list.join(",")}|${wanted.join(",")}`;
+  useEffect(() => {
+    if (ready) return;
+    let live = true;
+    const [names, locales] = key.split("|") as [string, string];
+    Promise.all(names.split(",").flatMap((area) => locales.split(",").map((l) => loadArea(area as Area, l as Locale))))
+      .then(() => { if (live) setTick((n) => n + 1); }, () => { if (live) setFailedFor(`${key}#${attempt}`); });
+    return () => { live = false; };
+  }, [key, ready, attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  if (ready) return { status: "ready", retry };
+  return { status: failedFor === `${key}#${attempt}` ? "failed" : "loading", retry };
+}
+
 /**
  * Makes sure an area's texts (TD-201) are downloaded in the current language, and in `also` (e.g. both languages, for
  * a patient message written in the patient's language). Returns false until they are: show nothing meanwhile.
  */
 export function useI18nArea(area: Area, also: readonly Locale[] = []): boolean {
-  const { locale } = useI18n();
-  const [, setTick] = useState(0);
-  const wanted = [...new Set([locale, ...also])];
-  const ready = wanted.every((l) => isAreaLoaded(area, l));
-  const key = wanted.join(",");
-  useEffect(() => {
-    if (ready) return;
-    let live = true;
-    Promise.all(key.split(",").map((l) => loadArea(area, l as Locale)))
-      .then(() => { if (live) setTick((n) => n + 1); }, () => undefined);
-    return () => { live = false; };
-  }, [area, key, ready]);
-  return ready;
+  return useI18nAreaStatus(area, also).status === "ready";
 }

@@ -72,6 +72,7 @@ export const messagesFr: Record<MessagesKey, string> = {
   "msgText.receipt": "Bonjour, ici {clinic}. Reçu {number} du {date} : {amount} reçus. {balance} Merci.",
   "msgText.receiptPaid": "Facture réglée.",
   "msgText.receiptBalance": "Reste à payer : {amount}.",
+  "msgText.receiptWaived": "Bonjour, ici {clinic}. Reçu {number} du {date} : exonéré, rien à payer. Merci.",
   "receiptShare.button": "Envoyer sur WhatsApp",
   "receiptShare.title": "Envoyer le reçu sur WhatsApp",
   "receiptShare.number": "Numéro WhatsApp",

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router";
+import { AreaTexts } from "@/components/AreaTexts";
 import { Card } from "@/components/ui/Card";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
 import { Logo } from "@/components/ui/Logo";
@@ -155,18 +156,18 @@ export default function App() {
                   <Route path="/finance/transactions" element={<TransactionsPage />} />
                   <Route path="/finance/suppliers" element={<SuppliersPage />} />
                   <Route path="/finance/reports" element={<ReportsPage />} />
-                  <Route path="/pharmacy" element={<PharmacyPage />} />
-                  <Route path="/stock" element={<StockPage />} />
-                  <Route path="/stock/move" element={<MovePage />} />
-                  <Route path="/stock/movements" element={<MovementsPage />} />
-                  <Route path="/stock/adjustments" element={<AdjustmentsPage />} />
-                  <Route path="/stock/counts" element={<CountsPage />} />
-                  <Route path="/stock/consumption" element={<ConsumptionPage />} />
-                  <Route path="/stock/reagents" element={<ReagentsPage />} />
-                  <Route path="/stock/alerts" element={<AlertsPage />} />
-                  <Route path="/stock/orders" element={<OrdersPage />} />
-                  <Route path="/stock/value" element={<ValuationPage />} />
-                  <Route path="/stock/setup" element={<SetupPage />} />
+                  <Route path="/pharmacy" element={<AreaTexts areas="stock"><PharmacyPage /></AreaTexts>} />
+                  <Route path="/stock" element={<AreaTexts areas="stock"><StockPage /></AreaTexts>} />
+                  <Route path="/stock/move" element={<AreaTexts areas="stock"><MovePage /></AreaTexts>} />
+                  <Route path="/stock/movements" element={<AreaTexts areas="stock"><MovementsPage /></AreaTexts>} />
+                  <Route path="/stock/adjustments" element={<AreaTexts areas="stock"><AdjustmentsPage /></AreaTexts>} />
+                  <Route path="/stock/counts" element={<AreaTexts areas="stock"><CountsPage /></AreaTexts>} />
+                  <Route path="/stock/consumption" element={<AreaTexts areas="stock"><ConsumptionPage /></AreaTexts>} />
+                  <Route path="/stock/reagents" element={<AreaTexts areas="stock"><ReagentsPage /></AreaTexts>} />
+                  <Route path="/stock/alerts" element={<AreaTexts areas="stock"><AlertsPage /></AreaTexts>} />
+                  <Route path="/stock/orders" element={<AreaTexts areas="stock"><OrdersPage /></AreaTexts>} />
+                  <Route path="/stock/value" element={<AreaTexts areas="stock"><ValuationPage /></AreaTexts>} />
+                  <Route path="/stock/setup" element={<AreaTexts areas="stock"><SetupPage /></AreaTexts>} />
                   <Route path="/reports" element={<OperationalReportsPage />} />
                   <Route path="/staff" element={<StaffPage />} />
                   <Route path="/staff/roles" element={<RolesPage />} />

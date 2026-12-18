@@ -181,6 +181,10 @@ export interface Receipt {
   invoices: (Invoice & { paidNowMinor: number })[];
   /** Where to send the receipt (04.12 on WhatsApp): the agreed WhatsApp number, the main phone (or buyer's), the language. */
   contact: { whatsappPhone: string | null; phone: string | null; language: "fr" | "en" | null };
+  /** The visit's ticket (C-001), when the receipt is for a visit (03.08-queue-fixes.md). */
+  ticket: string | null;
+  /** A 0 receipt for a waived visit: the reason and who approved it. */
+  waiver: { reason: string; approvedBy: string | null; requestedBy: string | null; approvedAt: string | null } | null;
 }
 
 export async function getReceipt(organizationId: string, receiptId: string): Promise<Receipt> {
@@ -195,6 +199,8 @@ export async function getReceipt(organizationId: string, receiptId: string): Pro
     contact?: { whatsapp_phone: string | null; phone: string | null; language: "fr" | "en" | null } | null;
     parts: { method: PaymentMethod; provider: MobileProvider | null; reference: string | null; amount_minor: number }[];
     invoices: (InvoiceJson & { paid_now_minor: number })[];
+    ticket?: string | null;
+    waiver?: { reason: string; approved_by: string | null; requested_by: string | null; approved_at: string | null } | null;
   };
   return {
     id: r.id, receiptNumber: r.receipt_number, currency: r.currency, totalMinor: Number(r.total_minor), receivedAt: r.received_at,
@@ -204,6 +210,9 @@ export async function getReceipt(organizationId: string, receiptId: string): Pro
     parts: r.parts.map((p) => ({ method: p.method, provider: p.provider, reference: p.reference, amountMinor: Number(p.amount_minor) })),
     invoices: r.invoices.map((i) => ({ ...toInvoice(i), paidNowMinor: Number(i.paid_now_minor) })),
     contact: { whatsappPhone: r.contact?.whatsapp_phone ?? null, phone: r.contact?.phone ?? null, language: r.contact?.language ?? null },
+    ticket: r.ticket ?? null,
+    waiver: r.waiver ? { reason: r.waiver.reason, approvedBy: r.waiver.approved_by, requestedBy: r.waiver.requested_by,
+      approvedAt: r.waiver.approved_at } : null,
   };
 }
 

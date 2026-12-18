@@ -3,6 +3,23 @@ import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 
 /** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
 const KNOWN_CODES = [
+  // Queue fixes (docs/feature-specs/03.08-queue-fixes.md).
+  "NO_SERVICE_PRICE",
+  "DOCTOR_BUSY",
+  "DOCTOR_REQUIRED",
+  "NOT_SETTLED",
+  "WAIVER_REASON_REQUIRED",
+  "WAIVER_APPROVER_REQUIRED",
+  "NOT_AN_APPROVER",
+  "WAIVER_PENDING",
+  "NOTHING_TO_WAIVE",
+  "NOT_WAIVABLE",
+  "ALREADY_DECIDED",
+  "NO_OPEN_REGISTER",
+  "MORE_THAN_BILLED",
+  "ALREADY_BILLED",
+  "NOT_BILLED",
+  "NO_LAB_ORDER",
   // Paying an appointment early (docs/feature-specs/appointment-prepay.md).
   "ALREADY_PAID",
   "MONEY_CHOICE_REQUIRED",

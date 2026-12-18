@@ -80,9 +80,9 @@ const boardVisit = (c: C, visit: string) =>
     .then((b) => b.visits.find((v) => v.visit_id === visit));
 
 describe("finish visit", () => {
-  it("gives Lab and Pharmacy numbers from the service counters, and books the follow-up at a real time", async () => {
+  it("keeps the visit's ticket for Lab and Pharmacy (queue fixes), and books the follow-up at a real time", async () => {
     const c = await clinic("Fv-Numbers");
-    // A lab walk-in already has L-001 today: the next lab number is L-002.
+    // A lab walk-in has L-001 today; the consultation keeps its own C-001 all through the visit (no second number).
     const walkIn = await call<{ patient_id: string }>(c.reception.user,
       "select public.register_patient($1, $2, 'Lima', 'Synthia', 'female', null, 30, null, null, null, null, null, null, '[]', $3) as r",
       [c.org, c.facility, key()]).then((r) => r.patient_id);
@@ -97,8 +97,8 @@ describe("finish visit", () => {
     await expect(finish(c.doctor.user, c, v, { at: c.tomorrow10, on: "2000-01-01" })).rejects.toThrow("INVALID_FOLLOW_UP_DATE");
 
     const f = await finish(c.doctor.user, c, v, { lab: true, pharmacy: true, at: c.tomorrow10, member: c.doctor2.membership });
-    expect(f).toMatchObject({ status: "clinically_closed", after_lab: true, after_pharmacy: true, after_lab_label: "L-002",
-      after_pharmacy_label: "P-001", left_queue_at: null });
+    expect(f).toMatchObject({ status: "clinically_closed", after_lab: true, after_pharmacy: true, after_lab_label: "C-001",
+      after_pharmacy_label: "C-001", left_queue_at: null });
     expect(f.appointment).toMatchObject({ appointment_type: "follow_up", membership_id: c.doctor2.membership });
     expect(new Date(f.appointment!.starts_at).toISOString()).toBe(c.tomorrow10.replace("Z", ".000Z"));
     expect(f.follow_up).toMatchObject({ appointment_id: f.appointment!.id, membership_id: c.doctor2.membership });
@@ -106,15 +106,15 @@ describe("finish visit", () => {
     expect(ev.rows.map((r) => r.event)).toEqual(["booked"]);
     const audit = await asSuperuser<{ action: string; summary: Record<string, unknown> }>(
       "select action, summary from audit_events where organization_id = $1 and action = 'visit.finish'", [c.org]);
-    expect(audit.rows[0]!.summary).toMatchObject({ lab: "L-002", pharmacy: "P-001", follow_up_booked: true });
+    expect(audit.rows[0]!.summary).toMatchObject({ lab: "C-001", pharmacy: "C-001", follow_up_booked: true });
 
-    // The lab's order carries the L-number; the pharmacy's prescription the P-number.
+    // The lab's order and the pharmacy's prescription carry the visit's ticket.
     const work = await call<{ orders: { service_label: string | null }[] }>(c.lab.user,
       "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
-    expect(work.orders.map((o) => o.service_label)).toEqual(["L-002"]);
+    expect(work.orders.map((o) => o.service_label)).toEqual(["C-001"]);
     const rx = await call<{ service_label: string | null }[]>(c.pharmacist.user, "select public.list_pharmacy_queue($1, $2) as r",
       [c.org, c.facility]);
-    expect(rx.map((r) => r.service_label)).toEqual(["P-001"]);
+    expect(rx.map((r) => r.service_label)).toEqual(["C-001"]);
   });
 
   it("a date only leaves a follow-up to book; no tags means the card leaves the board", async () => {
@@ -125,10 +125,10 @@ describe("finish visit", () => {
     expect(f.follow_up).toMatchObject({ appointment_id: null, membership_id: c.doctor.membership });
     expect(f.after_lab_label).toBeNull();
     expect(f.left_queue_at).not.toBeNull();
-    // A busy slot is refused and nothing is ended.
+    // A busy slot is refused and nothing is ended. (One patient at a time in the doctor's room.)
     const w = await c.seen("Charlie");
-    const other = await c.seen("Delta");
     await finish(c.doctor.user, c, w, { at: c.tomorrow10 });
+    const other = await c.seen("Delta");
     await expect(finish(c.doctor.user, c, other, { at: c.tomorrow10 })).rejects.toThrow("SLOT_TAKEN");
     expect((await asSuperuser<{ status: string }>("select status from visits where id = $1", [other])).rows[0]!.status).toBe("in_care");
   });
@@ -141,7 +141,7 @@ describe("Lab & meds", () => {
     const order = await c.order(v);
     const note = await c.prescribe(v);
     await finish(c.doctor.user, c, v, { lab: true, pharmacy: true });
-    expect(await boardVisit(c, v)).toMatchObject({ column: "after", after_lab_label: "L-001", after_pharmacy_label: "P-001",
+    expect(await boardVisit(c, v)).toMatchObject({ column: "after", after_lab_label: "C-001", after_pharmacy_label: "C-001",
       lab_done: false, meds_done: false });
     await expect(done(c.reception.user, c, v)).rejects.toThrow("NOT_COMPLETE");
     await expect(call(c.lab.user, "select public.clear_visit_tag($1, $2, 'lab', $3) as r", [c.org, v, key()]))

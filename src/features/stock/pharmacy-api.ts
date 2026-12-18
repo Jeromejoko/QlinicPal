@@ -21,7 +21,12 @@ export interface RxLine { index: number; item: PrescriptionItem; state: LineStat
 export interface Rx {
   noteId: string; visitId: string; version: number; amended: boolean; signedAt: string; doctorName: string | null;
   timezone: string; ticketNumber: number; serviceLabel: string | null; state: "open" | "partial" | "done"; patient: RxPatient; lines: RxLine[];
+  /** Pay before service (03.08-queue-fixes.md): priced medicine is billed first and given once paid (not urgent visits). */
+  payFirst: boolean;
+  bills: RxBill[];
 }
+/** A prescribed line billed before giving it out, and whether its bill is paid (or waived). */
+export interface RxBill { index: number; itemId: string; quantity: number; unitPriceMinor: number; currency: CurrencyCode; settled: boolean }
 
 type PatientJson = { patient_id: string; patient_number: string; family_name: string; given_names: string; sex: string;
   date_of_birth: string | null; dob_is_estimated: boolean };
@@ -32,6 +37,9 @@ type GivenJson = { line_id: string; outcome: Outcome; item_id: string | null; it
 type LineJson = PrescriptionItem & { index: number; state: LineState; given: GivenJson[] };
 export type RxJson = { note_id: string; visit_id: string; version: number; amended: boolean; signed_at: string;
   doctor_name: string | null; timezone: string; ticket_number: number; service_label?: string | null; state: Rx["state"]; patient: PatientJson; lines: LineJson[];
+  pay_first?: boolean;
+  bills?: { index: number; item_id: string; quantity: number | string; unit_price_minor: number | string; currency: CurrencyCode;
+    settled: boolean }[];
   credited_minor?: number; refund_due_minor?: number };
 
 export const toPatient = (p: PatientJson): RxPatient => ({ patientId: p.patient_id, patientNumber: p.patient_number,
@@ -43,7 +51,9 @@ const toGiven = (g: GivenJson): RxGiven => ({ lineId: g.line_id, outcome: g.outc
   batches: g.batches.map((b) => ({ lotId: b.lot_id, batchNumber: b.batch_number, expiryDate: b.expiry_date, quantity: Number(b.quantity) })) });
 export const toRx = (r: RxJson): Rx => ({ noteId: r.note_id, visitId: r.visit_id, version: r.version, amended: r.amended,
   signedAt: r.signed_at, doctorName: r.doctor_name, timezone: r.timezone, ticketNumber: r.ticket_number, serviceLabel: r.service_label ?? null, state: r.state,
-  patient: toPatient(r.patient),
+  patient: toPatient(r.patient), payFirst: r.pay_first === true,
+  bills: (r.bills ?? []).map((b) => ({ index: b.index, itemId: b.item_id, quantity: Number(b.quantity),
+    unitPriceMinor: Number(b.unit_price_minor), currency: b.currency, settled: b.settled === true })),
   lines: r.lines.map((l) => {
     const { index, state, given, ...item } = l;
     return { index, state, given: given.map(toGiven), item: item as PrescriptionItem };
@@ -63,6 +73,12 @@ export const dispensePrescription = (organizationId: string, noteId: string, loc
       ? { index: d.index, outcome: d.outcome }
       : { index: d.index, outcome: d.outcome, item_id: d.itemId, quantity: d.quantity, ...(d.lotId ? { lot_id: d.lotId } : {}) })),
     p_note: null, p_idempotency_key: idempotencyKey }).then(toRx);
+
+/** Bill priced medicine before giving it out: one line per prescribed line, whole units (an unpaid bill is replaced). */
+export const billPrescription = (organizationId: string, noteId: string, lines: { index: number; itemId: string; quantity: number }[],
+  idempotencyKey: string) =>
+  call<RxJson>("bill_prescription", { p_organization_id: organizationId, p_note_id: noteId,
+    p_lines: lines.map((l) => ({ index: l.index, item_id: l.itemId, quantity: l.quantity })), p_idempotency_key: idempotencyKey }).then(toRx);
 
 export interface ReturnResult { rx: Rx; creditedMinor: number; refundDueMinor: number }
 export const returnDispensed = (organizationId: string, r: { lineId: string; quantity: number; restock: boolean; reason: string },

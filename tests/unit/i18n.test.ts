@@ -7,6 +7,10 @@ import { billingEn } from "@/lib/i18n/billing.en";
 import { billingFr } from "@/lib/i18n/billing.fr";
 import { opsEn } from "@/lib/i18n/ops.en";
 import { opsFr } from "@/lib/i18n/ops.fr";
+import { queueEn } from "@/lib/i18n/queue.en";
+import { queueFr } from "@/lib/i18n/queue.fr";
+import { stockEn } from "@/lib/i18n/stock.en";
+import { stockFr } from "@/lib/i18n/stock.fr";
 
 describe("translations", () => {
   it("has a non-empty French string for every English key", () => {
@@ -28,5 +32,15 @@ describe("translations", () => {
       expect(opsFr[key], key).toBeTruthy();
       expect(Object.hasOwn(en, key) || Object.hasOwn(messagesEn, key) || Object.hasOwn(billingEn, key), key).toBe(false);
     }
+    for (const key of Object.keys(queueEn) as (keyof typeof queueEn)[]) {
+      expect(queueFr[key], key).toBeTruthy();
+      expect([en, messagesEn, billingEn, opsEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);
+    }
+    expect(Object.keys(queueFr).sort()).toEqual(Object.keys(queueEn).sort());
+    for (const key of Object.keys(stockEn) as (keyof typeof stockEn)[]) {
+      expect(stockFr[key], key).toBeTruthy();
+      expect([en, messagesEn, billingEn, opsEn, queueEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);
+    }
+    expect(Object.keys(stockFr).sort()).toEqual(Object.keys(stockEn).sort());
   });
 });

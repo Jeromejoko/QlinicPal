@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { SelectField, TextField } from "@/components/ui/Field";
 import { PatientPicker, type ChosenPatient } from "@/features/appointments/Pickers";
 import { setAppointmentPayment, type Appointment, type AppointmentPayChoice } from "@/features/appointments/api";
 import { useMoney } from "@/features/billing/format";
@@ -11,7 +12,8 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { addWalkInCard, PAY_CHOICES, payChoices, settleVisit, type PayChoice } from "./board";
+import { addWalkInCard, listWaiverApprovers, mayArrive, PAY_CHOICES, payChoices, requestVisitWaiver, settleVisit,
+  type PayChoice } from "./board";
 import { checkInService, desk, mayCheckIn, type OtherService, type QueueService, type ServiceSetting } from "./services";
 import { BillLaterForm, FlowDialog, TakePaymentForm } from "./FlowDialogs";
 import { takeVisitPayment, type FlowState, type QuickMethod } from "./flow";
@@ -28,7 +30,10 @@ export interface PayDraft {
   payerKind?: string | null; payerName?: string | null; dueOn?: string | null;
   /** Paid in advance (or by the patient's credit): Next sends nothing to pay, the server uses the money. */
   prepaid?: boolean;
+  /** Waive: the reason and the person asked to approve it (empty until chosen in the popup). */
+  waiveReason?: string | null; waiveApprover?: string | null;
 }
+
 export interface VitalsDraft { measures: Measures; note: string }
 
 /** A FlowState for the forms when nothing was sent yet (the choice is held until Next). */
@@ -44,6 +49,7 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
   onAdded: (name: string, sent?: { service: OtherService; label: string }) => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ops = useI18nArea("ops");
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,17 +112,19 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
   );
 }
 
-type Step = "list" | "paid" | "invoiced" | "vitals";
+type Step = "list" | "paid" | "invoiced" | "waived" | "vitals";
 
 /**
- * The Pay popup. On a Booked card (`hold`) the choice is held on the card and sent at Next: Pay now (cash or Mobile
- * Money, the cashier only), Invoice, Free or Unpaid. With `next`, Next was pressed without a choice: vital signs can be
- * added here (optional) and Next goes on as soon as a choice is made. On an unpaid visit (`visitId`) the payment is
- * settled at once: Pay now, Invoice or Free.
+ * The check-in popup (03.08-queue-fixes.md). On a Checked-in card the choice is held on the card and sent at Check in:
+ * Pay now (cash or Mobile Money, the cashier only), Invoice, Waive (a reason and an approver) or Unpaid. With `next`,
+ * Check in was pressed without a choice: vital signs can be added here (optional) and Check in goes on as soon as a
+ * choice is made. On an unpaid visit (`visitId`) the payment is settled at once: Pay now, Invoice or Waive.
  */
 export function PayDialog(props: {
   name: string; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
   dueMinor: number; currency: string; onClose: () => void;
+  /** The service and its price at check-in ("Consultation · 5 000 FCFA"); `priceMissing` when it has none. */
+  service?: string | null; priceMissing?: boolean; initial?: PayDraft | null;
 } & (
   | { visitId: string; onSettled: () => void }
   | { visitId?: undefined; next: boolean; urgent: boolean; vitals: VitalsDraft | null;
@@ -124,10 +132,11 @@ export function PayDialog(props: {
 )) {
   const { name, organizationId, siteId, timeZone, has, dueMinor, currency, onClose } = props;
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ops = useI18nArea("ops");
   const billing = useI18nArea("billing");
   const money = useMoney();
-  const [step, setStep] = useState<Step>("list");
+  const [step, setStep] = useState<Step>(props.initial?.choice === "waived" ? "waived" : "list");
   const [urgent, setUrgent] = useState(props.visitId === undefined ? props.urgent : false);
   const [vitals, setVitals] = useState<VitalsDraft | null>(props.visitId === undefined ? props.vitals : null);
   const [busy, setBusy] = useState(false);
@@ -139,12 +148,12 @@ export function PayDialog(props: {
   const choose = (draft: PayDraft) => {
     if (props.visitId === undefined) props.onChosen(draft, urgent, vitals);
   };
-  async function free() {
-    if (props.visitId === undefined) return choose({ choice: "free" });
+  async function waive(reason: string, approver: string) {
+    if (props.visitId === undefined) return choose({ choice: "waived", waiveReason: reason, waiveApprover: approver });
     setBusy(true);
     setError(null);
     try {
-      await settleVisit(organizationId, props.visitId, "free", { kind: null, name: null, dueOn: null }, newIdempotencyKey());
+      await requestVisitWaiver(organizationId, props.visitId, reason, approver, newIdempotencyKey());
       props.onSettled();
     } catch (caught) {
       setError(errorMessageKey(caught));
@@ -153,8 +162,7 @@ export function PayDialog(props: {
   }
   const pick = (c: PayChoice) => {
     setError(null);
-    if (c === "paid" || c === "invoiced") setStep(c);
-    else if (c === "free") void free();
+    if (c === "paid" || c === "invoiced" || c === "waived") setStep(c);
     else choose({ choice: "unpaid" });
   };
   const pay = (method: QuickMethod, provider: string | null, reference: string | null, key: string): Promise<FlowState> =>
@@ -180,14 +188,22 @@ export function PayDialog(props: {
           submit={pay} onPaid={done} onCancel={() => setStep("list")} submitLabel={useLabel} />
       ) : step === "invoiced" ? (
         <BillLaterForm timeZone={timeZone} submit={bill} onBilled={done} onCancel={() => setStep("list")} />
+      ) : step === "waived" ? (
+        <WaiveForm organizationId={organizationId} siteId={siteId} busy={busy} initial={props.initial ?? null}
+          onSubmit={(reason, approver) => void waive(reason, approver)} onCancel={() => setStep("list")} />
       ) : step === "vitals" ? (
         <VitalsForm organizationId={organizationId} initial={vitals ?? undefined}
           onCapture={(measures, note) => { setVitals({ measures, note }); setStep("list"); }} onCancel={() => setStep("list")} />
       ) : (
         <div className="flex flex-col gap-3">
-          {dueMinor > 0 && (
+          {props.service ? (
+            <p className="text-lg font-bold" data-testid="pay-amount">
+              {t("board.price", { service: props.service, amount: money(dueMinor, currency as CurrencyCode) })}
+            </p>
+          ) : dueMinor > 0 && (
             <p className="text-lg font-bold" data-testid="pay-amount">{money(dueMinor, currency as CurrencyCode)}</p>
           )}
+          {props.priceMissing && <Alert>{t("board.priceMissing")}</Alert>}
           {!settling && props.next && <p className="text-sm text-muted">{t("board.nextHelp")}</p>}
           {!settling && props.next && has("triage.record") && (
             <div className="flex flex-wrap items-center gap-2">
@@ -237,13 +253,15 @@ export function AppointmentPayDialog({ name, organizationId, siteId, timeZone, h
   appointment: Appointment; currency: string; onClose: () => void; onSaved: (a: Appointment) => void;
 }) {
   const { t } = useI18n();
+  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
   const ops = useI18nArea("ops");
   const billing = useI18nArea("billing");
   const money = useMoney();
   const [step, setStep] = useState<"list" | "paid" | "invoiced">("list");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const allowed = payChoices(has);
+  // Free before the day stays an appointment choice; at check-in it becomes a waiver to approve.
+  const allowed: Record<AppointmentPayChoice, boolean> = { ...payChoices(has), free: mayArrive(has) };
   const paid = appointment.payChoice === "paid";
 
   async function free() {
@@ -321,5 +339,56 @@ export function BookedVitalsDialog({ name, organizationId, initial, onCapture, o
       <VitalsForm organizationId={organizationId} initial={initial ?? undefined}
         onCapture={(measures, note) => onCapture({ measures, note })} onCancel={onClose} />
     </FlowDialog>
+  );
+}
+
+/**
+ * Waive (03.08-queue-fixes.md): a reason (required) and the person asked to approve it: someone else here who approves
+ * discounts. They confirm in Finance → Approvals; meanwhile the card shows "Waiver pending".
+ */
+export function WaiveForm({ organizationId, siteId, busy, initial, onSubmit, onCancel }: {
+  organizationId: string; siteId: string; busy: boolean; initial: PayDraft | null;
+  onSubmit: (reason: string, approverId: string) => void; onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [approvers, setApprovers] = useState<{ userId: string; name: string }[] | null>(null);
+  const [reason, setReason] = useState(initial?.waiveReason ?? "");
+  const [approver, setApprover] = useState(initial?.waiveApprover ?? "");
+  const [error, setError] = useState<TranslationKey | null>(null);
+
+  useEffect(() => {
+    listWaiverApprovers(organizationId, siteId).then((list) => {
+      setApprovers(list);
+      setApprover((current) => current || (list.length === 1 ? list[0]!.userId : ""));
+    }, (caught: unknown) => setError(errorMessageKey(caught)));
+  }, [organizationId, siteId]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (reason.trim().length < 3) return setError("error.WAIVER_REASON_REQUIRED");
+    if (!approver) return setError("error.WAIVER_APPROVER_REQUIRED");
+    onSubmit(reason.trim(), approver);
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3" data-testid="waive-form">
+      <p className="text-sm text-muted">{t("board.waiveHelp")}</p>
+      {error && <p role="alert" className="text-[13px] text-danger">{t(error)}</p>}
+      <TextField label={t("board.waiveReason")} value={reason} maxLength={300} required
+        onChange={(e) => setReason(e.target.value)} data-testid="waive-reason" />
+      {approvers === null ? <p className="text-muted">{t("common.loading")}</p> : approvers.length === 0 ? (
+        <Alert>{t("board.noApprover")}</Alert>
+      ) : (
+        <SelectField label={t("board.waiveApprover")} value={approver} required onChange={(e) => setApprover(e.target.value)}
+          data-testid="waive-approver">
+          <option value="">{t("board.pickApprover")}</option>
+          {approvers.map((a) => <option key={a.userId} value={a.userId}>{a.name}</option>)}
+        </SelectField>
+      )}
+      <div className="flex gap-2">
+        <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>
+        <Button type="submit" size="sm" disabled={busy || !approvers?.length} data-testid="waive-send">{t("board.waiveSend")}</Button>
+      </div>
+    </form>
   );
 }

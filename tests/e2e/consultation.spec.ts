@@ -43,7 +43,9 @@ test("the doctor opens the consultation from the waiting room, writes, saves and
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/visits");
-  await page.getByRole("link", { name: "Consultation" }).click();
+  // The consultation notes are in the card's "…" menu while the patient is with the doctor.
+  await page.getByTestId("card-menu").click();
+  await page.getByTestId("menu-notes").click();
   await expect(page.getByRole("heading", { name: "NGO TESTA Hélène" })).toBeVisible();
   await expect(page.getByTestId("clinical-card")).toContainText("Pénicilline");
   const form = page.getByRole("form", { name: "Consultation" });

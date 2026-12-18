@@ -75,6 +75,7 @@ export const messagesEn = {
   "msgText.receipt": "Hello, this is {clinic}. Receipt {number} of {date}: {amount} received. {balance} Thank you.",
   "msgText.receiptPaid": "Fully paid.",
   "msgText.receiptBalance": "Still to pay: {amount}.",
+  "msgText.receiptWaived": "Hello, this is {clinic}. Receipt {number} of {date}: waived, nothing to pay. Thank you.",
   "receiptShare.button": "Send on WhatsApp",
   "receiptShare.title": "Send the receipt on WhatsApp",
   "receiptShare.number": "WhatsApp number",

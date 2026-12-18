@@ -94,8 +94,8 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(rows.nth(5).getByTestId("today-wait")).toHaveClass(/text-muted/);
   await expect(rows.nth(1).getByTestId("today-wait")).toHaveText("");
   // One next step per row, shown only to who may take it: a booked patient arrives by paying (reception-queue.md);
-  // the desk sends a waiting patient to the doctor (queue-board-buttons.md); Finish visit is the doctor's.
-  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Envoyer au médecin");
+  // the desk calls a waiting patient in (03.08-queue-fixes.md); Send on is the doctor's.
+  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Faire entrer");
   await expect(rows.nth(3).getByRole("link", { name: "Ouvrir dans la file" })).toHaveAttribute("href", "/visits?focus=a-1");
   await expect(rows.nth(1).getByTestId("flow-next")).toHaveCount(0);
   await expect(rows.nth(0).getByTestId("flow-next")).toHaveCount(0);
@@ -108,7 +108,7 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(page.getByTestId("today-needs")).toContainText("Tout est à jour");
 });
 
-test("a doctor: Dr and the family name, finish the consultation, lab results to review", async ({ page }) => {
+test("a doctor: Dr and the family name, Send on and Call in (to themselves), lab results to review", async ({ page }) => {
   const state = as(["patient.read", "clinical.read", "clinical.write", "queue.manage", "visit.close_clinical"],
     { clinical: { my_lab_ready: 2 } });
   state.roleKey = "doctor";
@@ -117,11 +117,18 @@ test("a doctor: Dr and the family name, finish the consultation, lab results to 
   await signIn(page, state);
   await expect(page.getByTestId("today-greeting")).toHaveText("Bonjour, Dr Mbarga");
   const rows = page.getByTestId("today-row");
-  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Terminer la visite");
-  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Envoyer au médecin");
+  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Orienter");
+  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Faire entrer");
   await expect(page.getByTestId("tile-waiting")).toBeVisible();
   await expect(page.getByTestId("tile-toPay")).toHaveCount(0);
   await expect(page.getByTestId("today-needs").getByRole("link", { name: /Résultats de labo à lire/ })).toContainText("2");
+  // Call in from Today names no doctor: the server takes the doctor pressing it.
+  await rows.nth(2).getByTestId("flow-next").click();
+  await expect.poll(() => state.visits.find((v) => v.id === "v-4")!.status).toBe("in_care");
+  const call = state.rpcCalls.find((c) => c.name === "start_visit")!.body;
+  expect(call).toMatchObject({ p_visit_id: "v-4" });
+  expect(call.p_doctor_membership_id ?? null).toBeNull();
+  expect(state.visits.find((v) => v.id === "v-4")!.with_membership_id).toBe("m-owner");
 });
 
 test("the lab: its tile and its open requests; no finance and no patient list", async ({ page }) => {

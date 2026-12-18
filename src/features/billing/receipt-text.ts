@@ -14,6 +14,10 @@ export function receiptText(receipt: Receipt, lang: Locale): string {
       timeZone: receipt.site.timezone }).format(new Date(receipt.receivedAt));
   const due = receipt.invoices.reduce((sum, i) => sum + i.dueMinor, 0);
   const amount = (minor: number) => format(money(minor, receipt.currency), intl);
+  // A waived visit: "Waived", never the reason (it may say why the patient cannot pay).
+  if (receipt.waiver) {
+    return translate(lang, "msgText.receiptWaived", { clinic: receipt.clinic.name, number: receipt.receiptNumber, date });
+  }
   const balance = due > 0
     ? translate(lang, "msgText.receiptBalance", { amount: amount(due) })
     : translate(lang, "msgText.receiptPaid");

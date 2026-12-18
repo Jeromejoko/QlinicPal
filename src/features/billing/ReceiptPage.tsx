@@ -10,9 +10,14 @@ import type { TranslationKey } from "@/lib/i18n";
 import { billPath, getReceipt, type Receipt } from "./billing-api";
 import { useMoney } from "./format";
 import { ReceiptShare } from "./ReceiptShare";
+import { AreaTexts } from "@/components/AreaTexts";
 
 /** 04.12: a payment receipt, printable on A4 or a narrow receipt printer (the app menu is hidden when printing). */
 export function ReceiptPage() {
+  return <AreaTexts areas="queue"><Receipt /></AreaTexts>;
+}
+
+function Receipt() {
   const { receiptId = "" } = useParams();
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
@@ -72,7 +77,15 @@ export function ReceiptPage() {
           <h1 className="text-lg font-bold uppercase tracking-wide">{t("receipt.title")}</h1>
           <p className="font-mono font-semibold" data-testid="receipt-number">{receipt.receiptNumber}</p>
           <p>{dateTime.format(new Date(receipt.receivedAt))}</p>
+          {receipt.ticket && <p className="font-mono" data-testid="receipt-ticket">{t("receipt.ticket", { ticket: receipt.ticket })}</p>}
         </div>
+        {receipt.waiver && (
+          <div className="rounded-lg border-2 border-ink px-3 py-2 text-center" data-testid="receipt-waived">
+            <p className="font-bold uppercase">{t("receipt.waived")}</p>
+            <p>{t("receipt.waivedReason", { reason: receipt.waiver.reason })}</p>
+            {receipt.waiver.approvedBy && <p>{t("receipt.waivedBy", { name: receipt.waiver.approvedBy })}</p>}
+          </div>
+        )}
         {receipt.patient ? (
           <p>
             {t("receipt.patient")} <span className="font-semibold">{patientName(receipt.patient)}</span>{" "}

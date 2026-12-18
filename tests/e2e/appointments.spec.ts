@@ -158,7 +158,7 @@ test.describe("phone list", () => {
     await expect(page.getByTestId("patient-appointments")).toContainText("Annulé");
   });
 
-  test("Open in queue shows the booked card on the board; Next with Unpaid makes the arrival", async ({ page }) => {
+  test("Open in queue shows the booked card on the board; Check in with Unpaid makes the arrival", async ({ page }) => {
     const state = freshState();
     seed(state, [...RECEPTION, "payment.record", "invoice.read"]);
     withHours(state);
@@ -172,13 +172,14 @@ test.describe("phone list", () => {
     await expect(panel.getByRole("button", { name: "Déplacer" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Annuler le rendez-vous" })).toBeVisible();
     await panel.getByRole("link", { name: "Ouvrir dans la file" }).click();
-    const booked = page.getByTestId("booked-card").filter({ hasText: "NGO TESTA Hélène" });
+    const booked = page.getByTestId("booked-card").filter({ hasText: "Ngo Testa Hélène" });
     await expect(booked).toHaveClass(/ring-brand/);
     await booked.getByTestId("booked-next").click();
     const dialog = page.getByTestId("pay-dialog");
     await dialog.getByTestId("pay-choice-unpaid").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId("board-col-waiting")).toContainText("NGO TESTA Hélène");
+    await expect(page.getByTestId("board-col-waiting")).toContainText("Ngo Testa Hélène");
+    await expect(page.getByTestId("board-col-waiting").getByTestId("queue-number")).toHaveText("C-001");
     expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_appointment_id: "a-1", p_settle: "none" });
     expect(state.visits[0]).toMatchObject({ assigned_membership_id: "m-doctor", visit_type: "follow_up" });
   });

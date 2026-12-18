@@ -211,6 +211,13 @@
   "lab_technician",
   "pharmacist"
  ],
+ "confirm_appointment": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "confirm_no_known_allergies": [
   "nurse",
   "doctor"
@@ -1044,6 +1051,13 @@
   "clinic_admin",
   "receptionist",
   "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "search_upcoming_appointments": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
   "nurse",
   "doctor"
  ],

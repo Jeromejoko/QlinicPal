@@ -563,3 +563,7 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
   are the same). The doctor reads free times (`list_free_slots`) for that. **Done** on Lab & meds
   (`complete_after_visit`) is for whoever works the board, and only once the lab's tests are finished and the signed
   prescription given out; the lab and the pharmacy can no longer clear their tag before their work is complete.
+- **New patient and appointment search** (docs/feature-specs/new-patient-search.md, 20270224000001): "+ New patient"
+  in booking and check-in needs `patient.create` (as the quick register). The appointment search
+  (`search_upcoming_appointments`) is for those who see appointments (`appointment.manage` or `visit.assign`) and read
+  patients (`patient.read`). **Confirm** (`confirm_appointment`) needs `appointment.manage`, like Move and Cancel.

@@ -76,7 +76,7 @@ test("patient not found: register them from the booking form, then they are chos
   await quick.getByLabel("Nom complet").fill("FOUDA Marie Claire");
   await quick.getByLabel("Téléphone").fill("699 11 22 33");
   await quick.getByLabel("Sexe").selectOption("female");
-  await quick.getByLabel("Année de naissance").fill("1985");
+  await quick.getByLabel("Âge ou date de naissance").fill("1985");
   await quick.getByRole("button", { name: "Enregistrer et choisir" }).click();
 
   // Chosen on the same booking form, with the Incomplete badge.
@@ -146,5 +146,5 @@ test("in English: the register button and the form", async ({ page }) => {
   await form.getByLabel("Find the patient").fill("Fouda");
   await form.getByRole("button", { name: "Search" }).click();
   await form.getByRole("button", { name: "+ Register 'Fouda' as new patient" }).click();
-  await expect(form.getByRole("region", { name: "New patient" })).toContainText("Year of birth");
+  await expect(form.getByRole("region", { name: "New patient" })).toContainText("Age or date of birth");
 });

@@ -55,6 +55,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
 | `collect_lab_samples` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `complete_after_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
+| `confirm_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `confirm_no_known_allergies` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `create_counter_sale` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `create_department` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -216,6 +217,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `search_lab_patients` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `search_upcoming_appointments` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `service_queue` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `set_appointment_payment` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |

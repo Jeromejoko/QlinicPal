@@ -142,7 +142,9 @@ export interface MockState {
     note: string | null; status: string; cancel_reason: string | null; visit_id: string | null; reschedule_count: number; row_version: number;
     /** Paying an appointment early (appointment-prepay.md): the choice, who pays, the amount paid and where the money is. */
     pay_choice?: string | null; payer_kind?: string | null; payer_name?: string | null; payer_due_on?: string | null;
-    paid_minor?: number; money?: string | null }[];
+    paid_minor?: number; money?: string | null;
+    /** Confirmed by phone (new-patient-search.md), for this time. */
+    confirmed_at?: string | null; confirmed_starts_at?: string | null }[];
   /** Nurses and doctors of the site. */
   clinicians: { membership_id: string; full_name: string; roles: string[] }[];
   /** The next record save fails as if a colleague had saved first. */
@@ -1910,6 +1912,37 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "",
             upcoming: a.status === "booked" && localDate(a.starts_at) >= localDate(new Date().toISOString()) })));
       }
+      // Part D (new-patient-search.md): confirm an appointment; find the appointments to come by phone, name or number.
+      if (name === "confirm_appointment") {
+        const perms = state.permissions;
+        if (perms && !perms.includes("appointment.manage")) return fail("PERMISSION_DENIED");
+        const a = state.appointments.find((x) => x.id === body.p_appointment_id)!;
+        if (a.row_version !== body.p_row_version) return fail("CONFLICT");
+        if (a.status !== "booked" || localDate(a.starts_at) < localDate(new Date().toISOString())) return fail("APPOINTMENT_CLOSED");
+        if (a.confirmed_starts_at !== a.starts_at) {
+          Object.assign(a, { confirmed_at: new Date().toISOString(), confirmed_starts_at: a.starts_at, row_version: a.row_version + 1 });
+        }
+        return json(route, appointmentJson(state, a));
+      }
+      if (name === "search_upcoming_appointments") {
+        const perms = state.permissions;
+        if (perms && !perms.includes("appointment.manage") && !perms.includes("visit.assign")) return fail("PERMISSION_DENIED");
+        const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const q = fold(String(body.p_query ?? "").trim());
+        if (q.length < 2) return fail("INVALID_REQUEST");
+        const digits = q.replace(/\D/g, "");
+        const today = localDate(new Date().toISOString());
+        const found = [...state.patients].reverse().filter((p) => p.patient_number.toLowerCase() === q
+          || (digits.length >= 6 && digits.length === q.replace(/[\s+().-]/g, "").length && !!p.phone_primary?.includes(digits))
+          || q.split(/\s+/).every((w) => fold(`${p.family_name} ${p.given_names}`).includes(w))).slice(0, 10)
+          .map((p) => ({ patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names,
+            phone: p.phone_primary, appointments: state.appointments
+              .filter((a) => a.patient_id === p.id && a.status === "booked" && localDate(a.starts_at) >= today)
+              .sort((x, y) => x.starts_at.localeCompare(y.starts_at)).slice(0, 5)
+              .map((a) => ({ ...appointmentJson(state, a), facility_name: state.facility.name, timezone: state.facility.timezone,
+                clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "" })) }));
+        return json(route, [...found.filter((p) => p.appointments.length > 0), ...found.filter((p) => p.appointments.length === 0)]);
+      }
       if (name === "next_appointments") {
         state.rpcCalls.push({ name, body });
         const perms = state.permissions;
@@ -2403,7 +2436,8 @@ function freeSlots(state: MockState, membershipId: string, date: string): string
 function appointmentJson(state: MockState, a: MockState["appointments"][number]) {
   return { ...a, facility_id: state.facility.id, fits: true, pay_choice: a.pay_choice ?? null, payer_kind: a.payer_kind ?? null,
     payer_name: a.payer_name ?? null, payer_due_on: a.payer_due_on ?? null, money: a.money ?? null,
-    prepaid_minor: a.money === "held" ? a.paid_minor ?? 0 : 0, fee_minor: mockFee(state, a.appointment_type) ?? 0 };
+    prepaid_minor: a.money === "held" ? a.paid_minor ?? 0 : 0, fee_minor: mockFee(state, a.appointment_type) ?? 0,
+    confirmed_at: a.confirmed_starts_at === a.starts_at ? a.confirmed_at ?? null : null };
 }
 
 /** The patient's credit: money kept from cancelled (or missed) paid appointments, not used yet. */

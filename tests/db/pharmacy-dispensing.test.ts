@@ -56,8 +56,10 @@ async function clinic(label: string) {
   const patient = await call<{ patient_id: string }>(reception.user,
     "select public.register_patient($1, $2, 'Zeta', 'Synthia', 'female', null, 30, null, null, null, null, null, null, '[]', $3) as r",
     [c.org, c.facility, key()]).then((r) => r.patient_id);
+  // Urgent: medicine is given first and billed after, as before (queue fixes keep that for urgent visits only; the
+  // pay-first path of other visits is tested in queue-fixes.test.ts).
   const visit = await call<{ id: string }>(reception.user,
-    "select public.check_in_patient($1, $2, $3, 'consultation', 'normal', 'doctor', null, null, $4) as r",
+    "select public.check_in_patient($1, $2, $3, 'consultation', 'urgent', 'doctor', null, null, $4) as r",
     [c.org, c.facility, patient, key()]).then((v) => v.id);
   const started = await call<{ id: string; row_version: number }>(doctor.user, "select public.start_note($1, $2, 'consultation', $3) as r",
     [c.org, visit, key()]);

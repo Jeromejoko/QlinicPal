@@ -80,6 +80,10 @@
   "owner",
   "clinic_admin"
  ],
+ "bill_prescription": [
+  "owner",
+  "pharmacist"
+ ],
  "bill_visit_later": [
   "owner",
   "clinic_admin",
@@ -292,6 +296,7 @@
  "decide_supplier_bill": [
   "owner"
  ],
+ "decide_visit_waiver": [],
  "dismiss_possible_duplicate": [],
  "dismiss_setup_checklist": [
   "owner",
@@ -670,6 +675,10 @@
   "nurse",
   "doctor"
  ],
+ "list_pending_waivers": [
+  "owner",
+  "discount_approver"
+ ],
  "list_pharmacy_queue": [
   "owner",
   "pharmacist"
@@ -792,6 +801,14 @@
   "discount_approver",
   "refund_approver"
  ],
+ "list_waiver_approvers": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "mark_message_sent": [],
  "mark_no_show": [
   "owner",
@@ -837,6 +854,14 @@
   "doctor"
  ],
  "open_visit_notes": [
+  "nurse",
+  "doctor"
+ ],
+ "patient_left": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
   "nurse",
   "doctor"
  ],
@@ -975,6 +1000,14 @@
   "owner",
   "inventory_officer"
  ],
+ "request_visit_waiver": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "reschedule_appointment": [
   "owner",
   "clinic_admin",
@@ -1062,6 +1095,10 @@
   "doctor"
  ],
  "send_news": [],
+ "send_visit_on": [
+  "nurse",
+  "doctor"
+ ],
  "service_queue": [
   "owner",
   "clinic_admin",
@@ -1131,6 +1168,16 @@
   "clinic_admin"
  ],
  "set_message_sender": [],
+ "set_next_stop": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
+ ],
  "set_opening_hours": [
   "owner",
   "clinic_admin"

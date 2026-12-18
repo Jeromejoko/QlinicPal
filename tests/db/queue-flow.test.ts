@@ -83,7 +83,7 @@ describe("the bill at arrival and the payment tag", () => {
     const c = await clinic("Flow-Same", "after_visit");
     await c.arrive("Alpha");
     const paid = await c.arrive("Bravo");
-    await takePayment(c.cashier.user, c.org, paid);
+    await takePayment(c.cashier.user, c.org, paid, "mobile_money", "mtn", "MM-TEST-1");
     const invoiced = await c.arrive("Charlie");
     await billLater(c.owner, c.org, invoiced, "employer", "Brasseries Test SA", null);
 
@@ -116,7 +116,7 @@ describe("the gate before the doctor", () => {
     it(`${k.pay}, ${k.vitals ? "with" : "without"} vital signs, ${k.timing}: ${k.expect}`, async () => {
       const c = await clinic(`G-${k.pay.replace("_", "")}-${k.vitals ? 1 : 0}-${k.timing.slice(0, 1)}`, k.timing);
       const v = await c.arrive("Alpha");
-      if (k.pay === "paid") await takePayment(c.cashier.user, c.org, v);
+      if (k.pay === "paid") await takePayment(c.cashier.user, c.org, v, "mobile_money", "mtn", "MM-TEST-1");
       if (k.pay === "invoiced") await billLater(c.admin.user, c.org, v, "patient", null);
       if (k.vitals) await vitals(c.nurse.user, c.org, v);
       if (k.expect === "ok") {
@@ -199,8 +199,10 @@ describe("Next and ← for every column", () => {
     await expect(back(c.nurse.user, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
     expect((await back(c.doctor.user, c.org, v)).flow.journey).toBe("being_seen");
     await finish(c.doctor.user, c.org, v);
-    // "Close visit": leaves the queue; the bill stays in Finance.
+    // "Close visit": refused while money is due (Done only when settled), then leaves the queue once paid.
     await expect(next(c.lab.user, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
+    await expect(next(c.reception.user, c.org, v)).rejects.toThrow("NOT_SETTLED");
+    await takePayment(c.cashier.user, c.org, v, "mobile_money", "mtn", "MM-TEST-1");
     expect((await next(c.reception.user, c.org, v)).flow.journey).toBe("done");
     expect(await row(c.reception.user, c.org, c.facility, v)).toBeUndefined();
     const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v]);
@@ -220,6 +222,8 @@ describe("taking payment from the queue", () => {
       await expect(takePayment(who, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
     }
     await expect(takePayment(c.cashier.user, c.org, v, "mobile_money", "mtn", null)).rejects.toThrow("REFERENCE_REQUIRED");
+    // Cash needs the cashier's open register (queue fixes).
+    await expect(takePayment(c.cashier.user, c.org, v)).rejects.toThrow("NO_OPEN_REGISTER");
     const session = await call<{ id: string }>(c.cashier.user, "select public.open_cash_session($1, $2, 10000, null, $3) as r",
       [c.org, c.facility, key()]);
     const paid = await takePayment(c.cashier.user, c.org, v);

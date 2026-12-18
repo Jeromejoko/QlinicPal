@@ -43,11 +43,15 @@ async function clinic(label: string, timing: "before_doctor" | "after_visit" = "
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Owona");
+  // One patient per doctor in the room (queue fixes): patients seen at the same time need several doctors.
+  const doctor2 = await addStaff(c.owner, c.org, ["doctor"], "Dora Ngo");
+  const doctor3 = await addStaff(c.owner, c.org, ["doctor"], "Denis Ewane");
+  const doctor4 = await addStaff(c.owner, c.org, ["doctor"], "Diane Kum");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
   const lab = await addStaff(c.owner, c.org, ["lab_technician"], "Luc Labo");
   const service = await call<{ id: string }>(c.owner,
     "select public.create_service($1, 'Consultation', null, 'consultation', 5000, $2) as r", [c.org, key()]);
-  return { ...c, reception, cashier, doctor, nurse, lab, service: service.id };
+  return { ...c, reception, cashier, doctor, doctor2, doctor3, doctor4, nurse, lab, service: service.id };
 }
 type Clinic = Awaited<ReturnType<typeof clinic>>;
 
@@ -74,12 +78,12 @@ describe("one visit status for Today and the queue", () => {
     const seen = await checkIn(c.reception.user, c.org, c.facility, await reg("Charlie"));
     await move(c.doctor.user, c.org, seen, "call");
     const after = await checkIn(c.reception.user, c.org, c.facility, await reg("Delta"));
-    await move(c.doctor.user, c.org, after, "call");
-    await closeVisit(c.doctor.user, c.org, after);
+    await move(c.doctor2.user, c.org, after, "call");
+    await closeVisit(c.doctor2.user, c.org, after);
     await bill(c, after, false);  // ended by the doctor, the bill still to pay: after the doctor
     const done = await checkIn(c.reception.user, c.org, c.facility, await reg("Echo"));
-    await move(c.doctor.user, c.org, done, "call");
-    await closeVisit(c.doctor.user, c.org, done);
+    await move(c.doctor2.user, c.org, done, "call");
+    await closeVisit(c.doctor2.user, c.org, done);
     await bill(c, done, true);  // ended and paid: still after the doctor until someone closes it (queue flow)
     const test = await call<{ id: string }>(c.lab.user, "select public.create_lab_test($1, $2, $3) as r",
       [c.org, JSON.stringify({ name: "Test A", section: "other", sample_type: "urine", parameters: [{ key: "x", name: "X", kind: "text" }] }),
@@ -143,8 +147,8 @@ describe("one visit status for Today and the queue", () => {
 
     // Paid: stays after the doctor until someone closes the visit (queue flow), then leaves.
     const hotel = await checkIn(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Hotel"));
-    await move(c.doctor.user, c.org, hotel, "call");
-    await closeVisit(c.doctor.user, c.org, hotel);
+    await move(c.doctor2.user, c.org, hotel, "call");
+    await closeVisit(c.doctor2.user, c.org, hotel);
     const hb = await bill(c, hotel, false);
     expect((await queue(c.reception.user, c.org, c.facility)).some((r) => r.family_name === "Hotel")).toBe(true);
     await call(c.cashier.user, "select public.record_payment($1, $2, $3, $4, $5) as r",
@@ -182,8 +186,8 @@ describe("visits from earlier days", () => {
     const yesterdayInCare = await checkIn(c.reception.user, c.org, c.facility, await reg("Lima"));
     await move(c.doctor.user, c.org, yesterdayInCare, "call");
     const yesterdayAfter = await checkIn(c.reception.user, c.org, c.facility, await reg("Mike"));
-    await move(c.doctor.user, c.org, yesterdayAfter, "call");
-    await closeVisit(c.doctor.user, c.org, yesterdayAfter);
+    await move(c.doctor2.user, c.org, yesterdayAfter, "call");
+    await closeVisit(c.doctor2.user, c.org, yesterdayAfter);
     await bill(c, yesterdayAfter, false);
     for (const v of [yesterdayWaiting, yesterdayInCare, yesterdayAfter]) {
       await asSuperuser("update visits set ticket_date = ticket_date - 1, checked_in_at = checked_in_at - interval '1 day' where id = $1", [v]);
@@ -253,11 +257,13 @@ describe("payment before the doctor (D12)", () => {
     expect(q).toEqual({ Romeo: false, Papa: true, Quebec: false, Sierra: false });
     await expect(move(c.doctor.user, c.org, billed, "call")).rejects.toThrow(/PAYMENT_REQUIRED/);
     await move(c.doctor.user, c.org, notBilled, "call");
-    await move(c.doctor.user, c.org, urgent, "call");
-    await move(c.doctor.user, c.org, paid, "call");
+    await move(c.doctor2.user, c.org, urgent, "call");
+    await move(c.doctor3.user, c.org, paid, "call");
 
     await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
     expect((await queue(c.reception.user, c.org, c.facility)).every((r) => !r.payment_required)).toBe(true);
-    await move(c.doctor.user, c.org, billed, "call");
+    // A doctor who already has a patient in the room cannot take another (queue fixes).
+    await expect(move(c.doctor.user, c.org, billed, "call")).rejects.toThrow(/DOCTOR_BUSY/);
+    await move(c.doctor4.user, c.org, billed, "call");
   });
 });

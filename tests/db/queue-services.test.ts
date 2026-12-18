@@ -56,9 +56,10 @@ describe("numbers per service", () => {
       [c.org]);
     const labels = new Map(rows.rows.map((r) => [r.id, r.label]));
     expect([labels.get(a.id), labels.get(b.id)]).toEqual(["C-001", "C-002"]);
-    // The board shows the consultation numbers and only the consultation visits; the services that are on.
+    // The board shows every visit of the day with its number (Lab / Pharmacy walk-ins in "After consultation");
+    // the services that are on.
     const bd = await board(c.reception.user, c.org, c.facility);
-    expect(bd.visits.map((v) => v.service_label)).toEqual(["C-001", "C-002"]);
+    expect(bd.visits.map((v) => v.service_label)).toEqual(["C-001", "C-002", "L-001", "P-001"]);
     expect(bd.services.map((s) => `${s.prefix}:${s.service}`)).toEqual(["C:consultation", "L:lab", "P:pharmacy", "I:imaging"]);
     // The next day starts again at 1 (another day's counter).
     const next = await asSuperuser<{ n: number }>(
@@ -101,10 +102,10 @@ describe("Lab, Pharmacy and Imaging walk-ins", () => {
     const audit = await asSuperuser<{ n: number }>(
       "select count(*)::int as n from audit_events where organization_id = $1 and action = 'visit.service_done'", [c.org]);
     expect(audit.rows[0]!.n).toBe(2);
-    // No consultation bill for pharmacy or imaging walk-ins; not on the doctor's board.
+    // No bill when the clinic does not bill; Done takes them off the board, the lab walk-in stays until the lab is done.
     const bills = await asSuperuser("select 1 from invoices where visit_id = any($1)", [[p.id, i.id]]);
     expect(bills.rowCount).toBe(0);
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
+    expect((await board(c.reception.user, c.org, c.facility)).visits.map((v) => v.service_label)).toEqual(["L-001"]);
     // Another clinic sees nothing.
     const other = await createClinic("Qs-Other");
     await expect(list(other.owner, c.org, c.facility)).rejects.toThrow("PERMISSION_DENIED");

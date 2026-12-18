@@ -58,17 +58,25 @@ describe("Send to doctor", () => {
       "select details from queue_events where visit_id = $1 and event = 'called'", [a]);
     expect(ev.rows[0]!.details).toMatchObject({ vitals: false, sent: true });
 
+    // One patient at a time in the doctor's room (queue fixes): the next one waits until the doctor ends the first.
+    await expect(send(c.nurse.user, c.org, b)).rejects.toThrow("DOCTOR_BUSY");
+    let rows = (await board(c.reception.user, c.org, c.facility)).visits;
+    expect(rows.map((r) => r.column)).toEqual(["with_doctor", "waiting", "waiting"]);
+    expect(rows[0]!.with_name).toBe("Daniel Owona");
+    // Twice is refused: the patient is already with the doctor.
+    await expect(send(c.reception.user, c.org, a)).rejects.toThrow("INVALID_TRANSITION");
+    const end = async (visit: string) => asUser(c.doctor.user,
+      "select public.finish_visit($1, $2, $3, 'home', false, false, null, null, null, null, $4)", [c.org, visit, await version(visit), key()]);
+    await end(a);
+
     expect(await send(c.nurse.user, c.org, b)).toMatchObject({ status: "in_care", with_membership_id: c.doctor.membership });
+    await end(b);
     expect(await send(c.doctor.user, c.org, d)).toMatchObject({ with_membership_id: c.doctor.membership });
     const audit = await asSuperuser<{ details: { sent: boolean } }>(
       "select summary as details from audit_events where entity_id = $1 and action = 'visit.called'", [d]);
     expect(audit.rows[0]!.details.sent).toBe(false);
-
-    const rows = (await board(c.reception.user, c.org, c.facility)).visits;
-    expect(rows.map((r) => r.column)).toEqual(["with_doctor", "with_doctor", "with_doctor"]);
-    expect(rows[0]!.with_name).toBe("Daniel Owona");
-    // Twice is refused: the patient is already with the doctor.
-    await expect(send(c.reception.user, c.org, a)).rejects.toThrow("INVALID_TRANSITION");
+    rows = (await board(c.reception.user, c.org, c.facility)).visits;
+    expect(rows.map((r) => r.column)).toEqual(["with_doctor"]);
   });
 
   it("the board says when vital signs were taken; struck-out ones do not count", async () => {

@@ -14,6 +14,7 @@ import { useDay, useQuantity } from "./helpers";
 import { DispenseQueue, GivenOut, RecallPanel } from "./PharmacyDispensing";
 import { CounterSalesList, CounterSell } from "./CounterSales";
 import { AddMedicineForm, MedicinePriceCell } from "./MedicinePricing";
+import { ServiceLists } from "@/features/visits/ServiceLists";
 
 /** What can be given out now: batches that have not expired. */
 const usable = (r: OnHand) => r.lots.filter((l) => !l.expired).reduce((a, l) => a + l.quantity, 0);
@@ -85,7 +86,13 @@ export function PharmacyPage() {
           ))}
         </nav>
       )}
-      {organizationId && here && tab === "queue" && <DispenseQueue key={here.id} organizationId={organizationId} location={here} />}
+      {organizationId && here && tab === "queue" && (
+        <>
+          <ServiceLists organizationId={organizationId} siteId={here.facilityId} has={(x) => clinic?.permissions.has(x) ?? false}
+            only={["pharmacy"]} />
+          <DispenseQueue key={here.id} organizationId={organizationId} location={here} />
+        </>
+      )}
       {organizationId && here && tab === "sell" && <CounterSell key={here.id} organizationId={organizationId} location={here} />}
       {organizationId && here && tab === "sales" && <CounterSalesList key={here.id} organizationId={organizationId} location={here} />}
       {organizationId && here && tab === "given" && <GivenOut key={here.id} organizationId={organizationId} location={here} />}

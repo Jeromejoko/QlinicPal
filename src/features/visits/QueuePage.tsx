@@ -29,6 +29,8 @@ import { NextButton, VitalsDialog } from "./FlowActions";
 import { minutesSince, WAIT_CLASS, waitTone } from "./journey";
 import { rememberedSite, rememberSite } from "./site";
 import type { PayDraft, VitalsDraft } from "./ArrivalDialog";
+import { mayCheckIn } from "./services";
+import { ServiceLists } from "./ServiceLists";
 
 const WalkInDialog = lazy(() => import("./ArrivalDialog").then((m) => ({ default: m.WalkInDialog })));
 const PayDialog = lazy(() => import("./ArrivalDialog").then((m) => ({ default: m.PayDialog })));
@@ -72,6 +74,7 @@ export function QueuePage() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
   const [walkIn, setWalkIn] = useState(false);
+  const [served, setServed] = useState(0);
   const [focused, setFocused] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const latest = useRef(0);
@@ -153,7 +156,7 @@ export function QueuePage() {
               </SelectField>
             </div>
           )}
-          {mayArrive(has) && siteId && (
+          {(mayArrive(has) || (board?.services ?? []).some((s) => s.service !== "consultation" && mayCheckIn(s.service, has))) && siteId && (
             <Button onClick={() => setWalkIn(true)} data-testid="board-check-in">{t("today.action.checkIn")}</Button>
           )}
         </div>
@@ -199,12 +202,24 @@ export function QueuePage() {
               </section>
             ))}
           </div>
+          <ServiceLists organizationId={organizationId} siteId={siteId} has={has} refreshKey={served} />
         </>
       )}
       <Suspense fallback={null}>
         {walkIn && organizationId && siteId && (
-          <WalkInDialog organizationId={organizationId} siteId={siteId} has={has} onClose={() => setWalkIn(false)}
-            onAdded={(name) => { setWalkIn(false); setTab("booked"); setNotice({ text: t("board.added", { name }), tone: "ok" }); void refresh(); }} />
+          <WalkInDialog organizationId={organizationId} siteId={siteId} has={has} services={board?.services}
+            onClose={() => setWalkIn(false)}
+            onAdded={(name, sent) => {
+              setWalkIn(false);
+              if (sent) {
+                setNotice({ text: t("svc.sent", { number: sent.label, name, service: t(`svc.name.${sent.service}`) }), tone: "ok" });
+                setServed((n) => n + 1);
+              } else {
+                setTab("booked");
+                setNotice({ text: t("board.added", { name }), tone: "ok" });
+              }
+              void refresh();
+            }} />
         )}
       </Suspense>
     </div>
@@ -454,7 +469,15 @@ function VisitCardView({ card, now, organizationId, siteId, timeZone, has, focus
     <Card id={domId} className={`flex flex-col gap-2 p-4 ${card.priority === "urgent" ? "border-danger" : ""} ${focused ? FOCUS_RING : ""}`}
       data-testid="queue-card">
       <div className="flex items-start gap-3">
-        {card.lineNumber !== null ? (
+        {card.serviceLabel ? (
+          <span className="flex flex-col items-start gap-1">
+            <span className="font-mono text-2xl leading-none font-bold" data-testid="queue-number">{card.serviceLabel}</span>
+            {card.lineNumber !== null && (
+              <span className="rounded-full bg-line-soft px-2 font-mono text-[13px] font-semibold"
+                aria-label={t("board.line", { n: card.lineNumber })} data-testid="queue-line">#{card.lineNumber}</span>
+            )}
+          </span>
+        ) : card.lineNumber !== null ? (
           <span className="font-mono text-3xl leading-none font-bold" aria-label={t("board.line", { n: card.lineNumber })}
             data-testid="queue-line">#{card.lineNumber}</span>
         ) : (

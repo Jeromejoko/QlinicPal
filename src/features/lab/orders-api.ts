@@ -66,7 +66,7 @@ export interface LabPatient {
 }
 
 export interface WorklistOrder extends LabOrder, LabPatient {}
-export interface WaitingVisit extends LabPatient { visitId: string; ticketNumber: number; checkedInAt: string; priority: string }
+export interface WaitingVisit extends LabPatient { visitId: string; ticketNumber: number; serviceLabel: string | null; checkedInAt: string; priority: string }
 export type StageCounts = Record<Exclude<OrderStage, "cancelled">, number>;
 export interface Worklist { orders: WorklistOrder[]; waiting: WaitingVisit[]; counts: StageCounts }
 
@@ -122,15 +122,16 @@ async function call<T>(name: string, args: Record<string, unknown>): Promise<T> 
 
 /** Opening the worklist is audited with counts only. */
 export async function listLabWorklist(organizationId: string, facilityId: string): Promise<Worklist> {
-  const r = await call<{ orders: (OrderJson & PatientJson)[]; waiting: ({ visit_id: string; ticket_number: number; checked_in_at: string;
-    priority: string } & PatientJson)[]; counts?: Record<string, number | string> }>("list_lab_worklist",
+  const r = await call<{ orders: (OrderJson & PatientJson)[]; waiting: ({ visit_id: string; ticket_number: number; service_label?: string | null;
+    checked_in_at: string; priority: string } & PatientJson)[]; counts?: Record<string, number | string> }>("list_lab_worklist",
     { p_organization_id: organizationId, p_facility_id: facilityId });
   const orders = r.orders.map((o) => ({ ...toOrder(o), ...toPatient(o) }));
   const count = (stage: OrderStage) => r.counts?.[stage] !== undefined ? Number(r.counts[stage]) : orders.filter((o) => o.stage === stage).length;
   return {
     counts: { to_sample: count("to_sample"), in_progress: count("in_progress"), to_validate: count("to_validate"), done: count("done") },
     orders,
-    waiting: r.waiting.map((v) => ({ ...toPatient(v), visitId: v.visit_id, ticketNumber: v.ticket_number, checkedInAt: v.checked_in_at,
+    waiting: r.waiting.map((v) => ({ ...toPatient(v), visitId: v.visit_id, ticketNumber: v.ticket_number,
+      serviceLabel: v.service_label ?? null, checkedInAt: v.checked_in_at,
       priority: v.priority })),
   };
 }

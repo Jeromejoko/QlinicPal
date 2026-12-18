@@ -2,6 +2,7 @@ import type { Sex } from "@/features/patients/api";
 import { getSupabase } from "@/lib/supabase";
 import { toPayTag, type PayTag } from "./journey";
 import type { FlowState } from "./flow";
+import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
 
 /**
  * Reception queue (docs/feature-specs/reception-queue.md, queue-arrival-controls.md): one board of four columns for
@@ -78,6 +79,8 @@ export interface VisitCard {
   hasVitals: boolean;
   /** When the latest vital signs were taken (not struck out), for "Vitals ✓ 09:42". */
   vitalsAt: string | null;
+  /** The visit's number of the day in its service ("C-007", queue-services.md); null for visits made before. */
+  serviceLabel: string | null;
   paymentRequired: boolean;
 }
 
@@ -89,6 +92,8 @@ export interface ReceptionBoard {
   closesAt: string | null;
   /** A walk-in pays before the doctor (the consultation fee, a clinic paying before the doctor). */
   walkInPayFirst: boolean;
+  /** The clinic's services that are on (queue-services.md), for "Check a patient in". */
+  services: ServiceSetting[];
   booked: BookedCard[];
   visits: VisitCard[];
 }
@@ -159,6 +164,7 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
   return {
     today: String(r.today ?? ""), timezone: String(r.timezone ?? "Africa/Douala"), currency: String(r.currency ?? "XAF"),
     closesAt: s(r.closes_at), walkInPayFirst: r.walk_in_pay_first === true,
+    services: r.services === undefined ? DEFAULT_SERVICES : toServices(r.services).filter((x) => x.enabled),
     booked: ((r.booked ?? []) as Raw[]).map((a) => ({
       kind: "booked", appointmentId: s(a.appointment_id), walkInId: s(a.walk_in_id), rowVersion: n(a.row_version),
       startsAt: String(a.starts_at),
@@ -181,7 +187,7 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       withName: s(v.with_name), afterLab: v.after_lab === true, afterPharmacy: v.after_pharmacy === true,
       labOrderId: s(v.lab_order_id), payTag: toPayTag(v.pay_tag), dueMinor: n(v.due_minor), currency: String(v.currency ?? "XAF"),
       feeMissing: v.fee_missing === true, hasVitals: v.has_vitals === true, paymentRequired: v.payment_required === true,
-      vitalsAt: s(v.vitals_at),
+      vitalsAt: s(v.vitals_at), serviceLabel: s(v.service_label),
     })),
   };
 }

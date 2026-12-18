@@ -550,3 +550,10 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
   Missing vital signs never block it (the screen asks "Send anyway?"). Cancelling an appointment for **Other** needs a
   short note (`cancel_appointment`, `appointment.manage`); the note stays on the appointment's history, not in the audit.
 
+- **Queue services** (docs/feature-specs/queue-services.md, 20270222000001): a walk-in for **Lab, Pharmacy or
+  Imaging** (`check_in_service`) gets that service's own number of the day (L-001, P-001, I-001; Consultation C-001).
+  The desk (`visit.checkin`, `payment.record` or `invoice.bill_later`) checks in for any service; the lab
+  (`lab.walk_in`) for Lab only; the pharmacy (`pharmacy.dispense`) for Pharmacy only. The service lists
+  (`service_queue`) are for everyone who works the board. **Done** (`finish_service_visit`): Pharmacy for the desk or
+  `pharmacy.dispense`; Imaging for the desk, `triage.record` or `visit.close_clinical`; the lab finishes on its
+  worklist. Turning services on or off and their letters (`set_queue_services`) needs `clinic.settings.manage`.

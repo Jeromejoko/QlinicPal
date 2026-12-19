@@ -19,20 +19,11 @@ import {
  * day (one person, or everybody in their colours). Shaded outside working hours; a free slot books, a booked appointment
  * can be dragged to a free slot (after a confirmation). Appointments v2: walk-ins at their check-in time, the hours shown
  * follow the site's opening hours, closed days say so. Phones keep the list (AppointmentsPage).
+ * 03.02 calendar redesign: no colour legend; each block says its status (text and tooltip), free slots show "+ Book" on
+ * hover and focus, hairline borders.
  */
 
 const PX = 1.6; // pixels per minute: a 20-minute appointment is 32 px high
-
-export function Legend() {
-  const { t } = useI18n();
-  return (
-    <ul className="flex flex-wrap gap-2 text-[13px]" aria-label={t("cal.legend")} data-testid="calendar-legend">
-      {(["booked", "checked_in", "done", "no_show", "cancelled"] as const).map((s) => (
-        <li key={s} className={`rounded border px-2 py-0.5 ${STATUS_CLASS[s]}`}>{t(statusLabel(s))}</li>
-      ))}
-    </ul>
-  );
-}
 
 /** Week with all doctors: whose colour is whose. The name is also written on every block. */
 export function PeopleLegend({ people, order }: { people: { membershipId: string; name: string }[]; order: string[] }) {
@@ -139,7 +130,7 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, walk
           </div>
         </MoveDialog>
       )}
-      <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface" data-testid="calendar-grid">
+      <div className="overflow-x-auto rounded-card border border-line bg-surface" data-testid="calendar-grid">
         <div className="flex min-w-max">
           <div className="w-14 shrink-0 border-r border-line">
             <div className="h-12 border-b border-line" />
@@ -176,9 +167,10 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, walk
                     return (
                       <button key={f} type="button" onClick={() => onBook(c, f)} onDragOver={(e) => e.preventDefault()} onDrop={drop(c, f)}
                         aria-label={t("calendar.bookAt", { time: siteTime(f, timezone), name: c.label })} data-testid="free-slot"
-                        className="absolute inset-x-1 rounded border border-dashed border-transparent text-left text-[12px] text-transparent hover:border-brand hover:text-brand-hover focus-visible:border-brand focus-visible:text-brand-hover"
+                        className="absolute inset-x-1 rounded text-left text-[12px] text-transparent hover:bg-brand-soft hover:text-brand-hover focus-visible:text-brand-hover focus-visible:outline-2 focus-visible:outline-brand"
                         style={{ top: top(m) + 1, height: c.slotMinutes * PX - 2 }}>
-                        <span className="px-1">{siteTime(f, timezone)} · {t("calendar.free")}</span>
+                        <span className="px-1 font-semibold">＋ {ops ? t("cal.bookHint") : t("calendar.free")}</span>
+                        <span className="tabular-nums"> {siteTime(f, timezone)}</span>
                       </button>
                     );
                   })}
@@ -194,7 +186,7 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, walk
                       const look = walkInLook(w);
                       const name = `${w.patient.familyName.toUpperCase()} ${w.patient.givenNames}`;
                       return (
-                        <div key={x.key} data-testid="grid-walk-in" role="note"
+                        <div key={x.key} data-testid="grid-walk-in" role="note" title={`${t("cal.walkIn")} · ${t(look.label)}`}
                           aria-label={`${siteTime(w.checkedInAt, timezone)} ${t("cal.walkIn")} ${name} · ${t(look.label)}`}
                           className={`absolute overflow-hidden rounded border border-l-4 border-dashed px-1.5 text-[12px] leading-tight ${STATUS_CLASS[look.status]} ${colourOf(w.membershipId)}`}
                           style={place}>
@@ -212,6 +204,7 @@ export function TimeGrid({ organizationId, timezone, columns, appointments, walk
                       <button key={x.key} type="button" draggable={movable} data-testid="grid-appointment"
                         onDragStart={(e) => { e.dataTransfer.setData("text/plain", a.id); e.dataTransfer.effectAllowed = "move"; }}
                         onClick={() => onSelect(a.id)} aria-pressed={selected === a.id}
+                        title={movable && ops ? `${t(statusLabel(s))} · ${t("cal.dragTip")}` : t(statusLabel(s))}
                         aria-label={`${siteTime(a.startsAt, timezone)} ${name} · ${t(statusLabel(s))}${ops && a.payChoice === "paid" && a.money === "held" ? ` · ${t("prepay.tag")}` : ""}${colourOrder ? ` · ${a.clinicianName}` : ""}`}
                         className={`absolute overflow-hidden rounded border-l-4 border px-1.5 text-left text-[12px] leading-tight ${STATUS_CLASS[s]} ${colourOf(a.membershipId)} ${s === "cancelled" ? "right-1 w-1/3 opacity-80" : ""} ${selected === a.id ? "ring-2 ring-brand" : ""} ${movable ? "cursor-grab" : ""}`}
                         style={place}>
@@ -244,7 +237,7 @@ export function MonthGrid({ first, month, timezone, appointments, walkIns, openi
   const days = Array.from({ length: 42 }, (_, i) => addDays(first, i));
   const totals = monthTotals(appointments, walkIns, timezone);
   return (
-    <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface" data-testid="calendar-month">
+    <div className="overflow-x-auto rounded-card border border-line bg-surface" data-testid="calendar-month">
       <div className="grid min-w-[640px] grid-cols-7">
         {days.slice(0, 7).map((d) => (
           <div key={d} className="border-b border-line px-2 py-1.5 text-[13px] font-semibold text-muted first-letter:uppercase">
@@ -280,7 +273,7 @@ function MoveDialog({ title, onClose, children }: { title: string; onClose: () =
   }, []);
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="move-title"
-      className="m-auto w-[min(92vw,28rem)] rounded-card border-2 border-ink bg-surface p-0 text-ink backdrop:bg-ink/40">
+      className="m-auto w-[min(92vw,28rem)] rounded-card border border-line bg-surface p-0 text-ink shadow-lg backdrop:bg-ink/40">
       <div className="flex flex-col gap-3 p-5">
         <h3 id="move-title" className="font-bold">{title}</h3>
         {children}

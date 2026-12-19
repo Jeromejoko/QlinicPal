@@ -179,8 +179,8 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
     expect(second.patient_id).not.toBe(first.patient_id);
 
     // The first patient again (picked from the search): the request joins their open visit, with an external doctor.
-    const again = await walkIn(c.lab.user, c, { patient: first.patient_id, tests: [c.tests.gly], prescriber: "Dr Externe" });
-    expect(again).toMatchObject({ visit_id: first.visit_id, source: "external", prescriber: "Dr Externe", patient_created: false });
+    const again = await walkIn(c.lab.user, c, { patient: first.patient_id, tests: [c.tests.gly], prescriber: "Externe" });
+    expect(again).toMatchObject({ visit_id: first.visit_id, source: "external", prescriber: "Externe", patient_created: false });
 
     // Rules: tests, patient, name, phone, date of birth when the clinic requires it.
     await expect(walkIn(c.lab.user, c, { patient: first.patient_id, tests: [] })).rejects.toThrow("INVALID_TESTS");

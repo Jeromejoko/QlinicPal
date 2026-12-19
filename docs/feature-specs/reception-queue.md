@@ -42,7 +42,8 @@ tab badge, reminders tab). Realtime push (TD-224).
 5. **After visit** — only the chosen tags. The lab clears "Lab", the pharmacy clears "Pharmacy" (`clear_visit_tag`).
    The card leaves when no tag is left.
 6. **End of day** (`close_stale_visits`, twice an hour): at the site's closing time for that weekday, booked
-   appointments of the day become `no_show` ("Did not come") and waiting non-urgent visits close as `left_open`.
+   appointments of the day become `no_show` ("Did not come"). Since 03.08b-queue-moves.md visits are never closed by the job:
+   the board flags them "To close".
    Past days are always cleared. The board shows only today, so it starts empty each morning.
 
 ## Business rules

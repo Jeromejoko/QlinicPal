@@ -92,7 +92,10 @@ test("the nurse takes the vitals from the Vitals due chip, then calls in; with t
   expect(state.rpcCalls.filter((c) => c.name === "start_visit").at(-1)!.body).toMatchObject({ has_vitals: true });
   // With the doctor: Send on, but no consultation notes for a nurse.
   await expect(card(page, "Mballa").getByTestId("send-on")).toHaveText("Orienter");
-  await expect(card(page, "Mballa").getByTestId("card-menu")).toHaveCount(0);
+  // Every card has the menu (03.08b-queue-moves.md), but no consultation notes for a nurse.
+  await card(page, "Mballa").getByTestId("card-menu").click();
+  await expect(page.getByTestId("menu-move-back")).toBeVisible();
+  await expect(page.getByTestId("menu-notes")).toHaveCount(0);
 });
 
 test("the doctor: Call in, then Send on and the consultation notes in the card menu", async ({ page }) => {

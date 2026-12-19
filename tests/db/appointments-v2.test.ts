@@ -177,7 +177,7 @@ describe("walk-ins in the calendar range", () => {
 
     const all = await range(c.reception.user, null);
     expect(all.walk_ins).toEqual([expect.objectContaining({ visit_id: visit, ticket_number: 7, status: "checked_in",
-      membership_id: c.doctor.membership, clinician_name: "Dr Daniel", family_name: "Walkin" })]);
+      membership_id: c.doctor.membership, clinician_name: "Daniel", family_name: "Walkin" })]);
     expect(all.opening_hours).toBeNull();
     expect((await range(c.reception.user, c.doctor.membership)).walk_ins).toHaveLength(1);
     expect((await range(c.reception.user, c.nurse.membership)).walk_ins).toHaveLength(0);

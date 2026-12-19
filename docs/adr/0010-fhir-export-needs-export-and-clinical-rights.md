@@ -1,6 +1,6 @@
 # 0010 — The FHIR export needs the export right and clinical access (deviation)
 
-- **Status:** accepted for development, 19 December 2026; to confirm with the product owner
+- **Status:** accepted, 19 December 2026; approved by the product owner (keep the three-permission rule)
 - **Context:** the request for 11.13 said the patient FHIR export is "admin only, logged". In this product the
   administrator (and the owner) do all non-clinical work but **do not see medical content** unless they also take the
   Doctor role (ADR 0006; docs/04 §5v: printing the whole record is a doctor's task, and needs clinical access, because
@@ -17,5 +17,5 @@
   through it needs `patient.read` and returns demographics and visits without medical content, so it follows the
   existing rule for who may see a patient's identity.
 - **Consequences:** a clinic whose owner does not consult must give one doctor `data.export` (or the owner the Doctor
-  role) to export. If the product owner wants "admin only" literally, the change is one line in
-  `export_patient_fhir` and `src/features/interop/access.ts`, plus this ADR updated; we advise against it.
+  role) to export. The product owner considered "admin only" and chose to keep this rule; changing it later needs a
+  new ADR that supersedes this one.

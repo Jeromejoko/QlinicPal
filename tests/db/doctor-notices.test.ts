@@ -135,7 +135,7 @@ describe("doctor notices (backlog task 19)", () => {
     const jobs = (await claim()).filter((j) => j.clinic_name === c.name);
     {
       expect(jobs).toHaveLength(1);
-      expect(jobs[0]).toMatchObject({ phone: "+237677001122", language: "fr", name: "Dr Daniel Synth", count: 2 });
+      expect(jobs[0]).toMatchObject({ phone: "+237677001122", language: "fr", name: "Daniel Synth", count: 2 });
       expect(JSON.stringify(jobs[0])).not.toContain("Hélène");
       expect((await claim()).filter((j) => j.clinic_name === c.name)).toEqual([]); // once a day
       await asServiceRole("select public.finish_message($1, 'fake', $2, null)", [jobs[0]!.message_id, `FAKE-S1-${RUN}`]);

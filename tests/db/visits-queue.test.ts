@@ -55,7 +55,7 @@ describe("check-in and the queue (03.05-03.09)", () => {
       "select action, summary from audit_events where organization_id = $1 and entity_id = $2", [c.org, v1.id]);
     expect(rows).toEqual([{ action: "visit.check_in", summary: expect.objectContaining({ ticket: 1, visit_type: "consultation" }) }]);
     expect(JSON.stringify(rows)).not.toContain("Alpha");
-    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1", [v1.id]);
+    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved'", [v1.id]);
     expect(events.rows.map((e) => e.event)).toEqual(["checked_in"]);
   });
 
@@ -75,7 +75,7 @@ describe("check-in and the queue (03.05-03.09)", () => {
     const dept = (await asUser<{ r: { department_id: string } }>(c.owner, "select public.create_department($1, $2, $3, $4) as r",
       [c.org, c.facility, "Pédiatrie", key()])).rows[0]!.r.department_id;
     const v = await checkIn(c.reception.user, c.org, c.facility, c.patients.a, { department: dept, assigned: c.doctor.membership });
-    expect((await queue(c.nurse.user, c.org, c.facility))[0]).toMatchObject({ department_name: "Pédiatrie", assigned_name: "Dr Daniel" });
+    expect((await queue(c.nurse.user, c.org, c.facility))[0]).toMatchObject({ department_name: "Pédiatrie", assigned_name: "Daniel" });
     await expect(checkIn(c.reception.user, c.org, c.facility, c.patients.b, { assigned: c.reception.membership })).rejects.toThrow("UNKNOWN_CLINICIAN");
     const other = await clinic("Q-Assign-B");
     await expect(checkIn(c.reception.user, c.org, c.facility, c.patients.b, { assigned: other.doctor.membership })).rejects.toThrow();
@@ -126,7 +126,7 @@ describe("check-in and the queue (03.05-03.09)", () => {
       [c.org, v.id, v.row_version, key()]).then((r) => r.rows[0]!.r);
     expect(await queue(c.reception.user, c.org, c.facility)).toEqual([]);
     await expect(move(c.doctor.user, c.org, v, "call")).rejects.toThrow("INVALID_TRANSITION");
-    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v.id]);
+    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved' order by id", [v.id]);
     expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "returned_to_queue", "called", "closed", "left_queue"]);
     // Stale version: refused.
     await expect(asUser(c.doctor.user, "select public.move_visit($1, $2, 1, 'call', null, $3)", [c.org, v.id, key()])).rejects.toThrow("CONFLICT");

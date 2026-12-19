@@ -79,7 +79,7 @@ describe("ending a visit (03.12)", () => {
     expect(done).toMatchObject({ status: "clinically_closed", outcome: "referred", with_membership_id: null, follow_up: null });
     expect((await close(c.doctor.user, c.org, v, "referred", {}, idem)).row_version).toBe(done.row_version);
     const events = await asSuperuser<{ event: string; details: { outcome: string } }>(
-      "select event, details from queue_events where visit_id = $1 order by id desc limit 1", [v.id]);
+      "select event, details from queue_events where visit_id = $1 and event <> 'moved' order by id desc limit 1", [v.id]);
     expect(events.rows[0]).toMatchObject({ event: "closed", details: { outcome: "referred" } });
 
     // A consultation at the nurse step cannot be ended there; a procedure can, by the nurse.
@@ -105,7 +105,7 @@ describe("ending a visit (03.12)", () => {
     const done = await close(c.doctor.user, c.org, v, "home", { on: await day(7), member: c.doctor.membership, note: "Rappeler le matin" });
     expect(done.follow_up).toMatchObject({ status: "to_book", due_on: await day(7), membership_id: c.doctor.membership });
     const list = await followUps(c.reception.user, c.org, c.facility);
-    expect(list).toEqual([expect.objectContaining({ id: done.follow_up!.id, family_name: "Alpha", asked_by: "Dr Daniel" })]);
+    expect(list).toEqual([expect.objectContaining({ id: done.follow_up!.id, family_name: "Alpha", asked_by: "Daniel" })]);
     const audit = await asSuperuser<{ summary: Record<string, unknown> }>(
       "select summary from audit_events where entity_id = $1 and action = 'visit.closed'", [v.id]);
     expect(audit.rows[0]!.summary).toMatchObject({ outcome: "home", follow_up_on: await day(7) });
@@ -137,7 +137,7 @@ describe("reopening (03.12)", () => {
     const done = await close(c.doctor.user, c.org, v, "home", { on: await day(14) });
     const doctor2 = await addStaff(c.owner, c.org, ["doctor"], "Dr Eve");
     await expect(reopen(doctor2.user, c.org, done)).rejects.toThrow("PERMISSION_DENIED");
-    expect((await history(c.doctor.user, c.org, c.a))[0]).toMatchObject({ can_reopen: true, closed_by_name: "Dr Daniel" });
+    expect((await history(c.doctor.user, c.org, c.a))[0]).toMatchObject({ can_reopen: true, closed_by_name: "Daniel" });
     expect((await history(doctor2.user, c.org, c.a))[0]!.can_reopen).toBe(false);
 
     const back = await reopen(c.doctor.user, c.org, done);
@@ -145,7 +145,7 @@ describe("reopening (03.12)", () => {
     const f = await asSuperuser<{ close_reason: string }>("select close_reason from follow_ups where visit_id = $1", [v.id]);
     expect(f.rows[0]!.close_reason).toBe("visit_reopened");
     expect(await followUps(c.reception.user, c.org, c.facility)).toEqual([]);
-    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v.id]);
+    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved' order by id", [v.id]);
     expect(events.rows.map((e) => e.event).slice(-2)).toEqual(["closed", "reopened"]);
 
     // Ended yesterday: too late.

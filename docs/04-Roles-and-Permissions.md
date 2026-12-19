@@ -517,6 +517,18 @@ hours come with the calendar (`list_calendar_range`) under the calendar's rights
 Audit: `facility.opening_hours` (number of open days). **Tests:** `tests/db/appointments-v2.test.ts`,
 `tests/e2e/appointments.spec.ts` ("appointments v2").
 
+### 5z-quater. Queue moves: Move back, Move to…, drag, history, stale hours (03.08b)
+Spec: `docs/feature-specs/03.08b-queue-moves.md`. No new permission keys. `move_visit_to` (Move back, Move to…, a drop)
+needs someone who works the board (`private.can_work_board`) and is a member of the site; Waiting ↔ With doctor needs the
+same rights as Call in (`visit.close_clinical`, `triage.record` or the desk); taking a consultation up again from After
+consultation needs a clinician (`visit.close_clinical`, `triage.record`) or `queue.manage` / `visit.assign`. Cancel visit
+stays `move_visit('cancel')` with `queue.manage`. `list_visit_moves` (History) needs board access at the site; it shows
+who moved the card, when, from and to, never clinical content. `set_queue_stale_hours` needs `clinic.settings.manage`.
+One patient per doctor holds on every path (the `visits_queue_rules` trigger, `DOCTOR_BUSY` with the doctor's name and the
+ticket; the patient's name only for the same site). `close_stale_visits` (service key only) now only marks appointments
+"Did not come"; it never closes a visit. Audit: `visit.moved` (ticket, from, to, via), `clinic.queue_stale_hours`.
+**Tests:** `tests/db/queue-moves.test.ts`, `tests/e2e/queue-moves.spec.ts`.
+
 ### 5z-ter. Queue v2: one visit status, "after the doctor", leaving the queue, the nightly close
 Spec: `docs/feature-specs/queue-v2.md`. The queue (`list_queue`) and Today (`today_board`) keep their rights and now
 carry the same visit status (`private.visit_journey`). The queue also shows patients after the doctor: the ids of the open

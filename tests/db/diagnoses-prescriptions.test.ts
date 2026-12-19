@@ -133,7 +133,7 @@ describe("diagnoses and prescriptions (05.07-05.09)", () => {
       { ...TEXT, diagnoses: DX, prescriptions: [PARA], advice: "Repos.", review_in_days: 3 });
     const p = await prescription(c.nurse.user, c.org, signed.id);
     expect(p).toMatchObject({ version: 1, latest_version: 1, advice: "Repos.", review_in_days: 3,
-      doctor: { name: "Dr Daniel", reg_no: "ONMC-0001", job_title: "Médecin généraliste" },
+      doctor: { name: "Daniel", reg_no: "ONMC-0001", job_title: "Médecin généraliste" },
       patient: { family_name: "Alpha" }, prescriptions: [expect.objectContaining({ medicine: "Paracétamol" })] });
     expect(p).not.toHaveProperty("diagnoses");
     await expect(prescription(c.nurse.user, c.org, signed.id, 2)).rejects.toThrow("NOT_FOUND");

@@ -88,14 +88,14 @@ describe("reports (09.06-09.13)", () => {
 
     const all = await report(c.owner, "consultations", c.org);
     expect(all).toMatchObject({ scope: "all", totals: { consultations: 3, visits_ended: 3 } });
-    expect(all.clinicians).toMatchObject([{ name: "Dr Daniel", consultations: 2, patients: 2 }, { name: "Dr Diane", consultations: 1 }]);
+    expect(all.clinicians).toMatchObject([{ name: "Daniel", consultations: 2, patients: 2 }, { name: "Diane", consultations: 1 }]);
     expect(all.outcomes).toEqual([{ key: "home", visits: 3 }]);
     expect(all.diagnoses).toEqual([{ code: "B54", label: "Paludisme", count: 2 }, { code: "J03.9", label: "Angine", count: 1 },
       { code: null, label: "Anémie", count: 1 }]);
 
     const mine = await report(c.doctor2.user, "consultations", c.org);
     expect(mine).toMatchObject({ scope: "own", totals: { consultations: 1, visits_ended: 1 } });
-    expect(mine.clinicians).toMatchObject([{ name: "Dr Diane", consultations: 1 }]);
+    expect(mine.clinicians).toMatchObject([{ name: "Diane", consultations: 1 }]);
     expect(mine.diagnoses).toEqual([{ code: "J03.9", label: "Angine", count: 1 }]);
     await expect(report(c.reception.user, "consultations", c.org)).rejects.toThrow("PERMISSION_DENIED");
   });

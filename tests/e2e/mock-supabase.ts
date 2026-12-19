@@ -78,7 +78,11 @@ export interface MockState {
      *  latest waiver asked for (pending until a colleague approves it in Finance → Approvals). */
     with_membership_id?: string | null; next_stop?: string | null; left_reason?: string | null;
     waiver?: "pending" | "approved" | "rejected" | null; waiver_reason?: string | null; waiver_approver?: string | null;
-    rx_given?: boolean; lab_finished?: boolean }[];
+    rx_given?: boolean; lab_finished?: boolean;
+    /** Queue moves (03.08b-queue-moves.md): flags the server works out (set directly in a test). */
+    stale?: boolean; to_close?: boolean; closed_by_membership?: string | null }[];
+  /** Queue moves: the history of every move (visits_board_moves). */
+  visitMoves?: { visit_id: string; at: string; from: string; to: string; via: string; by: string | null }[];
   /** Queue arrival controls: walk-ins on "Booked" until Next. */
   walkIns?: { id: string; patient_id: string; created_at: string; visit_id: string | null; removed: boolean }[];
   /** Clinical card per patient (05.01-05.03): vital signs newest first, background items, no known allergies. */
@@ -247,7 +251,7 @@ export interface MockState {
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
     message_confirmation?: boolean; message_day_before?: boolean; message_hour_before?: boolean; message_recall?: boolean;
     message_evening_time?: string; appointment_slot_minutes?: number; row_version: number;
-    queue_services?: { service: string; prefix: string; enabled: boolean }[] };
+    queue_services?: { service: string; prefix: string; enabled: boolean }[]; queue_stale_hours?: number };
   patients: { id: string; patient_number: string; family_name: string; given_names: string; sex: string; date_of_birth: string | null;
     dob_is_estimated: boolean; phone_primary: string | null; created_at: string; status: string; ids: { type: string; value: string }[];
     merged_into_number?: string | null; registered_at_lab?: boolean;
@@ -670,7 +674,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       if (["reception_board", "arrival_quote", "arrive_visit", "start_visit", "end_visit", "clear_visit_tag", "add_walk_in_card",
         "finish_visit", "complete_after_visit", "send_visit_on", "set_next_stop", "patient_left", "request_visit_waiver",
-        "list_waiver_approvers", "remove_walk_in_card", "settle_visit"].includes(name)) {
+        "list_waiver_approvers", "remove_walk_in_card", "settle_visit", "move_visit_to", "list_visit_moves"].includes(name)) {
         return receptionRpc(route, state, name, body);
       }
       if (["advance_visit", "step_back_visit", "take_visit_payment", "bill_visit_later"].includes(name)) {
@@ -2870,6 +2874,25 @@ const mockIncomplete = (state: MockState, id: string) => { const d = state.detai
 function mockSettled(state: MockState, v: MockState["visits"][number]): boolean {
   return v.waiver !== "pending" && visitPayment(state, v).due_minor === 0;
 }
+/** The Pay tag of a card (private.visit_bill_tag, 03.08b-queue-moves.md). */
+function mockBillTag(state: MockState, v: MockState["visits"][number]): string {
+  const bills = state.invoices.filter((i) => i.visit_id === v.id && i.status !== "void");
+  const pay = visitPayment(state, v);
+  const paid = bills.reduce((a, i) => a + (i.status === "draft" ? 0 : i.paid_minor), 0);
+  if (v.waiver === "pending") return "waiver_pending";
+  if (v.waiver === "approved" && pay.due_minor === 0) return "waived";
+  if (pay.due_minor > 0) return paid > 0 || v.prepaid ? "partly_paid" : "unpaid";
+  if (pay.invoiced_minor > 0) return "invoiced";
+  return bills.some((i) => i.items.length > 0) || v.prepaid ? "paid" : "none";
+}
+/** Every visit has a service ticket (03.08b-queue-moves.md): older mock visits get C-### from their number. */
+const mockLabel = (v: MockState["visits"][number]) => v.service_label ?? `C-${String(v.ticket_number).padStart(3, "0")}`;
+/** A visit's moves (the visits_board_moves trigger). */
+function mockMoved(state: MockState, v: MockState["visits"][number], from: string, via: string) {
+  const to = mockColumn(v);
+  if (from === to) return;
+  (state.visitMoves ??= []).push({ visit_id: v.id, at: new Date().toISOString(), from, to, via, by: USER.fullName });
+}
 /** The board column (private.board_visit_json). */
 function mockColumn(v: MockState["visits"][number]): string {
   if (v.left_queue_at || v.status === "cancelled") return "done";
@@ -2944,7 +2967,8 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         assigned_membership_id: v.assigned_membership_id, assigned_name: doctorName(v.assigned_membership_id),
         with_membership_id: v.with_membership_id ?? null, with_name: v.with_name ?? memberName(state, v.with_membership_id ?? null),
         department_id: dept?.id ?? null, department_name: dept?.name ?? null, appointment_at: appt?.starts_at ?? null,
-        service: v.service ?? "consultation", service_label: v.service_label ?? null };
+        service: v.service ?? "consultation", service_label: mockLabel(v), bill_tag: mockBillTag(state, v),
+        stale: !!v.stale, to_close: !!v.to_close, ticket_date: v.ticket_date ?? localDate(v.checked_in_at) };
     };
     const visits = state.visits.filter((v) => isToday(v) && (["checked_in", "in_care"].includes(v.status)
         || (v.status === "clinically_closed" && !v.left_queue_at && v.outcome !== "left_open")))
@@ -2956,8 +2980,9 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
       .map(card);
     const inRoom = state.visits.filter((v) => v.status === "in_care" && v.waiting_for === "doctor" && v.with_membership_id)
       .map((v) => ({ membership_id: v.with_membership_id, name: memberName(state, v.with_membership_id!),
-        ticket: v.service_label ?? String(v.ticket_number), visit_id: v.id }));
-    return json({ today, timezone: state.facility.timezone, currency: state.org.default_currency, closes_at: null,
+        ticket: mockLabel(v), visit_id: v.id,
+        patient: (() => { const p = state.patients.find((x) => x.id === v.patient_id); return p ? `${p.family_name} ${p.given_names}` : null; })() }));
+    return json({ today, timezone: state.facility.timezone, currency: state.org.default_currency, closes_at: null, stale_hours: state.org.queue_stale_hours ?? 2,
       walk_in_pay_first: mockPayFirst(state, fee), billing_in_use: billingInUse(state), in_room: inRoom, booked, visits, done,
       ...(state.org.queue_services ? { services: state.org.queue_services.filter((s) => s.enabled) } : {}) });
   }
@@ -3087,6 +3112,40 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (refused) return fail(refused);
     return json({ waiver_id: `w-${v.id}`, status: "pending", pay_choice: "waived" });
   }
+  // Queue moves (03.08b-queue-moves.md): Move back / Move to… / a drop; the history of moves.
+  if (name === "list_visit_moves") {
+    if (!v) return fail("NOT_FOUND");
+    return json((state.visitMoves ?? []).filter((m) => m.visit_id === v.id).map(({ visit_id: _id, ...m }) => (void _id, m)));
+  }
+  if (name === "move_visit_to") {
+    if (!v) return fail("NOT_FOUND");
+    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
+    const from = mockColumn(v);
+    const to = String(body.p_to);
+    if (from === "done") return fail("VISIT_DONE");
+    if (to === "booked") return fail("ALREADY_CHECKED_IN_VISIT");
+    if (!["waiting", "with_doctor"].includes(to)) return fail("INVALID_TRANSITION");
+    if ((v.service ?? "consultation") !== "consultation") return fail("NOT_A_CONSULTATION");
+    let target: string | null = null;
+    if (to === "with_doctor") {
+      target = (body.p_doctor_membership_id as string | null) ?? v.closed_by_membership ?? v.doctor_membership_id
+        ?? (may("visit.close_clinical") ? "m-owner" : v.assigned_membership_id);
+      if (!target) return fail("DOCTOR_REQUIRED");
+      const busy = state.visits.find((x) => x.id !== v.id && x.status === "in_care" && x.waiting_for === "doctor" && x.with_membership_id === target);
+      if (busy) {
+        const p = state.patients.find((x) => x.id === busy.patient_id);
+        return json({ code: "P0001", message: "DOCTOR_BUSY", hint: null,
+          details: JSON.stringify({ doctor: memberName(state, target), ticket: mockLabel(busy), patient: p ? `${p.family_name} ${p.given_names}` : null }) }, 400);
+      }
+    }
+    Object.assign(v, { status: to === "with_doctor" ? "in_care" : "checked_in", waiting_for: "doctor",
+      with_membership_id: target, with_name: target ? memberName(state, target) : null,
+      assigned_membership_id: v.assigned_membership_id ?? v.with_membership_id ?? null,
+      called_at: to === "with_doctor" ? new Date().toISOString() : v.called_at, closed_at: null, outcome: null,
+      next_stop: from === "after" ? null : v.next_stop, row_version: v.row_version + 1 });
+    mockMoved(state, v, from, String(body.p_via));
+    return json({ ...visitJson(state, v), column: to, flow: visitFlow(state, v) });
+  }
   if (name === "start_visit") {
     // Queue board buttons: the desk, the nurse or the doctor sends the patient to the doctor.
     if (!(may("visit.close_clinical") || may("triage.record") || may("visit.checkin") || may("payment.record")
@@ -3100,8 +3159,10 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (state.visits.some((x) => x.id !== v.id && x.status === "in_care" && x.waiting_for === "doctor" && x.with_membership_id === target)) {
       return fail("DOCTOR_BUSY");
     }
+    const fromColumn = mockColumn(v);
     Object.assign(v, { status: "in_care", waiting_for: "doctor", called_at: new Date().toISOString(), with_membership_id: target,
       with_name: memberName(state, target), row_version: v.row_version + 1 });
+    mockMoved(state, v, fromColumn, "button");
     return json({ ...visitJson(state, v), flow: visitFlow(state, v) });
   }
   if (name === "finish_visit" || name === "send_visit_on") {

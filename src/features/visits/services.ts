@@ -79,3 +79,9 @@ export async function setQueueServices(organizationId: string, rowVersion: numbe
   await rpc("set_queue_services", { p_organization_id: organizationId, p_row_version: rowVersion,
     p_services: list.map((s) => ({ ...s, prefix: s.prefix.trim().toUpperCase() })), p_idempotency_key: idempotencyKey });
 }
+
+/** Settings → Queue: hours with the doctor before a card is flagged (1 to 24, 03.08b-queue-moves.md). */
+export async function setQueueStaleHours(organizationId: string, rowVersion: number, hours: number, idempotencyKey: string) {
+  await rpc("set_queue_stale_hours", { p_organization_id: organizationId, p_row_version: rowVersion, p_hours: hours,
+    p_idempotency_key: idempotencyKey });
+}

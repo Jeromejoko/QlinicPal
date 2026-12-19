@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { MoreHorizontal } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
@@ -16,11 +16,13 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { markNoShow, type Appointment } from "@/features/appointments/api";
 import { listSiteClinicians, listSiteDepartments, loadSites, updateAssignment, type Clinician, type Site, type Visit } from "./api";
 import {
-  arriveVisit, BOARD_COLUMNS, boardColumns, bookedKey, draftReady, callInTarget, completeAfterVisit, finishServiceVisitCard, LEFT_REASONS,
-  loadReceptionBoard, mayArrive, NEXT_STOPS, patientLeft, paymentChip, positionKey, queuePositions, removeWalkInCard, setNextStop,
-  settleOf, startVisit, statusChip, storedDraft, unpaidBeforeService, type BoardColumn, type BookedCard, type BoardPatient,
-  type InRoom, type LeftReason, type NextStop, type PaymentChip, type ReceptionBoard, type VisitCard,
+  arriveVisit, BOARD_COLUMNS, boardColumns, bookedKey, busyDetail, cancelVisit, draftReady, callInTarget, completeAfterVisit,
+  finishServiceVisitCard, LEFT_REASONS, loadReceptionBoard, mayArrive, moveVisitTo, NEXT_STOPS, patientLeft, planMove, positionKey,
+  previousColumn, queuePositions, removeWalkInCard, setNextStop, settleOf, startVisit, statusChip, storedDraft, unpaidBeforeService,
+  type BillTag, type BoardColumn, type BookedCard, type BoardPatient, type InRoom, type LeftReason, type NextStop,
+  type ReceptionBoard, type VisitCard,
 } from "./board";
+import { drName } from "@/lib/doctor";
 import { cardFlowEntry } from "./flow";
 import { FlowDialog } from "./FlowDialogs";
 import { PaymentDialog, VitalsDialog } from "./FlowActions";
@@ -33,6 +35,9 @@ const WalkInDialog = lazy(() => import("./ArrivalDialog").then((m) => ({ default
 const PayDialog = lazy(() => import("./ArrivalDialog").then((m) => ({ default: m.PayDialog })));
 const BookedVitalsDialog = lazy(() => import("./ArrivalDialog").then((m) => ({ default: m.BookedVitalsDialog })));
 const FinishDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.FinishDialog })));
+const MoveToDialog = lazy(() => import("./QueueMoveDialogs").then((m) => ({ default: m.MoveToDialog })));
+const HistoryDialog = lazy(() => import("./QueueMoveDialogs").then((m) => ({ default: m.HistoryDialog })));
+const CancelVisitDialog = lazy(() => import("./QueueMoveDialogs").then((m) => ({ default: m.CancelVisitDialog })));
 const BookedAppointmentDialog = lazy(() => import("@/features/appointments/BookedAppointmentDialog")
   .then((m) => ({ default: m.BookedAppointmentDialog })));
 
@@ -85,6 +90,9 @@ function QueueBoard() {
   const [focused, setFocused] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const latest = useRef(0);
+  // Drag and drop (wide board): each visit card registers how it moves; a drop runs the same plan as Move to….
+  const [movers] = useState(() => new Map<string, Mover>());
+  const [dropOn, setDropOn] = useState<BoardColumn | null>(null);
 
   useEffect(() => {
     if (!organizationId || !canSee) return;
@@ -151,8 +159,22 @@ function QueueBoard() {
   const shown = tab ?? open.find((c) => (columns?.[c].length ?? 0) > 0) ?? "booked";
   const ctx: CardContext | null = board && organizationId
     ? { organizationId, siteId, timeZone, currency: board.currency, has, me, inRoom: board.inRoom, now, positions,
-        billingInUse: board.billingInUse }
+        billingInUse: board.billingInUse, staleHours: board.staleHours, movers }
     : null;
+  const dropProps = (c: BoardColumn) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      if (dropOn !== c) setDropOn(c);
+    },
+    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn(null); },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      setDropOn(null);
+      const id = e.dataTransfer.getData(DRAG_TYPE);
+      if (id) movers.get(id)?.(c, "drag");
+    },
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -194,22 +216,32 @@ function QueueBoard() {
               </button>
             ))}
           </div>
-          <div className="flex flex-col gap-4 lg:flex-row">
+          <p className="hidden text-sm text-muted lg:block">{t("board.dragHint")}</p>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:overflow-x-auto lg:pb-2" data-testid="board-columns">
             {BOARD_COLUMNS.map((c) => {
               const collapsed = c === "done" && !showDone;
+              const count = <span className="shrink-0 rounded-full bg-line-soft px-2 py-0.5 text-[13px]" data-testid={`board-count-${c}`}>{columns[c].length}</span>;
               return (
-                <section key={c} id={`col-${c}`} aria-labelledby={`col-${c}-title`} data-testid={`board-col-${c}`}
-                  className={`${c === shown ? "flex" : "hidden"} min-w-0 flex-col gap-3 lg:flex ${collapsed ? "lg:w-36 lg:flex-none" : "lg:flex-1"}`}>
-                  <h2 id={`col-${c}-title`} className="flex items-center justify-between gap-2 text-sm font-semibold text-muted">
-                    <span className="truncate">{t(COLUMN_TITLE[c])}</span>
-                    <span className="rounded-full bg-line-soft px-2 py-0.5 text-[13px]" data-testid={`board-count-${c}`}>{columns[c].length}</span>
+                <section key={c} id={`col-${c}`} aria-labelledby={`col-${c}-title`} data-testid={`board-col-${c}`} {...dropProps(c)}
+                  className={`${c === shown ? "flex" : "hidden"} min-w-0 flex-col gap-3 rounded-card lg:flex lg:shrink-0 ${
+                    collapsed ? "lg:w-40" : "lg:w-72"} ${dropOn === c ? "ring-2 ring-brand ring-offset-2" : ""}`}>
+                  <h2 id={`col-${c}-title`} className="flex min-h-8 items-center justify-between gap-2 text-sm font-semibold text-muted">
+                    {c === "done" ? (
+                      <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone} data-testid="done-toggle"
+                        className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md text-left lg:hover:text-ink">
+                        <span className="truncate">{t(COLUMN_TITLE[c])}</span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="hidden text-[13px] font-medium underline lg:inline">{showDone ? t("board.hideDone") : t("board.doneShow")}</span>
+                          {count}
+                        </span>
+                      </button>
+                    ) : (
+                      <>
+                        <span className="truncate">{t(COLUMN_TITLE[c])}</span>
+                        {count}
+                      </>
+                    )}
                   </h2>
-                  {c === "done" && (
-                    <Button variant="secondary" size="sm" onClick={() => setShowDone(!showDone)} aria-expanded={showDone}
-                      className="hidden lg:inline-flex" data-testid="done-toggle">
-                      {showDone ? t("board.hideDone") : t("board.doneCount", { n: columns.done.length })}
-                    </Button>
-                  )}
                   <div className={`flex flex-col gap-3 ${collapsed ? "lg:hidden" : ""}`}>
                     {columns[c].length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t(COLUMN_EMPTY[c])}</p>}
                     {columns[c].map((card) => card.kind === "booked"
@@ -245,8 +277,11 @@ function QueueBoard() {
 interface CardContext {
   organizationId: string; siteId: string; timeZone: string; currency: string; has: (p: string) => boolean;
   me: { membershipId: string; isDoctor: boolean } | null; inRoom: InRoom[]; now: number; positions: Map<string, number>;
-  billingInUse: boolean;
+  billingInUse: boolean; staleHours: number; movers: Map<string, Mover>;
 }
+/** How a visit card moves to a column, from its menu or a drop. */
+type Mover = (to: BoardColumn, via: "menu" | "drag") => void;
+const DRAG_TYPE = "application/x-qlinicpal-visit";
 /** After any change; `conflict` when a colleague changed the patient first (the board is read again). */
 type OnChanged = (conflict: boolean, notice?: string) => void;
 
@@ -256,8 +291,9 @@ function useFocus(focused: boolean, id: string) {
   return id;
 }
 
-const CHIP_TONE: Record<PaymentChip, "danger" | "success" | "neutral" | "warning" | "brand"> = {
-  unpaid: "danger", paid: "success", waived: "neutral", waiver_pending: "warning", invoiced: "brand",
+const BILL_TONE: Record<BillTag, "danger" | "success" | "neutral" | "warning" | "brand"> = {
+  unpaid: "danger", partly_paid: "warning", paid: "success", waived: "neutral", waiver_pending: "warning", invoiced: "brand",
+  none: "neutral",
 };
 
 /** "F · 41 y · Dr Tchoua": what is known, nothing for what is not. */
@@ -266,7 +302,7 @@ function useMeta(patient: BoardPatient, doctor: string | null) {
   return [
     patient.sex === "male" || patient.sex === "female" ? t(`board.sex.${patient.sex}`) : null,
     knownAge(t, patient),
-    doctor ? t("board.dr", { name: doctor }) : null,
+    doctor ? drName(t, doctor) : null,
   ].filter(Boolean).join(" · ");
 }
 
@@ -274,23 +310,26 @@ function useMeta(patient: BoardPatient, doctor: string | null) {
  * The card frame every column shares: a fixed height and the same four rows, each cut short rather than growing.
  * 1. ticket + one status chip; 2. name + "F · 41 y · Dr X"; 3. at most two chips; 4. one main button + "…".
  */
-function BoardCard({ id, testId, urgent, focused, ticket, ticketTestId, status, name, nameTo, meta, chips, action, menu, error }: {
+function BoardCard({ id, testId, urgent, focused, ticket, ticketTestId, status, name, nameTo, meta, chips, action, menu, error,
+  onDragStart }: {
   id: string; testId: string; urgent: boolean; focused: boolean; ticket: ReactNode; ticketTestId: string; status: ReactNode;
-  name: string; nameTo: string | null; meta: string; chips: ReactNode; action: ReactNode; menu: ReactNode; error: TranslationKey | null;
+  name: string; nameTo: string | null; meta: string; chips: ReactNode; action: ReactNode; menu: ReactNode; error: string | null;
+  /** Visit cards can be dragged to another column on the wide board. */
+  onDragStart?: (e: DragEvent) => void;
 }) {
-  const { t } = useI18n();
   return (
-    <Card id={id} data-testid={testId}
-      className={`relative grid h-44 grid-rows-[auto_auto_1.75rem_2.75rem] gap-1.5 overflow-hidden p-3 ${urgent ? "border-danger" : ""} ${focused ? "ring-4 ring-brand" : ""}`}>
+    <Card id={id} data-testid={testId} draggable={onDragStart ? true : undefined} onDragStart={onDragStart}
+      className={`relative grid h-44 grid-rows-[auto_auto_1.75rem_2.75rem] gap-1.5 overflow-hidden p-3 ${onDragStart ? "lg:cursor-grab" : ""} ${urgent ? "border-danger" : ""} ${focused ? "ring-4 ring-brand" : ""}`}>
+      {/* The ticket never gives way: the status chip shrinks and is cut short instead. */}
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <span className="truncate font-mono text-2xl leading-none font-bold" data-testid={ticketTestId}>{ticket}</span>
-        <span className="shrink-0">{status}</span>
+        <span className="shrink-0 font-mono text-2xl leading-none font-bold whitespace-nowrap" data-testid={ticketTestId}>{ticket}</span>
+        <span className="flex min-w-0 justify-end overflow-hidden [&>*]:truncate">{status}</span>
       </div>
       <div className="flex min-w-0 flex-col">
         <span className="truncate font-semibold" title={name} data-testid="card-name">
           {nameTo ? <Link to={nameTo} className="hover:underline">{name}</Link> : name}
         </span>
-        <span className="truncate text-sm text-muted" data-testid="card-meta">{meta}</span>
+        <span className="truncate text-sm text-muted" title={meta} data-testid="card-meta">{meta}</span>
       </div>
       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">{chips}</div>
       <div className="flex min-w-0 items-center gap-2">
@@ -298,8 +337,9 @@ function BoardCard({ id, testId, urgent, focused, ticket, ticketTestId, status, 
         {menu}
       </div>
       {error && (
-        <p role="alert" className="absolute inset-x-0 bottom-0 truncate bg-danger-soft px-3 py-1 text-[13px] text-danger" title={t(error)}>
-          {t(error)}
+        <p role="alert" className="absolute inset-x-0 bottom-0 line-clamp-2 bg-danger-soft px-3 py-1 text-[13px] text-danger" title={error}
+          data-testid="card-error">
+          {error}
         </p>
       )}
     </Card>
@@ -413,7 +453,7 @@ function BookedCardView({ card, ctx, focused, onChanged }: { card: BookedCard; c
           </Button>
         ) : null}
         menu={menu.length > 0 ? <CardMenu name={name} items={menu} /> : null}
-        error={error} />
+        error={error ? t(error) : null} />
       <Suspense fallback={null}>
         {(dialog === "pay" || dialog === "next") && (
           <PayDialog name={name} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
@@ -465,18 +505,25 @@ function VitalsChip({ done, onClick }: { done: boolean; onClick: (() => void) | 
   ) : <Badge tone="warning" data-testid="tag-vitals">{t("board.vitalsDue")}</Badge>;
 }
 
-type VisitDialog = "vitals" | "pay" | "waive" | "callIn" | "sendOn" | "left" | "move" | "assign" | null;
+type VisitDialog = "vitals" | "pay" | "waive" | "callIn" | "sendOn" | "left" | "move" | "assign" | "moveTo" | "history"
+  | "cancel" | null;
 const asVisit = (c: VisitCard) => ({ id: c.id, rowVersion: c.rowVersion }) as Visit;
 
-/** Waiting, With doctor, After consultation and Done: a visit of today with its ticket. */
+/**
+ * Waiting, With doctor, After consultation and Done: a visit with its ticket. The "…" menu has Move back, Move to…,
+ * Mark paid / Mark unpaid, Cancel visit and History at every width (03.08b-queue-moves.md); on the wide board the card
+ * can also be dragged to another column, which runs the same plan as Move to….
+ */
 function VisitCardView({ card, ctx, focused, onChanged }: { card: VisitCard; ctx: CardContext; focused: boolean; onChanged: OnChanged }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { organizationId, siteId, timeZone, has, me, inRoom, now, positions, billingInUse } = ctx;
+  const { organizationId, siteId, timeZone, has, me, inRoom, now, positions, movers } = ctx;
   const domId = useFocus(focused, `card-${card.id}`);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<TranslationKey | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<VisitDialog>(null);
+  // Call in without a known doctor, from the button, the menu or a drop: how the pick is sent.
+  const [callVia, setCallVia] = useState<"button" | "menu" | "drag">("button");
   const flow = cardFlowEntry(card);
   const name = titleCaseName(card.patient);
   const doctorName = card.column === "with_doctor" ? card.withName ?? card.assigned?.name ?? null : card.assigned?.name ?? card.withName;
@@ -484,6 +531,13 @@ function VisitCardView({ card, ctx, focused, onChanged }: { card: VisitCard; ctx
   const status = statusChip(card, positions, now);
   const desk = mayArrive(has);
   const serviceVisit = card.status === "checked_in" && card.column === "after";
+  const mayCall = has("visit.close_clinical") || has("triage.record") || desk;
+  const target = callInTarget(card, me, inRoom);
+
+  /** "Dr X is already seeing C-004 · Name": from the refusal's detail, else from the board. */
+  const busyText = (b: { doctor: string; ticket: string; patient: string | null }) =>
+    t("board.doctorBusy", { doctor: drName(t, b.doctor),
+      patient: [b.ticket, b.patient ? titleCaseName({ familyName: b.patient, givenNames: "" }) : null].filter(Boolean).join(" · ") });
 
   async function run(task: () => Promise<unknown>, notice?: string) {
     setDialog(null);
@@ -493,47 +547,93 @@ function VisitCardView({ card, ctx, focused, onChanged }: { card: VisitCard; ctx
       await task();
       onChanged(false, notice);
     } catch (caught) {
+      const detail = busyDetail(caught);
       const code = errorMessageKey(caught);
-      if (isConflict(code)) onChanged(true);
-      else setError(code);
+      if (detail) setError(busyText(detail));
+      else if (isConflict(code)) onChanged(true);
+      else setError(t(code));
     }
     setBusy(false);
   }
 
-  // Row 1: the status chip.
+  function finish() {
+    if (!card.settled) { setError(t("board.finishWhen")); return; }
+    void run(() => (serviceVisit ? finishServiceVisitCard(organizationId, card, newIdempotencyKey())
+      : completeAfterVisit(organizationId, card, newIdempotencyKey())));
+  }
+
+  /** Move back, Move to… and a drop all come here: the same rules as the server's (planMove). */
+  function moveTo(to: BoardColumn, via: "menu" | "drag") {
+    setError(null);
+    const plan = planMove(card, to);
+    if (!plan) return;
+    switch (plan.kind) {
+      case "refused": setError(t(`board.refused.${plan.reason}`)); return;
+      case "send_on": setDialog("sendOn"); return;
+      case "finish": finish(); return;
+      case "left": setDialog("left"); return;
+      case "move": {
+        if (plan.to === "with_doctor" && card.column === "waiting") {
+          if (target.busyWith) {
+            setError(busyText({ doctor: target.busyWith.name, ticket: target.busyWith.ticket, patient: target.busyWith.patient ?? null }));
+            return;
+          }
+          if (!target.membershipId) { setCallVia(via); setDialog("callIn"); return; }
+        }
+        // From After consultation the server takes the consultation up again with the doctor who ended it.
+        const doctor = plan.to === "with_doctor" && card.column === "waiting" ? target.membershipId : null;
+        void run(() => moveVisitTo(organizationId, card, plan.to, via, doctor, newIdempotencyKey()));
+      }
+    }
+  }
+  // The board's drop zones reach this card's moves by its id.
+  const mover = useRef<Mover>(moveTo);
+  useEffect(() => { mover.current = moveTo; });
+  useEffect(() => {
+    const call: Mover = (to, via) => mover.current(to, via);
+    movers.set(card.id, call);
+    return () => { if (movers.get(card.id) === call) movers.delete(card.id); };
+  }, [movers, card.id]);
+
+  // Row 1: the status chip (a long stay with the doctor is flagged).
   const statusNode = status.kind === "position"
     ? <Badge tone="brand" data-testid="queue-position">{t(positionKey(status.n), { n: status.n })}</Badge>
-    : status.kind === "in_room" ? <Badge tone="warning" data-testid="in-room">{t("board.inRoom", { n: status.minutes })}</Badge>
+    : status.kind === "in_room" ? (card.stale
+      ? <span title={t("board.stale", { n: ctx.staleHours })}><Badge tone="danger" data-testid="in-room">{t("board.inRoom", { n: status.minutes })}</Badge></span>
+      : <Badge tone="warning" data-testid="in-room">{t("board.inRoom", { n: status.minutes })}</Badge>)
     : status.kind === "stop" ? <Badge tone="neutral" data-testid={`stop-${status.stop}`}>{t(`board.stop.${status.stop}`)}</Badge>
     : status.kind === "left" && status.reason ? <Badge tone="neutral" data-testid="left-reason">{t(`board.left.${status.reason}`)}</Badge>
     : card.priority === "urgent" ? <Badge tone="danger">{t("queue.urgent")}</Badge> : null;
 
-  // Row 3: payment (Unpaid — send to cashier before Lab or Pharmacy) and vital signs while the patient is seen.
-  const chip = billingInUse || card.waiver ? paymentChip(card) : null;
+  // Row 3: "To close" / "Over N h with doctor", the Pay tag (Unpaid — send to cashier before Lab or Pharmacy), and
+  // "Vitals due" while waiting only, until they are taken.
   const gated = unpaidBeforeService(card);
   const chips = (
     <>
+      {card.toClose && <span title={t("board.toCloseHelp")}><Badge tone="danger" data-testid="to-close">{t("board.toClose")}</Badge></span>}
+      {card.stale && !card.toClose && <Badge tone="danger" data-testid="stale">{t("board.stale", { n: ctx.staleHours })}</Badge>}
       {gated ? <Badge tone="danger" data-testid="pay-chip">{t("board.chip.unpaidCashier")}</Badge>
-        : chip && <Badge tone={CHIP_TONE[chip]} data-testid="pay-chip">{t(`board.chip.${chip}`)}</Badge>}
-      {(card.column === "waiting" || card.column === "with_doctor") && (
-        <VitalsChip done={card.hasVitals} onClick={card.column === "waiting" && has("triage.record") ? () => setDialog("vitals") : null} />
+        : <Badge tone={BILL_TONE[card.billTag]} data-testid="pay-chip">{t(`board.bill.${card.billTag}`)}</Badge>}
+      {card.column === "waiting" && !card.toClose && (
+        <VitalsChip done={card.hasVitals} onClick={has("triage.record") && !card.hasVitals ? () => setDialog("vitals") : null} />
       )}
     </>
   );
 
   // Row 4: one main button per column.
-  const target = callInTarget(card, me, inRoom);
-  const mayCall = has("visit.close_clinical") || has("triage.record") || desk;
   let action: ReactNode = null;
   if (card.column === "waiting" && mayCall) {
     action = target.busyWith ? (
-      <Button size="sm" variant="secondary" disabled data-testid="call-in" title={t("board.busy", { name: target.busyWith.name, ticket: target.busyWith.ticket })}>
-        {t("board.busy", { name: target.busyWith.name, ticket: target.busyWith.ticket })}
+      <Button size="sm" variant="secondary" disabled data-testid="call-in"
+        title={t("board.busy", { doctor: drName(t, target.busyWith.name), ticket: target.busyWith.ticket })}>
+        {t("board.busy", { doctor: drName(t, target.busyWith.name), ticket: target.busyWith.ticket })}
       </Button>
     ) : (
       <Button size="sm" disabled={busy} data-testid="call-in" aria-label={t("board.callInFor", { name })}
-        onClick={() => (target.membershipId ? void run(() => startVisit(organizationId, card, newIdempotencyKey(), target.membershipId))
-          : setDialog("callIn"))}>
+        onClick={() => {
+          if (target.membershipId) void run(() => startVisit(organizationId, card, newIdempotencyKey(), target.membershipId));
+          else { setCallVia("button"); setDialog("callIn"); }
+        }}>
         {t("board.callIn")}
       </Button>
     );
@@ -544,34 +644,42 @@ function VisitCardView({ card, ctx, focused, onChanged }: { card: VisitCard; ctx
     const mayFinish = serviceVisit ? true : has("queue.manage") || has("visit.assign") || desk || has("lab.worklist.read") || has("pharmacy.dispense");
     if (mayFinish) {
       action = <Button size="sm" disabled={busy || !card.settled} data-testid="after-done" title={card.settled ? undefined : t("board.finishWhen")}
-        aria-label={t("board.finishFor", { name })}
-        onClick={() => void run(() => (serviceVisit ? finishServiceVisitCard(organizationId, card, newIdempotencyKey())
-          : completeAfterVisit(organizationId, card, newIdempotencyKey())))}>
+        aria-label={t("board.finishFor", { name })} onClick={finish}>
         {t("board.finish")}
       </Button>;
     }
   }
 
-  // "…": only what this person may do here.
+  // "…": the moves on every card and at every width, then only what this person may do here.
+  const open = card.column !== "done";
   const owes = !card.settled && card.waiver !== "pending";
+  const paidSome = card.billTag === "paid" || card.billTag === "partly_paid" || card.paidMinor > 0;
   const menu = ([
+    { key: "move-back", label: "board.moveBack", show: open, onClick: () => moveTo(previousColumn(card), "menu") },
+    { key: "move-to", label: "board.moveTo", show: open, onClick: () => setDialog("moveTo") },
     { key: "notes", label: "board.notes", show: card.column === "with_doctor" && has("clinical.write") && has("visit.close_clinical"),
       onClick: () => { void navigate(`/visits/${card.id}/notes?start=consultation`); } },
-    { key: "pay", label: "board.takePayment", show: card.column !== "done" && owes && has("payment.record") && card.dueMinor > 0,
+    { key: "pay", label: "board.markPaid", show: open && owes && has("payment.record") && card.dueMinor > 0,
       onClick: () => setDialog("pay") },
-    { key: "waive", label: "board.waive", show: card.column !== "done" && owes && desk, onClick: () => setDialog("waive") },
+    // Money taken is never deleted: Mark unpaid opens the bill, where a refund or a void is asked for and approved.
+    { key: "unpaid", label: "board.markUnpaid", show: paidSome && (has("payment.record") || has("invoice.read")),
+      onClick: () => { void navigate(`/finance/invoices/visits/${card.id}`); } },
+    { key: "waive", label: "board.waive", show: open && owes && desk, onClick: () => setDialog("waive") },
     { key: "assign", label: "queue.assign", show: card.column === "waiting" && has("visit.assign"), onClick: () => setDialog("assign") },
     { key: "move", label: "board.moveStop", show: card.column === "after" && !serviceVisit, onClick: () => setDialog("move") },
     { key: "left", label: "board.patientLeft", show: (card.column === "waiting" || (card.column === "after" && !serviceVisit))
       && (has("queue.manage") || has("visit.assign") || desk), onClick: () => setDialog("left") },
+    { key: "cancel", label: "board.cancelVisit", show: card.column === "waiting" && has("queue.manage"), onClick: () => setDialog("cancel") },
+    { key: "history", label: "board.history", show: true, onClick: () => setDialog("history") },
   ] satisfies MenuItem[]).filter((m) => m.show);
 
   return (
     <>
       <BoardCard id={domId} testId="queue-card" urgent={card.priority === "urgent"} focused={focused}
-        ticket={card.serviceLabel ?? card.ticketNumber} ticketTestId="queue-number" status={statusNode}
+        ticket={card.serviceLabel} ticketTestId="queue-number" status={statusNode}
         name={name} nameTo={has("patient.read") ? `/patients/${card.patient.id}` : null} meta={meta} chips={chips}
-        action={action} menu={menu.length > 0 ? <CardMenu name={name} items={menu} /> : null} error={error} />
+        action={action} menu={<CardMenu name={name} items={menu} />} error={error}
+        onDragStart={open ? (e) => { e.dataTransfer.setData(DRAG_TYPE, card.id); e.dataTransfer.effectAllowed = "move"; } : undefined} />
       <Suspense fallback={null}>
         {dialog === "vitals" && <VitalsDialog entry={flow} organizationId={organizationId} onClose={() => setDialog(null)}
           onChanged={() => { setDialog(null); onChanged(false); }} />}
@@ -586,7 +694,8 @@ function VisitCardView({ card, ctx, focused, onChanged }: { card: VisitCard; ctx
           onClose={() => setDialog(null)} onChanged={(conflict) => { setDialog(null); onChanged(conflict); }} />}
         {dialog === "callIn" && (
           <CallInDialog name={name} organizationId={organizationId} siteId={siteId} inRoom={inRoom} onClose={() => setDialog(null)}
-            onPick={(doctor) => void run(() => startVisit(organizationId, card, newIdempotencyKey(), doctor))} />
+            onPick={(doctor) => void run(() => (callVia === "button" ? startVisit(organizationId, card, newIdempotencyKey(), doctor)
+              : moveVisitTo(organizationId, card, "with_doctor", callVia, doctor, newIdempotencyKey())))} />
         )}
         {dialog === "left" && (
           <ChoiceDialog title={t("board.leftTitle", { name })} legend={t("board.leftWhy")} testId="left-dialog"
@@ -600,6 +709,17 @@ function VisitCardView({ card, ctx, focused, onChanged }: { card: VisitCard; ctx
             choices={NEXT_STOPS.filter((s) => s !== card.nextStop).map((s) => ({ value: s, label: t(`board.stop.${s}`) }))}
             onClose={() => setDialog(null)}
             onPick={(s) => void run(() => setNextStop(organizationId, card, s as NextStop, newIdempotencyKey()))} />
+        )}
+        {dialog === "moveTo" && (
+          <MoveToDialog name={name} card={card} onClose={() => setDialog(null)}
+            onPick={(to) => { setDialog(null); moveTo(to, "menu"); }} />
+        )}
+        {dialog === "history" && (
+          <HistoryDialog name={name} organizationId={organizationId} visitId={card.id} timeZone={timeZone} onClose={() => setDialog(null)} />
+        )}
+        {dialog === "cancel" && (
+          <CancelVisitDialog name={name} busy={busy} onClose={() => setDialog(null)}
+            onConfirm={(reason) => void run(() => cancelVisit(organizationId, card, reason, newIdempotencyKey()))} />
         )}
         {dialog === "assign" && (
           <FlowDialog title={`${t("queue.assign")} · ${name}`} onClose={() => setDialog(null)} testId="assign-dialog">
@@ -635,8 +755,8 @@ function CallInDialog({ name, organizationId, siteId, inRoom, onPick, onClose }:
               <li key={d.membershipId}>
                 <button type="button" disabled={!!busy} onClick={() => onPick(d.membershipId)} data-testid="call-in-doctor"
                   className="flex min-h-11 w-full flex-col items-start rounded-lg border-2 border-line px-3 py-2 text-left hover:border-ink disabled:opacity-50">
-                  <span className="font-semibold">{t("board.dr", { name: d.name })}</span>
-                  {busy && <span className="text-sm text-muted">{t("board.busy", { name: d.name, ticket: busy.ticket })}</span>}
+                  <span className="font-semibold">{drName(t, d.name)}</span>
+                  {busy && <span className="text-sm text-muted">{t("board.busy", { doctor: drName(t, d.name), ticket: busy.ticket })}</span>}
                 </button>
               </li>
             );
@@ -679,13 +799,21 @@ interface MenuItem { key: string; label: TranslationKey; show: boolean; onClick:
 function CardMenu({ name, items }: { name: string; items: MenuItem[] }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; maxHeight: number }>({ top: 0, right: 0, maxHeight: 0 });
   const box = useRef<HTMLDivElement>(null);
 
-  // The card cuts off anything that overflows, so the menu opens over the page, under the button.
+  // The card cuts off anything that overflows, so the menu opens over the page: under the button, or above it when
+  // there is more room there (a card low on a phone screen); it scrolls when even that is too short.
   function toggle() {
     const r = box.current?.getBoundingClientRect();
-    if (r) setPlace({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
+    if (r) {
+      const below = window.innerHeight - r.bottom - 12;
+      const above = r.top - 12;
+      const right = Math.max(8, window.innerWidth - r.right);
+      setPlace(below >= Math.min(above, 360)
+        ? { top: r.bottom + 4, right, maxHeight: below }
+        : { bottom: window.innerHeight - r.top + 4, right, maxHeight: above });
+    }
     setOpen(!open);
   }
 
@@ -708,8 +836,8 @@ function CardMenu({ name, items }: { name: string; items: MenuItem[] }) {
         <MoreHorizontal aria-hidden className="size-5" />
       </button>
       {open && (
-        <ul role="menu" style={{ top: place.top, right: place.right }}
-          className="fixed z-30 flex min-w-60 flex-col rounded-card border-2 border-ink bg-surface p-1.5 shadow-lg">
+        <ul role="menu" style={{ top: place.top, bottom: place.bottom, right: place.right, maxHeight: place.maxHeight }}
+          className="fixed z-30 flex min-w-60 flex-col overflow-y-auto rounded-card border-2 border-ink bg-surface p-1.5 shadow-lg">
           {items.map((item) => (
             <li key={item.key}>
               <button type="button" role="menuitem" className={itemClass} data-testid={`menu-${item.key}`}

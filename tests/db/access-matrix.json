@@ -868,6 +868,16 @@
   "doctor",
   "lab_technician"
  ],
+ "list_visit_moves": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
+ ],
  "list_visit_type_services": [
   "owner",
   "clinic_admin",
@@ -911,6 +921,16 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "move_visit_to": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
  ],
  "next_appointments": [
   "owner",
@@ -1306,6 +1326,10 @@
   "doctor"
  ],
  "set_queue_services": [
+  "owner",
+  "clinic_admin"
+ ],
+ "set_queue_stale_hours": [
   "owner",
   "clinic_admin"
  ],

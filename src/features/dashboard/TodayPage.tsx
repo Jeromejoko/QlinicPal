@@ -20,6 +20,7 @@ import { NextButton, PayTagBadge } from "@/features/visits/FlowActions";
 import { APPROVAL_KINDS, boardFlowEntry, loadDashboard, loadTodayBoard, type ApprovalKind, type BoardRow, type DashboardSummary, type TodayBoard } from "./api";
 import { WAIT_CLASS } from "@/features/visits/journey";
 import { mayArrive } from "@/features/visits/board";
+import { drName } from "@/lib/doctor";
 import {
   greetingFor, greetingName, labRequests, nextStep, rowStatus, sortRows, waitMinutes, waitTone, type LabChip, type LabRow,
   type Status,
@@ -105,7 +106,7 @@ export function TodayPage() {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: zone }).format(now));
   const greeting = t(`today.greeting.${greetingFor(hour)}`);
   const isDoctor = !!clinic?.roleKeys.includes("doctor");
-  const name = greetingName(session?.user.user_metadata?.full_name as string | undefined, isDoctor, (n) => t("today.doctor", { name: n }));
+  const name = greetingName(session?.user.user_metadata?.full_name as string | undefined, isDoctor, (n) => drName(t, n));
   const date = new Intl.DateTimeFormat(intl, { weekday: "long", day: "numeric", month: "long", timeZone: zone }).format(now);
   const branch = board?.site.name ?? site?.name ?? "";
 

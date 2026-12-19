@@ -179,6 +179,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_suppliers` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `list_unpaid_invoices` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `list_visit_lab_orders` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `list_visit_moves` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `list_visit_type_services` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `list_waiver_approvers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `mark_message_sent` |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`. |
@@ -186,6 +187,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `mark_notices_seen` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `move_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `move_visit_to` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `next_appointments` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `open_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `open_import_page` |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -269,6 +271,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_patient_news_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_patient_register` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `set_queue_services` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `set_queue_stale_hours` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_visit_type_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `settle_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |

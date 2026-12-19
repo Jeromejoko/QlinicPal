@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Queue board buttons (docs/feature-specs/queue-board-buttons.md, 03.08-queue-fixes.md): one main button per card plus
-// "⋯"; the vitals chip never blocks; Call in for the desk, the nurse or the doctor; Send on with the doctor; Reschedule,
-// Cancel (with a reason) and Did not come from a booked card. Synthetic patients only.
+// Queue board buttons (docs/feature-specs/queue-board-buttons.md, 03.08-queue-fixes.md, 03.08c-queue-simplify.md): no
+// main button on a ticket, moves by "⋯" (or a drag); the vitals tag never blocks; the desk, the nurse or the doctor send a
+// patient in; Send on with the doctor; Reschedule, Cancel (with a reason) and Did not come from an expected patient. Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const NURSE = ["patient.read", "queue.manage", "triage.record"];
 const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical", "clinical.write", "triage.record"];
@@ -20,6 +20,9 @@ function seed(state: MockState, permissions: string[]) {
   state.hasClinic = true;
   state.permissions = permissions;
   state.org.payment_timing = "after_visit";
+  // The clinic bills here (a price list is in use): the cards show their payment tag.
+  state.services = [{ id: "svc-1", name: "Consultation générale", code: null, category: "consultation", archived: false, row_version: 1,
+    prices: [{ amount_minor: 5000, valid_from: "2026-01-01", set_by: "Aline" }] }];
   state.patients = [["ACHU", "Kevin"], ["MBALLA", "Fictive"], ["BELLO", "Fictif"]].map(([family, given], i) => ({
     id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family!, given_names: given!, sex: i % 2 ? "female" : "male",
     date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, i + 1).toISOString(),
@@ -49,7 +52,14 @@ const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
 const card = (page: Page, name: string) => page.getByTestId("queue-card").filter({ hasText: name });
 const booked = (page: Page, name: string) => page.getByTestId("booked-card").filter({ hasText: name });
 
-test("reception calls a patient in without vitals: no question, the vitals chip never blocks", async ({ page }) => {
+/** Move to… from the card's menu (03.08c: cards have no main button; moves are by the menu or a drag). */
+async function moveTo(page: Page, name: string, column: string) {
+  await card(page, name).getByTestId("card-menu").click();
+  await page.getByTestId("menu-move-to").click();
+  await page.getByTestId("move-to-dialog").getByTestId(`move-to-${column}`).click();
+}
+
+test("reception sends a patient in to the doctor without vitals: the vitals tag never blocks", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
@@ -57,61 +67,69 @@ test("reception calls a patient in without vitals: no question, the vitals chip 
   const mballa = card(page, "Mballa");
   await expect(mballa.getByTestId("queue-number")).toHaveText("C-001");
   await expect(mballa.getByTestId("pay-chip")).toHaveText("Exonéré");
-  // Reception may not record vitals: a plain chip, not a button.
-  await expect(mballa.getByTestId("tag-vitals")).toHaveText("Constantes à prendre");
-  await expect(mballa.locator("button[data-testid=tag-vitals]")).toHaveCount(0);
+  // No main button on the ticket any more.
+  await expect(mballa.getByTestId("call-in")).toHaveCount(0);
+  // Reception may not record vitals: the tag opens the patient's vital signs instead of the form.
+  await expect(mballa.locator("button[data-testid=tag-vitals]")).toHaveText("Constantes à prendre");
+  await mballa.getByTestId("tag-vitals").click();
+  await expect(page).toHaveURL(/\/patients\/p-2#vitals$/);
+  await page.goBack();
   // "Send to service" is in the "⋯" menu while waiting.
-  await mballa.getByRole("button", { name: "Autres actions pour Mballa Fictive" }).click();
+  await card(page, "Mballa").getByRole("button", { name: "Autres actions pour Mballa Fictive" }).click();
   await expect(page.getByRole("menuitem", { name: "Envoyer vers un service" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await expect(mballa.getByTestId("call-in")).toHaveText("Faire entrer");
-  await mballa.getByTestId("call-in").click();
+  await moveTo(page, "Mballa", "with_doctor");
   await expect(col(page, "with_doctor")).toContainText("Mballa Fictive");
   await expect(page.getByTestId("send-anyway-dialog")).toHaveCount(0);
-  // The ticket stays C-001 with the doctor.
+  // The ticket stays C-001 with the doctor, and only there the doctor's name shows.
   await expect(col(page, "with_doctor").getByTestId("queue-number")).toHaveText("C-001");
-  expect(state.rpcCalls.filter((c) => c.name === "start_visit").at(-1)!.body)
-    .toMatchObject({ p_visit_id: "v-2", p_doctor_membership_id: "m-doctor", has_vitals: false });
+  await expect(card(page, "Mballa").getByTestId("card-meta")).toContainText("Dr Daniel");
+  expect(state.rpcCalls.filter((c) => c.name === "move_visit_to").at(-1)!.body)
+    .toMatchObject({ p_visit_id: "v-2", p_to: "with_doctor", p_doctor_membership_id: "m-doctor", p_via: "menu" });
 });
 
-test("the nurse takes the vitals from the Vitals due chip, then calls in; with the doctor the nurse may send on", async ({ page }) => {
+test("the nurse takes the vitals from the Vitals due tag, then sends in; with the doctor the nurse may send on", async ({ page }) => {
   const state = freshState();
   seed(state, NURSE);
   await signIn(page, state);
   await page.goto("/visits");
   const mballa = card(page, "Mballa");
-  await expect(mballa.getByTestId("call-in")).toHaveText("Faire entrer");
+  await expect(mballa.getByTestId("card-meta")).not.toContainText("Dr");
   await mballa.getByTestId("tag-vitals").click();
   const form = page.getByTestId("vitals-dialog");
   await form.getByLabel("Température (°C)").fill("37");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
-  await expect(mballa.getByTestId("tag-vitals")).toHaveText("Constantes prises");
-  await mballa.getByTestId("call-in").click();
+  await expect(mballa.getByTestId("tag-vitals")).toHaveText("Constantes ✓");
+  await moveTo(page, "Mballa", "with_doctor");
   await expect(col(page, "with_doctor")).toContainText("Mballa Fictive");
-  expect(state.rpcCalls.filter((c) => c.name === "start_visit").at(-1)!.body).toMatchObject({ has_vitals: true });
-  // With the doctor: Send on, but no consultation notes for a nurse.
-  await expect(card(page, "Mballa").getByTestId("send-on")).toHaveText("Orienter");
+  // From With doctor on, no vitals tag.
+  await expect(card(page, "Mballa").getByTestId("tag-vitals")).toHaveCount(0);
   // Every card has the menu (03.08b-queue-moves.md), but no consultation notes for a nurse.
   await card(page, "Mballa").getByTestId("card-menu").click();
   await expect(page.getByTestId("menu-move-back")).toBeVisible();
   await expect(page.getByTestId("menu-notes")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // With the doctor → After consultation: the nurse may send on.
+  await moveTo(page, "Mballa", "after");
+  await expect(page.getByTestId("end-dialog")).toBeVisible();
 });
 
-test("the doctor: Call in, then Send on and the consultation notes in the card menu", async ({ page }) => {
+test("the doctor: Move to With doctor, then the consultation notes in the card menu and Send on", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/visits");
-  await card(page, "Mballa").getByTestId("call-in").click();
+  await moveTo(page, "Mballa", "with_doctor");
   const mballa = card(page, "Mballa");
-  await expect(mballa.getByTestId("send-on")).toHaveText("Orienter");
-  await expect(mballa.getByTestId("in-room")).toHaveText(/^En salle depuis \d+ min$/);
+  await expect(col(page, "with_doctor")).toContainText("Mballa Fictive");
+  await expect(mballa.getByTestId("send-on")).toHaveCount(0);
+  await expect(mballa.getByTestId("in-room")).toHaveCount(0);
   await mballa.getByTestId("card-menu").click();
   await page.getByTestId("menu-notes").click();
   await expect(page).toHaveURL(/\/visits\/v-2\/notes\?start=consultation$/);
   await page.goBack();
-  await card(page, "Mballa").getByTestId("send-on").click();
+  await moveTo(page, "Mballa", "after");
   await expect(page.getByTestId("end-dialog")).toBeVisible();
   await expect(page.getByTestId("end-dialog").getByTestId("stop-done")).toBeChecked();
 });

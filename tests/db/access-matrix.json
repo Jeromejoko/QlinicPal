@@ -204,6 +204,13 @@
  "close_cash_session": [
   "cashier"
  ],
+ "close_earlier_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "close_follow_up": [
   "owner",
   "clinic_admin",

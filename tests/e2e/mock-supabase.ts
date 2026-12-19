@@ -677,7 +677,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       if (["reception_board", "arrival_quote", "arrive_visit", "start_visit", "end_visit", "clear_visit_tag", "add_walk_in_card",
         "finish_visit", "complete_after_visit", "send_visit_on", "set_next_stop", "patient_left", "request_visit_waiver",
-        "list_waiver_approvers", "remove_walk_in_card", "settle_visit", "move_visit_to", "list_visit_moves"].includes(name)) {
+        "list_waiver_approvers", "remove_walk_in_card", "settle_visit", "move_visit_to", "list_visit_moves", "close_earlier_visit"].includes(name)) {
         return receptionRpc(route, state, name, body);
       }
       if (["advance_visit", "step_back_visit", "take_visit_payment", "bill_visit_later"].includes(name)) {
@@ -2900,9 +2900,27 @@ function mockMoved(state: MockState, v: MockState["visits"][number], from: strin
 /** The board column (private.board_visit_json). */
 function mockColumn(v: MockState["visits"][number]): string {
   if (v.left_queue_at || v.status === "cancelled") return "done";
-  if (["triage", "doctor"].includes(v.waiting_for) && v.status === "checked_in") return "waiting";
+  if (v.waiting_for === "triage" && v.status === "checked_in") return "checked_in";
+  if (v.waiting_for === "doctor" && v.status === "checked_in") return "waiting";
   if (["triage", "doctor"].includes(v.waiting_for) && v.status === "in_care") return "with_doctor";
   return "after";
+}
+/**
+ * Auto Done (private.auto_finish_visit, 03.08c-queue-simplify.md): an After consultation card leaves the board once its
+ * lab and pharmacy work is done and the bill is settled (not Imaging, not a visit left open).
+ */
+function mockAutoFinish(state: MockState) {
+  for (const v of state.visits) {
+    if (mockColumn(v) !== "after" || mockNextStop(v) === "imaging") continue;
+    const labWalkIn = v.status === "checked_in" && v.service === "lab" && v.waiting_for === "lab"
+      && state.labOrders.some((o) => o.visit_id === v.id && !o.cancelled_at);
+    if (!(v.status === "clinically_closed" && v.outcome !== "left_open") && !labWalkIn) continue;
+    const f = visitFlow(state, v);
+    if (f.lab_order_id || (v.rx_note_id && !v.rx_given) || !mockSettled(state, v)) continue;
+    Object.assign(v, { status: "clinically_closed", outcome: v.outcome ?? "home", closed_at: v.closed_at ?? new Date().toISOString(),
+      after_lab: false, after_pharmacy: false, left_queue_at: new Date().toISOString(), left_reason: "finished", row_version: v.row_version + 1 });
+    (state.visitMoves ??= []).push({ visit_id: v.id, at: new Date().toISOString(), from: "after", to: "done", via: "system", by: null });
+  }
 }
 /** Where the patient goes next, After consultation (private.board_visit_json). */
 function mockNextStop(v: MockState["visits"][number]): string | null {
@@ -2934,9 +2952,15 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
   };
   const doctorName = (m: string | null) => state.clinicians.find((c) => c.membership_id === m)?.full_name ?? null;
   const isOpen = (patientId: string) => state.visits.some((v) => v.patient_id === patientId && ["checked_in", "in_care"].includes(v.status));
+  const isToday = (v: MockState["visits"][number]) => (v.ticket_date ?? localDate(v.checked_in_at)) === today;
+  const stillOpen = (v: MockState["visits"][number]) => ["checked_in", "in_care"].includes(v.status)
+    || (v.status === "clinically_closed" && !v.left_queue_at && v.outcome !== "left_open");
   if (name === "reception_board") {
+    mockAutoFinish(state);
     const fee = mockFee(state, "consultation");
-    const booked = state.appointments.filter((a) => a.status === "booked" && localDate(a.starts_at) === today)
+    // One card per patient: someone already on today's board is not also Expected.
+    const onBoard = (patientId: string) => state.visits.some((v) => v.patient_id === patientId && isToday(v) && stillOpen(v));
+    const booked = state.appointments.filter((a) => a.status === "booked" && localDate(a.starts_at) === today && !onBoard(a.patient_id))
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
       .map((a) => {
         const f = mockFee(state, a.appointment_type);
@@ -2948,7 +2972,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
           payer_due_on: a.payer_due_on ?? null, prepaid_minor: a.money === "held" ? a.paid_minor ?? 0 : 0,
           credit_minor: mockCredit(state, a.patient_id) };
       });
-    for (const c of (state.walkIns ?? []).filter((x) => !x.visit_id && !x.removed)) {
+    for (const c of (state.walkIns ?? []).filter((x) => !x.visit_id && !x.removed && !onBoard(x.patient_id))) {
       booked.push({ appointment_id: null as unknown as string, walk_in_id: c.id as unknown as null, row_version: 1, starts_at: c.created_at,
         appointment_type: "consultation", membership_id: null as unknown as string, doctor_name: null, ...person(c.patient_id),
         incomplete: mockIncomplete(state, c.patient_id), fee_minor: fee, pay_first: mockPayFirst(state, fee), pay_choice: null,
@@ -2956,7 +2980,6 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         payer_kind: null, payer_name: null, payer_due_on: null, prepaid_minor: 0, credit_minor: mockCredit(state, c.patient_id) });
     }
     const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
-    const isToday = (v: MockState["visits"][number]) => (v.ticket_date ?? localDate(v.checked_in_at)) === today;
     const card = (v: MockState["visits"][number]) => {
       const dept = state.departments.find((d) => d.id === v.department_id);
       const appt = state.appointments.find((a) => a.visit_id === v.id);
@@ -2974,8 +2997,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         service: v.service ?? "consultation", service_label: mockLabel(v), bill_tag: mockBillTag(state, v),
         stale: !!v.stale, to_close: !!v.to_close, ticket_date: v.ticket_date ?? localDate(v.checked_in_at) };
     };
-    const visits = state.visits.filter((v) => isToday(v) && (["checked_in", "in_care"].includes(v.status)
-        || (v.status === "clinically_closed" && !v.left_queue_at && v.outcome !== "left_open")))
+    const visits = state.visits.filter((v) => isToday(v) && stillOpen(v))
       .sort((a, b) => order(a) - order(b) || a.checked_in_at.localeCompare(b.checked_in_at) || a.ticket_number - b.ticket_number)
       .map(card);
     const done = state.visits.filter((v) => isToday(v) && ((v.status === "clinically_closed" && !!v.left_queue_at)
@@ -2988,6 +3010,9 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         patient: (() => { const p = state.patients.find((x) => x.id === v.patient_id); return p ? `${p.family_name} ${p.given_names}` : null; })() }));
     return json({ today, timezone: state.facility.timezone, currency: state.org.default_currency, closes_at: null, stale_hours: state.org.queue_stale_hours ?? 2,
       walk_in_pay_first: mockPayFirst(state, fee), billing_in_use: billingInUse(state), in_room: inRoom, booked, visits, done,
+      earlier: state.visits.filter((v) => !isToday(v) && stillOpen(v)).map((v) => ({ visit_id: v.id, row_version: v.row_version,
+        ticket_date: v.ticket_date ?? localDate(v.checked_in_at), service_label: mockLabel(v), column: mockColumn(v),
+        family_name: person(v.patient_id).family_name, given_names: person(v.patient_id).given_names })),
       ...(state.org.queue_services ? { services: state.org.queue_services.filter((s) => s.enabled) } : {}) });
   }
   if (name === "arrival_quote") {
@@ -3058,7 +3083,9 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (!urgent && !(a?.money === "held" && (a.paid_minor ?? 0) > 0) && mockPriceMissing(state, type)) return fail("NO_SERVICE_PRICE");
     if (settle === "pay" && body.p_method === "mobile_money" && !body.p_reference) return fail("REFERENCE_REQUIRED");
     if (settle === "bill" && body.p_payer_kind !== "patient" && String(body.p_payer_name ?? "").trim().length < 2) return fail("PAYER_NAME_REQUIRED");
-    const v = mockOpenVisit(state, patientId, type, urgent ? "urgent" : "normal", "doctor", null, a?.membership_id ?? null);
+    // Checked in first; an urgent patient goes straight to the doctor's line (03.08c-queue-simplify.md).
+    const v = mockOpenVisit(state, patientId, type, urgent ? "urgent" : "normal", urgent || type === "lab_only" ? "doctor" : "triage", null,
+      a?.membership_id ?? null);
     v.line_number = state.visits.filter((x) => x.id !== v.id && x.assigned_membership_id === v.assigned_membership_id
       && (x.ticket_date ?? localDate(x.checked_in_at)) === today).reduce((m, x) => Math.max(m, x.line_number ?? 0), 0) + 1;
     v.pay_choice = { pay: "paid", bill: "invoiced", waive: "waived", none: "unpaid" }[settle as "pay"];
@@ -3121,6 +3148,18 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (!v) return fail("NOT_FOUND");
     return json((state.visitMoves ?? []).filter((m) => m.visit_id === v.id).map(({ visit_id: _id, ...m }) => (void _id, m)));
   }
+  if (name === "close_earlier_visit") {
+    if (!may("queue.manage", "visit.assign")) return fail("PERMISSION_DENIED");
+    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
+    if (!stillOpen(v)) return fail("VISIT_DONE");
+    if (isToday(v)) return fail("NOT_EARLIER");
+    const before = ["checked_in", "waiting"].includes(mockColumn(v));
+    if (!before) mockIssue(state, v);
+    Object.assign(v, before ? { status: "cancelled", left_reason: "left_before_seen" }
+      : { status: "clinically_closed", outcome: v.outcome ?? "left_open", left_reason: "finished", with_membership_id: null },
+      { left_queue_at: new Date().toISOString(), row_version: v.row_version + 1 });
+    return json({ ...visitJson(state, v), column: "done" });
+  }
   if (name === "move_visit_to") {
     if (!v) return fail("NOT_FOUND");
     if (body.p_row_version !== v.row_version) return fail("CONFLICT");
@@ -3128,7 +3167,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     const to = String(body.p_to);
     if (from === "done") return fail("VISIT_DONE");
     if (to === "booked") return fail("ALREADY_CHECKED_IN_VISIT");
-    if (!["waiting", "with_doctor"].includes(to)) return fail("INVALID_TRANSITION");
+    if (!["checked_in", "waiting", "with_doctor"].includes(to)) return fail("INVALID_TRANSITION");
     if ((v.service ?? "consultation") !== "consultation") return fail("NOT_A_CONSULTATION");
     let target: string | null = null;
     if (to === "with_doctor") {
@@ -3142,7 +3181,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
           details: JSON.stringify({ doctor: memberName(state, target), ticket: mockLabel(busy), patient: p ? `${p.family_name} ${p.given_names}` : null }) }, 400);
       }
     }
-    Object.assign(v, { status: to === "with_doctor" ? "in_care" : "checked_in", waiting_for: "doctor",
+    Object.assign(v, { status: to === "with_doctor" ? "in_care" : "checked_in", waiting_for: to === "checked_in" ? "triage" : "doctor",
       with_membership_id: target, with_name: target ? memberName(state, target) : null,
       assigned_membership_id: v.assigned_membership_id ?? v.with_membership_id ?? null,
       called_at: to === "with_doctor" ? new Date().toISOString() : v.called_at, closed_at: null, outcome: null,

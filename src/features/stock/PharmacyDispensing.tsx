@@ -55,7 +55,8 @@ export function DispenseQueue({ organizationId, location }: { organizationId: st
   const { t } = useI18n();
   const when = useWhen();
   const [rows, setRows] = useState<Rx[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  // "?note=<id>" (the queue board's Pharmacy tag, 03.08c-queue-simplify.md) opens that prescription at once.
+  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get("note"));
   const [error, setError] = useState<TranslationKey | null>(null);
 
   const refresh = useCallback(async () => {

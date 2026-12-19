@@ -222,6 +222,8 @@ export interface MockState {
   register?: Record<string, unknown>;
   /** Permissions of the signed-in person's roles (default: owner with staff, audit and settings). */
   permissions?: string[];
+  /** 11.13: the clinic's FHIR API switch. */
+  fhirApi?: { enabled: boolean; enabled_at: string | null; enabled_by: string | null };
   /** Assurance level of a password sign-in: "aal2" by default so screens are not gated; "aal1" to test the second factor. */
   aal?: "aal1" | "aal2";
   /** Web names already used by other clinics (create_organization answers SLUG_TAKEN). */
@@ -1278,6 +1280,45 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, state.labOrders
           .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
+      }
+      if (name === "export_patient_fhir") {
+        // 11.13: the mapper's input, as public.export_patient_fhir returns it (a small synthetic record).
+        const perms = state.permissions ?? [];
+        if (!["data.export", "patient.record.export", "clinical.read", "clinical.write"].every((k) => perms.includes(k))) return fail("PERMISSION_DENIED");
+        const p = state.patients.find((x) => x.id === body.p_patient_id);
+        if (!p) return fail("NOT_FOUND");
+        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.fhir_export",
+          section: String(body.p_reason), fields: [] });
+        const at = new Date().toISOString();
+        const fac = { id: state.facility.id, name: state.facility.name, code: state.facility.code, address: null, phone: null, timezone: state.facility.timezone };
+        const visits = state.visits.filter((v) => v.patient_id === p.id);
+        return json(route, {
+          generated_at: at, reason: body.p_reason, exported_by: USER.fullName,
+          organization: { id: ORG_ID, name: state.org.name, country_code: "CM", currency: state.org.default_currency },
+          facilities: [fac], practitioners: [],
+          patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
+            date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated, phone_primary: p.phone_primary, phone_secondary: null,
+            address_text: null, city: "Douala", preferred_language: "fr", occupation: null, status: "active", merged_into_id: null,
+            registered_facility_id: fac.id, updated_at: at, identifiers: [], contacts: [] },
+          allergies: [{ id: "00000000-0000-4000-8000-0000000000a1", label: "Pénicilline", allergy_type: "drug", severity: "severe", detail: "Urticaire", recorded_at: at }],
+          encounters: visits.map((v) => ({ id: v.id, patient_id: p.id, facility_id: fac.id, facility_name: fac.name, visit_type: v.visit_type,
+            service: "consultation", priority: v.priority, status: v.status, outcome: v.outcome ?? null, ticket: `C-${String(v.ticket_number).padStart(3, "0")}`,
+            ticket_date: v.checked_in_at.slice(0, 10), checked_in_at: v.checked_in_at, closed_at: v.closed_at ?? null, cancelled_at: null,
+            cancel_reason: null, assigned_id: null, assigned_name: v.with_name })),
+          vitals: [], requests: [], lab_reports: [], invoices: [], medications: [],
+          conditions: visits.slice(0, 1).map((v) => ({ id: "00000000-0000-4000-8000-0000000000c1", note_id: "00000000-0000-4000-8000-0000000000d1",
+            visit_id: v.id, position: 1, recorded_at: at, recorder_id: null, code: "J02.9", label: "Pharyngite aiguë", certainty: "confirmed" })),
+        });
+      }
+      if (name === "get_fhir_api" || name === "set_fhir_api") {
+        if (!(state.permissions ?? ["clinic.settings.manage"]).includes("clinic.settings.manage")) return fail("PERMISSION_DENIED");
+        state.fhirApi ??= { enabled: false, enabled_at: null, enabled_by: null };
+        if (name === "set_fhir_api") {
+          if ((state.roleKey ?? "owner") !== "owner") return fail("PERMISSION_DENIED");
+          state.fhirApi = body.p_enabled ? { enabled: true, enabled_at: new Date().toISOString(), enabled_by: USER.fullName }
+            : { enabled: false, enabled_at: null, enabled_by: null };
+        }
+        return json(route, state.fhirApi);
       }
       if (name === "export_patient_record") {
         // TD-171: the whole record, as public.export_patient_record returns it (signed notes only, oldest first).

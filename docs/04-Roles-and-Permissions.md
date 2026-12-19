@@ -430,6 +430,16 @@ giving it to another role never shows medical content to someone who cannot read
 first and the printout is in the record's access list (audit `patient.record_export`, reason and counts only).
 Billing is not in it (TD-179). **Tests:** `tests/db/patient-record-export.test.ts`, `tests/e2e/record-print.spec.ts`.
 
+### 5v-bis. FHIR export and read-only FHIR API (11.13)
+Spec: `docs/feature-specs/11.13-fhir-alignment.md`; mapping: `docs/fhir-mapping.md`. The FHIR export of one patient's
+record (file and referral summary) needs **`data.export` + `patient.record.export` + clinical access** (ADR 0010): no
+role has all three by default; an owner or admin who also has Doctor does. Reason required, audit `patient.fhir_export`
+(reason and counts only). The read-only API is **off by default**; only the **owner** turns it on or off
+(`set_fhir_api`, audit `clinic.fhir_api`); admins see the setting (`get_fhir_api`, `clinic.settings.manage`). Reading
+through it (`fhir_read`, `fhir_search`) needs `patient.read`, the clinic's API on (`FHIR_API_OFF` otherwise), and for
+encounters access to the site; encounters carry no medical content. Every answer is audited (`fhir.read`).
+**Tests:** `tests/db/fhir.test.ts`, `tests/unit/fhir-api.test.ts`, `tests/e2e/fhir-export.spec.ts`.
+
 ### 5w. Setup checklist (01.02)
 The "Set up your clinic" list on the dashboard is for people with `clinic.settings.manage` (Owner, Clinic
 administrator). `setup_progress` answers yes/no per task only (no names, counts or medical content), from the clinic's

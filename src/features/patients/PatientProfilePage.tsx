@@ -33,6 +33,7 @@ import { canViewBilling, newBillPath } from "@/features/billing/billing-api";
 import { PatientBillingPanel } from "@/features/billing/PatientBillingPage";
 import { PatientPrescriptions } from "@/features/clinical/PatientPrescriptions";
 import { canExportRecord } from "./record-export-api";
+import { canExportFhir } from "@/features/interop/access";
 
 // 02.12: the paper register block, loaded with the record's overview only.
 const RegisterSection = lazy(() => import("./RegisterSection"));
@@ -204,6 +205,8 @@ export function PatientProfilePage() {
     if (a.action === "patient.lab_results_open") return t("profile.action.labResultsOpen");
     if (a.action === "patient.prescriptions_open") return t("profile.action.prescriptionsOpen");
     if (a.action === "patient.record_export") return t("profile.action.recordExport");
+    if (a.action === "patient.fhir_export") return t("profile.action.fhirExport");
+    if (a.action === "fhir.read") return t("profile.action.fhirRead");
     if (a.action === "patient.no_known_allergies") return t("profile.action.noKnownAllergies");
     if (a.action.startsWith("patient.background_") && isTranslationKey(`clinicalKind.${a.section}`)) {
       return t(`profile.action.${a.action.slice("patient.background_".length)}Background` as TranslationKey,
@@ -247,6 +250,12 @@ export function PatientProfilePage() {
               {record.status !== "merged" && canExportRecord(clinic?.permissions) && (
                 <Link to={`/patients/${record.id}/print`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
                   {t("rp.button")}
+                </Link>
+              )}
+              {record.status !== "merged" && canExportFhir(clinic?.permissions) && (
+                <Link to={`/patients/${record.id}/fhir`} data-testid="fhir-export-link"
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
+                  {t("fhir.link")}
                 </Link>
               )}
             </p>

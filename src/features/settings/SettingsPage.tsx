@@ -26,7 +26,7 @@ import { getMessageSender, SUPPORT_EMAIL, type MessageSender } from "@/features/
 import { MessageLog } from "@/features/messages/MessageLog";
 import { buttonClass } from "@/components/ui/styles";
 import { CLINIC_SLOT_LENGTHS, setClinicSlotMinutes, setOpeningHours } from "@/features/appointments/api";
-import { servicesValid, setQueueServices, type ServiceSetting } from "@/features/visits/services";
+import { servicesValid, setQueueServices, setQueueStaleHours, type ServiceSetting } from "@/features/visits/services";
 import { FhirApiSection } from "@/features/interop/FhirApiSection";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
@@ -81,6 +81,7 @@ export function SettingsPage() {
           <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <LabSettingsSection key={`lab-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <QueueServicesSection key={`services-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
+          <QueueStaleSection key={`stale-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <SecuritySection key={`security-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <MessagesSection key={`messages-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <SenderSection clinic={data.clinic} />
@@ -423,6 +424,35 @@ function QueueServicesSection({ clinic, onSaved }: { clinic: ClinicProfile; onSa
         <div className="flex justify-end">
           <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
         </div>
+      </form>
+    </Section>
+  );
+}
+
+/** Queue moves (03.08b-queue-moves.md): after how many hours with the doctor a card is flagged on the board. */
+function QueueStaleSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
+  const { t } = useI18n();
+  const ops = useI18nArea("ops");
+  const [hours, setHours] = useState(String(clinic.queueStaleHours));
+  const { busy, error, setError, run } = useSave(onSaved);
+  if (!ops) return null;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const n = Number(hours);
+    if (!Number.isInteger(n) || n < 1 || n > 24) { setError("svc.staleInvalid"); return; }
+    void run((key) => setQueueStaleHours(clinic.id, clinic.rowVersion, n, key));
+  }
+
+  return (
+    <Section title={t("svc.staleTitle")} intro={t("svc.staleIntro")}>
+      <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-3" data-testid="queue-stale-form">
+        {error && <div className="w-full"><Alert>{t(error)}</Alert></div>}
+        <div className="w-40">
+          <TextField label={t("svc.staleHours")} type="number" inputMode="numeric" min={1} max={24} value={hours}
+            onChange={(e) => setHours(e.target.value)} data-testid="queue-stale-hours" />
+        </div>
+        <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
       </form>
     </Section>
   );

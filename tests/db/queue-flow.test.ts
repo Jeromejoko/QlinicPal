@@ -205,7 +205,7 @@ describe("Next and ← for every column", () => {
     await takePayment(c.cashier.user, c.org, v, "mobile_money", "mtn", "MM-TEST-1");
     expect((await next(c.reception.user, c.org, v)).flow.journey).toBe("done");
     expect(await row(c.reception.user, c.org, c.facility, v)).toBeUndefined();
-    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v]);
+    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved' order by id", [v]);
     expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "sent_to_doctor", "sent_back", "sent_to_doctor", "called",
       "sent_back", "called", "closed", "reopened", "closed", "left_queue"]);
     const audit = await asSuperuser<{ summary: { vitals_skipped: boolean } }>(

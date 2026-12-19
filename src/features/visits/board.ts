@@ -92,8 +92,18 @@ export interface VisitCard {
   hasVitals: boolean;
   /** When the latest vital signs were taken (not struck out), for "Vitals ✓ 09:42". */
   vitalsAt: string | null;
-  /** The visit's number of the day in its service ("C-007", queue-services.md); null for visits made before. */
-  serviceLabel: string | null;
+  /** The visit's number of the day in its service ("C-007", queue-services.md, 03.08b-queue-moves.md): every visit has one. */
+  serviceLabel: string;
+  /** consultation, lab, pharmacy or imaging: only consultations go to the doctor's columns. */
+  service: string;
+  /** The Pay tag, from the visit's bill (03.08b-queue-moves.md). */
+  billTag: BillTag;
+  paidMinor: number;
+  /** With the doctor for longer than the clinic's limit (Settings → Queue). */
+  stale: boolean;
+  /** Still open after closing time or from an earlier day: someone must close it (never closed silently). */
+  toClose: boolean;
+  ticketDate: string;
   paymentRequired: boolean;
   /** After consultation: where the patient goes next (Lab, Imaging, Pharmacy or the cashier). */
   nextStop: NextStop | null;
@@ -113,8 +123,8 @@ export type NextStop = (typeof NEXT_STOPS)[number];
 export const LEFT_REASONS = ["left_before_seen", "finished", "referred"] as const;
 export type LeftReason = (typeof LEFT_REASONS)[number];
 
-/** Who is with which doctor right now (one patient per doctor): "Dr X is with C-001". */
-export interface InRoom { membershipId: string; name: string; ticket: string; visitId: string }
+/** Who is with which doctor right now (one patient per doctor): "Dr X is with C-001". The patient's name only for this site. */
+export interface InRoom { membershipId: string; name: string; ticket: string; visitId: string; patient?: string | null }
 
 export interface ReceptionBoard {
   today: string;
@@ -129,6 +139,8 @@ export interface ReceptionBoard {
   services: (ServiceSetting & { priceMinor: number | null })[];
   /** The clinic bills here (a price list is in use): payment chips and the price rule apply. */
   billingInUse: boolean;
+  /** Hours with the doctor before a card is flagged (Settings → Queue). */
+  staleHours: number;
   inRoom: InRoom[];
   booked: BookedCard[];
   visits: VisitCard[];
@@ -242,6 +254,53 @@ export function statusChip(c: Pick<VisitCard, "id" | "column" | "calledAt" | "ne
 export const unpaidBeforeService = (c: Pick<VisitCard, "column" | "nextStop" | "settled" | "priority">) =>
   c.column === "after" && (c.nextStop === "lab" || c.nextStop === "pharmacy") && !c.settled && c.priority !== "urgent";
 
+/** The Pay tag of every visit card, from its bill. */
+export const BILL_TAGS = ["unpaid", "partly_paid", "paid", "invoiced", "waived", "waiver_pending", "none"] as const;
+export type BillTag = (typeof BILL_TAGS)[number];
+
+/**
+ * What moving a card to a column does (03.08b-queue-moves.md). The menu's Move to… and a drop use the same plan:
+ * - "move": Waiting ↔ With doctor, and After consultation back to the doctor or the line (move_visit_to);
+ * - "send_on" (With doctor → After or Done), "finish" (After → Done) and "left" (Waiting → Done) open their dialogs;
+ * - "refused": a Done visit, back to Checked in, a Lab / Pharmacy / Imaging walk-in to the doctor, Waiting → After.
+ */
+export type MovePlan =
+  | { kind: "move"; to: "waiting" | "with_doctor" }
+  | { kind: "send_on" }
+  | { kind: "finish" }
+  | { kind: "left" }
+  | { kind: "refused"; reason: "done" | "checked_in" | "not_consultation" | "doctor_first" };
+export function planMove(c: Pick<VisitCard, "column" | "service">, to: BoardColumn): MovePlan | null {
+  if (to === c.column) return null;
+  if (c.column === "done") return { kind: "refused", reason: "done" };
+  if (to === "booked") return { kind: "refused", reason: "checked_in" };
+  if (c.service !== "consultation") return to === "done" ? { kind: "finish" } : { kind: "refused", reason: "not_consultation" };
+  switch (c.column) {
+    case "waiting":
+      return to === "with_doctor" ? { kind: "move", to } : to === "done" ? { kind: "left" } : { kind: "refused", reason: "doctor_first" };
+    case "with_doctor":
+      return to === "waiting" ? { kind: "move", to } : { kind: "send_on" };
+    default:
+      return to === "done" ? { kind: "finish" } : { kind: "move", to: to as "waiting" | "with_doctor" };
+  }
+}
+
+/** Move back: the column before this one (Waiting's is Checked in, which is refused: Cancel visit is the undo). */
+export const previousColumn = (c: Pick<VisitCard, "column">): BoardColumn =>
+  BOARD_COLUMNS[Math.max(0, BOARD_COLUMNS.indexOf(c.column) - 1)]!;
+
+/** The doctor, the ticket and the patient of a DOCTOR_BUSY refusal (sent in the error's detail), if any. */
+export function busyDetail(error: unknown): { doctor: string; ticket: string; patient: string | null } | null {
+  const e = error as { message?: unknown; details?: unknown; detail?: unknown } | null;
+  if (!e || !String(e.message ?? "").includes("DOCTOR_BUSY")) return null;
+  try {
+    const d = JSON.parse(String(e.details ?? e.detail ?? "")) as Raw;
+    return d && typeof d === "object" ? { doctor: String(d.doctor ?? ""), ticket: String(d.ticket ?? ""), patient: s(d.patient) } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Who sees the board's Pay / Next / "Check a patient in" actions at all. */
 export const mayArrive = (has: (p: string) => boolean) =>
   has("visit.checkin") || has("payment.record") || has("invoice.bill_later");
@@ -277,7 +336,9 @@ function toVisitCard(v: Raw): VisitCard {
     withName: s(v.with_name), afterLab: v.after_lab === true, afterPharmacy: v.after_pharmacy === true,
     labOrderId: s(v.lab_order_id), payTag: toPayTag(v.pay_tag), dueMinor: n(v.due_minor), currency: String(v.currency ?? ""),
     feeMissing: v.fee_missing === true, hasVitals: v.has_vitals === true, paymentRequired: v.payment_required === true,
-    vitalsAt: s(v.vitals_at), serviceLabel: s(v.service_label), rxNoteId: s(v.rx_note_id), doctorId: s(v.doctor_membership_id),
+    vitalsAt: s(v.vitals_at), serviceLabel: String(v.service_label ?? ""), service: String(v.service ?? "consultation"),
+    billTag: oneOf(BILL_TAGS, v.bill_tag) ?? "none", paidMinor: n(v.paid_minor), stale: v.stale === true,
+    toClose: v.to_close === true, ticketDate: String(v.ticket_date ?? ""), rxNoteId: s(v.rx_note_id), doctorId: s(v.doctor_membership_id),
     afterLabLabel: s(v.after_lab_label), afterPharmacyLabel: s(v.after_pharmacy_label), labDone: v.lab_done === true,
     medsDone: v.meds_done === true,
     nextStop: oneOf(NEXT_STOPS, v.next_stop), settled: v.settled !== false,
@@ -296,9 +357,9 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
         return price === null || price === undefined ? null : Number(price);
       })(),
     })),
-    billingInUse: r.billing_in_use === true,
+    billingInUse: r.billing_in_use === true, staleHours: r.stale_hours === undefined ? 2 : n(r.stale_hours),
     inRoom: ((r.in_room ?? []) as Raw[]).map((x) => ({ membershipId: String(x.membership_id), name: String(x.name ?? ""),
-      ticket: String(x.ticket ?? ""), visitId: String(x.visit_id) })),
+      ticket: String(x.ticket ?? ""), visitId: String(x.visit_id), patient: s(x.patient) })),
     booked: ((r.booked ?? []) as Raw[]).map((a) => ({
       kind: "booked", appointmentId: s(a.appointment_id), walkInId: s(a.walk_in_id), rowVersion: n(a.row_version),
       startsAt: String(a.starts_at),
@@ -440,3 +501,24 @@ export function storedDraft(c: BookedCard): { choice: PayChoice; prepaid?: boole
 /** A held choice that can be sent at once ("Check in" without the popup): Waive needs its reason and approver first. */
 export const draftReady = <D extends { choice: PayChoice; waiveReason?: string | null; waiveApprover?: string | null }>(d: D | null):
   d is D => !!d && (d.choice !== "waived" || (!!d.waiveReason?.trim() && !!d.waiveApprover));
+
+/** Move back / Move to… (and a drop): Waiting ↔ With doctor, or After consultation back (move_visit_to). */
+export const moveVisitTo = (organizationId: string, visit: { id: string; rowVersion: number }, to: "waiting" | "with_doctor",
+  via: "menu" | "drag", doctorMembershipId: string | null, idempotencyKey: string) =>
+  rpc<Raw>("move_visit_to", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_to: to, p_doctor_membership_id: doctorMembershipId, p_via: via, p_idempotency_key: idempotencyKey });
+
+/** Cancel visit (Waiting only, queue.manage): checked in by mistake, or another reason. */
+export const cancelVisit = (organizationId: string, visit: { id: string; rowVersion: number },
+  reason: "checked_in_by_mistake" | "other", idempotencyKey: string) =>
+  rpc<Raw>("move_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_action: "cancel", p_cancel_reason: reason, p_idempotency_key: idempotencyKey });
+
+export interface VisitMove { at: string; from: BoardColumn; to: BoardColumn; via: "menu" | "drag" | "button" | "system"; by: string | null }
+/** The moves of a visit, oldest first (who, when, from, to, how). */
+export const listVisitMoves = (organizationId: string, visitId: string) =>
+  rpc<Raw[]>("list_visit_moves", { p_organization_id: organizationId, p_visit_id: visitId }).then((list) =>
+    (list ?? []).map((m): VisitMove => ({ at: String(m.at), from: (oneOf(BOARD_COLUMNS, m.from) ?? "booked"),
+      to: (oneOf(BOARD_COLUMNS, m.to) ?? "booked"), via: oneOf(["menu", "drag", "button", "system"] as const, m.via) ?? "button",
+      by: s(m.by) })));
+

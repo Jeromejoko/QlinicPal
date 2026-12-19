@@ -279,7 +279,7 @@ describe("Start, End visit and the after-visit tags", () => {
     await expect(clearTag(c.pharmacist.user, c.org, v.id, "pharmacy")).rejects.toThrow("NOT_COMPLETE");
     await settle(c.reception.user, c.org, v.id, "bill", "insurer", "Assurance Test");
     expect((await board(c.reception.user, c.org, c.facility)).visits).toMatchObject([{ visit_id: v.id, column: "after" }]);
-    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 order by id", [v.id]);
+    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved' order by id", [v.id]);
     expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "closed"]);
   });
 
@@ -311,7 +311,7 @@ describe("Start, End visit and the after-visit tags", () => {
 });
 
 describe("the end-of-day job", () => {
-  it("at closing time: booked appointments did not come, waiting visits close; care and urgent wait for midnight", async () => {
+  it("at closing time: booked appointments did not come; visits stay open", async () => {
     const c = await clinic("Rq-Day", "after_visit");
     // Open from midnight to a few minutes ago today, so the site's day is over (skipped in the first minutes of a day).
     const { rows } = await asSuperuser<{ day: number; end: string | null }>(
@@ -342,10 +342,11 @@ describe("the end-of-day job", () => {
     const visits = await asSuperuser<{ id: string; status: string; outcome: string | null; left: boolean }>(
       "select id, status, outcome, left_queue_at is not null as left from visits where organization_id = $1", [c.org]);
     const byId = Object.fromEntries(visits.rows.map((v) => [v.id, v]));
-    expect(byId[waiting.id]).toMatchObject({ status: "clinically_closed", outcome: "left_open", left: true });
+    // Queue moves (03.08b): visits are never closed by the job, only flagged "to close" on the board.
+    expect(byId[waiting.id]).toMatchObject({ status: "checked_in", outcome: null, left: false });
     expect(byId[urgent.id]).toMatchObject({ status: "checked_in", left: false });
     expect(byId[seen.id]).toMatchObject({ status: "in_care", left: false });
-    expect(byId[tagged.id]).toMatchObject({ status: "clinically_closed", outcome: "home", left: true });
+    expect(byId[tagged.id]).toMatchObject({ status: "clinically_closed", outcome: "home", left: false });
     const events = await asSuperuser("select 1 from appointment_events where appointment_id = $1 and event = 'no_show'", [a.id]);
     expect(events.rowCount).toBe(1);
 

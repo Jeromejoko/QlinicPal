@@ -226,6 +226,10 @@ const KNOWN_CODES = [
   "INVALID_DATES",
   // After INVALID_DATE_OF_BIRTH, which contains it (TD-018).
   "INVALID_DATE",
+  // Queue moves (docs/feature-specs/03.08b-queue-moves.md). Before ALREADY_CHECKED_IN, which it contains.
+  "ALREADY_CHECKED_IN_VISIT",
+  "VISIT_DONE",
+  "NOT_A_CONSULTATION",
 ] as const;
 
 /** Turn any error (Supabase, network, our command codes) into a translation key the UI can show. */

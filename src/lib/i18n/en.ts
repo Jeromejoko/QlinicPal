@@ -12,6 +12,7 @@ export const en = {
 
   "common.loading": "Loading…",
   "common.cancel": "Cancel",
+  "common.dr": "Dr {name}",
   "common.save": "Save",
   "common.signOut": "Sign out",
   "common.comingSoon": "Coming soon",
@@ -2267,7 +2268,6 @@ export const en = {
   "today.greeting.afternoon": "Good afternoon",
   "today.greeting.evening": "Good evening",
   "today.greetingName": "{greeting}, {name}",
-  "today.doctor": "Dr {name}",
   "today.siteLabel": "Site",
   "today.action.checkIn": "Check a patient in",
   "today.numbers": "Today in numbers",

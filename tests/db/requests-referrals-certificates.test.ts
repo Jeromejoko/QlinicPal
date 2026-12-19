@@ -119,7 +119,7 @@ describe("printable documents (05.10-05.13)", () => {
     const n = await sign(c.doctor.user, c.org, await start(c.doctor.user, c.org, c.visit.id), FULL);
 
     const summary = await doc(c.nurse.user, c.org, n.id, "summary");
-    expect(summary).toMatchObject({ document: "summary", version: 1, doctor: { name: "Dr Daniel" }, patient: { family_name: "Alpha" },
+    expect(summary).toMatchObject({ document: "summary", version: 1, doctor: { name: "Daniel" }, patient: { family_name: "Alpha" },
       content: { complaint: TEXT.complaint, requests: [LAB, XRAY] }, allergies: [{ label: "Pénicilline" }],
       vitals: [{ temperature: 38.6, pulse: 96 }] });
     const lab = await doc(c.doctor.user, c.org, n.id, "lab");

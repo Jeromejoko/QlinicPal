@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Route } from "@playwright/test";
+import { DHIS2_RPCS, dhis2Rpc, type MockGov } from "./mock-dhis2";
 import { BULK_RPCS, bulkImportRpc, readPageFunction, type MockBulk } from "./mock-imports";
 
 /** Simulated Supabase for browser tests. Synthetic data only. */
@@ -105,6 +106,8 @@ export interface MockState {
     uploaded_at: string; uploaded_by: string; removed?: string; register_book?: string | null; register_page?: string | null }[];
   /** 02.12 phase 2: bulk import batches and the clinic's AI reading setting. */
   bulk?: MockBulk;
+  /** 11.12: government reporting forms, sites' DHIS2 ids and monthly reports. */
+  gov?: MockGov;
   /** 02.12: imports from the paper register (rows of register_imports). */
   registerImports?: { id: string; patient_id: string; decision: string; legacy_register_number: string | null; register_book: string | null;
     register_page: string | null; first_visit_on: string | null; first_visit_approximate: boolean; history_summary: string | null;
@@ -1492,6 +1495,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         x.row_version += 1;
         return json(route, serviceJson(x));
       }
+      if (DHIS2_RPCS.includes(name)) return dhis2Rpc(route, state, name, body);
       if (BULK_RPCS.includes(name)) return bulkImportRpc(route, state, name, body, logAccess);
       // 02.12 register import (docs/feature-specs/02.12-register-import.md), simplified.
       if (["check_patient_import", "import_patient", "add_register_page", "get_register_info", "list_register_diagnoses",

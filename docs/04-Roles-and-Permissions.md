@@ -105,6 +105,7 @@ Legend:
 | `procurement.manage` (suppliers, POs, receiving) | ✓ | | | | | | | ✓ |
 | **Reports** | | | | | | | | |
 | `reports.operational.read` | ✓ | ✓ | | | | lim | | lim |
+| `report.government.manage` (11.12: the Ministry's monthly reports; approving also needs the Owner role) | ✓ | ✓ | | | | | | |
 
 Notes:
 - **Receptionist `invoice.read` lim:** can see whether a visit is paid, not the line amounts.
@@ -439,6 +440,19 @@ role has all three by default; an owner or admin who also has Doctor does. Reaso
 through it (`fhir_read`, `fhir_search`) needs `patient.read`, the clinic's API on (`FHIR_API_OFF` otherwise), and for
 encounters access to the site; encounters carry no medical content. Every answer is audited (`fhir.read`).
 **Tests:** `tests/db/fhir.test.ts`, `tests/unit/fhir-api.test.ts`, `tests/e2e/fhir-export.spec.ts`.
+
+### 5v-ter. Government health reporting, DHIS2 (11.12)
+Spec: `docs/feature-specs/11.12-dhis2-reporting.md`. Forms, the sites' DHIS2 org unit ids and the monthly reports need
+**`report.government.manage`** (owner and clinic admin), and a report only for a site the person can access. Preparing,
+counting again and correcting a figure (with a reason, 3-300 characters) are open to both; **approving needs the Owner
+role** as well (`PERMISSION_DENIED` otherwise), so the person who prepares is checked by the owner. An approved version
+is locked by the database (`REPORT_LOCKED`); a later correction is a new version with a reason. The DHIS2 file (JSON,
+CSV) is made only from an approved version and a site with an org unit id; every file and print is audited
+(`health_report.export`, with the period, version and format). Reports hold counts only, never names or numbers of
+patients. Audit: `facility.org_unit`, `health_report_form.saved` / `.archived`, `health_report.prepared` / `.recounted` /
+`.corrected` (line name and reason, not the figure) / `.approved` / `.revised` / `.export`.
+**Tests:** `tests/db/health-reports.test.ts`, `tests/unit/dhis2-files.test.ts`, `tests/unit/dhis2-rules.test.ts`,
+`tests/e2e/dhis2-reporting.spec.ts`.
 
 ### 5w. Setup checklist (01.02)
 The "Set up your clinic" list on the dashboard is for people with `clinic.settings.manage` (Owner, Clinic

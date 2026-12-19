@@ -15,6 +15,8 @@ import { importsEn } from "@/lib/i18n/imports.en";
 import { importsFr } from "@/lib/i18n/imports.fr";
 import { fhirEn } from "@/lib/i18n/fhir.en";
 import { fhirFr } from "@/lib/i18n/fhir.fr";
+import { dhis2En } from "@/lib/i18n/dhis2.en";
+import { dhis2Fr } from "@/lib/i18n/dhis2.fr";
 
 describe("translations", () => {
   it("has a non-empty French string for every English key", () => {
@@ -56,5 +58,10 @@ describe("translations", () => {
       expect([en, messagesEn, billingEn, opsEn, queueEn, stockEn, importsEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);
     }
     expect(Object.keys(fhirFr).sort()).toEqual(Object.keys(fhirEn).sort());
+    for (const key of Object.keys(dhis2En) as (keyof typeof dhis2En)[]) {
+      expect(dhis2Fr[key], key).toBeTruthy();
+      expect([en, messagesEn, billingEn, opsEn, queueEn, stockEn, importsEn, fhirEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);
+    }
+    expect(Object.keys(dhis2Fr).sort()).toEqual(Object.keys(dhis2En).sort());
   });
 });

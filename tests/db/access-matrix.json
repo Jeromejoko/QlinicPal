@@ -66,6 +66,8 @@
   "owner",
   "cashier"
  ],
+ "approve_health_report": [],
+ "archive_health_report_form": [],
  "archive_patient_segment": [],
  "arrival_quote": [
   "owner",
@@ -250,11 +252,16 @@
   "nurse",
   "doctor"
  ],
+ "correct_health_report_value": [],
  "create_counter_sale": [
   "owner",
   "pharmacist"
  ],
  "create_department": [
+  "owner",
+  "clinic_admin"
+ ],
+ "create_example_health_report_form": [
   "owner",
   "clinic_admin"
  ],
@@ -427,6 +434,12 @@
   "doctor"
  ],
  "get_fhir_api": [
+  "owner",
+  "clinic_admin"
+ ],
+ "get_health_report": [],
+ "get_health_report_form": [],
+ "get_health_reporting": [
   "owner",
   "clinic_admin"
  ],
@@ -640,6 +653,10 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "list_health_reports": [
+  "owner",
+  "clinic_admin"
  ],
  "list_import_batches": [
   "owner",
@@ -982,6 +999,7 @@
   "owner",
   "inventory_officer"
  ],
+ "prepare_health_report": [],
  "preview_news": [
   "owner",
   "clinic_admin"
@@ -1010,6 +1028,10 @@
  "reconcile_cash_session": [
   "owner"
  ],
+ "record_health_report_export": [
+  "owner",
+  "clinic_admin"
+ ],
  "record_lab_delivery": [
   "lab_technician"
  ],
@@ -1031,6 +1053,7 @@
   "nurse",
   "doctor"
  ],
+ "recount_health_report": [],
  "register_patient": [
   "owner",
   "clinic_admin",
@@ -1119,7 +1142,15 @@
  "return_counter_sale": [],
  "return_dispensed": [],
  "review_import_row": [],
+ "revise_health_report": [
+  "owner",
+  "clinic_admin"
+ ],
  "save_expense_category": [
+  "owner",
+  "clinic_admin"
+ ],
+ "save_health_report_form": [
   "owner",
   "clinic_admin"
  ],
@@ -1237,6 +1268,10 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "set_facility_org_unit": [
+  "owner",
+  "clinic_admin"
  ],
  "set_fhir_api": [
   "owner"

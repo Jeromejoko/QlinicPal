@@ -1,5 +1,6 @@
 import type { TranslationKey as MainKey } from "./en";
 import type { BillingKey } from "./billing.en";
+import type { Dhis2Key } from "./dhis2.en";
 import type { FhirKey } from "./fhir.en";
 import type { ImportsKey } from "./imports.en";
 import type { MessagesKey } from "./messages.en";
@@ -9,7 +10,7 @@ import type { StockKey } from "./stock.en";
 
 export type Locale = "en" | "fr";
 /** Keys of the main language file and of the area files (downloaded with their screens). */
-export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey | ImportsKey | FhirKey;
+export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey | ImportsKey | FhirKey | Dhis2Key;
 export type Dictionary = Record<MainKey, string>;
 
 export const LOCALE_STORAGE_KEY = "qlinicpal.locale";
@@ -49,9 +50,10 @@ export const isLocaleLoaded = (locale: Locale): boolean => Boolean(loaded[locale
  * TD-201: texts used by a few screens only live in area files, downloaded the first time such a screen opens.
  * Areas: "messages" (11.03), "billing" (backlog 14 Dec 2026, Phase 2), "ops" (backlog tasks 14-23) and "queue"
  * (03.08 queue fixes: its error messages, waivers, receipts, pharmacy pay first), "stock" (the Stock and Pharmacy
- * screens), "imports" (02.12 phase 2: Settings → Import patients) and "fhir" (11.13: the FHIR export and API setting).
+ * screens), "imports" (02.12 phase 2: Settings → Import patients), "fhir" (11.13: the FHIR export and API setting) and
+ * "dhis2" (11.12: government reporting forms and monthly reports).
  */
-export type Area = "messages" | "billing" | "ops" | "queue" | "stock" | "imports" | "fhir";
+export type Area = "messages" | "billing" | "ops" | "queue" | "stock" | "imports" | "fhir" | "dhis2";
 const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, string>>>> = {
   messages: {
     en: () => import("./messages.en").then((m) => m.messagesEn),
@@ -80,6 +82,10 @@ const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, stri
   fhir: {
     en: () => import("./fhir.en").then((m) => m.fhirEn),
     fr: () => import("./fhir.fr").then((m) => m.fhirFr),
+  },
+  dhis2: {
+    en: () => import("./dhis2.en").then((m) => m.dhis2En),
+    fr: () => import("./dhis2.fr").then((m) => m.dhis2Fr),
   },
 };
 const areaTexts: Partial<Record<Locale, Record<string, string>>> = {};

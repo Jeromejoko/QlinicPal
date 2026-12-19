@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bundleToRecord } from "../../supabase/functions/_shared/fhir/from-fhir";
 import type { RecordSource } from "../../supabase/functions/_shared/fhir/source";
 import { recordToBundle } from "../../supabase/functions/_shared/fhir/to-fhir";
-import { Json, seedDemoClinic, type Driver } from "../../scripts/demo-clinic/seed";
+import { seedDemoClinic } from "../../scripts/demo-clinic/seed";
+import { local } from "./fixtures/demo-driver";
 import { fhirErrors } from "../fhir/validate";
 import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
 import { call, DIAGNOSIS, MEDICINE, runClinicDay } from "./fixtures/clinic-day";
@@ -211,27 +212,6 @@ describe("the read-only FHIR API (11.13)", () => {
 });
 
 // The demo clinic (scripts/demo-clinic): every patient through the export, the mapper, the R4 schema and back.
-const sqlOf = (fn: string, args: Record<string, unknown>) => {
-  const names = Object.keys(args);
-  const values = names.map((n) => (args[n] instanceof Json ? JSON.stringify((args[n] as Json).value) : args[n]));
-  return { call: `public.${fn}(${names.map((n, i) => `${n} => $${i + 1}`).join(", ")})`, values };
-};
-const local: Driver = {
-  async createUser(email, fullName) {
-    const r = await asSuperuser<{ id: string }>(
-      "insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), $1, $2) returning id", [email, { full_name: fullName }]);
-    return r.rows[0]!.id;
-  },
-  async call<T>(userId: string, fn: string, args: Record<string, unknown>) {
-    const q = sqlOf(fn, args);
-    return asUser<{ r: T }>(userId, `select ${q.call} as r`, q.values).then((r) => r.rows[0]!.r);
-  },
-  async rows<T>(userId: string, fn: string, args: Record<string, unknown>) {
-    const q = sqlOf(fn, args);
-    return asUser(userId, `select * from ${q.call}`, q.values).then((r) => r.rows as T[]);
-  },
-};
-
 describe("the demo clinic as FHIR (11.13)", () => {
   it("exports every patient as valid FHIR R4 that comes back the same", async () => {
     const demo = await seedDemoClinic(local, { tag: `f${Date.now().toString(36)}` });

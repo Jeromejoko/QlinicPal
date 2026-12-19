@@ -91,6 +91,7 @@ const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({
 const StaffPersonPage = lazy(() => import("@/features/staff/StaffPersonPage").then((m) => ({ default: m.StaffPersonPage })));
 const TodayPage = lazy(() => import("@/features/dashboard/TodayPage").then((m) => ({ default: m.TodayPage })));
 const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
+const GovRoutes = lazy(() => import("@/features/dhis2/routes").then((m) => ({ default: m.GovRoutes })));
 const OperationalReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
 
 export default function App() {
@@ -175,6 +176,7 @@ export default function App() {
                   <Route path="/stock/value" element={<AreaTexts areas="stock"><ValuationPage /></AreaTexts>} />
                   <Route path="/stock/setup" element={<AreaTexts areas="stock"><SetupPage /></AreaTexts>} />
                   <Route path="/reports" element={<OperationalReportsPage />} />
+                  <Route path="/reports/government/*" element={<GovRoutes part="reports" />} />
                   <Route path="/staff" element={<StaffPage />} />
                   <Route path="/staff/roles" element={<RolesPage />} />
                   <Route path="/staff/:memberId" element={<StaffPersonPage />} />
@@ -184,6 +186,7 @@ export default function App() {
                   <Route path="/settings/messages" element={<MessagingPage />} />
                   <Route path="/settings/import" element={<AreaTexts areas={["ops", "imports"]}><ImportsPage /></AreaTexts>} />
                   <Route path="/settings/import/:batchId" element={<AreaTexts areas={["ops", "imports"]}><ImportBatchPage /></AreaTexts>} />
+                  <Route path="/settings/government/*" element={<GovRoutes part="settings" />} />
                   <Route path="/settings/services" element={<ServicesPage />} />
                   <Route path="/settings/lab-tests" element={<LabTestsPage />} />
                   <Route path="/settings/lab-tests/new" element={<LabTestPage />} />

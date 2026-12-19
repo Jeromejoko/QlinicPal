@@ -1,5 +1,6 @@
 import { NavLink } from "react-router";
 import { canSeeLabTests, canSeePrices } from "@/features/finance/access";
+import { canManageGovReports } from "@/features/dhis2/access";
 import { canImportBulk } from "@/features/imports/access";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -20,6 +21,8 @@ export function SettingsTabs() {
       ...(opsText ? [{ to: "/settings/messages", label: t("msgset.tab") }] : [])] : []),
     // 02.12 phase 2: bulk import of the paper register (owner and clinic admin).
     ...(opsText && canImportBulk(clinic?.permissions) ? [{ to: "/settings/import", label: t("imp.bulkTab") }] : []),
+    // 11.12: government reporting forms and the sites' DHIS2 ids (owner and clinic admin).
+    ...(opsText && canManageGovReports(clinic?.permissions) ? [{ to: "/settings/government", label: t("gov.tab") }] : []),
     ...(canSeePrices(clinic?.permissions) ? [{ to: "/settings/services", label: t("billing.tabServices") }] : []),
     ...(canSeeLabTests(clinic?.permissions) ? [{ to: "/settings/lab-tests", label: t("lab.tabTests") }] : []),
   ];

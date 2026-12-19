@@ -798,6 +798,14 @@ export const opsEn = {
   // 11.12: Settings tab and Reports link of government reporting (the screens' texts are in the "dhis2" area).
   "gov.tab": "Government reporting",
   "gov.reportsLink": "Government reports (DHIS2)",
+  // 03.02 calendar redesign: the compact header.
+  "cal.new": "New",
+  "cal.newLabel": "New appointment",
+  "cal.pickDate": "Choose a date",
+  "cal.searchClose": "Close the search",
+  "cal.bookHint": "Book",
+  "cal.dragTip": "drag to a free slot to move",
+  "cal.notBookableOne": "{name}: not bookable, set hours",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

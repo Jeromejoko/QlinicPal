@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
-import { SelectField, TextField } from "@/components/ui/Field";
+import { SelectField } from "@/components/ui/Field";
 import { loadSites, type Site } from "@/features/visits/api";
 import { mayArrive } from "@/features/visits/board";
 import { listFollowUps } from "@/features/visits/closure";
@@ -18,7 +17,9 @@ import {
   addDays, bookUrl, canSeeAppointments, getDayCalendar, listCalendarRange, listSchedules, siteDate, siteInstant, siteTime, siteToday,
   type CalendarAppointment, type CalendarColumn, type CalendarRange, type ClinicianSchedule, type DayCalendar, type WalkIn,
 } from "./api";
-import { Legend, MonthGrid, PeopleLegend, TimeGrid } from "./CalendarGrid";
+import { MonthGrid, PeopleLegend, TimeGrid } from "./CalendarGrid";
+import { MonthPicker, PopoverPanel } from "./Popover";
+import { usePopover } from "./use-popover";
 import { closedOn, openingOn, spanRange, walkInLook, weekColumns, type GridColumn, type Span } from "./grid";
 import { ALL, pickWho, storedWho, storeWho } from "./who";
 import { AppointmentPanel, BookForm } from "./AppointmentPanel";
@@ -67,6 +68,7 @@ export function AppointmentsPage() {
   const [booking, setBooking] = useState<ChosenSlot | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<{ key: TranslationKey; queue?: boolean } | null>(null);
+  const { open: dateOpen, setOpen: setDateOpen, button: dateButton, panel: datePanel, close: closeDate } = usePopover();
 
   useEffect(() => {
     if (!organizationId || !canSee) return;
@@ -193,36 +195,113 @@ export function AppointmentsPage() {
     : t(n < 0 ? "calendar.previous" : "calendar.next"));
   const phoneColumns = (calendar?.columns ?? []).filter((c) => isAll || c.membershipId === who);
 
+  const today = site ? siteToday(site.timezone) : "";
+  const showDay = view === "day" && !!site;
+  // 03.02 calendar redesign: one header row, low-weight controls with hairline borders.
+  const quiet = "flex min-h-9 items-center justify-center px-3 text-[14px] font-semibold text-ink hover:bg-line-soft";
+  const bare = "min-h-9 cursor-pointer rounded-[10px] text-[14px] font-semibold text-muted hover:text-ink";
+  const arrowButton = "flex size-9 items-center justify-center text-lg text-ink hover:bg-line-soft";
+  const tabs = showReminders && messagesText ? ["day", "followups", "reminders"] as const : ["day", "followups"] as const;
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-[26px] font-bold">{t("calendar.title")}</h1>
-        <div className="flex flex-wrap items-end gap-3">
-        {canManage && <Link to={bookUrl()} className={buttonClass()}>{t("book.button")}</Link>}
-        {sites && sites.length > 1 && (
-          <div className="w-64">
-            <SelectField label={t("checkin.site")} value={siteId}
-              onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); go({}); }}>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </SelectField>
+    <div className="flex flex-col gap-3">
+      <h1 className="sr-only">{t("calendar.title")}</h1>
+      <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="calendar-header">
+        {showDay && date ? (
+          <div className="relative">
+            <button ref={dateButton} type="button" aria-haspopup="dialog" aria-expanded={dateOpen}
+              title={opsText ? t("cal.pickDate") : undefined} onClick={() => setDateOpen(!dateOpen)}
+              className="flex min-h-10 items-center gap-1 rounded-[10px] px-1 text-left text-[22px] font-bold leading-tight hover:bg-line-soft"
+              data-testid="date-title">
+              <span className="hidden first-letter:uppercase md:block" data-testid="calendar-heading">{heading}</span>
+              <span className="first-letter:uppercase md:hidden" data-testid="calendar-day">{longDay.format(new Date(`${date}T00:00:00Z`))}</span>
+              <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted" />
+            </button>
+            {dateOpen && (
+              <PopoverPanel panel={datePanel} label={opsText ? t("cal.pickDate") : t("calendar.date")} className="left-0">
+                <MonthPicker value={date} today={today} locale={locale}
+                  prevLabel={opsText ? t("cal.prev.month") : t("calendar.previous")} nextLabel={opsText ? t("cal.next.month") : t("calendar.next")}
+                  onPick={(d) => { closeDate(); go({ date: d }); }} />
+              </PopoverPanel>
+            )}
+          </div>
+        ) : <p aria-hidden="true" className="px-1 text-[22px] font-bold">{t("calendar.title")}</p>}
+        {showDay && (
+          <div className="flex items-center overflow-hidden rounded-full border border-line bg-surface">
+            <button type="button" className={arrowButton} onClick={() => go({ date: step(-1) })} aria-label={arrow(-1)} title={arrow(-1)}>‹</button>
+            <button type="button" className={quiet} onClick={() => go({ date: today })}>{t("calendar.today")}</button>
+            <button type="button" className={arrowButton} onClick={() => go({ date: step(1) })} aria-label={arrow(1)} title={arrow(1)}>›</button>
           </div>
         )}
+        {showDay && opsText && people.length > 0 && (
+          <div className="hidden rounded-full bg-line-soft p-1 md:flex" role="group" aria-label={t("cal.span")}>
+            {(["day", "week", "month"] as const).map((sp) => (
+              <button key={sp} type="button" aria-pressed={span === sp} onClick={() => go({ span: sp })}
+                className={`min-h-8 rounded-full px-3.5 text-[14px] font-semibold ${span === sp ? "bg-brand text-white" : "text-muted hover:text-ink"}`}>
+                {t(`cal.${sp}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          {organizationId && opsText && <AppointmentSearch organizationId={organizationId} canManage={canManage} />}
+          {canManage && (
+            <Link to={bookUrl()} aria-label={opsText ? t("cal.newLabel") : t("book.button")}
+              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-brand px-4 text-[14px] font-semibold text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+              <span aria-hidden="true">＋</span>{opsText ? t("cal.new") : t("book.button")}
+            </Link>
+          )}
         </div>
       </div>
-      {organizationId && opsText && <AppointmentSearch organizationId={organizationId} canManage={canManage} />}
-      <div className="flex flex-wrap gap-1 border-b border-line">
-        {(showReminders && messagesText ? ["day", "followups", "reminders"] as const : ["day", "followups"] as const).map((v) => (
-          <button key={v} type="button" aria-current={view === v ? "page" : undefined} onClick={() => go({ view: v })}
-            className={`-mb-px min-h-11 border-b-2 px-3 text-[15px] font-semibold ${view === v ? "border-brand text-brand-hover" : "border-transparent text-muted hover:text-ink"}`}>
-            {t(v === "day" ? "calendar.tabDay" : v === "reminders" ? "send.tab" : "calendar.tabFollowUps")}
-            {v === "followups" && followUpCount !== null && followUpCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-line-soft px-2 py-0.5 text-[13px]">{followUpCount}</span>
-            )}
-            {v === "reminders" && reminderCount !== null && reminderCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-line-soft px-2 py-0.5 text-[13px]">{reminderCount}</span>
-            )}
-          </button>
-        ))}
+
+      {/* Under the title: whose calendar, which site, who cannot be booked yet. */}
+      {((showDay && opsText && people.length > 0) || (sites && sites.length > 1)) && (
+        <div className="-mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {showDay && opsText && people.length > 0 && (
+            <select aria-label={t("cal.who")} value={who} onChange={(e) => choose(e.target.value)} data-testid="who-picker" className={bare}>
+              <option value={ALL}>{t("cal.allDoctors")}</option>
+              {people.map((p) => {
+                const off = (p.schedule?.blocks.length ?? 0) === 0;
+                return <option key={p.membershipId} value={p.membershipId} disabled={off}>
+                  {off ? `${p.name} (${t("cal.notBookable")})` : p.name}</option>;
+              })}
+            </select>
+          )}
+          {sites && sites.length > 1 && (
+            <select aria-label={t("checkin.site")} value={siteId} className={bare}
+              onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); go({}); }}>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+          {showDay && opsText && notBookable.length > 0 && (
+            <span className="flex flex-wrap gap-1" data-testid="not-bookable">
+              {notBookable.map((p) => (
+                <Link key={p.membershipId} to={`/staff/${p.membershipId}`} title={t("cal.notBookable")}
+                  aria-label={t("cal.notBookableOne", { name: p.name })}
+                  className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-1 text-[12px] font-semibold text-warning hover:underline">
+                  <span aria-hidden="true">⚠</span>{p.name}
+                </Link>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="flex">
+        <div className="flex flex-wrap rounded-full bg-line-soft p-1" data-testid="calendar-tabs">
+          {tabs.map((v) => (
+            <button key={v} type="button" aria-current={view === v ? "page" : undefined} onClick={() => go({ view: v })}
+              className={`flex min-h-8 items-center rounded-full px-3 text-[13px] font-semibold ${view === v ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+              {t(v === "day" ? "calendar.tabDay" : v === "reminders" ? "send.tab" : "calendar.tabFollowUps")}
+              {v === "followups" && followUpCount !== null && followUpCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 text-[12px]">{followUpCount}</span>
+              )}
+              {v === "reminders" && reminderCount !== null && reminderCount > 0 && (
+                <span className="ml-1.5 rounded-full bg-brand-soft px-1.5 text-[12px]">{reminderCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
       {error && <Alert>{t(error)}</Alert>}
       {!site && !error && <p className="text-muted">{t("common.loading")}</p>}
@@ -238,51 +317,6 @@ export function AppointmentsPage() {
 
       {site && organizationId && view === "day" && (
         <>
-          <div className="flex flex-wrap items-end gap-3">
-            <Button variant="secondary" onClick={() => go({ date: step(-1) })} aria-label={arrow(-1)} title={arrow(-1)}>‹</Button>
-            <Button variant="secondary" onClick={() => go({ date: siteToday(site.timezone) })}>{t("calendar.today")}</Button>
-            <Button variant="secondary" onClick={() => go({ date: step(1) })} aria-label={arrow(1)} title={arrow(1)}>›</Button>
-            <div className="w-44">
-              <TextField label={t("calendar.date")} type="date" value={date} onChange={(e) => e.target.value && go({ date: e.target.value })} />
-            </div>
-            <h2 className="hidden pb-2 text-lg font-bold first-letter:uppercase md:block" data-testid="calendar-heading">{heading}</h2>
-            <h2 className="pb-2 text-lg font-bold first-letter:uppercase md:hidden" data-testid="calendar-day">
-              {longDay.format(new Date(`${date}T00:00:00Z`))}
-            </h2>
-          </div>
-          {/* Day, week and month grids on larger screens; phones keep the day list below. The picker serves both. */}
-          {opsText && people.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="hidden gap-1 md:flex" role="group" aria-label={t("cal.span")}>
-                  {(["day", "week", "month"] as const).map((s) => (
-                    <Button key={s} size="sm" variant={span === s ? "primary" : "secondary"} aria-pressed={span === s}
-                      onClick={() => go({ span: s })}>{t(`cal.${s}`)}</Button>
-                  ))}
-                </div>
-                <div className="w-full sm:w-72">
-                  <SelectField label={t("cal.who")} value={who} onChange={(e) => choose(e.target.value)} data-testid="who-picker">
-                    <option value={ALL}>{t("cal.allDoctors")}</option>
-                    {people.map((p) => {
-                      const off = (p.schedule?.blocks.length ?? 0) === 0;
-                      return <option key={p.membershipId} value={p.membershipId} disabled={off}>
-                        {off ? `${p.name} (${t("cal.notBookable")})` : p.name}</option>;
-                    })}
-                  </SelectField>
-                </div>
-              </div>
-              {notBookable.length > 0 && (
-                <p className="text-[13px] text-muted" data-testid="not-bookable">
-                  {t("cal.notBookable")}:{" "}
-                  {notBookable.map((p, i) => (
-                    <span key={p.membershipId}>{i > 0 && ", "}
-                      <Link to={`/staff/${p.membershipId}`} className="font-semibold text-brand-hover underline">{p.name}</Link>
-                    </span>
-                  ))}
-                </p>
-              )}
-            </div>
-          )}
           {notice && (
             <Alert tone="info">
               {t(notice.key)}{notice.queue && <> {" "}<Link to="/visits" className="font-semibold underline">{t("visit.openQueue")}</Link></>}
@@ -295,11 +329,11 @@ export function AppointmentsPage() {
               onChanged={changed} onClose={() => setSelected(null)} />
           )}
           {booking && (
-            <Card className="flex flex-col gap-4 p-5">
+            <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-sm">
               <h2 className="text-xl font-bold">{t("book.title")}</h2>
               <BookForm organizationId={organizationId} facilityId={site.id} timezone={site.timezone} clinicians={people} slot={booking}
                 onDone={() => changed("book.done")} onCancel={() => setBooking(null)} />
-            </Card>
+            </div>
           )}
           {!calendar && <p className="text-muted">{t("common.loading")}</p>}
           {calendar && !calendar.hasSchedules && (
@@ -310,10 +344,6 @@ export function AppointmentsPage() {
           )}
           {opsText && range && (calendar?.hasSchedules || range.walkIns.length > 0) && (
             <div className="hidden flex-col gap-3 md:flex" data-testid="calendar-grids">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Legend />
-                {canManage && span !== "month" && !(span === "week" && isAll) && <p className="text-[13px] text-muted">{t("cal.dragHint")}</p>}
-              </div>
               {span === "week" && isAll && <PeopleLegend order={colourOrder}
                 people={legendPeople.map((p) => ({ membershipId: p.membershipId, name: p.name }))} />}
               {span === "day" && (dayColumns.length === 0

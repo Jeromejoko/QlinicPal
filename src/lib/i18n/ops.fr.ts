@@ -790,4 +790,11 @@ export const opsFr: Record<OpsKey, string> = {
   "imp.waitingIntro": "Diagnostics recopiés du registre papier. Un infirmier ou un médecin les confirme en commençant le suivi sur la fiche du patient.",
   "gov.tab": "Rapports au ministère",
   "gov.reportsLink": "Rapports au ministère (DHIS2)",
+  "cal.new": "Nouveau",
+  "cal.newLabel": "Nouveau rendez-vous",
+  "cal.pickDate": "Choisir une date",
+  "cal.searchClose": "Fermer la recherche",
+  "cal.bookHint": "Réserver",
+  "cal.dragTip": "glisser vers un créneau libre pour déplacer",
+  "cal.notBookableOne": "{name} : pas réservable, définir les heures",
 };

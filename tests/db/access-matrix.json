@@ -367,7 +367,24 @@
  "export_finance": [
   "owner"
  ],
+ "export_patient_fhir": [],
  "export_patient_record": [
+  "doctor"
+ ],
+ "fhir_read": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
+ "fhir_search": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
   "doctor"
  ],
  "finance_statement": [
@@ -408,6 +425,10 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "get_fhir_api": [
+  "owner",
+  "clinic_admin"
  ],
  "get_import_batch": [
   "owner",
@@ -1216,6 +1237,9 @@
   "receptionist",
   "nurse",
   "doctor"
+ ],
+ "set_fhir_api": [
+  "owner"
  ],
  "set_import_ai": [
   "owner"

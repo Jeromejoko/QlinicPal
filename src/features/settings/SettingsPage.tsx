@@ -27,6 +27,7 @@ import { MessageLog } from "@/features/messages/MessageLog";
 import { buttonClass } from "@/components/ui/styles";
 import { CLINIC_SLOT_LENGTHS, setClinicSlotMinutes, setOpeningHours } from "@/features/appointments/api";
 import { servicesValid, setQueueServices, setQueueStaleHours, type ServiceSetting } from "@/features/visits/services";
+import { FhirApiSection } from "@/features/interop/FhirApiSection";
 
 const isConflict = (key: TranslationKey) => key === "error.CONFLICT";
 
@@ -85,6 +86,7 @@ export function SettingsPage() {
           <MessagesSection key={`messages-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <SenderSection clinic={data.clinic} />
           <MessageLog organizationId={data.clinic.id} />
+          <FhirApiSection organizationId={data.clinic.id} timezone={data.facilities[0]?.timezone ?? "Africa/Douala"} />
           {clinic?.permissions.has("discount.approve") && clinic.permissions.has("clinic.settings.manage") && (
             <DiscountSection key={`discount-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           )}

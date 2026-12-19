@@ -1,0 +1,38 @@
+import type { FhirKey } from "./fhir.en";
+
+export const fhirFr: Record<FhirKey, string> = {
+  "fhir.title": "Export FHIR",
+  "fhir.intro": "Le dossier complet du patient au format international HL7 FHIR R4, à envoyer à un hôpital, un laboratoire ou un autre système, et un résumé à imprimer pour une référence. Il contient ce que vous avez le droit de voir : visites, signes vitaux, allergies, diagnostics, médicaments, demandes, résultats de laboratoire validés et factures.",
+  "fhir.reasonQuestion": "Pourquoi le dossier est-il exporté ?",
+  "fhir.logged": "L'export est inscrit au journal des accès du dossier, avec le motif.",
+  "fhir.prepare": "Préparer l'export",
+  "fhir.ready": "Prêt : {count} ressources FHIR.",
+  "fhir.download": "Télécharger le fichier FHIR (.json)",
+  "fhir.printSummary": "Imprimer le résumé de référence",
+  "fhir.backToExport": "← Retour à l'export",
+
+  "fhir.sum.title": "Résumé de référence",
+  "fhir.sum.preparedBy": "Préparé par {name} le {date}",
+  "fhir.sum.born": "Né(e) le {date}",
+  "fhir.sum.estimated": "(estimée)",
+  "fhir.sum.allergies": "Allergies",
+  "fhir.sum.diagnoses": "Diagnostics",
+  "fhir.sum.medicines": "Médicaments prescrits",
+  "fhir.sum.vitals": "Derniers signes vitaux",
+  "fhir.sum.lab": "Résultats de laboratoire validés",
+  "fhir.sum.visits": "Visites récentes",
+  "fhir.sum.none": "Rien d'enregistré.",
+  "fhir.sum.provisional": "provisoire",
+  "fhir.sum.confirmed": "confirmé",
+  "fhir.sum.recent": "Les 10 plus récents sont affichés ; le fichier FHIR les contient tous.",
+  "fhir.sum.signature": "Signature et cachet",
+
+  "fhir.api.title": "Accès en lecture FHIR",
+  "fhir.api.intro": "Permet à un autre système (un hôpital, un laboratoire, un système national) de lire les patients et les visites de cette clinique au format HL7 FHIR R4. Il ne peut que lire, il se connecte avec un compte du personnel de cette clinique et voit ce que ce compte peut voir, et chaque lecture est inscrite au journal. Les visites sont envoyées sans contenu médical.",
+  "fhir.api.off": "Désactivé. Rien ne peut être lu de l'extérieur.",
+  "fhir.api.on": "Activé depuis le {date}, par {name}.",
+  "fhir.api.turnOn": "Activer",
+  "fhir.api.turnOff": "Désactiver",
+  "fhir.api.address": "Adresse à donner à l'autre système",
+  "fhir.api.ownerOnly": "Seul le propriétaire peut l'activer ou le désactiver.",
+};

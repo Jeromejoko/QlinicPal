@@ -238,6 +238,7 @@ Priority: P1 | Depends on: 10
 - **11.10** — Multi-facility management (branch access, stock transfers)
 - **11.11** — Consolidated financial reporting
 - **11.12** — Government health reporting integrations
+- **11.13** — FHIR R4 alignment: mapping, patient export (file and referral summary), read-only API (Patient, Encounter)
 
 Exit criterion: Each optional module passes its own acceptance and security review.
 

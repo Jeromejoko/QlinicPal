@@ -91,7 +91,10 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `enter_lab_result` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `export_finance` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `export_patient_fhir` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `export_patient_record` |  |  |  |  |  | ✓ |  |  |  |  |  |  |
+| `fhir_read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `fhir_search` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `finance_statement` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `find_segment_patients` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
@@ -100,6 +103,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
 | `get_day_calendar` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `get_fhir_api` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |
@@ -249,6 +253,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `set_fhir_api` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_import_ai` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_lab_test_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ |  | ✓ |  |  |  |

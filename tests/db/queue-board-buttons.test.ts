@@ -61,7 +61,7 @@ describe("Send to doctor", () => {
     // One patient at a time in the doctor's room (queue fixes): the next one waits until the doctor ends the first.
     await expect(send(c.nurse.user, c.org, b)).rejects.toThrow("DOCTOR_BUSY");
     let rows = (await board(c.reception.user, c.org, c.facility)).visits;
-    expect(rows.map((r) => r.column)).toEqual(["with_doctor", "waiting", "waiting"]);
+    expect(rows.map((r) => r.column)).toEqual(["with_doctor", "checked_in", "checked_in"]); // 03.08c: arrivals wait in Checked in
     expect(rows[0]!.with_name).toBe("Daniel Owona");
     // Twice is refused: the patient is already with the doctor.
     await expect(send(c.reception.user, c.org, a)).rejects.toThrow("INVALID_TRANSITION");

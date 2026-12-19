@@ -59,6 +59,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `claim_import_page` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `clear_visit_tag` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `close_earlier_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `close_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
 | `collect_lab_samples` |  |  |  |  |  |  | ✓ |  |  |  |  |  |

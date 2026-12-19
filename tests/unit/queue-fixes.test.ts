@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  callInTarget, draftReady, paymentChip, positionKey, queuePositions, statusChip, storedDraft, toReceptionBoard, unpaidBeforeService,
+  boardColumns, callInTarget, cardTags, draftReady, payTagOf, queuePositions, storedDraft, toReceptionBoard,
   type BookedCard, type VisitCard,
 } from "@/features/visits/board";
 import { knownAge, titleCaseName } from "@/features/patients/format";
@@ -23,37 +23,32 @@ describe("ticket", () => {
 });
 
 describe("queue position", () => {
-  it("counts per doctor in Waiting only: urgent first, then arrival, then ticket; and recalculates", () => {
-    const doc = (id: string) => ({ assigned_membership_id: id, assigned_name: "Dr" });
+  it("counts per column and service in Checked in and Waiting: urgent first, then arrival, then ticket; and recalculates", () => {
     const visits = [
-      raw({ visit_id: "a", service_label: "C-001", checked_in_at: "2026-12-18T08:00:00Z", ...doc("d1") }),
-      raw({ visit_id: "b", service_label: "C-002", checked_in_at: "2026-12-18T08:05:00Z", ...doc("d1") }),
-      raw({ visit_id: "u", service_label: "C-003", checked_in_at: "2026-12-18T08:10:00Z", priority: "urgent", ...doc("d1") }),
-      raw({ visit_id: "o", service_label: "C-004", checked_in_at: "2026-12-18T08:01:00Z", ...doc("d2") }),
-      raw({ visit_id: "n", service_label: "C-005", checked_in_at: "2026-12-18T08:02:00Z" }),
-      raw({ visit_id: "s", service_label: "C-006", checked_in_at: "2026-12-18T08:02:00Z" }),
-      raw({ visit_id: "r", service_label: "C-007", column: "with_doctor", status: "in_care", ...doc("d1") }),
+      raw({ visit_id: "a", service_label: "C-001", checked_in_at: "2026-12-18T08:00:00Z" }),
+      raw({ visit_id: "b", service_label: "C-002", checked_in_at: "2026-12-18T08:05:00Z" }),
+      raw({ visit_id: "u", service_label: "C-003", checked_in_at: "2026-12-18T08:10:00Z", priority: "urgent" }),
+      raw({ visit_id: "n", service_label: "C-005", checked_in_at: "2026-12-18T08:02:00Z", column: "checked_in", waiting_for: "triage" }),
+      raw({ visit_id: "s", service_label: "C-006", checked_in_at: "2026-12-18T08:03:00Z", column: "checked_in", waiting_for: "triage" }),
+      raw({ visit_id: "i", service_label: "I-001", checked_in_at: "2026-12-18T08:04:00Z", column: "checked_in", service: "imaging" }),
+      raw({ visit_id: "r", service_label: "C-007", column: "with_doctor", status: "in_care" }),
+      raw({ visit_id: "l", service_label: "L-001", column: "after", service: "lab" }),
     ];
     const pos = queuePositions(board(visits).visits);
-    expect(Object.fromEntries(pos)).toEqual({ u: 1, a: 2, b: 3, o: 1, n: 1, s: 2 });
-    // C-001 is called in: everyone behind moves up.
+    expect(Object.fromEntries(pos)).toEqual({ u: 1, a: 2, b: 3, n: 1, s: 2, i: 1 });
+    // C-001 goes in to the doctor: everyone behind moves up.
     const after = queuePositions(board(visits.map((v) => (v.visit_id === "a" ? { ...v, column: "with_doctor" } : v))).visits);
     expect([after.get("u"), after.get("b"), after.get("a")]).toEqual([1, 2, undefined]);
   });
+});
 
-  it("reads 1st, 2nd, 3rd, 4th, 11th, 21st, 22nd, 113th in line", () => {
-    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 113].map(positionKey)).toEqual(["board.pos.first", "board.pos.nd", "board.pos.rd",
-      "board.pos.th", "board.pos.th", "board.pos.th", "board.pos.th", "board.pos.st", "board.pos.nd", "board.pos.rd", "board.pos.th"]);
-  });
-
-  it("shows the position in Waiting, the minutes in the room With doctor, the stop After, the reason in Done", () => {
-    const now = Date.parse("2026-12-18T08:42:30Z");
-    const positions = new Map([["v", 2]]);
-    expect(statusChip(card({}), positions, now)).toEqual({ kind: "position", n: 2 });
-    expect(statusChip(card({ column: "with_doctor", called_at: "2026-12-18T08:30:00Z" }), positions, now))
-      .toEqual({ kind: "in_room", minutes: 12 });
-    expect(statusChip(card({ column: "after", next_stop: "imaging" }), positions, now)).toEqual({ kind: "stop", stop: "imaging" });
-    expect(statusChip(card({ column: "done", left_reason: "referred" }), positions, now)).toEqual({ kind: "left", reason: "referred" });
+describe("one column per visit", () => {
+  it("puts each visit in exactly one column, even if listed twice, and a dropped card where it was dropped", () => {
+    const b = board([raw({ visit_id: "a", column: "checked_in" }), raw({ visit_id: "b", column: "with_doctor" }),
+      raw({ visit_id: "a", column: "with_doctor" })], { done: [raw({ visit_id: "b", column: "done" }), raw({ visit_id: "d", column: "done" })] });
+    const ids = (c: Record<string, VisitCard[]>) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.map((x) => x.id)]));
+    expect(ids(boardColumns(b))).toEqual({ checked_in: ["a"], waiting: [], with_doctor: ["b"], after: [], done: ["d"] });
+    expect(ids(boardColumns(b, new Map([["a", "waiting"]])))).toEqual({ checked_in: [], waiting: ["a"], with_doctor: ["b"], after: [], done: ["d"] });
   });
 });
 
@@ -69,24 +64,26 @@ describe("one patient per doctor", () => {
   });
 });
 
-describe("payment chip and the pay-before-service gate", () => {
-  it("is Waiver pending, Waived, Unpaid, Invoiced or Paid", () => {
-    expect(paymentChip(card({ waiver: "pending", pay_choice: "waived", settled: false }))).toBe("waiver_pending");
-    expect(paymentChip(card({ waiver: "approved", pay_choice: "waived", pay_tag: "paid", settled: true }))).toBe("waived");
-    expect(paymentChip(card({ pay_tag: "to_pay", settled: false }))).toBe("unpaid");
-    expect(paymentChip(card({ pay_tag: "invoiced", settled: true }))).toBe("invoiced");
-    expect(paymentChip(card({ pay_tag: "paid", settled: true }))).toBe("paid");
-    // A rejected waiver leaves the bill to pay.
-    expect(paymentChip(card({ waiver: "rejected", pay_choice: "unpaid", pay_tag: "to_pay", settled: false }))).toBe("unpaid");
-    expect(paymentChip(card({ settled: true }))).toBeNull();
+describe("tags", () => {
+  it("is one of five payment tags, or Waiver pending; no bill line is Paid", () => {
+    expect(["unpaid", "partly_paid", "paid", "invoiced", "waived", "waiver_pending", "none"].map((b) => payTagOf(b as never)))
+      .toEqual(["unpaid", "partly_paid", "paid", "invoiced", "waived", "waiver_pending", "paid"]);
   });
 
-  it("says Unpaid — send to cashier before Lab or Pharmacy, never for an urgent visit", () => {
-    expect(unpaidBeforeService(card({ column: "after", next_stop: "lab", settled: false }))).toBe(true);
-    expect(unpaidBeforeService(card({ column: "after", next_stop: "pharmacy", settled: false }))).toBe(true);
-    expect(unpaidBeforeService(card({ column: "after", next_stop: "pharmacy", settled: false, priority: "urgent" }))).toBe(false);
-    expect(unpaidBeforeService(card({ column: "after", next_stop: "cashier", settled: false }))).toBe(false);
-    expect(unpaidBeforeService(card({ column: "after", next_stop: "lab", settled: true }))).toBe(false);
+  it("shows payment, then Vitals before the doctor, Lab / Pharmacy after, at most two, none on Done", () => {
+    expect(cardTags(card({ column: "checked_in", bill_tag: "paid" }), true)).toEqual([{ kind: "pay", tag: "paid" }, { kind: "vitals", done: false }]);
+    expect(cardTags(card({ column: "waiting", bill_tag: "unpaid", has_vitals: true }), true))
+      .toEqual([{ kind: "pay", tag: "unpaid" }, { kind: "vitals", done: true }]);
+    expect(cardTags(card({ column: "with_doctor", status: "in_care", bill_tag: "invoiced" }), true)).toEqual([{ kind: "pay", tag: "invoiced" }]);
+    expect(cardTags(card({ column: "after", bill_tag: "paid", rx_note_id: "n1" }), true))
+      .toEqual([{ kind: "pay", tag: "paid" }, { kind: "pharmacy" }]);
+    expect(cardTags(card({ column: "after", bill_tag: "paid", lab_order_id: "o1", rx_note_id: "n1" }), true))
+      .toEqual([{ kind: "pay", tag: "paid" }, { kind: "pharmacy" }]);
+    expect(cardTags(card({ column: "after", bill_tag: "paid", lab_order_id: "o1" }), true)).toEqual([{ kind: "pay", tag: "paid" }, { kind: "lab" }]);
+    expect(cardTags(card({ column: "after", lab_order_id: "o1", rx_note_id: "n1" }), false)).toEqual([{ kind: "pharmacy" }, { kind: "lab" }]);
+    expect(cardTags(card({ column: "done", bill_tag: "paid" }), true)).toEqual([]);
+    // A Lab walk-in has its Lab tag before any test is asked.
+    expect(cardTags(card({ column: "after", bill_tag: "paid", service: "lab" }), true)).toEqual([{ kind: "pay", tag: "paid" }, { kind: "lab" }]);
   });
 });
 

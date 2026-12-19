@@ -57,7 +57,7 @@ export function mayTake(action: PrimaryAction, entry: Pick<FlowEntry, "visitType
 /** A board card as the flow buttons see it. */
 export const cardFlowEntry = (e: VisitCard): FlowEntry => ({
   id: e.id, rowVersion: e.rowVersion, status: e.status, visitType: e.visitType,
-  journey: e.column === "waiting" ? "waiting_doctor" : e.column === "with_doctor" ? "being_seen" : "after_doctor", earlier: false,
+  journey: e.column === "checked_in" ? "waiting_nurse" : e.column === "waiting" ? "waiting_doctor" : e.column === "with_doctor" ? "being_seen" : "after_doctor", earlier: false,
   patientName: patientName(e.patient), patientId: e.patient.id,
   ticketNumber: e.ticketNumber, payTag: e.payTag, dueMinor: e.dueMinor, currency: e.currency, hasVitals: e.hasVitals,
   paymentRequired: e.paymentRequired, labOrderId: e.labOrderId, rxNoteId: e.rxNoteId, doctorId: e.doctorId,

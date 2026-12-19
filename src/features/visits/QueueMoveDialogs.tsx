@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/Button";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { BOARD_COLUMNS, listVisitMoves, planMove, type BoardColumn, type VisitCard, type VisitMove } from "./board";
+import { BOARD_COLUMNS, listVisitMoves, planMove, type MoveColumn, type VisitCard, type VisitMove } from "./board";
 import { FlowDialog } from "./FlowDialogs";
 
-/** The column titles, as on the board. */
-const COLUMN_TITLE: Record<BoardColumn, TranslationKey> = {
-  booked: "board.booked", waiting: "board.waiting", with_doctor: "board.withDoctor", after: "board.after", done: "board.done",
+/** The column titles, as on the board; "booked" is the Expected list (before the ticket). */
+const COLUMN_TITLE: Record<MoveColumn, TranslationKey> = {
+  booked: "board.expectedCol", checked_in: "board.checkedIn", waiting: "board.waiting", with_doctor: "board.withDoctor",
+  after: "board.after", done: "board.done",
 };
 
 /**
@@ -17,7 +18,7 @@ const COLUMN_TITLE: Record<BoardColumn, TranslationKey> = {
  * reason. A pick does what a drop on that column does.
  */
 export function MoveToDialog({ name, card, onPick, onClose }: {
-  name: string; card: Pick<VisitCard, "column" | "service">; onPick: (to: BoardColumn) => void; onClose: () => void;
+  name: string; card: Pick<VisitCard, "column" | "service">; onPick: (to: (typeof BOARD_COLUMNS)[number]) => void; onClose: () => void;
 }) {
   const { t } = useI18n();
   return (

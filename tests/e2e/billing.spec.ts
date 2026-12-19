@@ -151,6 +151,13 @@ test("a partial payment leaves a balance; too much or a stale invoice is refused
   await expect(page.getByText("Payée en partie")).toBeVisible();
 });
 
+/** The doctor takes the patient: the card's "…" → Move to… → With doctor (no main button since 03.08c). */
+async function callIn(page: Page, name: string) {
+  await page.getByTestId("queue-card").filter({ hasText: name }).getByTestId("card-menu").click();
+  await page.getByTestId("menu-move-to").click();
+  await page.getByTestId("move-to-dialog").getByTestId("move-to-with_doctor").click();
+}
+
 /** Vital signs already taken for these visits, so only payment is checked before the doctor. */
 function withVitals(state: MockState, ...visitIds: string[]) {
   for (const id of visitIds) {
@@ -175,15 +182,15 @@ test("queue arrival controls: payment never holds the doctor; Unpaid stays in re
   const doctor = page.getByRole("region", { name: /En attente du médecin/ });
   const normal = doctor.getByTestId("queue-card").filter({ hasText: "Ngo Testa Hélène" });
   await expect(normal.getByTestId("pay-chip")).toHaveText("Non payé");
-  // The doctor calls in at once: no payment check.
-  await normal.getByRole("button", { name: "Faire entrer Ngo Testa Hélène" }).click();
+  // The doctor calls in at once (Move to… → With doctor): no payment check.
+  await callIn(page, "Ngo Testa Hélène");
   const withDoctor = page.getByRole("region", { name: /Avec le médecin/ });
   await expect(withDoctor).toContainText("Ngo Testa Hélène");
   await expect(withDoctor.getByTestId("queue-card").filter({ hasText: "Ngo Testa" }).getByTestId("pay-chip")).toHaveText("Non payé");
-  // The doctor has a patient in the room: the next one waits.
-  const mballa = doctor.getByTestId("queue-card").filter({ hasText: "Mballa Paul" });
-  await expect(mballa.getByTestId("call-in")).toBeDisabled();
-  await expect(mballa.getByTestId("call-in")).toHaveText("Dr Aline Mbarga est avec C-001");
+  // The doctor has a patient in the room: the next one is refused, stays in line, and a toast says why.
+  await callIn(page, "Mballa Paul");
+  await expect(page.getByTestId("board-toast")).toHaveText("Mballa Paul non déplacé : Dr Aline Mbarga voit déjà C-001");
+  await expect(doctor).toContainText("Mballa Paul");
 
   // Once paid, the chip says so.
   Object.assign(state.invoices[0]!, { status: "paid", paid_minor: 5000 });
@@ -221,8 +228,7 @@ test("with 'after the visit' the doctor calls an unpaid patient, the same for ev
   await page.goto("/visits");
   const doctor = page.getByRole("region", { name: /En attente du médecin/ });
   await expect(doctor.getByTestId("pay-chip")).toHaveText(["Non payé", "Non payé"]);
-  await expect(doctor.getByTestId("call-in")).toHaveText(["Faire entrer", "Faire entrer"]);
-  await doctor.getByRole("button", { name: "Faire entrer Ngo Testa Hélène" }).click();
+  await callIn(page, "Ngo Testa Hélène");
   await expect(page.getByRole("region", { name: /Avec le médecin/ })).toContainText("Ngo Testa Hélène");
   await expect(page.getByTestId("gate-dialog")).toHaveCount(0);
 });

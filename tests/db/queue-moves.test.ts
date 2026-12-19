@@ -75,8 +75,8 @@ describe("Move back and Move to…", () => {
 
     const history = await c.moves(c.reception.user, a.id);
     expect(history.map((m) => [m.from, m.to, m.via])).toEqual([
-      ["booked", "waiting", "button"],
-      ["waiting", "with_doctor", "menu"],
+      ["booked", "checked_in", "button"],
+      ["checked_in", "with_doctor", "menu"],
       ["with_doctor", "waiting", "drag"],
       ["waiting", "with_doctor", "drag"],
       ["with_doctor", "after", "button"],
@@ -140,7 +140,7 @@ describe("one patient per doctor", () => {
     }
     // Even a direct update hits the rule.
     const m = await asSuperuser<{ id: string }>("select id from memberships where id = $1", [c.doctor.membership]);
-    await expect(asSuperuser("update visits set status = 'in_care', with_membership_id = $2 where id = $1",
+    await expect(asSuperuser("update visits set status = 'in_care', waiting_for = 'doctor', with_membership_id = $2 where id = $1",
       [b.id, m.rows[0]!.id])).rejects.toThrow("DOCTOR_BUSY");
     // Another doctor is free.
     expect(await c.moveTo(c.reception.user, b.id, "with_doctor", "menu", c.doctor2.membership)).toMatchObject({ column: "with_doctor" });
@@ -170,12 +170,15 @@ describe("stale visits and the end of the day", () => {
     await asUser(c.owner, "select public.set_queue_stale_hours($1, $2, 4, $3)", [c.org, await orgVersion(), key()]);
     expect((await c.card(a.id)).stale).toBe(false);
 
-    // A visit from yesterday stays, flagged "to close"; the end-of-day job does not close it.
+    // 03.08c: a visit from yesterday is off today's board, listed under "earlier"; the end-of-day job does not close it.
     const b = await c.arrive("Bravo");
     await asSuperuser("update visits set ticket_date = ticket_date - 1 where id = $1", [b.id]);
-    expect(await c.card(b.id)).toMatchObject({ column: "waiting", to_close: true });
+    expect(await c.card(b.id)).toBeUndefined();
+    const earlier = async () => (await call<{ earlier: { visit_id: string; column: string }[] }>(c.reception.user,
+      "select public.reception_board($1, $2) as r", [c.org, c.facility])).earlier;
+    expect(await earlier()).toEqual([expect.objectContaining({ visit_id: b.id, column: "checked_in" })]);
     await asSuperuser("select public.close_stale_visits()");
-    expect(await c.card(b.id)).toMatchObject({ column: "waiting", to_close: true });
+    expect((await earlier()).map((e) => e.visit_id)).toEqual([b.id]);
   });
 });
 

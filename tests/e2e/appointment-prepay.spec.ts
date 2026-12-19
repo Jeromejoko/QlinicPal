@@ -123,7 +123,7 @@ test("cancel with Refund sends a request to Finance", async ({ page }) => {
   expect(state.rpcCalls.find((c) => c.name === "cancel_appointment")!.body).toMatchObject({ p_money: "refund" });
 });
 
-test("on the day, a paid appointment is preselected on the Checked in card: Check in and the patient waits, paid", async ({ page }) => {
+test("on the day, a paid appointment is preselected on the Expected row: Check in at once and the patient is checked in, paid", async ({ page }) => {
   const state = freshState();
   const soon = new Date(Date.now() + 30 * 60_000).toISOString();
   seed(state, RECEPTION, soon, { pay_choice: "paid", paid_minor: 5000, money: "held" });
@@ -134,10 +134,11 @@ test("on the day, a paid appointment is preselected on the Checked in card: Chec
   await expect(panel.getByTestId("appt-take-payment")).toHaveCount(0);
 
   await page.goto("/visits");
-  const booked = page.getByTestId("board-col-booked").getByTestId("booked-card");
-  await expect(booked.getByTestId("booked-choice")).toHaveText("Payé d'avance");
+  const booked = page.getByTestId("board-col-checked_in").getByTestId("booked-card");
+  // Already paid: Check in sends at once, without the payment popup.
   await booked.getByTestId("booked-next").click();
-  await expect(page.getByTestId("board-col-waiting")).toContainText("Achu Kevin");
+  await expect(page.getByTestId("pay-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("board-col-checked_in").getByTestId("queue-card")).toContainText("Achu Kevin");
   // Nothing to pay was sent: the server uses the money paid in advance (a receptionist cannot take money).
   expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_appointment_id: "a-1", p_settle: "none" });
   await expect(page.getByTestId("queue-card").filter({ hasText: "Achu" }).getByTestId("pay-chip")).toHaveText("Payé");
@@ -157,16 +158,20 @@ test("on the day, a stored Free becomes a waiver to ask at Check in; a credit sm
   await signIn(page, state);
   await page.goto("/visits");
   const achu = page.getByTestId("booked-card").filter({ hasText: "Achu" });
-  await expect(achu.getByTestId("booked-choice")).toHaveText("Exonérer");
   const mballa = page.getByTestId("booked-card").filter({ hasText: "Mballa" });
-  // A credit smaller than the fee is not used: nothing is preselected.
-  await expect(mballa.getByTestId("booked-choice")).toHaveCount(0);
-  // Check in asks for the waiver's reason and approver first.
+  // A credit smaller than the fee is not used: nothing is preselected, so Check in asks how the visit is paid.
+  await mballa.getByTestId("booked-next").click();
+  await expect(page.getByTestId("pay-dialog")).toBeVisible();
+  await expect(page.getByTestId("pay-dialog").getByTestId("waive-form")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pay-dialog")).toHaveCount(0);
+  expect(state.rpcCalls.some((c) => c.name === "arrive_visit")).toBe(false);
+  // The stored Free: Check in asks for the waiver's reason and approver first.
   await achu.getByTestId("booked-next").click();
   const waive = page.getByTestId("pay-dialog").getByTestId("waive-form");
   await waive.getByTestId("waive-reason").fill("Geste commercial");
   await waive.getByTestId("waive-send").click();
-  await expect(page.getByTestId("board-col-waiting")).toContainText("Achu Kevin");
+  await expect(page.getByTestId("board-col-checked_in").getByTestId("queue-card")).toContainText("Achu Kevin");
   await expect(page.getByTestId("queue-card").filter({ hasText: "Achu" }).getByTestId("pay-chip")).toHaveText("Exonération en attente");
   expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_settle: "waive", p_waive_reason: "Geste commercial" });
 });

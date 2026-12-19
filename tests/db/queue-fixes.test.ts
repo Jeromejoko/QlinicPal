@@ -314,7 +314,8 @@ describe("pay before service", () => {
     await dispense([{ index: 0, outcome: "full", item_id: amox, quantity: 15 }, { index: 1, outcome: "full", item_id: para, quantity: 10 }]);
     // The medicine is not billed twice.
     expect((await bills(v.id)).filter((x) => x.total_minor === "2250")).toHaveLength(1);
-    expect((await c.finish(c.store.user, v.id)).left_queue_at).not.toBeNull();
+    // 03.08c: paid and given out, the card goes to Done by itself.
+    expect((await board(c.reception.user, c.org, c.facility)).visits.find((x) => x.visit_id === v.id)).toBeUndefined();
   });
 });
 

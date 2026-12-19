@@ -5,15 +5,18 @@ import type { FlowState } from "./flow";
 import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
 
 /**
- * Reception queue (docs/feature-specs/reception-queue.md, 03.08-queue-fixes.md): one board of five columns for today.
- * Checked in (today's appointments and walk-ins, still to arrive) → Waiting → With doctor → After consultation → Done.
- * "Check in" is the arrival and gives the ticket (C-001…), which never changes during the visit. Pure rules first
- * (unit-tested), then the server calls.
+ * Reception queue (docs/feature-specs/reception-queue.md, 03.08-queue-fixes.md, 03.08c-queue-simplify.md): one board of
+ * five columns for today. Checked in → Waiting for doctor → With doctor → After consultation → Done. Today's
+ * appointments and walk-ins still to arrive are the "Expected" list under Checked in; "Check in" is the arrival and gives
+ * the ticket (C-001…), which never changes during the visit. Pure rules first (unit-tested), then the server calls.
  */
 
-/** "booked" is the "Checked in" column: patients at the desk, not yet given a ticket. */
-export const BOARD_COLUMNS = ["booked", "waiting", "with_doctor", "after", "done"] as const;
+/** The board's columns. A visit is in exactly one, decided by the server (private.board_column). */
+export const BOARD_COLUMNS = ["checked_in", "waiting", "with_doctor", "after", "done"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
+/** A move's ends in History: "booked" is Expected (before the ticket). */
+export const MOVE_COLUMNS = ["booked", ...BOARD_COLUMNS] as const;
+export type MoveColumn = (typeof MOVE_COLUMNS)[number];
 
 export interface BoardPatient {
   id: string; patientNumber: string; familyName: string; givenNames: string; sex: Sex; dateOfBirth: string | null;
@@ -66,7 +69,7 @@ export interface VisitCard {
   priority: "normal" | "urgent";
   status: "checked_in" | "in_care" | "clinically_closed" | "cancelled";
   waitingFor: string;
-  column: Exclude<BoardColumn, "booked">;
+  column: BoardColumn;
   checkedInAt: string;
   calledAt: string | null;
   appointmentAt: string | null;
@@ -126,6 +129,12 @@ export type LeftReason = (typeof LEFT_REASONS)[number];
 /** Who is with which doctor right now (one patient per doctor): "Dr X is with C-001". The patient's name only for this site. */
 export interface InRoom { membershipId: string; name: string; ticket: string; visitId: string; patient?: string | null }
 
+/** A visit from an earlier day still open: off today's board, listed under "Open from earlier days" to close. */
+export interface EarlierVisit {
+  id: string; rowVersion: number; ticketDate: string; serviceLabel: string; column: BoardColumn;
+  familyName: string; givenNames: string;
+}
+
 export interface ReceptionBoard {
   today: string;
   timezone: string;
@@ -146,29 +155,36 @@ export interface ReceptionBoard {
   visits: VisitCard[];
   /** Today's visits that left the board (the collapsed Done column). */
   done: VisitCard[];
-}
-
-/** The cards of each column, in the server's order (booked by time; visits urgent first, then by arrival). */
-export function boardColumns(b: Pick<ReceptionBoard, "booked" | "visits" | "done">): Record<BoardColumn, (BookedCard | VisitCard)[]> {
-  return {
-    booked: b.booked,
-    waiting: b.visits.filter((v) => v.column === "waiting"),
-    with_doctor: b.visits.filter((v) => v.column === "with_doctor"),
-    after: b.visits.filter((v) => v.column === "after"),
-    done: b.done,
-  };
+  earlier: EarlierVisit[];
 }
 
 /**
- * Queue position in Waiting ("1st in line"), recalculated from the board each time it is read: one line per doctor
- * (patients with no doctor yet share one line), urgent first, then by arrival, then by ticket.
+ * The cards of each column, in the server's order (urgent first, then by arrival). `placed` moves a card to the
+ * column it was dropped on while the move is being saved (it snaps back if the move fails); each visit is in one
+ * column only, even if the server listed it twice.
  */
-export function queuePositions(visits: Pick<VisitCard, "id" | "column" | "assigned" | "priority" | "checkedInAt" | "serviceLabel">[]):
+export function boardColumns(b: Pick<ReceptionBoard, "visits" | "done">, placed: ReadonlyMap<string, BoardColumn> = new Map()):
+  Record<BoardColumn, VisitCard[]> {
+  const columns: Record<BoardColumn, VisitCard[]> = { checked_in: [], waiting: [], with_doctor: [], after: [], done: [] };
+  const seen = new Set<string>();
+  for (const v of [...b.visits, ...b.done]) {
+    if (seen.has(v.id)) continue;
+    seen.add(v.id);
+    columns[placed.get(v.id) ?? v.column].push(v);
+  }
+  return columns;
+}
+
+/**
+ * Position in line (the round badge), recalculated from the board each time it is read: in Checked in and in Waiting
+ * for doctor only, one line per column and service (C, L, P…), urgent first, then by arrival, then by ticket.
+ */
+export function queuePositions(visits: Pick<VisitCard, "id" | "column" | "service" | "priority" | "checkedInAt" | "serviceLabel">[]):
   Map<string, number> {
   const lines = new Map<string, typeof visits>();
   for (const v of visits) {
-    if (v.column !== "waiting") continue;
-    const line = v.assigned?.membershipId ?? "";
+    if (v.column !== "waiting" && v.column !== "checked_in") continue;
+    const line = `${v.column}:${v.service}`;
     lines.set(line, [...(lines.get(line) ?? []), v]);
   }
   const positions = new Map<string, number>();
@@ -179,14 +195,6 @@ export function queuePositions(visits: Pick<VisitCard, "id" | "column" | "assign
       .forEach((v, i) => positions.set(v.id, i + 1));
   }
   return positions;
-}
-
-/** The key for "1st in line", "2nd in line"… (French: "1er", "2e"…). */
-export function positionKey(n: number): "board.pos.first" | "board.pos.st" | "board.pos.nd" | "board.pos.rd" | "board.pos.th" {
-  if (n === 1) return "board.pos.first";
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return "board.pos.th";
-  return n % 10 === 1 ? "board.pos.st" : n % 10 === 2 ? "board.pos.nd" : n % 10 === 3 ? "board.pos.rd" : "board.pos.th";
 }
 
 /**
@@ -216,76 +224,61 @@ export function payChoices(has: (p: string) => boolean): Record<PayChoice, boole
   return { paid: has("payment.record"), invoiced: has("invoice.bill_later"), waived: desk, unpaid: desk };
 }
 
-export type PaymentChip = "unpaid" | "paid" | "waived" | "waiver_pending" | "invoiced";
-/**
- * The one payment chip of a card: Waiver pending, Waived, Unpaid (money due now), Invoiced or Paid. None while the
- * clinic does not bill here.
- */
-export function paymentChip(c: Pick<VisitCard, "payTag" | "payChoice" | "waiver" | "settled">): PaymentChip | null {
-  if (c.waiver === "pending") return "waiver_pending";
-  if (c.waiver === "approved" && c.payChoice === "waived") return "waived";
-  if (c.payTag === "to_pay" || !c.settled) return "unpaid";
-  if (c.payTag === "invoiced") return "invoiced";
-  if (c.payTag === "paid") return "paid";
-  return null;
-}
-
-/** What the status chip of a card says (row 1, on the right). */
-export type StatusChip =
-  | { kind: "position"; n: number }
-  | { kind: "in_room"; minutes: number }
-  | { kind: "stop"; stop: NextStop }
-  | { kind: "left"; reason: LeftReason | null }
-  | { kind: "none" };
-export function statusChip(c: Pick<VisitCard, "id" | "column" | "calledAt" | "nextStop" | "leftReason">, positions: Map<string, number>,
-  now: number): StatusChip {
-  if (c.column === "waiting") {
-    const n = positions.get(c.id);
-    return n ? { kind: "position", n } : { kind: "none" };
-  }
-  if (c.column === "with_doctor") {
-    return { kind: "in_room", minutes: c.calledAt ? Math.max(0, Math.floor((now - Date.parse(c.calledAt)) / 60_000)) : 0 };
-  }
-  if (c.column === "after") return c.nextStop ? { kind: "stop", stop: c.nextStop } : { kind: "none" };
-  return { kind: "left", reason: c.leftReason };
-}
-
-/** Lab and Pharmacy start only once paid or waived: "Unpaid — send to cashier" (urgent visits are exempt). */
-export const unpaidBeforeService = (c: Pick<VisitCard, "column" | "nextStop" | "settled" | "priority">) =>
-  c.column === "after" && (c.nextStop === "lab" || c.nextStop === "pharmacy") && !c.settled && c.priority !== "urgent";
-
 /** The Pay tag of every visit card, from its bill. */
 export const BILL_TAGS = ["unpaid", "partly_paid", "paid", "invoiced", "waived", "waiver_pending", "none"] as const;
 export type BillTag = (typeof BILL_TAGS)[number];
 
+/** The payment tag a card shows (03.08c-queue-simplify.md, rule 7): Paid, Waived, Invoiced, Partly paid or Unpaid; a pending
+ *  waiver says so in the Unpaid colours; no bill line (nothing due) is Paid. */
+export const PAY_TAGS = ["paid", "waived", "invoiced", "partly_paid", "unpaid", "waiver_pending"] as const;
+export type CardPayTag = (typeof PAY_TAGS)[number];
+export const payTagOf = (bill: BillTag): CardPayTag => (bill === "none" ? "paid" : bill);
+
+/** A card's tags, at most two: payment always (where the clinic bills), then Vitals before the doctor, or Pharmacy /
+ *  Lab after the consultation while that work is still to do. None on a Done card. */
+export type CardTag = { kind: "pay"; tag: CardPayTag } | { kind: "vitals"; done: boolean } | { kind: "lab" } | { kind: "pharmacy" };
+export function cardTags(c: Pick<VisitCard, "column" | "billTag" | "hasVitals" | "labOrderId" | "afterLab" | "labDone" | "rxNoteId"
+  | "afterPharmacy" | "medsDone" | "service">, billingInUse: boolean): CardTag[] {
+  if (c.column === "done") return [];
+  const tags: CardTag[] = billingInUse ? [{ kind: "pay", tag: payTagOf(c.billTag) }] : [];
+  if (c.column === "checked_in" || c.column === "waiting") tags.push({ kind: "vitals", done: c.hasVitals });
+  if (c.column === "after") {
+    if (c.rxNoteId || (c.afterPharmacy && !c.medsDone) || c.service === "pharmacy") tags.push({ kind: "pharmacy" });
+    if (c.labOrderId || (c.afterLab && !c.labDone) || c.service === "lab") tags.push({ kind: "lab" });
+  }
+  return tags.slice(0, 2);
+}
+
 /**
- * What moving a card to a column does (03.08b-queue-moves.md). The menu's Move to… and a drop use the same plan:
- * - "move": Waiting ↔ With doctor, and After consultation back to the doctor or the line (move_visit_to);
- * - "send_on" (With doctor → After or Done), "finish" (After → Done) and "left" (Waiting → Done) open their dialogs;
- * - "refused": a Done visit, back to Checked in, a Lab / Pharmacy / Imaging walk-in to the doctor, Waiting → After.
+ * What moving a card to a column does (03.08b-queue-moves.md, 03.08c-queue-simplify.md). The menu's Move to… and a
+ * drop use the same plan:
+ * - "move": between Checked in, Waiting for doctor and With doctor, and After consultation back (move_visit_to);
+ * - "send_on" (With doctor → After or Done), "finish" (After → Done) and "left" (Checked in or Waiting → Done) open
+ *   their dialogs;
+ * - "refused": a Done visit, a Lab / Pharmacy / Imaging walk-in to the doctor's columns, straight to After consultation.
  */
 export type MovePlan =
-  | { kind: "move"; to: "waiting" | "with_doctor" }
+  | { kind: "move"; to: "checked_in" | "waiting" | "with_doctor" }
   | { kind: "send_on" }
   | { kind: "finish" }
   | { kind: "left" }
-  | { kind: "refused"; reason: "done" | "checked_in" | "not_consultation" | "doctor_first" };
+  | { kind: "refused"; reason: "done" | "not_consultation" | "doctor_first" };
 export function planMove(c: Pick<VisitCard, "column" | "service">, to: BoardColumn): MovePlan | null {
   if (to === c.column) return null;
   if (c.column === "done") return { kind: "refused", reason: "done" };
-  if (to === "booked") return { kind: "refused", reason: "checked_in" };
   if (c.service !== "consultation") return to === "done" ? { kind: "finish" } : { kind: "refused", reason: "not_consultation" };
   switch (c.column) {
+    case "checked_in":
     case "waiting":
-      return to === "with_doctor" ? { kind: "move", to } : to === "done" ? { kind: "left" } : { kind: "refused", reason: "doctor_first" };
+      return to === "after" ? { kind: "refused", reason: "doctor_first" } : to === "done" ? { kind: "left" } : { kind: "move", to };
     case "with_doctor":
-      return to === "waiting" ? { kind: "move", to } : { kind: "send_on" };
+      return to === "after" || to === "done" ? { kind: "send_on" } : { kind: "move", to };
     default:
-      return to === "done" ? { kind: "finish" } : { kind: "move", to: to as "waiting" | "with_doctor" };
+      return to === "done" ? { kind: "finish" } : { kind: "move", to: to as "checked_in" | "waiting" | "with_doctor" };
   }
 }
 
-/** Move back: the column before this one (Waiting's is Checked in, which is refused: Cancel visit is the undo). */
+/** Move back: the column before this one (Checked in has none: Cancel visit is the undo). */
 export const previousColumn = (c: Pick<VisitCard, "column">): BoardColumn =>
   BOARD_COLUMNS[Math.max(0, BOARD_COLUMNS.indexOf(c.column) - 1)]!;
 
@@ -322,7 +315,7 @@ const patientOf = (r: Raw): BoardPatient => ({
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => ((list as readonly unknown[]).includes(v) ? v as T : null);
 
 function toVisitCard(v: Raw): VisitCard {
-  const column = (c: unknown): VisitCard["column"] => (c === "with_doctor" || c === "after" || c === "done" ? c : "waiting");
+  const column = (c: unknown): BoardColumn => oneOf(BOARD_COLUMNS, c) ?? "waiting";
   return {
     kind: "visit", id: String(v.visit_id), rowVersion: n(v.row_version), ticketNumber: n(v.ticket_number),
     lineNumber: v.line_number === null || v.line_number === undefined ? null : n(v.line_number),
@@ -371,6 +364,9 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
     })),
     visits: ((r.visits ?? []) as Raw[]).map(toVisitCard),
     done: ((r.done ?? []) as Raw[]).map(toVisitCard),
+    earlier: ((r.earlier ?? []) as Raw[]).map((e) => ({ id: String(e.visit_id), rowVersion: n(e.row_version),
+      ticketDate: String(e.ticket_date ?? ""), serviceLabel: String(e.service_label ?? ""), column: oneOf(BOARD_COLUMNS, e.column) ?? "waiting",
+      familyName: String(e.family_name ?? ""), givenNames: String(e.given_names ?? "") })),
   };
 }
 
@@ -502,8 +498,8 @@ export function storedDraft(c: BookedCard): { choice: PayChoice; prepaid?: boole
 export const draftReady = <D extends { choice: PayChoice; waiveReason?: string | null; waiveApprover?: string | null }>(d: D | null):
   d is D => !!d && (d.choice !== "waived" || (!!d.waiveReason?.trim() && !!d.waiveApprover));
 
-/** Move back / Move to… (and a drop): Waiting ↔ With doctor, or After consultation back (move_visit_to). */
-export const moveVisitTo = (organizationId: string, visit: { id: string; rowVersion: number }, to: "waiting" | "with_doctor",
+/** Move back / Move to… (and a drop): between Checked in, Waiting and With doctor, or After consultation back (move_visit_to). */
+export const moveVisitTo = (organizationId: string, visit: { id: string; rowVersion: number }, to: "checked_in" | "waiting" | "with_doctor",
   via: "menu" | "drag", doctorMembershipId: string | null, idempotencyKey: string) =>
   rpc<Raw>("move_visit_to", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_to: to, p_doctor_membership_id: doctorMembershipId, p_via: via, p_idempotency_key: idempotencyKey });
@@ -514,11 +510,16 @@ export const cancelVisit = (organizationId: string, visit: { id: string; rowVers
   rpc<Raw>("move_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_action: "cancel", p_cancel_reason: reason, p_idempotency_key: idempotencyKey });
 
-export interface VisitMove { at: string; from: BoardColumn; to: BoardColumn; via: "menu" | "drag" | "button" | "system"; by: string | null }
+/** Close a visit left open from an earlier day (queue.manage or visit.assign): its bill stays due. */
+export const closeEarlierVisit = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>
+  rpc<Raw>("close_earlier_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+    p_idempotency_key: idempotencyKey });
+
+export interface VisitMove { at: string; from: MoveColumn; to: MoveColumn; via: "menu" | "drag" | "button" | "system"; by: string | null }
 /** The moves of a visit, oldest first (who, when, from, to, how). */
 export const listVisitMoves = (organizationId: string, visitId: string) =>
   rpc<Raw[]>("list_visit_moves", { p_organization_id: organizationId, p_visit_id: visitId }).then((list) =>
-    (list ?? []).map((m): VisitMove => ({ at: String(m.at), from: (oneOf(BOARD_COLUMNS, m.from) ?? "booked"),
-      to: (oneOf(BOARD_COLUMNS, m.to) ?? "booked"), via: oneOf(["menu", "drag", "button", "system"] as const, m.via) ?? "button",
+    (list ?? []).map((m): VisitMove => ({ at: String(m.at), from: (oneOf(MOVE_COLUMNS, m.from) ?? "booked"),
+      to: (oneOf(MOVE_COLUMNS, m.to) ?? "booked"), via: oneOf(["menu", "drag", "button", "system"] as const, m.via) ?? "button",
       by: s(m.by) })));
 

@@ -24,6 +24,9 @@ const close = (user: string, org: string, v: Visit, outcome: string | null = "ho
   f: { on?: string | null; member?: string | null; note?: string | null } = {}, idem = key()) =>
   asUser<{ r: Visit & { follow_up: FollowUp | null } }>(user, "select public.close_visit($1, $2, $3, $4, $5, $6, $7, $8) as r",
     [org, v.id, v.row_version, outcome, f.on ?? null, f.member ?? null, f.note ?? null, idem]).then((r) => r.rows[0]!.r);
+/** The visit as stored now: a closed visit that is settled leaves the queue on its own (03.08c), which bumps its version. */
+const reload = <T extends Visit>(v: T) => asSuperuser<{ row_version: number }>("select row_version from visits where id = $1", [v.id])
+  .then((r) => ({ ...v, row_version: r.rows[0]!.row_version }));
 const reopen = (user: string, org: string, v: Visit) =>
   asUser<{ r: Visit }>(user, "select public.reopen_visit($1, $2, $3, $4) as r", [org, v.id, v.row_version, key()])
     .then((r) => r.rows[0]!.r);
@@ -79,7 +82,7 @@ describe("ending a visit (03.12)", () => {
     expect(done).toMatchObject({ status: "clinically_closed", outcome: "referred", with_membership_id: null, follow_up: null });
     expect((await close(c.doctor.user, c.org, v, "referred", {}, idem)).row_version).toBe(done.row_version);
     const events = await asSuperuser<{ event: string; details: { outcome: string } }>(
-      "select event, details from queue_events where visit_id = $1 and event <> 'moved' order by id desc limit 1", [v.id]);
+      "select event, details from queue_events where visit_id = $1 and event <> 'moved' and details->>'auto' is null order by id desc limit 1", [v.id]);
     expect(events.rows[0]).toMatchObject({ event: "closed", details: { outcome: "referred" } });
 
     // A consultation at the nurse step cannot be ended there; a procedure can, by the nurse.
@@ -134,7 +137,7 @@ describe("reopening (03.12)", () => {
   it("works the same day for the person who ended it, and withdraws unbooked follow-ups", async () => {
     const c = await clinic("Reopen");
     const v = await withDoctor(c, c.a);
-    const done = await close(c.doctor.user, c.org, v, "home", { on: await day(14) });
+    const done = await reload(await close(c.doctor.user, c.org, v, "home", { on: await day(14) }));
     const doctor2 = await addStaff(c.owner, c.org, ["doctor"], "Dr Eve");
     await expect(reopen(doctor2.user, c.org, done)).rejects.toThrow("PERMISSION_DENIED");
     expect((await history(c.doctor.user, c.org, c.a))[0]).toMatchObject({ can_reopen: true, closed_by_name: "Daniel" });
@@ -149,14 +152,14 @@ describe("reopening (03.12)", () => {
     expect(events.rows.map((e) => e.event).slice(-2)).toEqual(["closed", "reopened"]);
 
     // Ended yesterday: too late.
-    const again = await close(c.doctor.user, c.org, back, "home");
+    const again = await reload(await close(c.doctor.user, c.org, back, "home"));
     await asSuperuser("update visits set closed_at = closed_at - interval '1 day' where id = $1", [v.id]);
     await expect(reopen(c.doctor.user, c.org, again)).rejects.toThrow("REOPEN_TOO_LATE");
   });
 
   it("is refused if the patient already has another visit open", async () => {
     const c = await clinic("Reopen-Busy");
-    const done = await close(c.doctor.user, c.org, await withDoctor(c, c.a), "home");
+    const done = await reload(await close(c.doctor.user, c.org, await withDoctor(c, c.a), "home"));
     await checkIn(c.reception.user, c.org, c.facility, c.a);
     await expect(reopen(c.doctor.user, c.org, done)).rejects.toThrow("ALREADY_CHECKED_IN");
   });

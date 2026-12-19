@@ -40,7 +40,10 @@ test("the doctor ends a visit with its outcome, sends the patient to the pharmac
   visit(state, "p-1").rx_note_id = "note-1";
   await signIn(page, state);
   await page.goto("/visits");
-  await page.getByRole("region", { name: /Avec le médecin/ }).getByTestId("send-on").click();
+  // No main button on the card (03.08c): "…" → Move to… → After consultation opens Send on.
+  await page.getByRole("region", { name: /Avec le médecin/ }).getByTestId("card-menu").click();
+  await page.getByTestId("menu-move-to").click();
+  await page.getByTestId("move-to-dialog").getByTestId("move-to-after").click();
   const form = page.getByTestId("end-dialog");
   await form.getByLabel("Issue").selectOption("referred");
   await form.getByTestId("stop-pharmacy").check();
@@ -56,11 +59,11 @@ test("the doctor ends a visit with its outcome, sends the patient to the pharmac
   await form.getByLabel("Motif (pour l'accueil)").fill("Contrôle tension");
   await form.getByTestId("end-confirm").click();
 
-  // After consultation shows the one next stop; the follow-up is already in the list, so it has no chip.
+  // After consultation shows the Pharmacy tag; the follow-up is already in the list, so it has no chip.
   await expect(page.getByRole("region", { name: /Avec le médecin/ })).not.toContainText("Ngo Testa Hélène");
   const after = page.getByRole("region", { name: /Après consultation/ });
   await expect(after).toContainText("Ngo Testa Hélène");
-  await expect(after.getByTestId("stop-pharmacy")).toHaveText("Pharmacie");
+  await expect(after.getByTestId("tag-pharmacy")).toHaveText("Pharmacie");
   expect(state.rpcCalls.find((c) => c.name === "send_visit_on")!.body).toMatchObject({
     p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_next_stop: "pharmacy", p_follow_up_on: day(14),
     p_follow_up_at: null, p_follow_up_note: "Contrôle tension",

@@ -164,7 +164,7 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
 
     const actions = await audits(c.org);
     for (const a of ["patient.register", "visit.check_in", "patient.lab_order", "invoice.issue", "payment.record",
-      "patient.lab_collect", "patient.lab_validate", "patient.lab_deliver", "visit.closed"]) {
+      "patient.lab_collect", "patient.lab_validate", "patient.lab_deliver", "visit.auto_done"]) {
       expect(actions).toContain(a);
     }
   });

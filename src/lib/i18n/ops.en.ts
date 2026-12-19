@@ -795,6 +795,9 @@ export const opsEn = {
   "imp.startFollowup": "Start follow-up",
   "imp.waitingTitle": "From the register: to confirm",
   "imp.waitingIntro": "Diagnoses copied from the paper register. A nurse or doctor confirms them by starting the follow-up on the patient's card.",
+  // 11.12: Settings tab and Reports link of government reporting (the screens' texts are in the "dhis2" area).
+  "gov.tab": "Government reporting",
+  "gov.reportsLink": "Government reports (DHIS2)",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

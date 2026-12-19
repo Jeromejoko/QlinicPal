@@ -788,4 +788,6 @@ export const opsFr: Record<OpsKey, string> = {
   "imp.startFollowup": "Commencer le suivi",
   "imp.waitingTitle": "Du registre : à confirmer",
   "imp.waitingIntro": "Diagnostics recopiés du registre papier. Un infirmier ou un médecin les confirme en commençant le suivi sur la fiche du patient.",
+  "gov.tab": "Rapports au ministère",
+  "gov.reportsLink": "Rapports au ministère (DHIS2)",
 };

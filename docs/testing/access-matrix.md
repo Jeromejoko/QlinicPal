@@ -29,6 +29,8 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `add_walk_in_card` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `advance_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
+| `approve_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `archive_health_report_form` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `archive_patient_segment` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `arrival_quote` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `arrive_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
@@ -64,8 +66,10 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `confirm_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `confirm_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `confirm_no_known_allergies` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
+| `correct_health_report_value` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `create_counter_sale` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `create_department` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `create_example_health_report_form` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `create_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `create_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `create_lab_order` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
@@ -104,6 +108,9 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
 | `get_day_calendar` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `get_fhir_api` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `get_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `get_health_report_form` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `get_health_reporting` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |
@@ -143,6 +150,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_expenses` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `list_follow_ups` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `list_free_slots` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `list_health_reports` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_import_batches` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `list_lab_history` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
@@ -198,17 +206,20 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | `place_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `prepare_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `preview_news` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `receive_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |
 | `reception_board` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `record_health_report_export` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `record_lab_delivery` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `record_lab_extra_use` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `record_receipt_shared` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `record_report_export` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `record_vital_signs` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
+| `recount_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |
 | `register_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
 | `reject_lab_sample` |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `remove_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
@@ -231,7 +242,9 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `return_counter_sale` |  |  |  |  |  |  |  |  |  |  |  | Needs a counter sale handed over; the day has none. Pharmacy keeper and nurses: `counter-sales.test.ts`. |
 | `return_dispensed` |  |  |  |  |  |  |  |  |  |  |  | Needs medicine given out; the day has none. Pharmacy keeper and nurses: `pharmacy-dispensing.test.ts`. |
 | `review_import_row` |  |  |  |  |  |  |  |  |  |  |  |  |
+| `revise_health_report` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_expense_category` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `save_health_report_form` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_inventory_item` | ✓ | ✓ |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |
 | `save_messaging_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `save_my_day_summary` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
@@ -253,6 +266,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_auto_reminders` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinic_logo` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_clinician_schedule` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |
+| `set_facility_org_unit` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `set_fhir_api` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_import_ai` | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_lab_test_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |

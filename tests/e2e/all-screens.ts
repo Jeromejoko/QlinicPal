@@ -7,7 +7,7 @@ export const ALL = ["appointment.manage", "audit.read", "billing.adjustment.requ
   "lab.result.enter", "lab.result.read", "lab.result.validate", "lab.specimen.manage", "lab.worklist.read", "patient.create",
   "patient.documents.read", "patient.documents.upload", "patient.merge", "patient.read", "patient.read_basic",
   "patient.update", "payment.record", "prescription.create", "price.manage", "procurement.manage", "queue.manage",
-  "receipt.print", "referral.create", "refund.issue", "reports.operational.read", "service.catalog.manage", "staff.manage",
+  "receipt.print", "referral.create", "refund.issue", "report.government.manage", "reports.operational.read", "service.catalog.manage", "staff.manage",
   "stock.adjust.approve", "stock.adjust.request", "stock.movement.post", "stock.read", "triage.record", "visit.assign",
   "visit.checkin", "visit.close_clinical"];
 
@@ -17,7 +17,7 @@ export const ROUTES = ["/today", "/patients", "/patients/new", "/patients/duplic
   "/finance/expenses/categories", "/finance/transactions", "/finance/suppliers", "/finance/reports", "/pharmacy", "/stock",
   "/stock/move", "/stock/movements", "/stock/adjustments", "/stock/counts", "/stock/consumption", "/stock/reagents",
   "/stock/alerts", "/stock/orders", "/stock/value", "/stock/setup", "/reports", "/staff", "/staff/roles", "/settings",
-  "/settings/departments"];
+  "/settings/departments", "/settings/government", "/reports/government"];
 
 /** A catalogue with an item and a location, so the stock tables (with their hidden column labels) are shown. */
 export const STOCK_SETUP = () => ({

@@ -3,6 +3,20 @@ import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 
 /** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
 const KNOWN_CODES = [
+  // Government reporting (docs/feature-specs/11.12-dhis2-reporting.md); texts in the "dhis2" area.
+  "INVALID_RULE",
+  "PERIOD_NOT_ENDED",
+  "INVALID_PERIOD",
+  "EMPTY_FORM",
+  "REPORT_NOT_APPROVED",
+  "REPORT_APPROVED",
+  "REPORT_LOCKED",
+  "ORG_UNIT_MISSING",
+  "INVALID_ORG_UNIT",
+  "ORG_UNIT_TAKEN",
+  "INVALID_UID",
+  "DUPLICATE_LINE",
+  "INVALID_VALUE",
   // Register import in bulk (docs/feature-specs/02.12-register-import-phase-2.md); texts in the "imports" area.
   "PATIENT_REMOVED",
   "NOT_REVIEWED",

@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useMoney } from "@/features/billing/format";
+import { canManageGovReports } from "@/features/dhis2/access";
 import { AGE_BANDS, canUseSegments, segmentLink, type SegmentFilter } from "@/features/patients/segments-api";
 import { PAYABLE_BUCKETS, RECEIVABLE_BUCKETS, type Payables, type Receivables } from "@/features/finance/payables-api";
 import { useDay, useQuantity } from "@/features/stock/helpers";
@@ -118,6 +119,10 @@ export function ReportsPage() {
         <div>
           <h1 className="text-[26px] font-bold">{t("nav.reports")}</h1>
           <p className="text-muted">{t("reports.intro")}</p>
+          {/* 11.12: the Ministry's monthly reports (owner and clinic admin). */}
+          {canManageGovReports(clinic?.permissions) && (
+            <Link to="/reports/government" className="text-brand-hover underline" data-testid="gov-reports-link">{t("gov.reportsLink")}</Link>
+          )}
         </div>
         {canExport && (
           <div className="flex gap-2" role="group" aria-label={t("reports.export")}>

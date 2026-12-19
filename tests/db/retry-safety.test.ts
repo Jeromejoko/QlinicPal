@@ -59,8 +59,9 @@ describe("pressing again after a lost answer records nothing twice (10.06)", () 
     // mark_notices_seen: moves the caller's own "seen up to" marker forward only, so a repeat changes nothing.
     // claim_import_page: holds a register page for the AI reader for 5 minutes; a repeat within them is refused (READING).
     // fhir_read, fhir_search (11.13): read-only API answers; they write only the audit row of each reading.
+    // record_health_report_export (11.12): notes a file or printout of a government report, like record_report_export.
     expect(writes.sort()).toEqual(["claim_import_page", "dismiss_possible_duplicate", "fhir_read", "fhir_search", "mark_notices_seen",
-      "record_report_export"]);
+      "record_health_report_export", "record_report_export"]);
   });
 
   it("registering a patient, then arriving: one patient, one visit", async () => {

@@ -240,9 +240,9 @@ test("UX plan PR 1: 'Prendre rendez-vous' is one click away on the dashboard, in
   await expect(page.getByTestId("calendar-appointment")).toContainText("MBALLA Paul");
   expect(state.rpcCalls.find((c) => c.name === "book_appointment")!.body).toMatchObject({ p_patient_id: "p-2", p_starts_at: at(day(3), "11:00") });
 
-  // Appointments has the same button at the top.
+  // Appointments has the same flow behind "＋ Nouveau" at the top.
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rendez-vous", exact: true }).click();
-  await page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Nouveau rendez-vous" }).click();
   await expect(page).toHaveURL(/\/appointments\/book$/);
 
   // The patient file: the patient is already chosen.
@@ -262,6 +262,7 @@ test("UX plan PR 1: people who may not book see no 'Prendre rendez-vous' button"
   await page.goto("/appointments");
   await expect(page.getByRole("heading", { name: "Rendez-vous" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "Nouveau rendez-vous" })).toHaveCount(0);
 });
 
 // Backlog task 16: the calendar grid (day, week, month) from tablet width up.
@@ -285,7 +286,7 @@ test.describe("calendar grid", () => {
     await signIn(page, state);
     await page.goto(`/appointments?date=${day(1)}`);
     const grid = page.getByTestId("calendar-grid");
-    await expect(page.getByTestId("calendar-legend")).toContainText("Terminé");
+    await expect(page.getByTestId("calendar-legend")).toHaveCount(0); // status names live in each block
     await expect(page.getByTestId("calendar-column")).toBeHidden(); // the phone list
     await expect(grid.getByTestId("grid-column")).toHaveCount(1);
     await expect(grid.getByRole("button", { name: "09:00 NGO TESTA Hélène · Réservé" })).toBeVisible();
@@ -537,5 +538,71 @@ test.describe("appointments v2 on a phone", () => {
     await expect(columns.first()).toHaveAccessibleName("Dr Eto Fictif");
     // No page-wide sideways scrolling.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  });
+});
+
+// 03.02 calendar redesign (docs/feature-specs/03.02-calendar-redesign.md): one compact header, the grid near the top.
+test.describe("compact calendar header", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  const shot = (page: Page, name: string) => (process.env.SHOT_DIR ? page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` }) : null);
+
+  test("the date shows once and opens a month to pick from; the grid is on the first screen", async ({ page }) => {
+    const state = freshState();
+    seed(state, RECEPTION);
+    withHours(state);
+    appointment(state, at(day(1), "09:00"));
+    await signIn(page, state);
+    await page.goto(`/appointments?date=${day(1)}`);
+    const grid = page.getByTestId("calendar-grid");
+    await expect(grid.getByRole("button", { name: "09:00 NGO TESTA Hélène · Réservé" })).toHaveAttribute("title", /Réservé · glisser/);
+    // No date field, no legend, no hint line, no "Find an appointment" field: one title, one search button.
+    await expect(page.getByLabel("Date", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("calendar-legend")).toHaveCount(0);
+    await expect(page.getByText("Cliquez sur un créneau libre")).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Trouver un rendez-vous" })).toHaveCount(0);
+    const box = (await grid.boundingBox())!;
+    expect(box.y).toBeLessThan(400);
+    expect(box.y + 120).toBeLessThan(800);
+    await shot(page, "day");
+
+    // The title opens a month; the chosen day has the focus; Esc closes it and gives the focus back.
+    const title = page.getByTestId("date-title");
+    await title.click();
+    const picker = page.getByRole("dialog", { name: "Choisir une date" });
+    await expect(picker.locator("[aria-current='date']")).toBeFocused();
+    await shot(page, "date-picker");
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(title).toBeFocused();
+    await title.click();
+    const longName = new Intl.DateTimeFormat("fr-CM", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(`${day(2)}T00:00:00Z`));
+    await picker.getByRole("button", { name: longName, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`date=${day(2)}`));
+    await expect(page.getByRole("dialog", { name: "Choisir une date" })).toHaveCount(0);
+
+    // One segmented control for the span; "+ Nouveau" opens the booking page.
+    const spans = page.getByRole("group", { name: "Vue du calendrier" });
+    await expect(spans.getByRole("button", { name: "Jour" })).toHaveAttribute("aria-pressed", "true");
+    await spans.getByRole("button", { name: "Semaine" }).click();
+    await expect(spans.getByRole("button", { name: "Semaine" })).toHaveAttribute("aria-pressed", "true");
+    await shot(page, "week");
+    await page.getByRole("link", { name: "Nouveau rendez-vous" }).click();
+    await expect(page).toHaveURL(/\/appointments\/book$/);
+  });
+
+  test("free slots show + Réserver on hover; people without hours are small badges", async ({ page }) => {
+    const state = freshState();
+    seed(state, RECEPTION);
+    withHours(state);
+    await signIn(page, state);
+    await page.goto(`/appointments?date=${day(1)}`);
+    const slot = page.getByTestId("calendar-grid").getByRole("button", { name: "Réserver 09:30 avec Dr Daniel" });
+    await slot.hover();
+    await expect(slot).toContainText("＋ Réserver");
+    await shot(page, "hover");
+    const badge = page.getByTestId("not-bookable").getByRole("link", { name: "Nadia Nurse : pas réservable, définir les heures" });
+    await expect(badge).toHaveAttribute("href", "/staff/m-nurse");
+    await expect(page.getByLabel("Médecin ou infirmier")).toHaveValue("all");
   });
 });

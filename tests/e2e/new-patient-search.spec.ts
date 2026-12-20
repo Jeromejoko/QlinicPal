@@ -74,9 +74,9 @@ test("appointment search: a phone in any form finds the appointment; Confirm, th
   const state = seed();
   await signIn(page, state);
   await page.goto("/appointments");
+  await page.getByTestId("search-open").click();
   const search = page.getByTestId("appointment-search");
-  await search.getByLabel("Trouver un rendez-vous").fill("00237 699 00 00 01");
-  await search.getByRole("button", { name: "Rechercher" }).click();
+  await search.getByLabel("Trouver un rendez-vous").fill("00237 699 00 00 01"); // results come as you type
   const row = search.getByTestId("find-appointment");
   await expect(search.getByTestId("find-patient")).toContainText("NGO TESTA Hélène");
   await expect(row).toContainText("10:00 · Dr Daniel ·");
@@ -110,9 +110,9 @@ test("nobody found: No upcoming appointment, Book now and + New patient filled f
   const state = seed();
   await signIn(page, state);
   await page.goto("/appointments");
+  await page.getByTestId("search-open").click();
   const search = page.getByTestId("appointment-search");
   await search.getByLabel("Trouver un rendez-vous").fill("699 55 44 33");
-  await search.getByRole("button", { name: "Rechercher" }).click();
   const empty = search.getByTestId("find-empty");
   await expect(empty).toContainText("Aucun rendez-vous à venir");
   await expect(empty.getByRole("link", { name: "Réserver" })).toHaveAttribute("href", "/appointments/book");
@@ -132,9 +132,9 @@ test("in English", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
   await page.goto("/appointments");
+  await page.getByTestId("search-open").click();
   const search = page.getByTestId("appointment-search");
   await search.getByLabel("Find an appointment").fill("Testa");
-  await search.getByRole("button", { name: "Search" }).click();
   await expect(search.getByTestId("find-status")).toHaveText("Booked");
   await expect(search.getByTestId("find-appointment").getByRole("button", { name: /^Confirm/ })).toBeVisible();
 });

@@ -147,6 +147,25 @@ Nothing is sent yet (11.03 parts 1 and 2): this checks that consent and settings
 | 9c.9 | Receptionist | Press **Envoyer sur WhatsApp** on a phone with the clinic's WhatsApp. | WhatsApp opens on the patient's number with the text written; send it. Back in QlinicPal it is under **Fait aujourd'hui · Envoyé par <vous>**; **Annuler** puts it back. / WhatsApp s'ouvre avec le texte ; Annuler le remet dans la liste. |
 | 9c.10 | Owner | **Paramètres → Journal d'envoi**. | Today: 1 WhatsApp sent; this month: 1 sent by staff; delivery rate *—*. / Aujourd'hui : 1 envoyé ; taux de réception « — ». |
 
+## 9d. Patients from the paper register (optional) / Patients du registre papier (facultatif)
+
+Made-up register lines only. / Lignes de registre inventées uniquement.
+
+| # | Who | Do / Faire | Expected / Attendu |
+|---|---|---|---|
+| 9d.1 | Reception | **Patients → Ajouter depuis le registre**: *Ewane Registre Test*, female, 45 years, old register number *TEST-001*, book *2019-A*, page *12*; **Vérifier et enregistrer**. | A patient number is given. Searching *TEST-001* (or *test 001*) finds her. / Un numéro est attribué ; la recherche par l'ancien numéro la trouve. |
+| 9d.2 | Reception | Add *Ewane Registre Test* again, same details. | QlinicPal shows her as a possible duplicate before saving: use the existing record. / Doublon possible signalé avant l'enregistrement : utilisez la fiche existante. |
+| 9d.3 | Doctor | Open her file. **Historique du registre (importé)**: add a short history and the other condition *Goitre*; save. | Shown apart from the notes, marked "to confirm". / Affiché à part des notes, « à confirmer ». |
+| 9d.4 | Owner | **Paramètres → Importer des patients → Modèle (CSV)**, fill in 2 made-up lines, send the file. | The lines are checked before anything is saved; import them, then **Annuler l'import** with a reason. / Lignes vérifiées avant tout enregistrement ; importez-les, puis annulez l'import avec un motif. |
+| 9d.5 | Owner | Send the same file again, then **Abandonner le lot** before importing. | The batch leaves the list; no patient is created. / Le lot quitte la liste ; aucun patient créé. |
+
+## 9e. Government report (optional, owner) / Rapport au ministère (facultatif, propriétaire)
+
+| # | Who | Do / Faire | Expected / Attendu |
+|---|---|---|---|
+| 9e.1 | Owner | **Rapports → Rapports au ministère**: prepare last month's report. | A draft with figures. If patients were imported from the register that month, a note gives their number: they are not counted as new. / Un brouillon ; si des patients ont été importés ce mois-là, une note en donne le nombre : ils ne sont pas comptés comme nouveaux. |
+| 9e.2 | Owner | Correct one figure with a reason, then approve and download the file. | The correction shows who made it and why; the file is offered only once approved. / La correction montre qui et pourquoi ; le fichier n'est proposé qu'une fois approuvé. |
+
 ## 10. After the test / Après le test
 
 - Send the list of differences to the product owner. / Envoyez la liste des écarts au responsable produit.

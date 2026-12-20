@@ -1,5 +1,7 @@
 # Pilot launch at Kintsugi (10.13)
 
+The steps still to do before the go / no-go meeting, in order, are in `go-live-plan.md`.
+
 For the product owner. The pilot starts only when every box in section 1 is ticked; the Epic 10 exit criterion is
 clinical, security and compliance sign-off before real patient data.
 
@@ -7,12 +9,10 @@ clinical, security and compliance sign-off before real patient data.
 
 **Software and security**
 - [ ] Every 🔴 row in `docs/tech-debt.md` closed, or accepted in writing by the product owner with a reason.
-      Today this includes: backup plan and its store (TD-027,
-      TD-033), files backup switched on (TD-178), production project (TD-017) and its `production-jobs`
-      environment for the daily error check and files backup (`production-deploy.md`), sign-in email templates in
-      QlinicPal-Prod (set by its approved run) and tested (`email-templates.md`), sign-in settings tested live (TD-030), Kintsugi decisions D3 and D11 (TD-031), legal advice and
-      hosting (TD-032), patient information notice and record of processing (TD-170), data-processing terms with
-      Supabase and Vercel (TD-172).
+      None was left on 20 December 2026; check again on the day, and read the 🟡 rows with Kintsugi's manager.
+- [ ] Production database and server functions at the same version as `main`, and the web app too
+      (`go-live-plan.md` steps 1–3). Scheduled jobs green on production: daily error check, weekly files backup,
+      closing visits left open, reminders (`production-deploy.md`).
 - [ ] Production Supabase project in the region chosen with counsel; production Vercel project; the checks of
       `docs/security/review-2026-12.md` §4 done on both.
 - [ ] First restore drill done on production (`docs/runbooks/backup-restore.md` §5).
@@ -52,8 +52,10 @@ Decision recorded: go / no-go, date, by whom.
    require the authenticator app for the roles that approve money or manage staff (**Settings → Sign-in security**,
    ADR 0004); if so, each sets it up on their own phone at their next sign-in: check each can sign in with their code
    before go-live.
-8. No old patient records are imported: patients are registered when they come (search first, so nobody is
-   registered twice). Paper files stay the reference for past history.
+8. Old patients: by default they are added from the register when they come (search first, so nobody is registered
+   twice; **Add from register**). Importing whole books, from a spreadsheet or page photos, waits until the staff
+   are at ease with the app (`go-live-plan.md` §5). Paper files stay the reference for past history; what is
+   copied from the register shows in the patient file as "to confirm".
 
 ## 3. Go-live day
 - Start on a quiet weekday morning, never before a holiday.

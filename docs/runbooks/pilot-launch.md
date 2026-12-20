@@ -11,7 +11,7 @@ clinical, security and compliance sign-off before real patient data.
 - [ ] Every 🔴 row in `docs/tech-debt.md` closed, or accepted in writing by the product owner with a reason.
       None was left on 20 December 2026; check again on the day, and read the 🟡 rows with Kintsugi's manager.
 - [ ] Production database and server functions at the same version as `main`, and the web app too
-      (`go-live-plan.md` steps 1–3). Scheduled jobs green on production: daily error check, weekly files backup,
+      (`go-live-plan.md` steps 1–2). Scheduled jobs green on production: daily error check, weekly files backup,
       closing visits left open, reminders (`production-deploy.md`).
 - [ ] Production Supabase project in the region chosen with counsel; production Vercel project; the checks of
       `docs/security/review-2026-12.md` §4 done on both.
@@ -54,7 +54,7 @@ Decision recorded: go / no-go, date, by whom.
    before go-live.
 8. Old patients: by default they are added from the register when they come (search first, so nobody is registered
    twice; **Add from register**). Importing whole books, from a spreadsheet or page photos, waits until the staff
-   are at ease with the app (`go-live-plan.md` §5). Paper files stay the reference for past history; what is
+   are at ease with the app (`go-live-plan.md` §4). Paper files stay the reference for past history; what is
    copied from the register shows in the patient file as "to confirm".
 
 ## 3. Go-live day

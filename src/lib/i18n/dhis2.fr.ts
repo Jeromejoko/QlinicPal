@@ -96,6 +96,7 @@ export const dhis2Fr: Record<Dhis2Key, string> = {
   "dhis2.report.reasonOf": "Pourquoi cette version : {reason}",
   "dhis2.report.countedAt": "Compté le {date}",
   "dhis2.report.warnUncoded": "{n} diagnostics ont été signés ce mois-ci sans code CIM-10 : ils ne sont pas comptés.",
+  "dhis2.report.warnImported": "{n} patients ont été importés du registre papier ce mois-ci : déjà vus avant, ils ne sont pas comptés comme nouveaux.",
   "dhis2.report.warnNoBirth": "{n} patients vus ce mois-ci n'ont pas de date de naissance : ils sont exclus des tranches d'âge.",
   "dhis2.report.warnExample": "Ce rapport utilise le formulaire d'exemple, pas le formulaire officiel.",
   "dhis2.report.colLine": "Ligne",

@@ -9,10 +9,13 @@ export type VisionProviderName = "anthropic" | "fake";
 export const FIELDS = [
   "family_name", "given_names", "sex", "date_of_birth", "estimated_age_years", "phone", "legacy_register_number",
   "register_book", "register_page", "first_visit_on", "first_visit_approximate", "history_summary", "key_diagnoses",
+  "other_conditions",
 ] as const;
 export type Field = (typeof FIELDS)[number];
 
 export const DIAGNOSES = ["hypertension", "diabetes", "sickle_cell", "hiv", "asthma", "epilepsy"] as const;
+/** Other conditions from the register (TD-241): at most this many (private.import_conditions). */
+export const MAX_CONDITIONS = 5;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export type ImageType = (typeof IMAGE_TYPES)[number];
 
@@ -79,6 +82,7 @@ export const ROWS_SCHEMA = {
               first_visit_approximate: nullable({ type: "boolean" }),
               history_summary: nullable({ type: "string" }),
               key_diagnoses: { type: "array", items: { type: "string", enum: [...DIAGNOSES] } },
+              other_conditions: { type: "array", items: { type: "string" } },
             },
           },
           confidence: {
@@ -108,7 +112,9 @@ export function instructions(page: Pick<PageImage, "countryCode">): string {
     "register_book and register_page only if the line itself says so; first_visit_on as YYYY-MM-DD for the line's date, with",
     "first_visit_approximate true when only a month or year is written (use the first day); history_summary: a short copy of",
     "the complaint or notes, at most 300 characters; key_diagnoses only from the allowed list, and only when clearly written",
-    "(e.g. HTA → hypertension, DS/diabète → diabetes, drépanocytose/SS → sickle_cell, VIH/HIV → hiv, asthme → asthma, épilepsie → epilepsy).",
+    "(e.g. HTA → hypertension, DS/diabète → diabetes, drépanocytose/SS → sickle_cell, VIH/HIV → hiv, asthme → asthma, épilepsie → epilepsy);",
+    `other_conditions: other conditions or diagnoses clearly written on the line that are not in that list, as written, at most ${MAX_CONDITIONS},`,
+    "each 2 to 80 characters (e.g. goitre, ulcère gastrique); never symptoms or the complaint alone.",
     `At most ${MAX_ROWS} rows. If the image is not a register page, return no rows.`,
   ].join(" ");
 }
@@ -148,6 +154,11 @@ export function cleanRows(answer: unknown): ReadRow[] | null {
     const diagnoses = Array.isArray(src.key_diagnoses)
       ? [...new Set(src.key_diagnoses.filter((d): d is string => (DIAGNOSES as readonly string[]).includes(d as string)))] : [];
     if (diagnoses.length > 0) put("key_diagnoses", diagnoses);
+    const seen = new Set<string>();
+    const conditions = Array.isArray(src.other_conditions)
+      ? src.other_conditions.map((c) => text(c, 80)).filter((c): c is string => !!c && c.length >= 2
+        && !seen.has(c.toLowerCase()) && !!seen.add(c.toLowerCase())).slice(0, MAX_CONDITIONS) : [];
+    if (conditions.length > 0) put("other_conditions", conditions);
 
     const confidence: ReadRow["confidence"] = {};
     for (const field of FIELDS) {

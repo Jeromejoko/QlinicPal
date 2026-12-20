@@ -91,6 +91,23 @@ export const undoImportBatch = (organizationId: string, batchId: string, reason:
   rpc<Batch>("undo_import_batch", { p_organization_id: organizationId, p_batch_id: batchId, p_reason: reason,
     p_idempotency_key: idempotencyKey });
 
+/** TD-244: discard a batch nothing was imported from (lines and pages deleted), then delete its page photos. */
+export async function discardImportBatch(organizationId: string, batchId: string, idempotencyKey: string) {
+  const r = await rpc<{ rows: number; pages: number; paths: string[] }>("discard_import_batch", {
+    p_organization_id: organizationId, p_batch_id: batchId, p_idempotency_key: idempotencyKey });
+  // The batch is discarded either way; a photo left behind can be read by no one.
+  let filesLeft = false;
+  if (r.paths.length > 0) {
+    const removed = await getSupabase().storage.from(FILES_BUCKET).remove(r.paths).catch(() => ({ error: true }));
+    filesLeft = !!removed.error;
+  }
+  return { ...r, filesLeft };
+}
+
+/** TD-245: stop a reading that is stuck; the page can be read again. */
+export const stopImportPage = (organizationId: string, pageId: string, idempotencyKey: string) =>
+  rpc<ImportPage>("stop_import_page", { p_organization_id: organizationId, p_page_id: pageId, p_idempotency_key: idempotencyKey });
+
 export const setImportAi = (organizationId: string, enabled: boolean, threshold: number, idempotencyKey: string) =>
   rpc<{ ai_enabled: boolean; threshold: number }>("set_import_ai", { p_organization_id: organizationId, p_enabled: enabled,
     p_threshold: threshold, p_idempotency_key: idempotencyKey });

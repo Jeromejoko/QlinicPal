@@ -90,7 +90,7 @@ export interface RegisterImport {
   importedAt: string; importedBy: string | null; rowVersion: number;
   /** Nurses and doctors only. */
   firstVisitOn?: string | null; firstVisitApproximate?: boolean; historySummary?: string | null; keyDiagnoses?: KeyDiagnosis[];
-  overrideReason?: string | null; updatedAt?: string | null; updatedBy?: string | null;
+  otherConditions?: string[]; overrideReason?: string | null; updatedAt?: string | null; updatedBy?: string | null;
 }
 export interface RegisterInfo {
   rowVersion: number; registerNumber: string | null; registerBook: string | null; registerPage: string | null;
@@ -101,13 +101,13 @@ interface ImportJson {
   id: string; legacy_register_number: string | null; register_book: string | null; register_page: string | null; decision: string;
   imported_at: string; imported_by: string | null; row_version: number; first_visit_on?: string | null;
   first_visit_approximate?: boolean; history_summary?: string | null; key_diagnoses?: KeyDiagnosis[]; override_reason?: string | null;
-  updated_at?: string | null; updated_by?: string | null;
+  other_conditions?: string[]; updated_at?: string | null; updated_by?: string | null;
 }
 const toImport = (r: ImportJson): RegisterImport => ({
   id: r.id, registerNumber: r.legacy_register_number, registerBook: r.register_book, registerPage: r.register_page, decision: r.decision,
   importedAt: r.imported_at, importedBy: r.imported_by, rowVersion: r.row_version, firstVisitOn: r.first_visit_on,
   firstVisitApproximate: r.first_visit_approximate, historySummary: r.history_summary, keyDiagnoses: r.key_diagnoses,
-  overrideReason: r.override_reason, updatedAt: r.updated_at, updatedBy: r.updated_by,
+  otherConditions: r.other_conditions, overrideReason: r.override_reason, updatedAt: r.updated_at, updatedBy: r.updated_by,
 });
 
 /** The register part of a record. Reading the history (nurses, doctors) is logged by the server. */
@@ -130,12 +130,13 @@ export async function setPatientRegister(organizationId: string, patientId: stri
 }
 
 export async function updateRegisterImport(organizationId: string, imp: RegisterImport,
-  value: { firstVisitOn: string | null; firstVisitApproximate: boolean; history: string | null; diagnoses: KeyDiagnosis[] },
+  value: { firstVisitOn: string | null; firstVisitApproximate: boolean; history: string | null; diagnoses: KeyDiagnosis[];
+    conditions: string[] },
   idempotencyKey: string): Promise<RegisterImport> {
   return toImport(await rpc<ImportJson>("update_register_import", {
     p_organization_id: organizationId, p_import_id: imp.id, p_row_version: imp.rowVersion, p_first_visit_on: value.firstVisitOn,
     p_first_visit_approximate: value.firstVisitApproximate, p_history_summary: value.history, p_key_diagnoses: value.diagnoses,
-    p_idempotency_key: idempotencyKey,
+    p_idempotency_key: idempotencyKey, p_other_conditions: value.conditions,
   }));
 }
 

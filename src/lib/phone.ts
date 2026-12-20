@@ -3,9 +3,17 @@
  * People type them in many ways: "699 00 00 01", "00237 6 99...", "+237-699...". A local number gets
  * the clinic's country code. Returns null if it cannot be a phone number.
  */
+import { getClinicCountry, setClinicCountry } from "./clinic-country";
+
 const COUNTRY_CALLING_CODES: Record<string, string> = { CM: "237", NG: "234", GA: "241", CG: "242", CD: "243", TD: "235", CF: "236", GQ: "240", CI: "225", SN: "221", GH: "233", KE: "254" };
 
-export function normalizePhone(input: string, countryCode = "CM"): string | null {
+/** The signed-in clinic's country (TD-241), read when the clinic loads, so every phone field reads local numbers the same way. */
+export function setClinicPhoneCountry(countryCode: string | null | undefined) {
+  setClinicCountry(countryCode);
+}
+
+/** `countryCode` defaults to the signed-in clinic's country; an unknown country is read as Cameroon. */
+export function normalizePhone(input: string, countryCode = getClinicCountry()): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
   if (/[^\d\s+().-]/.test(trimmed)) return null;

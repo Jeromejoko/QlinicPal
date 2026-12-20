@@ -356,6 +356,11 @@
   "owner"
  ],
  "decide_visit_waiver": [],
+ "discard_import_batch": [
+  "owner",
+  "clinic_admin",
+  "register_import"
+ ],
  "dismiss_possible_duplicate": [],
  "dismiss_setup_checklist": [
   "owner",
@@ -1505,6 +1510,9 @@
   "owner",
   "clinic_admin",
   "inventory_officer"
+ ],
+ "stop_import_page": [
+  "register_import"
  ],
  "strike_vital_signs": [
   "nurse"

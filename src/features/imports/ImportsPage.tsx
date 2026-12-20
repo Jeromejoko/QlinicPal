@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +23,7 @@ export function ImportsPage() {
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
   const navigate = useNavigate();
+  const discarded = useLocation().state as { discarded?: boolean; filesLeft?: boolean } | null;
   const organizationId = clinic?.organizationId;
   const [overview, setOverview] = useState<ImportOverview | null>(null);
   const [setup, setSetup] = useState<ImportSetup | null>(null);
@@ -104,6 +105,9 @@ export function ImportsPage() {
         <p className="mt-1 max-w-3xl text-muted">{t("impb.intro")}</p>
       </div>
       {loadError && <Alert>{t(loadError)}</Alert>}
+      {discarded?.discarded && (
+        <Alert tone="info"><span data-testid="discarded">{t(discarded.filesLeft ? "impb.discard.doneFilesLeft" : "impb.discard.done")}</span></Alert>
+      )}
       {setup && setup.sites.length > 1 && (
         <div className="max-w-sm">
           <SelectField label={t("register.site")} value={facilityId} onChange={(e) => setFacilityId(e.target.value)}>

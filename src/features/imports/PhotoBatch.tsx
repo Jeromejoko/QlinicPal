@@ -9,7 +9,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { addImportPage, addPageRow, confirmImportBatch, MAX_PAGES, newPendingPage, openImportPage, PHOTO_ACCEPT,
+import { addImportPage, addPageRow, confirmImportBatch, MAX_PAGES, newPendingPage, openImportPage, PHOTO_ACCEPT, stopImportPage,
   PHOTO_MAX_BYTES, PHOTO_TYPES, readImportPage, reviewImportRow, type BatchDetail, type BatchRow, type ImportPage,
   type PendingPage } from "./api";
 import { DuplicateChoice } from "./BatchPage";
@@ -160,7 +160,22 @@ function PageList({ organizationId, batch, selected, onSelect, onChange }: { org
   const { t } = useI18n();
   const [reading, setReading] = useState<string | null>(null);
   const [error, setError] = useState<{ page: string; key: TranslationKey } | null>(null);
+  const [stopping, setStopping] = useState<string | null>(null);
   if (batch.pages.length === 0) return <p className="text-muted">{t("impb.photos.none")}</p>;
+
+  // TD-245: a reading that never came back (the server function stopped) is freed for another try.
+  async function stop(page: ImportPage) {
+    setStopping(page.id);
+    setError(null);
+    try {
+      await stopImportPage(organizationId, page.id, newIdempotencyKey());
+    } catch (caught) {
+      setError({ page: page.id, key: errorMessageKey(caught) });
+    } finally {
+      setStopping(null);
+      onChange();
+    }
+  }
 
   async function read(page: ImportPage) {
     setReading(page.id);
@@ -199,6 +214,11 @@ function PageList({ organizationId, batch, selected, onSelect, onChange }: { org
               {batch.ai_enabled && !batch.undone_at && (p.status === "uploaded" || p.status === "failed") && (
                 <Button size="sm" variant="secondary" disabled={reading !== null} onClick={() => void read(p)} data-testid={`read-${p.position}`}>
                   {reading === p.id ? t("impb.photos.reading") : t("impb.photos.read")}
+                </Button>
+              )}
+              {p.status === "reading" && reading !== p.id && batch.with_rows && !batch.undone_at && (
+                <Button size="sm" variant="secondary" disabled={stopping !== null} onClick={() => void stop(p)} data-testid={`stop-${p.position}`}>
+                  {t("impb.photos.stop")}
                 </Button>
               )}
               <Button size="sm" variant={selected === p.id ? "primary" : "secondary"} onClick={() => onSelect(p.id)}
@@ -393,6 +413,10 @@ function RowReview({ organizationId, row, pageId, threshold, countryCode, onChan
               ))}
             </fieldset>
           </Flag>
+        </div>
+        <div className="sm:col-span-2">
+          <Flag flag={flags.conditions}><TextAreaField label={t("imp.conditions")} hint={t("imp.conditionsHint")} value={draft.conditions}
+            error={problem("conditions")} rows={2} onChange={(e) => set("conditions", e.target.value)} data-testid="row-conditions" /></Flag>
         </div>
       </fieldset>
       {error && <Alert>{t(error)}</Alert>}

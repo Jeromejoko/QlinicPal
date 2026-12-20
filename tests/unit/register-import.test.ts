@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { acceptPhotos, importCode } from "@/features/patients/register-api";
-import { checkImportDraft, EMPTY_DRAFT, readFirstVisit, type ImportDraft } from "@/features/patients/register-import";
+import { checkImportDraft, EMPTY_DRAFT, readConditions, readFirstVisit, type ImportDraft } from "@/features/patients/register-import";
 
 // 02.12 register import: the checks the form runs before calling the import service (same rules as private.import_check).
 const today = new Date("2026-12-18T10:00:00Z");
@@ -73,5 +73,19 @@ describe("register page photos", () => {
     expect(importCode({ message: "POSSIBLE_DUPLICATE" })).toBe("POSSIBLE_DUPLICATE");
     expect(importCode(new Error("PHONE_OR_REGISTER_REQUIRED: x"))).toBe("PHONE_OR_REGISTER_REQUIRED");
     expect(importCode({ message: "CONFLICT" })).toBeNull();
+  });
+});
+
+describe("other conditions from the register (TD-241)", () => {
+  it("are read one per line or separated by ;, tidied and kept once", () => {
+    expect(readConditions(" Goitre ;goitre\nUlcère   gastrique;; ")).toEqual(["Goitre", "Ulcère gastrique"]);
+    expect(checkImportDraft(draft({ conditions: "Goitre; Hernie" }), "CM", today).record?.other_conditions).toEqual(["Goitre", "Hernie"]);
+    expect(checkImportDraft(draft({}), "CM", today).record?.other_conditions).toEqual([]);
+  });
+
+  it("are limited to 5, of 2 to 80 characters each", () => {
+    expect(checkImportDraft(draft({ conditions: "a1;b2;c3;d4;e5;f6" }), "CM", today).problems?.conditions).toBe("conditionsInvalid");
+    expect(checkImportDraft(draft({ conditions: "x" }), "CM", today).problems?.conditions).toBe("conditionsInvalid");
+    expect(checkImportDraft(draft({ conditions: "y".repeat(81) }), "CM", today).problems?.conditions).toBe("conditionsInvalid");
   });
 });

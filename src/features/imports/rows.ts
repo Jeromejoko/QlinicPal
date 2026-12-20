@@ -49,6 +49,7 @@ export function draftFromRecord(r: Record<string, unknown> | undefined): ImportD
     firstVisitApproximate: !!r?.first_visit_approximate, history: s(r?.history_summary),
     diagnoses: Array.isArray(r?.key_diagnoses) ? (r.key_diagnoses as unknown[]).filter((d): d is KeyDiagnosis =>
       (KEY_DIAGNOSES as readonly string[]).includes(d as string)) : [],
+    conditions: Array.isArray(r?.other_conditions) ? (r.other_conditions as unknown[]).map(s).filter(Boolean).join("\n") : "",
   };
 }
 
@@ -56,7 +57,7 @@ export function draftFromRecord(r: Record<string, unknown> | undefined): ImportD
 const FIELD_KEYS: Record<ImportField | "diagnoses", string[]> = {
   familyName: ["family_name"], givenNames: ["given_names"], sex: ["sex"], born: ["date_of_birth", "estimated_age_years"],
   phone: ["phone"], number: ["legacy_register_number"], book: ["register_book"], page: ["register_page"],
-  firstVisit: ["first_visit_on"], history: ["history_summary"], diagnoses: ["key_diagnoses"],
+  firstVisit: ["first_visit_on"], history: ["history_summary"], diagnoses: ["key_diagnoses"], conditions: ["other_conditions"],
 };
 
 /** Fields to check: those the reader could not read, or read with less confidence than the clinic's threshold. */

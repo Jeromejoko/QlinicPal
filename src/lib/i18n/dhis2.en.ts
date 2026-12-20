@@ -99,6 +99,7 @@ export const dhis2En = {
   "dhis2.report.reasonOf": "Why this version: {reason}",
   "dhis2.report.countedAt": "Counted on {date}",
   "dhis2.report.warnUncoded": "{n} diagnoses were signed this month without an ICD-10 code: they are not counted.",
+  "dhis2.report.warnImported": "{n} patients were imported from the paper register this month: they were seen before, so they are not counted as new.",
   "dhis2.report.warnNoBirth": "{n} patients seen this month have no date of birth: they are left out of age groups.",
   "dhis2.report.warnExample": "This report uses the example form, not the official one.",
   "dhis2.report.colLine": "Line",

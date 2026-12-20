@@ -1,5 +1,5 @@
 import { readBorn } from "@/features/appointments/quick";
-import { readFirstVisit, type KeyDiagnosis } from "@/features/patients/register-import";
+import { readConditions, readFirstVisit, type KeyDiagnosis } from "@/features/patients/register-import";
 import type { Locale } from "@/lib/i18n";
 import { normalizePhone } from "@/lib/phone";
 
@@ -11,19 +11,19 @@ import { normalizePhone } from "@/lib/phone";
  */
 
 export const COLUMNS = ["family_name", "given_names", "sex", "born", "phone", "legacy_register_number", "register_book",
-  "register_page", "first_visit", "history_summary", "key_diagnoses"] as const;
+  "register_page", "first_visit", "history_summary", "key_diagnoses", "other_conditions"] as const;
 export type Column = (typeof COLUMNS)[number];
 
 const HEADERS: Record<Locale, Record<Column, string>> = {
   en: {
     family_name: "Family name", given_names: "Given names", sex: "Sex (F/M)", born: "Age or date of birth", phone: "Phone",
     legacy_register_number: "Register number", register_book: "Register book", register_page: "Page", first_visit: "First visit",
-    history_summary: "History", key_diagnoses: "Key diagnoses",
+    history_summary: "History", key_diagnoses: "Key diagnoses", other_conditions: "Other conditions",
   },
   fr: {
     family_name: "Nom", given_names: "Prénoms", sex: "Sexe (F/M)", born: "Âge ou date de naissance", phone: "Téléphone",
     legacy_register_number: "Numéro registre", register_book: "Registre", register_page: "Page", first_visit: "Première visite",
-    history_summary: "Antécédents", key_diagnoses: "Diagnostics clés",
+    history_summary: "Antécédents", key_diagnoses: "Diagnostics clés", other_conditions: "Autres affections",
   },
 };
 
@@ -36,6 +36,7 @@ const HELP: Record<Locale, Record<Column, string>> = {
     register_book: "Optional.", register_page: "Optional.", first_visit: "Optional: 2015-06-12, 12/06/2015, 06/2015 or 2015.",
     history_summary: "Optional, as written. Only nurses and doctors can read it.",
     key_diagnoses: "Optional, separated by ; : hypertension, diabetes, sickle_cell, hiv, asthma, epilepsy.",
+    other_conditions: "Optional: up to 5 other conditions as written, separated by ; (2 to 80 characters each). Only nurses and doctors can read them.",
   },
   fr: {
     family_name: "Obligatoire.", given_names: "Obligatoire.", sex: "Obligatoire : F ou M.",
@@ -45,6 +46,7 @@ const HELP: Record<Locale, Record<Column, string>> = {
     first_visit: "Facultatif : 2015-06-12, 12/06/2015, 06/2015 ou 2015.",
     history_summary: "Facultatif, tel qu'écrit. Seuls les infirmiers et médecins peuvent le lire.",
     key_diagnoses: "Facultatif, séparés par ; : hypertension, diabete, drepanocytose, vih, asthme, epilepsie.",
+    other_conditions: "Facultatif : jusqu'à 5 autres affections telles qu'écrites, séparées par ; (2 à 80 caractères chacune). Seuls les infirmiers et médecins peuvent les lire.",
   },
 };
 
@@ -162,6 +164,8 @@ function readLine(cells: Cell[], columns: (Column | null)[], line: number, count
   const diagnoses = tokens.map((s) => DIAGNOSES.get(fold(s)) ?? s);
   if (tokens.some((s) => !DIAGNOSES.has(fold(s)))) problems.key_diagnoses = "diagnoses";
   record.key_diagnoses = [...new Set(diagnoses)];
+  // Checked by the server (INVALID_CONDITION), which explains it in the preview.
+  record.other_conditions = readConditions(values.other_conditions);
   return { line, values, record, problems };
 }
 

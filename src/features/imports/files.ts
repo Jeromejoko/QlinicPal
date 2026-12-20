@@ -53,7 +53,7 @@ export function recordValues(record: Record<string, unknown> | undefined): Recor
     family_name: s(r.family_name), given_names: s(r.given_names), sex: s(r.sex),
     born: s(r.date_of_birth ?? r.estimated_age_years), phone: s(r.phone), legacy_register_number: s(r.legacy_register_number),
     register_book: s(r.register_book), register_page: s(r.register_page), first_visit: s(r.first_visit_on),
-    history_summary: s(r.history_summary), key_diagnoses: s(r.key_diagnoses),
+    history_summary: s(r.history_summary), key_diagnoses: s(r.key_diagnoses), other_conditions: s(r.other_conditions),
   };
   return Object.fromEntries(COLUMNS.map((c) => [c, values[c]])) as Record<Column, string>;
 }

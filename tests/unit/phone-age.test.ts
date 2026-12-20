@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ageInYears } from "@/lib/age";
-import { formatPhone, normalizePhone } from "@/lib/phone";
+import { formatPhone, normalizePhone, setClinicPhoneCountry } from "@/lib/phone";
 
 describe("normalizePhone", () => {
   it("accepts the ways people write Cameroon numbers", () => {
@@ -11,6 +11,13 @@ describe("normalizePhone", () => {
   it("uses the clinic's country for local numbers and keeps foreign ones", () => {
     expect(normalizePhone("0803 000 0001", "NG")).toBe("+2348030000001");
     expect(normalizePhone("+33 6 12 34 56 78")).toBe("+33612345678");
+  });
+  it("reads local numbers with the signed-in clinic's country (TD-241)", () => {
+    setClinicPhoneCountry("GA");
+    expect(normalizePhone("06 12 34 56")).toBe("+2416123456");
+    setClinicPhoneCountry("XX");
+    expect(normalizePhone("699000001")).toBe("+237699000001");
+    setClinicPhoneCountry("CM");
   });
   it("refuses what cannot be a phone number", () => {
     expect(normalizePhone("")).toBeNull();

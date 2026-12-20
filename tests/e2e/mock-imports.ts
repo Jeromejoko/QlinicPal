@@ -20,13 +20,13 @@ export interface MockImportPage {
 export interface MockBatch {
   id: string; kind: "spreadsheet" | "photos"; file_name: string | null; facility_id: string; created_at: string;
   first_imported_at: string | null; undo_until: string | null; undone_at: string | null; undo_reason: string | null;
-  row_version: number; rows: MockBatchRow[]; pages: MockImportPage[];
+  row_version: number; rows: MockBatchRow[]; pages: MockImportPage[]; discarded_at?: string | null;
 }
 export interface MockBulk { ai_enabled: boolean; threshold: number; ai_enabled_at: string | null; batches: MockBatch[] }
 
 export const BULK_RPCS = ["list_import_batches", "get_import_batch", "create_import_batch", "stage_import_rows", "decide_import_row",
   "confirm_import_batch", "undo_import_batch", "set_import_ai", "add_import_page", "open_import_page", "add_page_row",
-  "review_import_row"];
+  "review_import_row", "discard_import_batch", "stop_import_page"];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const lower = (v: unknown) => String(v ?? "").trim().toLowerCase();
@@ -117,7 +117,7 @@ export function bulkImportRpc(route: Route, state: MockState, name: string, body
     return json({ ai_enabled: bulk.ai_enabled, threshold: bulk.threshold, ai_enabled_at: bulk.ai_enabled_at,
       ai_enabled_by: bulk.ai_enabled ? "Aline Mbarga" : null, can_review: reviewer,
       can_set_ai: (state.roleKey ?? "owner") === "owner" && perms.includes("clinic.settings.manage"),
-      batches: [...bulk.batches].reverse().map(batchJson) });
+      batches: [...bulk.batches].filter((b) => !b.discarded_at).reverse().map(batchJson) });
   }
   if (name === "create_import_batch") {
     if (body.p_kind === "photos" && !reviewer) return fail("PERMISSION_DENIED");
@@ -137,6 +137,7 @@ export function bulkImportRpc(route: Route, state: MockState, name: string, body
   if (name === "get_import_batch") {
     const b = find(body.p_batch_id);
     if (!b) return fail("NOT_FOUND");
+    if (b.discarded_at) return fail("BATCH_DISCARDED");
     return json({ ...batchJson(b), with_rows: b.kind === "spreadsheet" || reviewer, ai_enabled: bulk.ai_enabled,
       threshold: bulk.threshold, pages: b.pages.map((p) => pageJson(b, p)), rows: b.rows.map((r) => rowJson(b, r)) });
   }
@@ -146,9 +147,25 @@ export function bulkImportRpc(route: Route, state: MockState, name: string, body
   const pageBatch = body.p_page_id ? bulk.batches.find((x) => x.pages.some((p) => p.id === body.p_page_id)) : undefined;
   const b = hit?.b ?? pageBatch ?? find(body.p_batch_id);
   if (!b) return fail("NOT_FOUND");
+  if (b.discarded_at) return fail("BATCH_DISCARDED");
   if (b.undone_at) return fail("BATCH_UNDONE");
   if (b.kind === "photos" && !reviewer && name !== "undo_import_batch" && name !== "confirm_import_batch") return fail("PERMISSION_DENIED");
 
+  if (name === "discard_import_batch") {
+    if (b.first_imported_at) return fail("ALREADY_IMPORTED");
+    const out = { batch_id: b.id, rows: b.rows.length, pages: b.pages.length,
+      paths: b.pages.map((p) => `org/o/imports/${b.id}/${p.id}.jpg`) };
+    Object.assign(b, { rows: [], pages: [], discarded_at: new Date().toISOString() });
+    logAccess("import.batch_discard", null);
+    return json(out);
+  }
+  if (name === "stop_import_page") {
+    const p = b.pages.find((x) => x.id === body.p_page_id)!;
+    if (p.status !== "reading") return fail("NOT_READING");
+    Object.assign(p, { status: "failed", error_code: "stopped" });
+    logAccess("import.page_stop", null);
+    return json(pageJson(b, p));
+  }
   if (name === "stage_import_rows") {
     if (b.first_imported_at) return fail("ALREADY_IMPORTED");
     const out = (body.p_rows as { line: number; record: Rec }[]).map((item) => {

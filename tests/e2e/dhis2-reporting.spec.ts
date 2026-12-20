@@ -64,6 +64,9 @@ test("the owner sets up the form, prepares a month, corrects, approves and downl
   await expect(rows.nth(0).getByTestId("figure")).toHaveText("37");
   await expect(rows.nth(2).getByTestId("figure")).toHaveText("—");
   await expect(page.getByText("1 diagnostics ont été signés ce mois-ci sans code CIM-10")).toBeVisible();
+  // TD-262: patients imported from the paper register were seen before, so they are not new.
+  await expect(page.getByTestId("warn-imported")).toHaveText(
+    "3 patients ont été importés du registre papier ce mois-ci : déjà vus avant, ils ne sont pas comptés comme nouveaux.");
 
   // The malaria tests are typed by hand; a correction needs a reason.
   await rows.nth(2).getByRole("button", { name: "Corriger" }).click();

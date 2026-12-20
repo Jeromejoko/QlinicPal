@@ -130,7 +130,7 @@ export function dhis2Rpc(route: Route, state: MockState, name: string, body: Rec
       if (!r) {
         const at = new Date().toISOString();
         r = { id: newId("report"), facility_id: String(body.p_facility_id), form_id: f.id, period: String(body.p_period), current_version: 1,
-          row_version: 1, updated_at: at, versions: [{ version: 1, status: "draft", lines: count(f), warnings: { uncoded_diagnoses: 1, no_birth_date: 0 },
+          row_version: 1, updated_at: at, versions: [{ version: 1, status: "draft", lines: count(f), warnings: { uncoded_diagnoses: 1, no_birth_date: 0, imported_patients: 3 },
             counted_at: at, prepared_at: at, approved_at: null, approved_by: null, reason: null }] };
         gov.reports.push(r);
       }

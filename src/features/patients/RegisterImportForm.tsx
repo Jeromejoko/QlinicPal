@@ -63,7 +63,7 @@ export function PagePhotoPicker({ photos, onChange, label }: { photos: PagePhoto
 const PROBLEM_KEY: Record<ImportProblem, TranslationKey> = {
   required: "imp.err.required", sexRequired: "imp.err.sexRequired", bornRequired: "imp.err.bornRequired",
   bornInvalid: "imp.err.bornInvalid", phoneOrNumber: "imp.err.phoneOrNumber", phoneInvalid: "imp.err.phoneInvalid",
-  tooLong: "imp.err.tooLong", dateInvalid: "imp.err.dateInvalid",
+  tooLong: "imp.err.tooLong", dateInvalid: "imp.err.dateInvalid", conditionsInvalid: "imp.err.conditionsInvalid",
 };
 
 /**
@@ -285,6 +285,8 @@ export default function RegisterImportForm({ organizationId, facilityId, initial
               ))}
             </div>
           </fieldset>
+          <TextAreaField label={t("imp.conditions")} hint={t("imp.conditionsHint")} rows={2} maxLength={500} value={draft.conditions}
+            error={err("conditions")} onChange={(e) => set("conditions", e.target.value)} data-testid="imp-conditions" />
           <PagePhotoPicker photos={photos} onChange={setPhotos} label={t("imp.photos")} />
           <div className="flex flex-wrap justify-end gap-2">
             {onCancel && <Button variant="secondary" onClick={onCancel}>{t("common.cancel")}</Button>}

@@ -13,7 +13,7 @@ import { issueStock, loadSetup, needsPrice, parseQuantity, stockOnHand, type Loc
 import { useDay, useQuantity } from "./helpers";
 import { DispenseQueue, GivenOut, RecallPanel } from "./PharmacyDispensing";
 import { CounterSalesList, CounterSell } from "./CounterSales";
-import { AddMedicineForm, MedicinePriceCell } from "./MedicinePricing";
+import { AddMedicineForm, MedicinePriceCell, PrescriptionOnlyFlag } from "./MedicinePricing";
 import { ServiceLists } from "@/features/visits/ServiceLists";
 
 /** What can be given out now: batches that have not expired. */
@@ -210,6 +210,8 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap">
                         <MedicinePriceCell organizationId={organizationId} item={r.item} currency={currency} canPrice={canPrice}
+                          onChanged={() => void refresh()} />
+                        {" "}<PrescriptionOnlyFlag organizationId={organizationId} item={r.item} canChange={canPrice}
                           onChanged={() => void refresh()} />
                       </td>
                       <td className="px-4 py-2 text-right whitespace-nowrap">

@@ -1417,6 +1417,11 @@
   "nurse",
   "doctor"
  ],
+ "set_prescription_only": [
+  "owner",
+  "clinic_admin",
+  "pharmacist"
+ ],
  "set_queue_services": [
   "owner",
   "clinic_admin"

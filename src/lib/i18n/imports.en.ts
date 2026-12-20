@@ -28,7 +28,7 @@ export const importsEn = {
 
   "impb.photos.title": "From photos of the register",
   "impb.photos.intro": "Take photos of whole register pages, several at once. Each page's rows are read by the AI reader (if the clinic turned it on) or typed beside the photo, then checked one by one.",
-  "impb.photos.needAccess": "Checking register photos needs access to patient documents. Ask the owner to give you the doctor or nurse role as well.",
+  "impb.photos.needAccess": "Checking register photos needs the Register import role. Ask the owner to give it to you.",
   "impb.photos.start": "Start a photo import",
   "impb.photos.add": "Add register pages",
   "impb.photos.bookHint": "Applied to the photos you choose next; can be changed for each.",

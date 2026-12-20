@@ -55,7 +55,7 @@ export function bulkImportRpc(route: Route, state: MockState, name: string, body
   const perms = state.permissions ?? [];
   const bulk = (state.bulk ??= { ai_enabled: false, threshold: 0.8, ai_enabled_at: null, batches: [] });
   const importer = ["patient.import_bulk", "patient.create", "patient.read"].every((p) => perms.includes(p));
-  const reviewer = importer && perms.includes("patient.documents.read");
+  const reviewer = importer && perms.includes("patient.import_review");
   if (!importer) return fail("PERMISSION_DENIED");
   state.rpcCalls.push({ name, body });
 

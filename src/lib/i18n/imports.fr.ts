@@ -24,7 +24,7 @@ export const importsFr: Record<ImportsKey, string> = {
 
   "impb.photos.title": "Depuis des photos du registre",
   "impb.photos.intro": "Photographiez des pages entières du registre, plusieurs à la fois. Les lignes de chaque page sont lues par le lecteur IA (si la clinique l'a activé) ou saisies à côté de la photo, puis vérifiées une par une.",
-  "impb.photos.needAccess": "Vérifier les photos du registre demande l'accès aux documents des patients. Demandez au propriétaire de vous donner aussi le rôle médecin ou infirmier.",
+  "impb.photos.needAccess": "Vérifier les photos du registre demande le rôle Import des registres. Demandez-le au propriétaire.",
   "impb.photos.start": "Commencer un import par photos",
   "impb.photos.add": "Ajouter des pages du registre",
   "impb.photos.bookHint": "Appliqué aux photos choisies ensuite ; modifiable pour chacune.",

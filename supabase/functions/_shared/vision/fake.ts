@@ -20,9 +20,9 @@ export function fakeReader(): PageReader {
           },
           {
             record: { family_name: "Exemple", given_names: "Synthétique Deux", sex: "male", estimated_age_years: 51,
-              legacy_register_number: "F-002", key_diagnoses: ["hypertension"] },
+              legacy_register_number: "F-002", key_diagnoses: ["hypertension"], other_conditions: ["Goitre"] },
             confidence: { family_name: 0.62, given_names: 0.41, sex: 0.97, estimated_age_years: 0.55,
-              legacy_register_number: 0.88, key_diagnoses: 0.6 },
+              legacy_register_number: 0.88, key_diagnoses: 0.6, other_conditions: 0.6 },
             illegible: ["phone"],
           },
         ],

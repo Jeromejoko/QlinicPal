@@ -87,6 +87,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `decide_stock_count` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `decide_supplier_bill` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `decide_visit_waiver` |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `discard_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `dismiss_possible_duplicate` |  |  |  |  |  |  |  |  |  |  |  |  | Needs two similar patients; the day has one. Covered in `patient-documents-merge.test.ts`. |
 | `dismiss_setup_checklist` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `dispense_prescription` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -304,6 +305,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `stock_on_hand` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `stock_valuation` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `stop_import_page` |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `strike_vital_signs` |  |  |  |  | ✓ |  |  |  |  |  |  |  |  |
 | `take_lab_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `take_visit_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |

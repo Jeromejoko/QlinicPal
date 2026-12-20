@@ -27,24 +27,42 @@ export interface ImportDraft {
   firstVisitApproximate: boolean;
   history: string;
   diagnoses: KeyDiagnosis[];
+  /** Other conditions from the register (TD-241): one per line or separated by ";". */
+  conditions: string;
 }
 
 export const EMPTY_DRAFT: ImportDraft = {
   familyName: "", givenNames: "", sex: "", born: "", phone: "", number: "", book: "", page: "", firstVisit: "",
-  firstVisitApproximate: false, history: "", diagnoses: [],
+  firstVisitApproximate: false, history: "", diagnoses: [], conditions: "",
 };
+
+/** At most this many other conditions, each of 2 to 80 characters (private.import_conditions). */
+export const MAX_CONDITIONS = 5;
+
+/** "Goitre; ulcère" or one per line → the list the database keeps: spaces tidied, each once (case ignored). */
+export function readConditions(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of text.split(/[;\n]/)) {
+    const v = part.trim().replace(/\s+/g, " ");
+    if (v && !seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); }
+  }
+  return out;
+}
 
 /** What the import service receives (keys of private.import_check). */
 export interface ImportRecord {
   family_name: string; given_names: string; sex: ImportSex; date_of_birth: string | null; estimated_age_years: number | null;
   phone: string | null; legacy_register_number: string | null; register_book: string | null; register_page: string | null;
   first_visit_on: string | null; first_visit_approximate: boolean; history_summary: string | null; key_diagnoses: KeyDiagnosis[];
+  other_conditions: string[];
 }
 
-export type ImportField = "familyName" | "givenNames" | "sex" | "born" | "phone" | "number" | "book" | "page" | "firstVisit" | "history";
+export type ImportField = "familyName" | "givenNames" | "sex" | "born" | "phone" | "number" | "book" | "page" | "firstVisit" | "history"
+  | "conditions";
 /** Each is a message key "imp.err.<code>". */
 export type ImportProblem = "required" | "sexRequired" | "bornRequired" | "bornInvalid" | "phoneOrNumber" | "phoneInvalid"
-  | "tooLong" | "dateInvalid";
+  | "tooLong" | "dateInvalid" | "conditionsInvalid";
 
 /** "12/06/2015" → exact; "06/2015" → first of the month, approximate; "2015" → 1 January, approximate. */
 export function readFirstVisit(text: string, today = new Date()): { on: string; approximate: boolean } | null | "invalid" {
@@ -86,6 +104,8 @@ export function checkImportDraft(draft: ImportDraft, countryCode: string, today 
   const first = readFirstVisit(draft.firstVisit, today);
   if (first === "invalid") problems.firstVisit = "dateInvalid";
   if (draft.history.trim().length > 2000) problems.history = "tooLong";
+  const conditions = readConditions(draft.conditions);
+  if (conditions.length > MAX_CONDITIONS || conditions.some((c) => c.length < 2 || c.length > 80)) problems.conditions = "conditionsInvalid";
   if (Object.keys(problems).length > 0 || born === null || born === "invalid" || first === "invalid") return { problems };
   return {
     record: {
@@ -94,6 +114,7 @@ export function checkImportDraft(draft: ImportDraft, countryCode: string, today 
       legacy_register_number: number || null, register_book: clean(draft.book) || null, register_page: clean(draft.page) || null,
       first_visit_on: first?.on ?? null, first_visit_approximate: !!first && (first.approximate || draft.firstVisitApproximate),
       history_summary: draft.history.trim() || null, key_diagnoses: [...new Set(draft.diagnoses)],
+      other_conditions: conditions,
     },
   };
 }

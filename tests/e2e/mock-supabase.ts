@@ -111,7 +111,7 @@ export interface MockState {
   /** 02.12: imports from the paper register (rows of register_imports). */
   registerImports?: { id: string; patient_id: string; decision: string; legacy_register_number: string | null; register_book: string | null;
     register_page: string | null; first_visit_on: string | null; first_visit_approximate: boolean; history_summary: string | null;
-    key_diagnoses: string[]; override_reason: string | null; imported_at: string; row_version: number }[];
+    key_diagnoses: string[]; other_conditions?: string[]; override_reason: string | null; imported_at: string; row_version: number }[];
   /** Billable services (04.01) with their price history, newest first (04.02). */
   /** Backlog task 8: the service billed at check-in, per type of visit. */
   checkInServices?: Record<string, string>;
@@ -369,7 +369,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (state.hasClinic) rows.push({
         id: "m-owner", organization_id: ORG_ID, status: "active",
         organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale,
-          default_currency: state.org.default_currency, require_second_factor: state.org.require_second_factor ?? false },
+          default_currency: state.org.default_currency, require_second_factor: state.org.require_second_factor ?? false,
+          country_code: (state.org as { country_code?: string }).country_code ?? "CM" },
         membership_roles: [{ roles: { key: state.roleKey ?? "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({
           permission_key, permissions: { requires_second_factor: SENSITIVE_PERMISSIONS.includes(permission_key) } })) } }],
       });
@@ -1508,7 +1509,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           id: i.id, legacy_register_number: i.legacy_register_number, register_book: i.register_book, register_page: i.register_page,
           decision: i.decision, imported_at: i.imported_at, imported_by: "Aline Mbarga", row_version: i.row_version,
           ...(withHistory ? { first_visit_on: i.first_visit_on, first_visit_approximate: i.first_visit_approximate,
-            history_summary: i.history_summary, key_diagnoses: i.key_diagnoses, override_reason: i.override_reason } : {}),
+            history_summary: i.history_summary, key_diagnoses: i.key_diagnoses, other_conditions: i.other_conditions ?? [],
+            override_reason: i.override_reason } : {}),
         });
         const record = (body.p_record ?? {}) as Record<string, unknown>;
         const matchesFor = () => {
@@ -1560,7 +1562,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             legacy_register_number: (record.legacy_register_number as string | null) ?? null, register_book: (record.register_book as string | null) ?? null,
             register_page: (record.register_page as string | null) ?? null, first_visit_on: (record.first_visit_on as string | null) ?? null,
             first_visit_approximate: record.first_visit_approximate === true, history_summary: (record.history_summary as string | null) ?? null,
-            key_diagnoses: (record.key_diagnoses as string[] | undefined) ?? [], override_reason: decision === "created_anyway" ? String(body.p_reason) : null,
+            key_diagnoses: (record.key_diagnoses as string[] | undefined) ?? [],
+            other_conditions: (record.other_conditions as string[] | undefined) ?? [], override_reason: decision === "created_anyway" ? String(body.p_reason) : null,
             imported_at: new Date().toISOString(), row_version: 1 };
           imports.push(imp);
           logAccess("patient.import", null);
@@ -1618,7 +1621,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (i.row_version !== body.p_row_version) return fail("CONFLICT");
         state.rpcCalls.push({ name, body });
         Object.assign(i, { first_visit_on: body.p_first_visit_on ?? null, first_visit_approximate: body.p_first_visit_approximate === true,
-          history_summary: body.p_history_summary ?? null, key_diagnoses: body.p_key_diagnoses ?? [], row_version: i.row_version + 1 });
+          history_summary: body.p_history_summary ?? null, key_diagnoses: body.p_key_diagnoses ?? [],
+          other_conditions: (body.p_other_conditions as string[] | null | undefined) ?? i.other_conditions ?? [], row_version: i.row_version + 1 });
         logAccess("patient.import_edit", null);
         return json(route, importJson(i, true));
       }

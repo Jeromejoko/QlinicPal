@@ -23,13 +23,17 @@ describe("what the reader answers is cleaned before it is stored", () => {
       confidence: { family_name: 1, given_names: 0.7, phone: 0 },
       illegible: ["sex"],
     }]);
+    // Other conditions (TD-241): text kept as written, each once (case ignored), 2 to 80 characters, at most 5.
+    const other = cleanRows({ rows: [{ record: { family_name: "Exemple", other_conditions: [" Goitre ", "goitre", "x", 3,
+      "Ulcère  gastrique", "a2", "b3", "c4", "d5"] }, confidence: {}, illegible: [] }] })!;
+    expect(other[0]!.record.other_conditions).toEqual(["Goitre", "Ulcère gastrique", "a2", "b3", "c4"]);
     expect(cleanRows("nonsense")).toBeNull();
     expect(cleanRows({ rows: Array.from({ length: 80 }, () => ({ record: { family_name: "A" } })) })).toHaveLength(60);
   });
 
   it("asks for every field, closed objects, and the clinic's country for phones", () => {
     const row = ROWS_SCHEMA.properties.rows.items;
-    expect(row.properties.record.required).toHaveLength(13);
+    expect(row.properties.record.required).toHaveLength(14);
     expect(row.additionalProperties).toBe(false);
     expect(row.properties.record.additionalProperties).toBe(false);
     expect(instructions({ countryCode: "CM" })).toContain("country code of CM");

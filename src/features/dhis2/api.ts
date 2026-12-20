@@ -39,7 +39,8 @@ export interface HealthReport {
   form: { id: string; name: string; data_set_uid: string | null; is_example: boolean };
   versions: { version: number; status: "draft" | "approved"; prepared_at: string; prepared_by: string | null;
     approved_at: string | null; approved_by: string | null; reason: string | null }[];
-  version: { version: number; status: "draft" | "approved"; lines: VersionLine[]; warnings: { uncoded_diagnoses?: number; no_birth_date?: number };
+  version: { version: number; status: "draft" | "approved"; lines: VersionLine[]; warnings: { uncoded_diagnoses?: number; no_birth_date?: number;
+    imported_patients?: number };
     counted_at: string; approved_at: string | null; approved_by: string | null; reason: string | null };
 }
 export interface ReportSummary { id: string; period: string; current_version: number; status: "draft" | "approved"; approved_at: string | null;

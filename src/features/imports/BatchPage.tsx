@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +11,7 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { confirmImportBatch, decideImportRow, getImportBatch, undoImportBatch, type BatchDetail, type BatchRow,
+import { confirmImportBatch, decideImportRow, discardImportBatch, getImportBatch, undoImportBatch, type BatchDetail, type BatchRow,
   type RowDecision } from "./api";
 import { loadImportSetup, recordValues, saveFile, type ImportSetup } from "./files";
 import { canImportBulk } from "./access";
@@ -32,7 +32,8 @@ export function BatchPage() {
 
   const load = useCallback(() => {
     if (!organizationId || !batchId) return;
-    getImportBatch(organizationId, batchId).then(setBatch, (caught: unknown) => setError(errorMessageKey(caught)));
+    getImportBatch(organizationId, batchId).then(setBatch, (caught: unknown) =>
+      setError((caught as { message?: unknown } | null)?.message === "BATCH_DISCARDED" ? "impb.discard.gone" : errorMessageKey(caught)));
   }, [organizationId, batchId]);
   useEffect(load, [load]);
   useEffect(() => {
@@ -58,6 +59,7 @@ export function BatchPage() {
               </Suspense>
             )}
           <UndoCard organizationId={organizationId} batch={batch} onChange={load} timeZone={timeZone} />
+          <DiscardCard organizationId={organizationId} batch={batch} />
         </>
       )}
     </div>
@@ -341,6 +343,47 @@ function UndoCard({ organizationId, batch, onChange, timeZone }: { organizationI
         <Button variant="danger" disabled={busy || reason.trim().length < 3} onClick={() => void undo()} data-testid="undo">
           {t("impb.undo.button")}
         </Button>
+      </div>
+    </Card>
+  );
+}
+
+/** TD-244: a batch nothing was imported from can be thrown away (a stopped upload, the wrong file). */
+function DiscardCard({ organizationId, batch }: { organizationId: string; batch: BatchDetail }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Photos are the reviewers' work: only they may throw them away (the server checks too).
+  if (batch.first_imported_at || batch.undone_at || (batch.kind === "photos" && !batch.with_rows)) return null;
+  async function discard() {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await discardImportBatch(organizationId, batch.id, newIdempotencyKey());
+      navigate("/settings/import", { state: { discarded: true, filesLeft: r.filesLeft } });
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="flex max-w-3xl flex-col gap-3 p-5" data-testid="discard-card">
+      <h2 className="text-lg font-bold">{t("impb.discard.title")}</h2>
+      <p className="text-sm text-muted">{t(batch.kind === "photos" ? "impb.discard.introPhotos" : "impb.discard.intro")}</p>
+      {error && <Alert>{t(error)}</Alert>}
+      <div className="flex flex-wrap gap-2">
+        {asking ? (
+          <>
+            <Button variant="danger" disabled={busy} onClick={() => void discard()} data-testid="discard-confirm">
+              {t("impb.discard.confirm")}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => setAsking(false)}>{t("common.cancel")}</Button>
+          </>
+        ) : (
+          <Button variant="secondary" onClick={() => setAsking(true)} data-testid="discard">{t("impb.discard.button")}</Button>
+        )}
       </div>
     </Card>
   );

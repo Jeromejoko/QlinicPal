@@ -13,7 +13,8 @@ import { listPatientDocuments, openPatientDocument, type PatientDocument } from 
 import {
   getRegisterInfo, importCode, sendPhotos, setPatientRegister, updateRegisterImport, type PagePhoto, type RegisterImport, type RegisterInfo,
 } from "./register-api";
-import { KEY_DIAGNOSES, readFirstVisit, type KeyDiagnosis } from "./register-import";
+import { KEY_DIAGNOSES, MAX_CONDITIONS, readConditions, readFirstVisit, type KeyDiagnosis } from "./register-import";
+import { PagePreview } from "./PagePreview";
 import { PagePhotoPicker } from "./RegisterImportForm";
 
 /**
@@ -34,6 +35,7 @@ export default function RegisterSection({ organizationId, patientId, canUpdate, 
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
 
   const load = useCallback(() => {
     let live = true;
@@ -53,23 +55,24 @@ export default function RegisterSection({ organizationId, patientId, canUpdate, 
   const canAddPages = canUploadFiles && !closed;
   if (!linked && !canUpdate && !canAddPages) return null;
   const pageCount = pages?.length ?? info.pageCount;
-  const withHistory = info.withHistory ? info.imports.filter((i) => i.historySummary || i.firstVisitOn || (i.keyDiagnoses ?? []).length > 0) : [];
+  const withHistory = info.withHistory ? info.imports.filter((i) => i.historySummary || i.firstVisitOn || (i.keyDiagnoses ?? []).length > 0
+    || (i.otherConditions ?? []).length > 0) : [];
 
+  // TD-241: the page opens inside the file (logged by the server first), not in a new tab.
   async function view(doc: PatientDocument) {
     setError(null);
-    const tab = window.open("", "_blank");
     try {
       const url = await openPatientDocument(organizationId, doc.id);
-      if (tab) { tab.opener = null; tab.location.href = url; } else window.location.assign(url);
+      setPreview({ title: pageLabel(t, doc.registerBook, doc.registerPage), url });
       onChange();
     } catch (caught) {
-      tab?.close();
       setError(errorMessageKey(caught));
     }
   }
 
   return (
     <Card className="flex flex-col gap-4 p-5" data-testid="register-section">
+      {preview && <PagePreview title={preview.title} url={preview.url} onClose={() => setPreview(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
           {t("imp.section")}
@@ -266,7 +269,7 @@ function ImportHistory({ organizationId, item, locale, closed, onSaved, onConfli
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState({ firstVisit: "", approximate: false, history: "", diagnoses: [] as KeyDiagnosis[] });
+  const [draft, setDraft] = useState({ firstVisit: "", approximate: false, history: "", diagnoses: [] as KeyDiagnosis[], conditions: "" });
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
   const firstVisit = item.firstVisitOn
@@ -276,7 +279,7 @@ function ImportHistory({ organizationId, item, locale, closed, onSaved, onConfli
 
   function start() {
     setDraft({ firstVisit: toDayMonthYear(item.firstVisitOn, !!item.firstVisitApproximate), approximate: !!item.firstVisitApproximate,
-      history: item.historySummary ?? "", diagnoses: item.keyDiagnoses ?? [] });
+      history: item.historySummary ?? "", diagnoses: item.keyDiagnoses ?? [], conditions: (item.otherConditions ?? []).join("\n") });
     setError(null);
     setEditing(true);
   }
@@ -284,12 +287,17 @@ function ImportHistory({ organizationId, item, locale, closed, onSaved, onConfli
   async function save() {
     const first = readFirstVisit(draft.firstVisit);
     if (first === "invalid") { setError("imp.err.dateInvalid"); return; }
+    const conditions = readConditions(draft.conditions);
+    if (conditions.length > MAX_CONDITIONS || conditions.some((c) => c.length < 2 || c.length > 80)) {
+      setError("imp.err.conditionsInvalid");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       onSaved(await updateRegisterImport(organizationId, item, {
         firstVisitOn: first?.on ?? null, firstVisitApproximate: !!first && (first.approximate || draft.approximate),
-        history: draft.history.trim() || null, diagnoses: draft.diagnoses,
+        history: draft.history.trim() || null, diagnoses: draft.diagnoses, conditions,
       }, newIdempotencyKey()));
       setEditing(false);
     } catch (caught) {
@@ -324,6 +332,8 @@ function ImportHistory({ organizationId, item, locale, closed, onSaved, onConfli
             </label>
           ))}
         </fieldset>
+        <TextAreaField label={t("imp.conditions")} hint={t("imp.conditionsHint")} rows={2} maxLength={500} value={draft.conditions}
+          onChange={(e) => setDraft({ ...draft, conditions: e.target.value })} data-testid="edit-conditions" />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setEditing(false)}>{t("common.cancel")}</Button>
           <Button disabled={busy} onClick={() => void save()}>{busy ? t("common.loading") : t("imp.saveHistory")}</Button>
@@ -341,6 +351,12 @@ function ImportHistory({ organizationId, item, locale, closed, onSaved, onConfli
         <p className="flex flex-wrap items-center gap-1">
           <span className="text-muted">{t("imp.diagnoses")}:</span>
           {item.keyDiagnoses!.map((d) => <Badge key={d} tone="neutral">{t(`chronic.programme.${d}`)}</Badge>)}
+        </p>
+      )}
+      {(item.otherConditions ?? []).length > 0 && (
+        <p className="flex flex-wrap items-center gap-1" data-testid="register-conditions">
+          <span className="text-muted">{t("imp.otherConditions")}:</span>
+          {item.otherConditions!.map((c) => <Badge key={c} tone="neutral">{c}</Badge>)}
         </p>
       )}
       {!closed && (

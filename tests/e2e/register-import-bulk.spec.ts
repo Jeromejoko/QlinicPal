@@ -230,3 +230,55 @@ test("a person with only the Register import role finds the import and may start
   await expect(page.getByTestId("start-photos")).toBeEnabled();
   await expect(page.getByTestId("photos-need-access")).toHaveCount(0);
 });
+
+function photoBatch(state: MockState, status: string) {
+  state.bulk = { ai_enabled: true, threshold: 0.8, ai_enabled_at: new Date().toISOString(), batches: [{
+    id: "batch-1", kind: "photos", file_name: null, facility_id: state.facility.id, created_at: new Date().toISOString(),
+    first_imported_at: null, undo_until: null, undone_at: null, undo_reason: null, row_version: 1, rows: [],
+    pages: [{ id: "pg-1", position: 1, register_book: "2019-A", register_page: "7", mime_type: "image/jpeg", status, error_code: null,
+      read_at: null, model: null, input_tokens: null, output_tokens: null }],
+  }] };
+}
+
+test("TD-244: a batch nothing was imported from is discarded, with its page photos, and leaves the list", async ({ page }) => {
+  const state = seed(REVIEWER);
+  photoBatch(state, "uploaded");
+  await signIn(page, state);
+  await page.goto("/settings/import/batch-1");
+  const card = page.getByTestId("discard-card");
+  await expect(card).toContainText("les photos des pages sont supprimées");
+  await card.getByTestId("discard").click();
+  await card.getByTestId("discard-confirm").click();
+  await expect(page).toHaveURL(/\/settings\/import$/);
+  await expect(page.getByTestId("discarded")).toHaveText("Lot abandonné.");
+  expect(state.removed).toEqual(["org/o/imports/batch-1/pg-1.jpg"]);
+  expect(state.access.some((a) => a.action === "import.batch_discard")).toBe(true);
+  expect(state.rpcCalls.find((c) => c.name === "discard_import_batch")!.body).toMatchObject({ p_batch_id: "batch-1" });
+  await page.goto("/settings/import/batch-1");
+  await expect(page.getByText("Ce lot a été abandonné.")).toBeVisible();
+});
+
+test("TD-244: once something was imported, the batch can only be undone, not discarded", async ({ page }) => {
+  const state = seed(REVIEWER);
+  photoBatch(state, "read");
+  state.bulk!.batches[0]!.first_imported_at = new Date().toISOString();
+  state.bulk!.batches[0]!.undo_until = new Date(Date.now() + 3600_000).toISOString();
+  await signIn(page, state);
+  await page.goto("/settings/import/batch-1");
+  await expect(page.getByTestId("page-1")).toBeVisible();
+  await expect(page.getByTestId("discard-card")).toHaveCount(0);
+});
+
+test("TD-245: a reading that never came back is stopped and can be tried again", async ({ page }) => {
+  const state = seed(REVIEWER);
+  photoBatch(state, "reading");
+  await signIn(page, state);
+  await page.goto("/settings/import/batch-1");
+  await expect(page.getByTestId("read-1")).toHaveCount(0);
+  await page.getByTestId("stop-1").click();
+  await expect(page.getByTestId("stop-1")).toHaveCount(0);
+  await expect(page.getByTestId("page-1")).toContainText("Lecture arrêtée");
+  await expect(page.getByTestId("read-1")).toBeVisible();
+  expect(state.access.some((a) => a.action === "import.page_stop")).toBe(true);
+  expect(state.rpcCalls.find((c) => c.name === "stop_import_page")!.body.p_idempotency_key).toBeTruthy();
+});

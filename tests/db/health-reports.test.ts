@@ -73,24 +73,41 @@ describe("counters (11.12)", () => {
     expect(m.rows[0]).toEqual({ a: true, b: true, c: false, e: false });
     const w = await asSuperuser<{ w: Record<string, number> }>("select private.health_warnings($1, $2, $3, $4) as w",
       [d.org, d.facility, thisMonth, monthEnd]);
-    expect(w.rows[0]!.w).toEqual({ uncoded_diagnoses: 0, no_birth_date: 0 });
+    expect(w.rows[0]!.w).toEqual({ uncoded_diagnoses: 0, no_birth_date: 0, imported_patients: 0 });
   });
 
-  it("uses the site's days: 23:30 on the last day of a month in Douala is that month, 00:10 the next", async () => {
+  it("new patients count at their first visit at the site (TD-262); imported and unseen records are not new", async () => {
     const reg = (family: string) => call<{ patient_id: string }>(d.reception.user,
       "select public.register_patient($1, $2, $3, 'Test', 'male', '2024-01-10', null, null, null, null, null, null, null, '[]', $4) as r",
       [d.org, d.facility, family, key()]).then((r) => r.patient_id);
-    const late = await reg("Tardif");
-    const early = await reg("Matinal");
-    // Douala is UTC+1: 22:30 and 23:10 UTC on the day before the 1st.
-    await asSuperuser(`update patients set created_at = ($2::date::timestamp - interval '30 minutes') at time zone 'Africa/Douala' where id = $1`, [late, thisMonth]);
-    await asSuperuser(`update patients set created_at = ($2::date::timestamp + interval '10 minutes') at time zone 'Africa/Douala' where id = $1`, [early, thisMonth]);
-    const lastEnd = (await asSuperuser<{ e: string }>("select to_char($1::date - 1, 'YYYY-MM-DD') as e", [thisMonth])).rows[0]!.e;
-    expect(await count(d.org, d.facility, lastMonth, lastEnd, { counter: "new_patients", sex: "male", age_max_months: 60 })).toBe(1);
-    expect(await count(d.org, d.facility, thisMonth, monthEnd, { counter: "new_patients", sex: "male", age_max_months: 60 })).toBe(1);
-    await asSuperuser("update patients set status = 'removed', removed_at = now(), removed_by = $2, remove_reason = 'Test retiré' where id = any($1)",
-      [[late, early], d.owner]);
-    expect(await count(d.org, d.facility, thisMonth, monthEnd, { counter: "new_patients", sex: "male" })).toBe(0);
+    const siteB = (await asSuperuser<{ id: string }>(
+      "insert into facilities (organization_id, name, code, timezone) values ($1, 'Site Nouveaux', 'SNX', 'Africa/Douala') returning id",
+      [d.org])).rows[0]!.id;
+    const checkIn = (facility: string, patient: string) => call(d.owner,
+      "select public.check_in_patient($1, $2, $3, 'consultation', 'normal', 'doctor', null, null, $4) as r", [d.org, facility, patient, key()]);
+    const rule = { counter: "new_patients", sex: "male", age_max_months: 60 };
+    const before = { a: await count(d.org, d.facility, thisMonth, monthEnd, rule), b: await count(d.org, siteB, thisMonth, monthEnd, rule) };
+    const unseen = await reg("Jamais Vu");
+    const seenAtB = await reg("Vu Ailleurs");
+    const seenBefore = await reg("Deja Vu");
+    void unseen;
+    await checkIn(siteB, seenAtB);
+    // A visit last month at site A: not new this month, even with a visit today.
+    const old = await checkIn(d.facility, seenBefore) as { id: string };
+    await asSuperuser("update visits set ticket_date = $2 where id = $1", [old.id, lastMonth]);
+    await checkIn(d.facility, seenBefore).catch(() => undefined);
+    expect(await count(d.org, d.facility, thisMonth, monthEnd, rule)).toBe(before.a);
+    expect(await count(d.org, siteB, thisMonth, monthEnd, rule)).toBe(before.b + 1);
+    expect(await count(d.org, d.facility, lastMonth, thisMonth, rule)).toBeGreaterThanOrEqual(1);
+    // An imported record seen this month is not new; it shows as imported.
+    const imp = await call<{ patient_id: string }>(d.owner, "select public.import_patient($1, $2, $3, 'create', null, null, $4) as r",
+      [d.org, siteB, JSON.stringify({ family_name: "Importe", given_names: "Test", sex: "male", date_of_birth: "2024-01-10",
+        legacy_register_number: "HR-1" }), key()]);
+    await checkIn(siteB, imp.patient_id);
+    expect(await count(d.org, siteB, thisMonth, monthEnd, rule)).toBe(before.b + 1);
+    const w = await asSuperuser<{ w: Record<string, number> }>("select private.health_warnings($1, $2, $3, $4) as w",
+      [d.org, siteB, thisMonth, monthEnd]);
+    expect(w.rows[0]!.w.imported_patients).toBe(1);
   });
 
   it("rules are checked: unknown counters, options and values, and another clinic's tests are refused", async () => {
@@ -302,8 +319,8 @@ describe("the demo clinic (11.12)", () => {
     const plain = async (sql: string) => Number((await asSuperuser<{ n: string }>(sql, [org])).rows[0]!.n);
     expect(await c({ counter: "visits" })).toBe(await plain(
       "select count(*) as n from visits where organization_id = $1 and status <> 'cancelled'"));
-    expect(await c({ counter: "new_patients" })).toBe(await plain(
-      "select count(*) as n from patients where organization_id = $1 and source = 'qlinicpal'"));
+    expect(await c({ counter: "new_patients" })).toBe(await plain(`select count(*) as n from patients p where p.organization_id = $1
+      and p.source = 'qlinicpal' and exists (select 1 from visits v where v.patient_id = p.id and v.status <> 'cancelled')`));
     // The demo has one malaria diagnosis (B54, provisional) and one R53.
     expect(await c({ counter: "diagnoses", icd10: ["B50-B54"] })).toBe(1);
     expect(await c({ counter: "diagnoses", icd10: ["B50-B54"], certainty: "confirmed" })).toBe(0);

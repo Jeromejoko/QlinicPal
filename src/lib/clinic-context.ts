@@ -10,6 +10,8 @@ export interface CurrentClinic {
   defaultLocale: "fr-CM" | "en-CM";
   /** Prices and invoices are in this currency (fixed once a price exists). */
   defaultCurrency: CurrencyCode;
+  /** ISO 3166 country; local phone numbers get its calling code (src/lib/phone.ts). */
+  countryCode: string;
   roleKeys: string[];
   /** Used only to show or hide buttons. The database checks every action again. */
   permissions: Set<string>;

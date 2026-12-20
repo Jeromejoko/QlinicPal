@@ -138,6 +138,9 @@ export function GovReportPage() {
         {report.form.is_example && <Alert tone="info">{t("dhis2.report.warnExample")}</Alert>}
         {(v.warnings.uncoded_diagnoses ?? 0) > 0 && <Alert tone="info">{t("dhis2.report.warnUncoded", { n: v.warnings.uncoded_diagnoses! })}</Alert>}
         {(v.warnings.no_birth_date ?? 0) > 0 && <Alert tone="info">{t("dhis2.report.warnNoBirth", { n: v.warnings.no_birth_date! })}</Alert>}
+        {(v.warnings.imported_patients ?? 0) > 0 && (
+          <Alert tone="info"><span data-testid="warn-imported">{t("dhis2.report.warnImported", { n: v.warnings.imported_patients! })}</span></Alert>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] border-collapse text-left" data-testid="report-lines">

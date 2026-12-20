@@ -178,9 +178,14 @@ test("a doctor reads the imported history apart from notes, opens a page photo, 
   // Register photos are listed under "Register pages", not with the other files.
   await expect(section.getByTestId("register-pages")).toContainText("Registre 2019-A · page 12");
   await expect(page.getByTestId("attachments")).not.toContainText("Register · 2019-A");
-  const popup = page.waitForEvent("popup");
+  // TD-241: the page opens in a preview inside the file, with a zoom, only on a click.
   await section.getByTestId("register-pages").getByRole("button", { name: "Voir" }).click();
-  await (await popup).close();
+  const preview = page.getByTestId("page-preview");
+  await expect(preview.getByTestId("page-preview-image")).toBeVisible();
+  await preview.getByTestId("page-zoom").click();
+  await expect(preview.getByTestId("page-zoom")).toHaveText("Ajuster à l'écran");
+  await preview.getByTestId("page-close").click();
+  await expect(preview).toHaveCount(0);
   expect(state.access.some((a) => a.action === "patient.document_open" && a.section === "register_page")).toBe(true);
 
   // Edit the imported history: logged, never mixed with notes.
@@ -188,7 +193,17 @@ test("a doctor reads the imported history apart from notes, opens a page photo, 
   await history.getByLabel("Bref historique du registre (facultatif)").fill("Suivi HTA depuis 2015. Diabète 2017.");
   await history.getByRole("button", { name: "Enregistrer l'historique" }).click();
   await expect(history.getByTestId("register-history-text")).toHaveText("Suivi HTA depuis 2015. Diabète 2017.");
-  expect(state.rpcCalls.find((c) => c.name === "update_register_import")!.body).toMatchObject({ p_import_id: "imp-1", p_row_version: 1 });
+  expect(state.rpcCalls.find((c) => c.name === "update_register_import")!.body).toMatchObject({ p_import_id: "imp-1", p_row_version: 1,
+    p_other_conditions: [] });
+
+  // TD-241: other conditions, free text, shown "to confirm".
+  await history.getByRole("button", { name: "Modifier l'historique importé" }).click();
+  await history.getByTestId("edit-conditions").fill("Goitre ; goitre\nUlcère gastrique");
+  await history.getByRole("button", { name: "Enregistrer l'historique" }).click();
+  await expect(history.getByTestId("register-conditions")).toContainText("Goitre");
+  await expect(history.getByTestId("register-conditions")).toContainText("Ulcère gastrique");
+  expect(state.rpcCalls.filter((c) => c.name === "update_register_import").at(-1)!.body)
+    .toMatchObject({ p_other_conditions: ["Goitre", "Ulcère gastrique"], p_row_version: 2 });
 
   const toConfirm = page.getByTestId("chronic-to-confirm");
   await expect(toConfirm).toContainText("Du registre : à confirmer");

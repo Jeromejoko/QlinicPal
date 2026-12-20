@@ -10,7 +10,7 @@ const TODAY = new Date("2026-12-18T12:00:00Z");
 describe("the import template", () => {
   it("has the phase-1 fields in English and French, with no example person", () => {
     expect(headers("en")).toEqual(["Family name", "Given names", "Sex (F/M)", "Age or date of birth", "Phone", "Register number",
-      "Register book", "Page", "First visit", "History", "Key diagnoses"]);
+      "Register book", "Page", "First visit", "History", "Key diagnoses", "Other conditions"]);
     expect(headers("fr")[0]).toBe("Nom");
     const csv = templateCsv("fr");
     expect(csv.startsWith("\uFEFFNom;Prénoms;")).toBe(true);
@@ -65,7 +65,7 @@ describe("the import template", () => {
     const [head, row] = report.replace("\uFEFF", "").trim().split("\r\n");
     expect(head!.startsWith("Line,Family name,")).toBe(true);
     expect(head!.endsWith(",Why")).toBe(true);
-    expect(row).toBe("7,Exemple,Rejet,,,,,,,,,hiv,No phone");
+    expect(row).toBe("7,Exemple,Rejet,,,,,,,,,hiv,,No phone");
   });
 });
 

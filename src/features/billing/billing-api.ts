@@ -50,12 +50,25 @@ export interface Invoice {
   totalMinor: number; paidMinor: number; dueMinor: number; refundedMinor: number; voidedAt: string | null; voidReason: string | null;
   createdAt: string; issuedAt: string | null; issuedBy: string | null;
   rowVersion: number; items: InvoiceItem[]; adjustments: Adjustment[];
+  /** TD-103: tests cancelled after the bill was issued, and what was taken off or is to be given back. */
+  creditedMinor: number; credits: InvoiceCredit[];
+}
+
+export type CreditState = "credited" | "refund_due" | "refund_asked" | "refunded";
+export interface InvoiceCredit {
+  id: string; invoiceItemId: string; description: string; valueMinor: number; creditedMinor: number; refundDueMinor: number;
+  state: CreditState; createdAt: string;
+}
+interface CreditJson {
+  id: string; invoice_item_id: string; description: string; value_minor: number; credited_minor: number; refund_due_minor: number;
+  state: CreditState; created_at: string;
 }
 
 interface InvoiceJson {
   id: string; visit_id: string | null; kind?: InvoiceKind; buyer_name?: string | null; invoice_number: string | null; status: InvoiceStatus; currency: CurrencyCode;
   subtotal_minor?: number; discount_minor?: number; discount_reason?: string | null; refunded_minor?: number;
   voided_at?: string | null; void_reason?: string | null; adjustments?: AdjustmentJson[];
+  credited_minor?: number; credits?: CreditJson[];
   total_minor: number; paid_minor: number; due_minor: number; created_at: string; issued_at: string | null; issued_by: string | null;
   row_version: number; items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number;
     line_total_minor: number }[];
@@ -66,6 +79,10 @@ const toInvoice = (i: InvoiceJson): Invoice => ({
   subtotalMinor: Number(i.subtotal_minor ?? i.total_minor), discountMinor: Number(i.discount_minor ?? 0),
   discountReason: i.discount_reason ?? null, refundedMinor: Number(i.refunded_minor ?? 0), voidedAt: i.voided_at ?? null,
   voidReason: i.void_reason ?? null, adjustments: (i.adjustments ?? []).map(toAdjustment),
+  creditedMinor: Number(i.credited_minor ?? 0),
+  credits: (i.credits ?? []).map((c) => ({ id: c.id, invoiceItemId: c.invoice_item_id, description: c.description,
+    valueMinor: Number(c.value_minor), creditedMinor: Number(c.credited_minor), refundDueMinor: Number(c.refund_due_minor),
+    state: c.state, createdAt: c.created_at })),
   totalMinor: Number(i.total_minor), paidMinor: Number(i.paid_minor), dueMinor: Number(i.due_minor), createdAt: i.created_at,
   issuedAt: i.issued_at, issuedBy: i.issued_by, rowVersion: i.row_version,
   items: i.items.map((it) => ({ id: it.id, serviceId: it.service_id, description: it.description,
@@ -333,6 +350,17 @@ export async function requestAdjustment(organizationId: string, invoice: Invoice
     p_amount_minor: request.amountMinor ?? null, p_reason: request.reason, p_method: request.method ?? null,
     p_provider: request.provider ?? null, p_reference: request.reference?.trim() || null, p_receipt_id: request.receiptId ?? null,
     p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw error;
+  return toAdjustment(data as AdjustmentJson);
+}
+
+/** TD-103: ask a second person to give back what was paid for a cancelled test (exactly its refund due). */
+export async function requestCreditRefund(organizationId: string, creditId: string,
+  payment: { method: PaymentMethod; provider?: MobileProvider | null; reference?: string | null }, idempotencyKey: string) {
+  const { data, error } = await getSupabase().rpc("request_credit_refund", {
+    p_organization_id: organizationId, p_credit_id: creditId, p_method: payment.method, p_provider: payment.provider ?? null,
+    p_reference: payment.reference?.trim() || null, p_idempotency_key: idempotencyKey,
   });
   if (error) throw error;
   return toAdjustment(data as AdjustmentJson);

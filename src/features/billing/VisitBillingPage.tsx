@@ -12,7 +12,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { AdjustmentPanel, DiscountForm } from "./Adjustments";
+import { AdjustmentPanel, CancelledTests, DiscountForm } from "./Adjustments";
 import { amountInput, parseAmount } from "./amount";
 import {
   addInvoiceItem, canViewBilling, getVisitBilling, issueInvoice, MOBILE_PROVIDERS, PAYMENT_METHODS, recordPayment,
@@ -234,12 +234,22 @@ export function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime
         <Alert tone="info">{t("adjust.voided", { reason: invoice.voidReason ?? "" })}</Alert>
       )}
       <dl className="ml-auto grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right">
-        {invoice.discountMinor > 0 && (
+        {(invoice.discountMinor > 0 || invoice.creditedMinor > 0) && (
           <>
             <dt className="text-muted">{t("discount.subtotal")}</dt>
             <dd className="tabular-nums">{money(invoice.subtotalMinor, invoice.currency)}</dd>
+          </>
+        )}
+        {invoice.discountMinor > 0 && (
+          <>
             <dt className="text-muted">{t("discount.line", { reason: invoice.discountReason ?? "" })}</dt>
             <dd className="tabular-nums" data-testid="invoice-discount">− {money(invoice.discountMinor, invoice.currency)}</dd>
+          </>
+        )}
+        {invoice.creditedMinor > 0 && (
+          <>
+            <dt className="text-muted">{t("credit.line")}</dt>
+            <dd className="tabular-nums" data-testid="invoice-credited">− {money(invoice.creditedMinor, invoice.currency)}</dd>
           </>
         )}
         <dt className="text-muted">{t("visitBilling.total")}</dt>
@@ -272,6 +282,7 @@ export function InvoiceCard({ invoice, services, busy, canEdit, canPay, dateTime
           </div>
         </>
       )}
+      {!isDraft && <CancelledTests invoice={invoice} onDone={onChanged} onConflict={onConflict} />}
       {!isDraft && <AdjustmentPanel invoice={invoice} receipts={receipts} onDone={onChanged} onConflict={onConflict} />}
       {canPay && !isDraft && invoice.status !== "void" && invoice.dueMinor > 0 && !pending && (
         <PaymentForm key={invoice.rowVersion} invoice={invoice} onConflict={onConflict} />

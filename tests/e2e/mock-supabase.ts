@@ -140,12 +140,16 @@ export interface MockState {
   invoices: { id: string; visit_id: string | null; kind?: "visit" | "counter" | "patient"; patient_id?: string; buyer_name?: string | null; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
     refunded_minor?: number; voided_at?: string | null; void_reason?: string | null;
+    /** TD-103: tests cancelled after the bill was issued. The state follows the refund requests (credit_id). */
+    credited_minor?: number; credits?: { id: string; invoice_item_id: string; description: string; value_minor: number; credited_minor: number;
+      refund_due_minor: number; created_at: string }[];
     /** Queue flow: billed to pay later ("Invoiced"). */
     billed_later_at?: string | null; payer_kind?: string | null; payer_name?: string | null; due_on?: string | null;
     items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
   /** Requests for a second person (04.10/04.11). requested_by is a user id; USER.id is the signed-in person. */
   adjustments: { id: string; invoice_id: string; kind: string; status: string; amount_minor: number | null; reason: string;
     method: string | null; provider: string | null; reference: string | null; receipt_id: string | null; requested_by: string;
+    credit_id?: string | null;
     requested_by_name: string; requested_at: string; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }[];
   /** Receipts (04.12), each paying one invoice. */
   receipts: { id: string; receipt_number: string; invoice_id: string; total_minor: number; received_at: string; reversed_at?: string | null;
@@ -1889,6 +1893,20 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.adjustments.push(a);
         return json(route, adjustmentJson(state, a));
       }
+      if (name === "request_credit_refund") {
+        const inv = state.invoices.find((i) => i.credits?.some((c) => c.id === body.p_credit_id));
+        const credit = inv?.credits?.find((c) => c.id === body.p_credit_id);
+        if (!inv || !credit) return fail("NOT_FOUND");
+        if (state.adjustments.some((a) => a.invoice_id === inv.id && a.status === "pending")) return fail("ADJUSTMENT_PENDING");
+        if (body.p_method === "mobile_money" && !body.p_provider) return fail("PROVIDER_REQUIRED");
+        const a = { id: `adj-${state.adjustments.length + 1}`, invoice_id: inv.id, kind: "refund", status: "pending",
+          amount_minor: credit.refund_due_minor, reason: `Cancelled test: ${credit.description}`, method: String(body.p_method),
+          provider: (body.p_provider as string | null) ?? null, reference: (body.p_reference as string | null) ?? null,
+          receipt_id: null, requested_by: USER.id, requested_by_name: USER.fullName, credit_id: credit.id,
+          requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
+        state.adjustments.push(a);
+        return json(route, adjustmentJson(state, a));
+      }
       if (name === "cancel_adjustment") {
         const a = state.adjustments.find((x) => x.id === body.p_adjustment_id)!;
         Object.assign(a, { status: "cancelled", decided_at: new Date().toISOString() });
@@ -3368,7 +3386,13 @@ function mockIssue(state: MockState, v: MockState["visits"][number]) {
 function invoiceJson(state: MockState, i: MockState["invoices"][number]) {
   return { ...i, items: [...i.items], currency: state.org.default_currency,
     due_minor: i.status === "draft" || i.status === "void" ? 0 : i.total_minor - i.paid_minor,
-    subtotal_minor: i.total_minor + (i.discount_minor ?? 0), discount_minor: i.discount_minor ?? 0, discount_reason: i.discount_reason ?? null,
+    subtotal_minor: i.total_minor + (i.discount_minor ?? 0) + (i.credited_minor ?? 0), discount_minor: i.discount_minor ?? 0, discount_reason: i.discount_reason ?? null,
+    credited_minor: i.credited_minor ?? 0,
+    credits: (i.credits ?? []).map((c) => {
+      const asks = state.adjustments.filter((a) => a.credit_id === c.id);
+      return { ...c, state: c.refund_due_minor === 0 ? "credited" : asks.some((a) => a.status === "approved") ? "refunded"
+        : asks.some((a) => a.status === "pending") ? "refund_asked" : "refund_due" };
+    }),
     refunded_minor: i.refunded_minor ?? 0, voided_at: i.voided_at ?? null, void_reason: i.void_reason ?? null,
     adjustments: state.adjustments.filter((a) => a.invoice_id === i.id).map((a) => adjustmentJson(state, a)),
     issued_by: i.issued_at ? "Aline Mbarga" : null };

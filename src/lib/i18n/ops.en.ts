@@ -436,6 +436,8 @@ export const opsEn = {
   "roles.cannot.lab_payments": "consultation bills, discounts or refunds",
   "roles.can.lab_prices": "set the price of lab tests",
   "roles.cannot.lab_prices": "other prices, the test catalogue, results",
+  "roles.can.register_import": "import paper registers, check photo rows and open their pages",
+  "roles.cannot.register_import": "patient files, clinical notes, staff or settings",
   "apptset.tab": "Appointments",
   "apptset.slot.title": "Appointment length",
   "apptset.slot.intro": "One length for every doctor and nurse. The booking page offers times on this step, inside each person's working hours.",
@@ -787,6 +789,12 @@ export const opsEn = {
   "cal.bookHint": "Book",
   "cal.dragTip": "drag to a free slot to move",
   "cal.notBookableOne": "{name}: not bookable, set hours",
+  // Add-on role hints (staff screens only, which load these texts).
+  "role.discount_approver.hint": "Added to their job: approves discounts above the clinic limit. Only owners give it.",
+  "role.refund_approver.hint": "Added to their job: approves cancelled invoices, refunds and cancelled receipts. Only owners give it.",
+  "role.lab_payments.hint": "Added to their job: takes payment at the lab for “lab only” visits, with their own cash register. Only owners give it.",
+  "role.lab_prices.hint": "Added to their job: sets the price of lab tests, nothing else. Only owners give it.",
+  "role.register_import.hint": "Added to their job: imports paper registers and checks the photo rows. No patient files or notes. Only owners give it.",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

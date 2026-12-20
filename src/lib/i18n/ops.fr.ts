@@ -429,6 +429,8 @@ export const opsFr: Record<OpsKey, string> = {
   "roles.cannot.lab_payments": "factures de consultation, remises ou remboursements",
   "roles.can.lab_prices": "fixer le prix des examens de labo",
   "roles.cannot.lab_prices": "autres prix, catalogue d'examens, résultats",
+  "roles.can.register_import": "importer les registres papier, vérifier les lignes des photos et ouvrir leurs pages",
+  "roles.cannot.register_import": "dossiers des patients, notes cliniques, personnel ou paramètres",
   "apptset.tab": "Rendez-vous",
   "apptset.slot.title": "Durée des rendez-vous",
   "apptset.slot.intro": "Une seule durée pour tous les médecins et infirmiers. La prise de rendez-vous propose des heures selon ce pas, dans les heures de travail de chacun.",
@@ -778,4 +780,10 @@ export const opsFr: Record<OpsKey, string> = {
   "cal.bookHint": "Réserver",
   "cal.dragTip": "glisser vers un créneau libre pour déplacer",
   "cal.notBookableOne": "{name} : pas réservable, définir les heures",
+  // Indications des rôles en plus (écrans du personnel seulement, qui chargent ces textes).
+  "role.discount_approver.hint": "En plus de son poste : approuve les remises au-delà de la limite. Seul le propriétaire l'attribue.",
+  "role.refund_approver.hint": "En plus de son poste : approuve les factures annulées, les remboursements et les reçus annulés. Seul le propriétaire l'attribue.",
+  "role.lab_payments.hint": "En plus de son poste : encaisse au labo les visites « labo seulement », avec sa propre caisse. Seul le propriétaire l'attribue.",
+  "role.lab_prices.hint": "En plus de son poste : fixe le prix des examens de labo, rien d'autre. Seul le propriétaire l'attribue.",
+  "role.register_import.hint": "En plus de son poste : importe les registres papier et vérifie les lignes des photos. Ni dossiers ni notes des patients. Seul le propriétaire l'attribue.",
 };

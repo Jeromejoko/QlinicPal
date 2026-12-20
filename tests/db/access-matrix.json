@@ -11,7 +11,8 @@
  ],
  "add_import_page": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "add_invoice_item": [
   "owner",
@@ -21,7 +22,9 @@
   "owner",
   "pharmacist"
  ],
- "add_page_row": [],
+ "add_page_row": [
+  "register_import"
+ ],
  "add_patient_document": [
   "owner",
   "clinic_admin",
@@ -88,7 +91,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "begin_test_message": [
   "owner",
@@ -185,9 +189,12 @@
   "clinic_admin",
   "receptionist",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
- "claim_import_page": [],
+ "claim_import_page": [
+  "register_import"
+ ],
  "clear_visit_tag": [
   "owner",
   "clinic_admin",
@@ -199,7 +206,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "close_cash_session": [
   "cashier"
@@ -229,7 +237,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "collect_lab_samples": [
   "lab_technician"
@@ -253,7 +262,8 @@
  ],
  "confirm_import_batch": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "confirm_no_known_allergies": [
   "nurse",
@@ -280,7 +290,8 @@
  ],
  "create_import_batch": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "create_lab_order": [
   "doctor",
@@ -319,7 +330,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "decide_adjustment": [
   "owner",
@@ -331,7 +343,8 @@
  ],
  "decide_import_row": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "decide_stock_adjustment": [
   "owner"
@@ -370,7 +383,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "enrol_chronic": [
   "doctor"
@@ -391,7 +405,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "fhir_search": [
   "owner",
@@ -399,7 +414,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "finance_statement": [
   "owner"
@@ -414,7 +430,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "finish_service_visit": [
   "owner",
@@ -452,7 +469,8 @@
  ],
  "get_import_batch": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "get_lab_order": [
   "lab_technician"
@@ -477,7 +495,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "get_messaging": [
   "owner",
@@ -498,7 +517,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "get_note_document": [
   "nurse",
@@ -535,7 +555,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "get_visit_billing": [
   "owner",
@@ -549,7 +570,8 @@
   "clinic_admin",
   "receptionist",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "incomplete_patients": [
   "owner",
@@ -557,7 +579,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "invite_staff_member": [
   "owner",
@@ -667,7 +690,8 @@
  ],
  "list_import_batches": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "list_lab_history": [
   "lab_technician"
@@ -691,7 +715,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "list_lab_worklist": [
   "lab_technician"
@@ -718,7 +743,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "list_news_broadcasts": [
   "owner",
@@ -749,7 +775,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "list_patient_notifications": [
   "owner",
@@ -757,7 +784,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "list_patient_prescriptions": [
   "nurse",
@@ -773,7 +801,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "list_pending_waivers": [
   "owner",
@@ -821,7 +850,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "list_services": [
   "owner",
@@ -834,7 +864,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "list_site_clinicians": [
   "owner",
@@ -913,7 +944,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "list_waiver_approvers": [
   "owner",
@@ -962,13 +994,16 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "open_cash_session": [
   "owner",
   "cashier"
  ],
- "open_import_page": [],
+ "open_import_page": [
+  "register_import"
+ ],
  "open_patient_document": [],
  "open_patient_record": [
   "owner",
@@ -976,7 +1011,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "open_visit_notes": [
   "nurse",
@@ -1066,7 +1102,8 @@
   "clinic_admin",
   "receptionist",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "reject_lab_sample": [
   "lab_technician"
@@ -1148,7 +1185,9 @@
  ],
  "return_counter_sale": [],
  "return_dispensed": [],
- "review_import_row": [],
+ "review_import_row": [
+  "register_import"
+ ],
  "revise_health_report": [
   "owner",
   "clinic_admin"
@@ -1183,7 +1222,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "save_note_draft": [
   "doctor"
@@ -1225,7 +1265,8 @@
   "receptionist",
   "cashier",
   "nurse",
-  "doctor"
+  "doctor",
+  "register_import"
  ],
  "search_upcoming_appointments": [
   "owner",
@@ -1400,7 +1441,8 @@
  ],
  "stage_import_rows": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "start_amendment": [
   "doctor"
@@ -1486,7 +1528,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "today_trends": [
   "owner",
@@ -1499,7 +1542,8 @@
   "pharmacist",
   "inventory_officer",
   "discount_approver",
-  "refund_approver"
+  "refund_approver",
+  "register_import"
  ],
  "transaction_register": [
   "owner"
@@ -1513,7 +1557,8 @@
  ],
  "undo_import_batch": [
   "owner",
-  "clinic_admin"
+  "clinic_admin",
+  "register_import"
  ],
  "undo_message_sent": [],
  "update_background_item": [

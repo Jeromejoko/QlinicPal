@@ -17,7 +17,7 @@ interface Props {
   onInvited: (result: { name: string; email: string; delivery: InviteDelivery }) => void;
 }
 
-const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", "refund_approver", "lab_payments", "lab_prices"]);
+const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", "refund_approver", "lab_payments", "lab_prices", "register_import"]);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function InviteDialog({ organizationId, actorIsOwner, onClose, onInvited }: Props) {

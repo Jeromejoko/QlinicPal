@@ -11,7 +11,7 @@ import { RoleSummary } from "./RoleSummary";
  */
 const ROLES = ["owner", "clinic_admin", "receptionist", "cashier", "nurse", "doctor", "lab_technician", "pharmacist",
   "inventory_officer"] as const;
-const ADD_ONS = ["discount_approver", "refund_approver", "lab_payments", "lab_prices"] as const;
+const ADD_ONS = ["discount_approver", "refund_approver", "lab_payments", "lab_prices", "register_import"] as const;
 
 /** y: can do it; v: can only look; n: cannot; c: cannot unless also given a clinical role; otherwise a short text key. */
 type Cell = "y" | "v" | "n" | "c" | `roles.cell.${string}`;

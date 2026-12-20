@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** Only owners may give or take away the owner, clinic admin and approver roles (the database enforces this too). */
-const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", "refund_approver", "lab_payments", "lab_prices"]);
+const OWNER_ONLY_ROLES = new Set(["owner", "clinic_admin", "discount_approver", "refund_approver", "lab_payments", "lab_prices", "register_import"]);
 
 export function EditRolesDialog({ organizationId, member, actorIsOwner, specialties, onClose, onSaved }: Props) {
   const { t } = useI18n();

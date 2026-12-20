@@ -31,6 +31,7 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 | **Refund approver** | Added on top of someone's job, e.g. a manager or senior nurse | Approves cancelled invoices, refunds and receipt reversals (`invoice.void`, `refund.issue`) and sees billing (`invoice.read`). Not discounts, not the limit. Only owners give it. Lets a one-owner clinic get the owner's own requests approved. |
 | **Lab payments** (*Encaissement labo*) | Added on top of someone's job, usually a lab technician (lab redesign) | Takes payment for "lab only" visits, so every walk-in (`lab.payment.record`), with their own cash register (`cash_session.open`, `cash_session.close`) and receipts (`receipt.print`). Lab lines on a consultation bill stay with the cashier. Only owners give it. |
 | **Lab prices** (*Tarifs du labo*) | Added on top of someone's job (lab redesign) | Sets the price of lab tests only (`lab.price.manage`). Not other prices, not the catalogue. Only owners give it. |
+| **Register import** (*Import des registres*) | Added on top of someone's job, e.g. a nurse or records clerk (TD-242) | Imports paper registers in bulk and checks photo rows, opening their page images (`patient.import_bulk`, `patient.import_review`, `patient.create`, `patient.read`). No patient files (`patient.documents.read`), clinical notes, staff or settings. Only owners give it. |
 
 **Platform roles** belong to the QlinicPal company, not to clinics:
 - **Platform operator:** creates clinics and manages subscriptions. Has **no** access to clinic data.
@@ -59,7 +60,8 @@ Legend:
 | `patient.create`, `patient.update` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
 | `patient.merge` | ✓ | | | | | ✓ | | |
 | `patient.documents.read` / `.upload` | upload | upload | upload | | ✓ | ✓ | | |
-| `patient.import_bulk` (02.12 phase 2) | ✓ | ✓ | | | | | | |
+| `patient.import_bulk` (02.12 phase 2; also the *Register import* add-on) | ✓ | ✓ | | | | | | |
+| `patient.import_review` (check photo rows of an import, TD-242; also the *Register import* add-on) | | | | | ✓ | ✓ | | |
 | `patient.record.export` (print the whole record, TD-171) | | | | | | ✓ | | |
 | **Visits** | | | | | | | | |
 | `appointment.manage` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
@@ -167,10 +169,7 @@ chronic follow-up.
 **Bulk register import (02.12 phase 2, migration `20270227000001_register_import_bulk.sql`).** New key
 `patient.import_bulk` (owner, clinic admin), always together with `patient.create` and `patient.read` at a site the
 person works at: create a spreadsheet or photos batch, check and decide lines, import, undo within 24 hours, see the
-batch list and counts. **Reviewing photo rows and opening page photos also needs `patient.documents.read`**, which only
-nurses and doctors have by default: a person checking register photos therefore holds the admin role and a clinical role
-(e.g. clinic admin + doctor). An owner or admin without it sees counts only. Turning AI reading of photos on or off
-(ADR 0009) needs the owner role and `clinic.settings.manage`. Every page opening is logged (`import.page_open`).
+batch list and counts. **Reviewing photo rows and opening page photos also needs `patient.import_review`** (migration `20270304000001_register_import_role.sql`, TD-242), which nurses and doctors have. The *Register import* add-on holds both keys, so one person can import and check register photos without the admin role or a clinical role; only owners give it. A clinic admin + nurse or doctor can do it too. It opens no patient document: those still need `patient.documents.read`. An owner or admin without it sees counts only. Turning AI reading of photos on or off (ADR 0009) needs the owner role and `clinic.settings.manage`. Every page opening is logged (`import.page_open`).
 
 ### 4. Rules that cut across roles
 1. **No self-approval.** The person who requests a discount above the threshold, a void, a refund, an expense or a stock adjustment cannot approve it. This holds even if they hold the approving role, for example an owner who is also the cashier.

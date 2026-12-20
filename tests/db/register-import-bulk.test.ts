@@ -24,7 +24,7 @@ interface Batch {
 async function clinic(label: string) {
   const c = await createClinic(label);
   const admin = await addStaff(c.owner, c.org, ["clinic_admin"], "Adèle Admin");
-  // Reviewing register photos needs bulk import and reading patient documents: a clinic admin who is also a doctor.
+  // Reviewing register photos needs bulk import and import review: here a clinic admin who is also a doctor.
   const reviewer = await addStaff(c.owner, c.org, ["clinic_admin", "doctor"], "Rémi Relecteur");
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Accueil");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Owona");

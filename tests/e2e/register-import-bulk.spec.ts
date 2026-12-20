@@ -7,7 +7,9 @@ import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 // an error report and undo; register photos read by the (fake) AI reader, every row checked by a person before import.
 // Synthetic patients only.
 const ADMIN = ["patient.import_bulk", "patient.create", "patient.read", "patient.update", "clinic.settings.manage", "staff.manage"];
-const REVIEWER = [...ADMIN, "patient.documents.read", "patient.documents.upload", "clinical.read"];
+const REVIEWER = [...ADMIN, "patient.import_review", "patient.documents.read", "patient.documents.upload", "clinical.read"];
+// TD-242: the Register import add-on alone.
+const CLERK = ["patient.import_bulk", "patient.import_review", "patient.create", "patient.read"];
 const PHOTO = { name: "page-12.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]) };
 
 function seed(permissions: string[], roleKey = "owner") {
@@ -213,10 +215,18 @@ test("with AI reading off, rows are typed beside the photo and nothing is sent t
 
 });
 
-test("an importer who may not open patient files cannot start a photo import", async ({ page }) => {
+test("an importer without the Register import role cannot start a photo import", async ({ page }) => {
   await signIn(page, seed(ADMIN, "clinic_admin"));
   await page.goto("/settings/import");
   await expect(page.getByTestId("photos-need-access")).toBeVisible();
   await expect(page.getByTestId("start-photos")).toBeDisabled();
   await expect(page.getByTestId("template-csv")).toBeEnabled();
+});
+
+test("a person with only the Register import role finds the import and may start a photo import", async ({ page }) => {
+  await signIn(page, seed(CLERK, "register_import"));
+  await page.goto("/patients");
+  await page.getByTestId("import-bulk").click();
+  await expect(page.getByTestId("start-photos")).toBeEnabled();
+  await expect(page.getByTestId("photos-need-access")).toHaveCount(0);
 });

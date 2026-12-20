@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 const ROLES = ["owner", "clinic_admin", "receptionist", "cashier", "nurse", "doctor", "lab_technician", "pharmacist",
-  "inventory_officer", "discount_approver", "refund_approver"] as const;
+  "inventory_officer", "discount_approver", "refund_approver", "register_import"] as const;
 type Role = (typeof ROLES)[number];
 const MATRIX_FILE = "tests/db/access-matrix.json";
 const MATRIX_DOC = "docs/testing/access-matrix.md";
@@ -113,9 +113,10 @@ beforeAll(async () => {
   const discount = await addStaff(a.owner, a.org, ["discount_approver"], "Remises Sweep");
   const refund = await addStaff(a.owner, a.org, ["refund_approver"], "Rembours Sweep");
   const pharmacist = await addStaff(a.owner, a.org, ["pharmacist"], "Pharmacien Sweep");
+  const importer = await addStaff(a.owner, a.org, ["register_import"], "Registres Sweep");
   people = { owner: a.owner, clinic_admin: admin.user, receptionist: a.reception.user, cashier: a.cashier.user, nurse: a.nurse.user,
     doctor: a.doctor.user, lab_technician: a.lab.user, pharmacist: pharmacist.user, inventory_officer: a.store.user, discount_approver: discount.user,
-    refund_approver: refund.user };
+    refund_approver: refund.user, register_import: importer.user };
 
   // A colleague with every role leaves pending requests behind (expense, supplier bill, stock write-off) and is then suspended.
   const leaver = await addStaff(a.owner, a.org, ROLES.filter((r) => r !== "owner"), "Ancien Collègue");
@@ -426,7 +427,7 @@ describe("each role of the clinic (10.02)", () => {
 
 const ROLE_LABEL: Record<Role, string> = { owner: "Owner", clinic_admin: "Admin", receptionist: "Recep.", cashier: "Cashier",
   nurse: "Nurse", doctor: "Doctor", lab_technician: "Lab", pharmacist: "Pharm.", inventory_officer: "Inventory", discount_approver: "Disc. appr.",
-  refund_approver: "Refund appr." };
+  refund_approver: "Refund appr.", register_import: "Reg. import" };
 
 /** Rows the sweep cannot judge from one clinic day alone, and where their own tests are. */
 const NOTES: Record<string, string> = {

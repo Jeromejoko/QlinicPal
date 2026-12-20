@@ -1,6 +1,7 @@
 # 0009 — AI reading of paper register photos (deviation)
 
-- **Status:** accepted for development, 18 December 2026; **not cleared for production use** until the review below
+- **Status:** accepted for development, 18 December 2026; legal, retention and patient-notice review **settled on
+  20 December 2026** (see *Review outcome*); real pages only after the pilot below
 - **Context:** clinics move from paper register books to QlinicPal (02.12). Typing a book of thousands of lines is the
   main obstacle; the product owner asked for photos of whole pages to be read by an AI vision model, with every row
   checked by staff. docs/02-Software-Architecture.md says "Do not send medical content to telemetry or AI tools" and
@@ -25,9 +26,22 @@
     about US$0.09–0.13 per page with the default model, ≈ US$0.06 with
     `claude-sonnet-5-5`, under US$0.01 with `claude-haiku-5-5` (accuracy not measured). A 200-page book ≈ US$25 with
     the default. Token counts per page are stored (`import_pages`) so the real cost can be checked.
-- **Before production use (open, docs/tech-debt.md):** confirm with local counsel whether sending patient pages to a
+- **Before production use (as first written):** confirm with local counsel whether sending patient pages to a
   provider outside Cameroon is allowed and under which contract (cross-border health data, open decision in docs/02 §14);
   sign the provider's zero-data-retention terms; decide whether patients must be informed or consent; measure the reader
   on synthetic handwritten pages before relying on its confidence (TD-243).
+- **Review outcome (20 December 2026):** the product owner confirmed that these are settled:
+  - **Legal review:** sending patient register pages to the provider outside Cameroon is cleared.
+  - **Retention:** the provider's zero-data-retention terms are agreed for the account whose key is set on the server.
+  - **Patients:** the question of informing patients or asking consent is settled by the clinic.
+
+  The signed documents and the wording given to patients are kept in the clinic's records, not in this repository.
+  Only the account covered by the retention agreement may have its key in `ANTHROPIC_API_KEY`; a new provider, model
+  family or account needs this review again.
+
+  Still open (TD-243): the **pilot**. About 20 real pages are read and corrected by staff, and the counts the review
+  screen keeps for each row (confirmed as read, corrected, rejected) are compared. Then the highlight threshold is set
+  from them. Until then the owner keeps the threshold at its default or higher, and every row is still checked by a
+  person (server-enforced, unchanged).
 - **Consequences:** the clinic chooses between typing (slower, no data leaves) and AI reading (faster, data goes to the
   provider). The provider can be changed by server settings; another provider needs a new adapter and the same review.

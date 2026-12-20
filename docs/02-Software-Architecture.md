@@ -140,7 +140,7 @@ Every feature: unit tests, server validation, permission tests, tenant isolation
 | Financial controls | Confirm cash handling, discount/refund approval and accounting rules |
 | Provider costs | Validate hosting, backup, messaging and support costs against target pricing |
 | Data retention | Approve retention, access, export, correction and deletion policy |
-| AI features | Defer until privacy, clinical evaluation, consent and provider review |
+| AI features | Defer until privacy, clinical evaluation, consent and provider review. Exception: AI reading of register photos (ADR 0009), with the review settled in December 2026, every row checked by a person, and its accuracy measured in a pilot |
 
 ### 15. Implementation order
 Epic 00: validate architecture and offline/tenant prototypes. Epic 01: auth, tenancy, migrations, audit, backups and app shell. Epics 02–06: patient registry, visits, billing, clinical and lab vertical slices. Epics 07–09: finance, inventory and reporting. Epic 10: controlled pilot after release gates. Epics 11–12: expansion and AI. Security and testing are continuous, not postponed to Epic 10.

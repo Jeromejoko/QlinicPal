@@ -161,14 +161,10 @@ describe("Lab & meds", () => {
     // The pharmacy closes the prescription (the patient declined the medicine).
     await asUser(c.pharmacist.user, "select public.dispense_prescription($1, $2, $3, $4, null, $5)",
       [c.org, note, c.pharmacy, JSON.stringify([{ index: 0, outcome: "declined" }]), key()]);
-    expect(await boardVisit(c, v)).toMatchObject({ lab_done: true, meds_done: true });
-    // Someone outside the board may not; the desk may.
-    const outsider = await addStaff(c.owner, c.org, ["inventory_officer"], "Ivan Magasin");
-    await expect(done(outsider.user, c, v)).rejects.toThrow("PERMISSION_DENIED");
-    expect((await done(c.reception.user, c, v)).left_queue_at).not.toBeNull();
+    // 03.08c: everything ordered is done and nothing is owed, so the card goes to Done by itself.
     expect(await boardVisit(c, v)).toBeUndefined();
     await expect(done(c.reception.user, c, v)).rejects.toThrow("INVALID_TRANSITION");
-    const audit = await asSuperuser("select 1 from audit_events where organization_id = $1 and action = 'visit.after_done'", [c.org]);
+    const audit = await asSuperuser("select 1 from audit_events where organization_id = $1 and action = 'visit.auto_done'", [c.org]);
     expect(audit.rowCount).toBe(1);
   });
 });

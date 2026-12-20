@@ -4,8 +4,11 @@ import { drName, withoutTitle } from "@/lib/doctor";
 
 // Queue moves (docs/feature-specs/03.08b-queue-moves.md): the same plan for Move to…, Move back and a drop.
 describe("planMove", () => {
-  const consult = (column: "waiting" | "with_doctor" | "after" | "done") => ({ column, service: "consultation" });
-  it("moves directly between Waiting and With doctor, and from After consultation back", () => {
+  const consult = (column: "checked_in" | "waiting" | "with_doctor" | "after" | "done") => ({ column, service: "consultation" });
+  it("moves directly between Checked in, Waiting and With doctor, and from After consultation back", () => {
+    expect(planMove(consult("checked_in"), "waiting")).toEqual({ kind: "move", to: "waiting" });
+    expect(planMove(consult("checked_in"), "with_doctor")).toEqual({ kind: "move", to: "with_doctor" });
+    expect(planMove(consult("waiting"), "checked_in")).toEqual({ kind: "move", to: "checked_in" });
     expect(planMove(consult("waiting"), "with_doctor")).toEqual({ kind: "move", to: "with_doctor" });
     expect(planMove(consult("with_doctor"), "waiting")).toEqual({ kind: "move", to: "waiting" });
     expect(planMove(consult("after"), "with_doctor")).toEqual({ kind: "move", to: "with_doctor" });
@@ -16,11 +19,13 @@ describe("planMove", () => {
     expect(planMove(consult("with_doctor"), "done")).toEqual({ kind: "send_on" });
     expect(planMove(consult("after"), "done")).toEqual({ kind: "finish" });
     expect(planMove(consult("waiting"), "done")).toEqual({ kind: "left" });
+    expect(planMove(consult("checked_in"), "done")).toEqual({ kind: "left" });
   });
-  it("refuses a finished visit, a way back to Checked in, a walk-in to the doctor and Waiting → After", () => {
+  it("refuses a finished visit, a walk-in to the doctor and Checked in or Waiting → After", () => {
     expect(planMove(consult("done"), "waiting")).toEqual({ kind: "refused", reason: "done" });
-    expect(planMove(consult("waiting"), "booked")).toEqual({ kind: "refused", reason: "checked_in" });
     expect(planMove(consult("waiting"), "after")).toEqual({ kind: "refused", reason: "doctor_first" });
+    expect(planMove(consult("checked_in"), "after")).toEqual({ kind: "refused", reason: "doctor_first" });
+    expect(planMove({ column: "after", service: "lab" }, "checked_in")).toEqual({ kind: "refused", reason: "not_consultation" });
     expect(planMove({ column: "after", service: "lab" }, "with_doctor")).toEqual({ kind: "refused", reason: "not_consultation" });
     expect(planMove({ column: "after", service: "pharmacy" }, "done")).toEqual({ kind: "finish" });
     expect(planMove(consult("waiting"), "waiting")).toBeNull();
@@ -28,8 +33,9 @@ describe("planMove", () => {
   it("Move back goes to the column before", () => {
     expect(previousColumn({ column: "after" })).toBe("with_doctor");
     expect(previousColumn({ column: "with_doctor" })).toBe("waiting");
-    expect(previousColumn({ column: "waiting" })).toBe("booked");
-    expect(planMove(consult("waiting"), previousColumn({ column: "waiting" }))).toEqual({ kind: "refused", reason: "checked_in" });
+    expect(previousColumn({ column: "waiting" })).toBe("checked_in");
+    // Checked in has nothing before it: Cancel visit is the undo.
+    expect(planMove(consult("checked_in"), previousColumn({ column: "checked_in" }))).toBeNull();
   });
 });
 

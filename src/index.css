@@ -26,6 +26,20 @@
   --color-danger: #b91c1c;
   --color-warning-soft: #fef3c7;
   --color-warning: #92400e;     /* amber text: a wait over 30 minutes (6.4:1 on warning-soft) */
+  /* Queue board tags (03.08c-queue-simplify.md): Partly paid, Waived, Vitals due, Pharmacy, Lab; a Done card's outline
+   * and greyed ticket. Each text colour is read on its own soft background only. */
+  --color-partly-soft: #ffedd5;
+  --color-partly: #9a3412;
+  --color-waived-soft: #f1f5f9;
+  --color-waived: #334155;
+  --color-vitals-soft: #fdf3c4;
+  --color-vitals: #7a4108;
+  --color-pharmacy-soft: #f3e8ff;
+  --color-pharmacy: #6b21a8;
+  --color-lab-soft: #e0f2fe;
+  --color-lab: #075985;
+  --color-done-line: #d5dae3;
+  --color-done-ink: #8a94a6;
   /* Chart series, in this fixed order (validated for colour-blind readers; dataviz skill). Text never wears them. */
   --color-chart-1: #257de0;
   --color-chart-2: #f47230;

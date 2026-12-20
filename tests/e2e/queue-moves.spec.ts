@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Queue moves (docs/feature-specs/03.08b-queue-moves.md): the ⋯ menu (Move back, Move to…, Mark paid / unpaid, Cancel
+// Queue moves (docs/feature-specs/03.08b-queue-moves.md, 03.08c-queue-simplify.md): the ⋯ menu (Move back, Move to…, Mark paid / unpaid, Cancel
 // visit, History) on every card at every width, drag and drop on the wide board, a Pay tag and a readable ticket on
-// every card, the busy-doctor message, and "Dr" written once. Synthetic patients only.
+// every card, the busy-doctor toast (the card stays where it was), and "Dr" written once. Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage",
   "payment.record", "invoice.read"];
 
@@ -15,6 +15,9 @@ function seed(state: MockState) {
   state.hasClinic = true;
   state.permissions = RECEPTION;
   state.org.payment_timing = "after_visit";
+  // The clinic bills here (a price list is in use): every card shows its payment tag.
+  state.services = [{ id: "svc-1", name: "Consultation générale", code: null, category: "consultation", archived: false, row_version: 1,
+    prices: [{ amount_minor: 5000, valid_from: "2026-01-01", set_by: "Aline" }] }];
   state.patients = [["ACHU", "Kevin"], ["BELLO", "Fictif"], ["CHIA", "Awa"], ["DIBO", "Paul"]].map(([family, given], i) => ({
     id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family!, given_names: given!, sex: i % 2 ? "female" : "male",
     date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, i + 1).toISOString(),
@@ -60,7 +63,7 @@ for (const [label, size] of [["narrow", { width: 375, height: 800 }], ["wide", {
     await signIn(page, state);
     await page.goto("/visits");
     const tags: Record<string, [string, string]> = { Achu: ["C-001", "Non payé"], Bello: ["C-002", "Payé"], Chia: ["C-003", "Payé en partie"],
-      Dibo: ["L-001", "Pas de facture"] };
+      Dibo: ["L-001", "Payé"] };
     const tabs: Record<string, RegExp> = { Achu: /^En attente du médecin/, Bello: /^Avec le médecin/, Chia: /^En attente du médecin/,
       Dibo: /^Après consultation/ };
     for (const [name, [ticket, pay]] of Object.entries(tags)) {
@@ -102,7 +105,7 @@ for (const [label, size] of [["narrow", { width: 375, height: 800 }], ["wide", {
     await openMenu(page, "Bello");
     await page.getByTestId("menu-move-to").click();
     const dialog = page.getByTestId("move-to-dialog");
-    await expect(dialog.getByTestId("move-to-booked")).toBeDisabled();
+    await expect(dialog.getByTestId("move-to-booked")).toHaveCount(0);
     await expect(dialog.getByTestId("move-to-waiting")).toBeDisabled();
     await dialog.getByTestId("move-to-with_doctor").click();
     if (label === "narrow") await page.getByRole("tab", { name: /^Avec le médecin/ }).click();
@@ -136,7 +139,9 @@ for (const [label, size] of [["narrow", { width: 375, height: 800 }], ["wide", {
     await openMenu(page, "Achu");
     await page.getByTestId("menu-move-to").click();
     await page.getByTestId("move-to-dialog").getByTestId("move-to-with_doctor").click();
-    await expect(card(page, "Achu").getByTestId("card-error")).toHaveText("Dr Daniel voit déjà C-002 · Bello Fictif");
+    await expect(page.getByTestId("board-toast")).toHaveText("Achu Kevin non déplacé : Dr Daniel voit déjà C-002");
+    await expect(col(page, "waiting")).toContainText("Achu Kevin");
+    await expect(card(page, "Achu").getByTestId("card-error")).toHaveCount(0);
     expect(state.rpcCalls.filter((c) => c.name === "move_visit_to")).toHaveLength(0);
   });
 }
@@ -157,7 +162,9 @@ test("wide: a card dragged to another column runs the same move, and a refused d
   await expect(col(page, "with_doctor")).toContainText("Achu Kevin");
   // A lab walk-in cannot go to the doctor.
   await card(page, "Dibo").dragTo(col(page, "waiting"));
-  await expect(card(page, "Dibo").getByTestId("card-error")).toContainText("ne vont pas chez le médecin");
+  await expect(page.getByTestId("board-toast")).toContainText("Dibo Paul non déplacé : Les tickets labo, pharmacie et imagerie ne vont pas chez le médecin.");
+  await expect(col(page, "after")).toContainText("Dibo Paul");
+  await expect(col(page, "waiting")).not.toContainText("Dibo Paul");
   // With doctor → After consultation opens Send on, as from the menu.
   await card(page, "Achu").dragTo(col(page, "after"));
   await expect(page.getByTestId("finish-dialog").or(page.getByRole("dialog"))).toBeVisible();

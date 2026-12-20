@@ -65,8 +65,8 @@ describe("the board", () => {
   it("puts each card in its column", () => {
     const b = toReceptionBoard(raw);
     const cols = boardColumns(b);
-    expect(Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v.map((c) => (c.kind === "booked" ? c.appointmentId : c.id))])))
-      .toEqual({ booked: ["a", null], waiting: ["w"], with_doctor: ["d"], after: ["x"], done: [] });
+    expect(Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, v.map((c) => c.id)])))
+      .toEqual({ checked_in: [], waiting: ["w"], with_doctor: ["d"], after: ["x"], done: [] });
     expect(b.booked.map(bookedKey)).toEqual(["a", "walk-in:c"]);
     expect(b.visits[0]).toMatchObject({ lineNumber: 2, payChoice: "paid", appointmentId: "a0" });
     expect(b.visits[1]).toMatchObject({ lineNumber: null, payChoice: null });

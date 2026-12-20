@@ -79,12 +79,12 @@ describe("one visit status for Today and the queue", () => {
     await move(c.doctor.user, c.org, seen, "call");
     const after = await checkIn(c.reception.user, c.org, c.facility, await reg("Delta"));
     await move(c.doctor2.user, c.org, after, "call");
-    await closeVisit(c.doctor2.user, c.org, after);
     await bill(c, after, false);  // ended by the doctor, the bill still to pay: after the doctor
+    await closeVisit(c.doctor2.user, c.org, after);
     const done = await checkIn(c.reception.user, c.org, c.facility, await reg("Echo"));
     await move(c.doctor2.user, c.org, done, "call");
+    await bill(c, done, true);  // 03.08c: ended and paid, nothing ordered: Done by itself
     await closeVisit(c.doctor2.user, c.org, done);
-    await bill(c, done, true);  // ended and paid: still after the doctor until someone closes it (queue flow)
     const test = await call<{ id: string }>(c.lab.user, "select public.create_lab_test($1, $2, $3) as r",
       [c.org, JSON.stringify({ name: "Test A", section: "other", sample_type: "urine", parameters: [{ key: "x", name: "X", kind: "text" }] }),
         key()]);
@@ -97,15 +97,15 @@ describe("one visit status for Today and the queue", () => {
     const q = await queue(c.reception.user, c.org, c.facility);
     const b = await board(c.reception.user, c.org, c.facility);
     const fromQueue = Object.fromEntries(q.map((r) => [r.family_name, r.journey]));
-    const fromToday = Object.fromEntries(b.list.filter((r) => r.kind === "visit").map((r) => [r.family_name, r.journey]));
+    const fromToday = Object.fromEntries(b.list.filter((r) => r.kind === "visit" && r.journey !== "done")
+      .map((r) => [r.family_name, r.journey]));
     expect(fromQueue).toEqual({ Alpha: "waiting_nurse", Bravo: "waiting_doctor", Charlie: "being_seen", Delta: "after_doctor",
-      Echo: "after_doctor", Foxtrot: "after_doctor" });
+      Foxtrot: "after_doctor" });
     expect(fromToday).toEqual(fromQueue);
     expect(Object.values(fromToday)).not.toContain("pay");
     // Payment comes as a badge: Bravo is unpaid but waits for the doctor.
     expect(q.find((r) => r.family_name === "Bravo")).toMatchObject({ pay_tag: "to_pay", due_minor: "5000" });
     expect(q.find((r) => r.family_name === "Delta")).toMatchObject({ pay_tag: "to_pay", lab_order_id: null });
-    expect(q.find((r) => r.family_name === "Echo")).toMatchObject({ pay_tag: "paid", due_minor: "0" });
     expect(q.find((r) => r.family_name === "Foxtrot")).toMatchObject({ lab_order_id: order.id });
     expect(q.every((r) => r.earlier === false)).toBe(true);
     expect(q.find((r) => r.visit_id === nurseWait)!.journey).toBe("waiting_nurse");
@@ -115,8 +115,8 @@ describe("one visit status for Today and the queue", () => {
     const c = await clinic("Queue-Leave");
     const delta = await checkIn(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Delta"));
     await move(c.doctor.user, c.org, delta, "call");
-    await closeVisit(c.doctor.user, c.org, delta);
     const inv = await bill(c, delta, false);
+    await closeVisit(c.doctor.user, c.org, delta);
     expect((await queue(c.reception.user, c.org, c.facility)).map((r) => r.journey)).toEqual(["after_doctor"]);
 
     // Not for a lab technician, not for another clinic, not with a bad reason, not on an open visit.
@@ -145,16 +145,14 @@ describe("one visit status for Today and the queue", () => {
     expect((await visitRow(delta)).left_queue_at).toBeNull();
     expect((await queue(c.reception.user, c.org, c.facility)).find((r) => r.family_name === "Delta")!.journey).toBe("being_seen");
 
-    // Paid: stays after the doctor until someone closes the visit (queue flow), then leaves.
+    // 03.08c: stays after the doctor while the bill is due, and leaves by itself once paid (nothing ordered).
     const hotel = await checkIn(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Hotel"));
     await move(c.doctor2.user, c.org, hotel, "call");
-    await closeVisit(c.doctor2.user, c.org, hotel);
     const hb = await bill(c, hotel, false);
+    await closeVisit(c.doctor2.user, c.org, hotel);
     expect((await queue(c.reception.user, c.org, c.facility)).some((r) => r.family_name === "Hotel")).toBe(true);
     await call(c.cashier.user, "select public.record_payment($1, $2, $3, $4, $5) as r",
       [c.org, hb.id, hb.row_version, JSON.stringify([{ method: "cash", amount_minor: 5000 }]), key()]);
-    expect((await queue(c.reception.user, c.org, c.facility)).find((r) => r.family_name === "Hotel")).toMatchObject({ pay_tag: "paid" });
-    await asUser(c.reception.user, "select public.advance_visit($1, $2, $3, false, $4)", [c.org, hotel, await version(hotel), key()]);
     expect((await queue(c.reception.user, c.org, c.facility)).some((r) => r.family_name === "Hotel")).toBe(false);
   });
 });
@@ -187,8 +185,8 @@ describe("visits from earlier days", () => {
     await move(c.doctor.user, c.org, yesterdayInCare, "call");
     const yesterdayAfter = await checkIn(c.reception.user, c.org, c.facility, await reg("Mike"));
     await move(c.doctor2.user, c.org, yesterdayAfter, "call");
-    await closeVisit(c.doctor2.user, c.org, yesterdayAfter);
     await bill(c, yesterdayAfter, false);
+    await closeVisit(c.doctor2.user, c.org, yesterdayAfter);
     for (const v of [yesterdayWaiting, yesterdayInCare, yesterdayAfter]) {
       await asSuperuser("update visits set ticket_date = ticket_date - 1, checked_in_at = checked_in_at - interval '1 day' where id = $1", [v]);
     }

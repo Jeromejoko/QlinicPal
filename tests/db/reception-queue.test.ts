@@ -104,12 +104,13 @@ describe("payment is the arrival", () => {
 
     await c.openRegister();
     const v = await arrive(c.cashier.user, c.org, c.facility, { appointment: a, settle: "pay" });
-    expect(v).toMatchObject({ status: "checked_in", waiting_for: "doctor", appointment_id: a.id, flow: { pay_tag: "paid" } });
+    // 03.08c: arrivals wait in Checked in (for the nurse) before the doctor's line.
+    expect(v).toMatchObject({ status: "checked_in", waiting_for: "triage", appointment_id: a.id, flow: { pay_tag: "paid" } });
     const appt = await asSuperuser<{ status: string; visit_id: string }>("select status, visit_id from appointments where id = $1", [a.id]);
     expect(appt.rows[0]).toEqual({ status: "checked_in", visit_id: v.id });
     const after = await board(c.reception.user, c.org, c.facility);
     expect(after.booked).toEqual([]);
-    expect(after.visits).toMatchObject([{ visit_id: v.id, column: "waiting", pay_tag: "paid", assigned_name: "Daniel Owona" }]);
+    expect(after.visits).toMatchObject([{ visit_id: v.id, column: "checked_in", pay_tag: "paid", assigned_name: "Daniel Owona" }]);
     const audit = await asSuperuser<{ action: string }>(
       "select action from audit_events where organization_id = $1 and action in ('visit.check_in', 'appointment.check_in', 'receipt.create') order by id",
       [c.org]);
@@ -277,10 +278,11 @@ describe("Start, End visit and the after-visit tags", () => {
     // whole flow with real tests and medicine is in finish-visit.test.ts.
     await expect(clearTag(c.lab.user, c.org, v.id, "lab")).rejects.toThrow("NOT_COMPLETE");
     await expect(clearTag(c.pharmacist.user, c.org, v.id, "pharmacy")).rejects.toThrow("NOT_COMPLETE");
+    // 03.08c: billed to the insurer (settled) and nothing actually ordered: Done by itself.
     await settle(c.reception.user, c.org, v.id, "bill", "insurer", "Assurance Test");
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toMatchObject([{ visit_id: v.id, column: "after" }]);
+    expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
     const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved' order by id", [v.id]);
-    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "closed"]);
+    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "closed", "closed"]);
   });
 
   it("leaves the board at once with no tag when paid; an unpaid visit is seen, then stays until settled", async () => {
@@ -293,7 +295,7 @@ describe("Start, End visit and the after-visit tags", () => {
     expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
 
     // Unpaid never holds the doctor; once ended, the card stays on "After consultation" (stop: cashier) until the
-    // payment is settled, then Finish moves it to Done.
+    // payment is settled, then it goes to Done by itself (03.08c).
     const q = await patient(c.reception.user, c.org, c.facility, "India");
     const w = await arrive(c.reception.user, c.org, c.facility, { patient: q, settle: "none" });
     expect(w).toMatchObject({ pay_choice: "unpaid", flow: { pay_tag: "to_pay" } });
@@ -304,8 +306,6 @@ describe("Start, End visit and the after-visit tags", () => {
     await expect(call(c.reception.user, "select public.complete_after_visit($1, $2, $3, $4) as r",
       [c.org, w.id, await version(w.id), key()])).rejects.toThrow("NOT_SETTLED");
     await call(c.cashier.user, "select public.take_visit_payment($1, $2, 'cash', null, null, $3) as r", [c.org, w.id, key()]);
-    await call(c.reception.user, "select public.complete_after_visit($1, $2, $3, $4) as r",
-      [c.org, w.id, await version(w.id), key()]);
     expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
   });
 });

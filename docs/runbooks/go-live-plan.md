@@ -1,21 +1,21 @@
-# Go-live plan (status on 20 December 2026)
+# Go-live plan (status on 21 December 2026)
 
 For the product owner. It puts the remaining steps in order, says who does each one, and points to the runbook that
 has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the decision is recorded there.
 
 **Where things stand**
-- All the software for the pilot is on `main` (last change: PR #132). No 🔴 row is left in `docs/tech-debt.md`.
-- The production database was last updated on 19 December 2026, up to `20270302000001`. **Three migrations** are
-  waiting: `20270303000001` (queue board), `20270304000001` (Register import role) and `20270305000001` (register
-  import finishing work). None of them has a guard that can stop the run.
-- The AI reader (`register-page-read`) had never been deployed: the deploy run did not list it. Fixed by the PR that
-  added this note; it is deployed by the next run (step 1).
+- All the software for the pilot is on `main` (last change: PR #137, cancelled-test credit and prescription-only
+  medicines). No 🔴 row is left in `docs/tech-debt.md`.
+- **Step 1 is done.** On 21 December 2026 the production database was updated up to `20270307000001` (runs of
+  *Apply database migrations* at 04:10 and 04:38 UTC). `20270303000001` to `20270305000001` were already applied
+  when the first run started; `20270306000001` and `20270307000001` were applied by the second. Both runs deployed
+  every server function, `register-page-read` included.
 - The legal review, the no-retention agreement and the patient notice for AI reading are settled (ADR 0009). Its
   accuracy pilot is still to do (step 3).
 
 | # | Step | Who | Details |
 |---|---|---|---|
-| 1 | Update the production database and server functions | Owner (approves the run) | `production-deploy.md` |
+| 1 | ✅ Update the production database and server functions (done 21 Dec) | Owner (approves the run) | `production-deploy.md` |
 | 2 | Check the web app and the database are the same version | Owner | below |
 | 3 | Turn on AI reading of register photos and run its pilot | Owner, records clerk | below, ADR 0009 |
 | 4 | Choose how old patients come in from the paper register | Owner, manager | below |
@@ -24,11 +24,10 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
 | 7 | Go / no-go meeting, one week before | Owner, Kintsugi's manager | `pilot-launch.md` §1 |
 | 8 | Set up the real clinic, then the go-live day | Owner, all staff | `pilot-launch.md` §2–3 |
 
-## 1. Update the production database
+## 1. Update the production database ✅ done 21 December 2026
+Production is at `20270307000001` and `register-page-read` is deployed (see above). For later updates, follow
 `production-deploy.md` §"Each time", steps 3 to 6: **Actions → Apply database migrations → Run workflow →
-production**, then approve. The same run deploys the server functions (`register-page-read` among them) and the
-sign-in email templates. After the run, `20270303000001`, `20270304000001` and `20270305000001` must show a value
-in the *Remote* column, and the step **Deploy server functions** must list `register-page-read`.
+production**, then approve. Afterwards every migration must show a value in the *Remote* column.
 
 ## 2. Web app and database at the same version
 The web app on Vercel and the database are updated separately. While the database is behind, the newest screens

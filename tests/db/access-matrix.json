@@ -1169,6 +1169,10 @@
   "cashier",
   "discount_approver"
  ],
+ "request_credit_refund": [
+  "owner",
+  "cashier"
+ ],
  "request_stock_adjustment": [
   "owner",
   "inventory_officer"

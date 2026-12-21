@@ -238,6 +238,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `report_patients` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `report_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `request_credit_refund` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `request_stock_adjustment` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `request_visit_waiver` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `reschedule_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |

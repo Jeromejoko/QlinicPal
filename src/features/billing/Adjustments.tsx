@@ -12,7 +12,7 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { parseAmount } from "./amount";
 import {
   applyDiscount, cancelAdjustment, canRequestAdjustment, discountNeedsApproval, MOBILE_PROVIDERS, PAYMENT_METHODS, requestAdjustment,
-  type AdjustmentKind, type Invoice, type MobileProvider, type PaymentMethod,
+  requestCreditRefund, type AdjustmentKind, type CreditState, type Invoice, type InvoiceCredit, type MobileProvider, type PaymentMethod,
 } from "./billing-api";
 import { describe, useMoney } from "./format";
 
@@ -264,6 +264,100 @@ function RequestForm({ invoice, kind, receipt, onDone, onCancel, onConflict }: {
       )}
       <TextField label={t("adjust.reason")} hint={t("adjust.reasonHint")} value={reason} maxLength={REASON_MAX}
         onChange={(e) => setReason(e.target.value)} />
+      <p className="text-sm text-muted">{t("adjust.secondPerson")}</p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" onClick={onCancel}>{t("common.cancel")}</Button>
+        <Button type="submit" disabled={busy}>{t("adjust.ask")}</Button>
+      </div>
+    </form>
+  );
+}
+
+const CREDIT_TONE: Record<CreditState, "success" | "warning" | "brand" | "neutral"> = {
+  credited: "success", refund_due: "warning", refund_asked: "brand", refunded: "neutral",
+};
+
+/** TD-103: tests cancelled after the bill was issued. The unpaid part is taken off at once; what was paid is given
+ * back only through a refund request that a second person approves. */
+export function CancelledTests({ invoice, onDone, onConflict }: { invoice: Invoice; onDone: () => void; onConflict: () => void }) {
+  const { t } = useI18n();
+  const { clinic } = useClinic();
+  const money = useMoney();
+  const [asking, setAsking] = useState<string | null>(null);
+  if (invoice.credits.length === 0) return null;
+  const pending = invoice.adjustments.some((a) => a.status === "pending");
+  const canAsk = !!clinic?.permissions.has("billing.adjustment.request");
+  const asked = invoice.credits.find((c) => c.id === asking);
+
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("credit.title")} data-testid="cancelled-tests">
+      <h3 className="font-bold">{t("credit.title")}</h3>
+      <ul className="flex flex-col gap-2 text-[15px]">
+        {invoice.credits.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-2" data-testid="cancelled-test">
+            <Badge tone={CREDIT_TONE[c.state]}>{t(`credit.state.${c.state}`)}</Badge>
+            <span className="font-semibold">{c.description}</span>
+            <span className="text-muted">
+              {c.creditedMinor > 0 && t("credit.takenOff", { amount: money(c.creditedMinor, invoice.currency) })}
+              {c.creditedMinor > 0 && c.refundDueMinor > 0 && " · "}
+              {c.refundDueMinor > 0 && t("credit.toGiveBack", { amount: money(c.refundDueMinor, invoice.currency) })}
+            </span>
+            {c.state === "refund_due" && canAsk && !pending && !asking && (
+              <Button size="sm" variant="secondary" onClick={() => setAsking(c.id)}>{t("credit.askRefund")}</Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {asked && (
+        <CreditRefundForm invoice={invoice} credit={asked} onDone={() => { setAsking(null); onDone(); }}
+          onCancel={() => setAsking(null)} onConflict={onConflict} />
+      )}
+    </section>
+  );
+}
+
+function CreditRefundForm({ invoice, credit, onDone, onCancel, onConflict }: {
+  invoice: Invoice; credit: InvoiceCredit; onDone: () => void; onCancel: () => void; onConflict: () => void;
+}) {
+  const { t } = useI18n();
+  const { clinic } = useClinic();
+  const money = useMoney();
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [provider, setProvider] = useState<MobileProvider | "">("");
+  const [reference, setReference] = useState("");
+  const [requestKey] = useState(newIdempotencyKey);
+  const { busy, error, setError, run } = useAction(onDone, onConflict);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (method === "mobile_money" && !provider) return setError("error.PROVIDER_REQUIRED");
+    void run(() => requestCreditRefund(clinic!.organizationId, credit.id, {
+      method, provider: method === "mobile_money" ? (provider || null) : null, reference: method === "cash" ? null : reference,
+    }, requestKey));
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-lg bg-canvas p-4" aria-label={t("credit.askRefund")}>
+      <h3 className="font-bold">{t("credit.askRefund")}</h3>
+      <p className="text-sm text-muted">
+        {t("credit.refundIntro", { amount: money(credit.refundDueMinor, invoice.currency), test: credit.description })}
+      </p>
+      {error && <Alert>{t(error)}</Alert>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label={t("adjust.refundMethod")} value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+          {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{t(`paymentMethod.${m}`)}</option>)}
+        </SelectField>
+        {method === "mobile_money" && (
+          <SelectField label={t("visitBilling.provider")} value={provider} onChange={(e) => setProvider(e.target.value as MobileProvider)}>
+            <option value="">{t("visitBilling.choose")}</option>
+            {MOBILE_PROVIDERS.map((p) => <option key={p} value={p}>{t(`provider.${p}`)}</option>)}
+          </SelectField>
+        )}
+        {method !== "cash" && (
+          <TextField label={t("visitBilling.referenceOptional")} value={reference} maxLength={60} autoComplete="off"
+            onChange={(e) => setReference(e.target.value)} />
+        )}
+      </div>
       <p className="text-sm text-muted">{t("adjust.secondPerson")}</p>
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={onCancel}>{t("common.cancel")}</Button>

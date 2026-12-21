@@ -238,6 +238,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `report_patients` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `report_revenue` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `request_adjustment` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `request_credit_refund` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `request_stock_adjustment` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `request_visit_waiver` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `reschedule_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -286,6 +287,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_patient_message_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `set_patient_news_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `set_patient_register` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `set_prescription_only` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `set_queue_services` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_queue_stale_hours` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_service_price` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |

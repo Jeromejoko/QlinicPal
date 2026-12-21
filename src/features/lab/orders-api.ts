@@ -2,7 +2,8 @@ import { getSupabase } from "@/lib/supabase";
 
 /** 06.03-06.05: lab orders, their tests and the site's worklist. */
 export type ItemStatus = "requested" | "collected" | "resulted" | "validated" | "cancelled";
-export type ItemBilling = "no_price" | "draft" | "to_pay" | "paid" | "removed";
+/** TD-103: a test cancelled after its bill was issued is credited, or its payment is to be (or was) refunded. */
+export type ItemBilling = "no_price" | "draft" | "to_pay" | "paid" | "removed" | "credited" | "refund_due" | "refund_asked" | "refunded";
 export type ResultFlag = "normal" | "abnormal" | "critical";
 export type ValueFlag = "normal" | "low" | "high" | "critical_low" | "critical_high" | "abnormal";
 export type OrderSource = "consultation" | "walk_in" | "external";

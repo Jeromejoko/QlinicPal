@@ -153,12 +153,12 @@ describe("walk-in and external requests, cancelling, worklist (06.04, 06.05)", (
     expect(inv.total_minor).toBe(2000);
     await expect(cancel(c.lab.user, c.org, o.items[1]!, "Encore")).rejects.toThrow("INVALID_TRANSITION");
 
-    // Issue the invoice, then cancel the smear: the line stays, refund due.
+    // Issue the invoice, then cancel the smear: the line stays and is credited (TD-103).
     await asUser(c.cashier.user, "select public.issue_invoice($1, $2, $3, $4)", [c.org, inv.id, inv.row_version, key()]);
     expect((await visitOrders(c.lab.user, c.org, lv.id))[0]!.items[0]!.billing).toBe("to_pay");
     o = await cancel(c.lab.user, c.org, o.items[0]!, "Patient parti");
-    expect(o.items[0]).toMatchObject({ status: "cancelled", billing: "to_pay" });
-    expect((await invoices(lv.id))[0]!.total_minor).toBe(2000);
+    expect(o.items[0]).toMatchObject({ status: "cancelled", billing: "credited" });
+    expect((await invoices(lv.id))[0]).toMatchObject({ total_minor: 0, status: "paid" });
     // Nothing open any more: the order leaves the worklist.
     expect((await worklist(c.lab.user, c.org, c.facility)).orders).toEqual([]);
 

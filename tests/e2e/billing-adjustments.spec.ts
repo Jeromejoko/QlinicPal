@@ -253,3 +253,46 @@ test("a staff member given the refund approver role approves the owner's cancell
   await expect(page.getByText("Approuvé. Le changement est fait.")).toBeVisible();
   expect(state.invoices[1]!.status).toBe("void");
 });
+
+test("a test cancelled after the bill was paid shows on the bill and its refund is asked for the fixed amount (TD-103)", async ({ page }) => {
+  const state = freshState();
+  seed(state, CASHIER);
+  state.visits = [visit("v-1", "p-1", 1, { visit_type: "lab_only" })];
+  // 7000 billed, 5000 paid; the smear cancelled (its 2000 was still owed: taken off), then the blood count (already paid: given back).
+  state.invoices.push({
+    id: "inv-1", visit_id: "v-1", invoice_number: "ESP-INV-2026-000001", status: "paid", total_minor: 5000, paid_minor: 5000,
+    credited_minor: 2000, created_at: new Date().toISOString(), issued_at: new Date().toISOString(), row_version: 3,
+    items: [
+      { id: "it-1", service_id: "svc-9", description: "Goutte épaisse", unit_price_minor: 2000, quantity: 1, line_total_minor: 2000 },
+      { id: "it-2", service_id: "svc-8", description: "Numération formule sanguine", unit_price_minor: 5000, quantity: 1, line_total_minor: 5000 },
+    ],
+    credits: [
+      { id: "cr-1", invoice_item_id: "it-1", description: "Goutte épaisse", value_minor: 2000, credited_minor: 2000, refund_due_minor: 0,
+        created_at: new Date().toISOString() },
+      { id: "cr-2", invoice_item_id: "it-2", description: "Numération formule sanguine", value_minor: 5000, credited_minor: 0,
+        refund_due_minor: 5000, created_at: new Date().toISOString() },
+    ],
+  });
+  await signIn(page, state);
+  await page.goto("/finance/invoices/visits/v-1");
+  const list = page.getByTestId("cancelled-tests");
+  await expect(list.getByRole("heading", { name: "Examens annulés" })).toBeVisible();
+  await expect(list.getByTestId("cancelled-test").nth(0)).toContainText(/Déduit.*Goutte épaisse.*2\s000\sFCFA déduit de la facture/);
+  await expect(list.getByTestId("cancelled-test").nth(1)).toContainText(/À rembourser.*Numération formule sanguine.*5\s000\sFCFA à rendre/);
+  await expect(page.getByTestId("invoice-credited")).toContainText(/2\s000\sFCFA/);
+  await expect(page.getByText("Avoir pour examens annulés")).toBeVisible();
+
+  await list.getByRole("button", { name: "Demander le remboursement" }).click();
+  const form = page.getByRole("form", { name: "Demander le remboursement" });
+  await expect(form).toContainText(/Rendre 5\s000\sFCFA payé pour Numération formule sanguine/);
+  await form.getByLabel("Remboursé par").selectOption("mobile_money");
+  await form.getByRole("button", { name: "Demander l'approbation" }).click();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await form.getByLabel("Opérateur").selectOption("orange");
+  await form.getByRole("button", { name: "Demander l'approbation" }).click();
+  await expect(list.getByTestId("cancelled-test").nth(1)).toContainText("Remboursement demandé");
+  await expect(page.getByTestId("adjustment-pending")).toContainText(/Remboursement de 5\s000\sFCFA/);
+  expect(state.rpcCalls.find((c) => c.name === "request_credit_refund")!.body)
+    .toMatchObject({ p_credit_id: "cr-2", p_method: "mobile_money", p_provider: "orange" });
+  await expect(list.getByRole("button", { name: "Demander le remboursement" })).toHaveCount(0);
+});

@@ -140,12 +140,16 @@ export interface MockState {
   invoices: { id: string; visit_id: string | null; kind?: "visit" | "counter" | "patient"; patient_id?: string; buyer_name?: string | null; invoice_number: string | null; status: string; total_minor: number; paid_minor: number;
     created_at: string; issued_at: string | null; row_version: number; discount_minor?: number; discount_reason?: string | null;
     refunded_minor?: number; voided_at?: string | null; void_reason?: string | null;
+    /** TD-103: tests cancelled after the bill was issued. The state follows the refund requests (credit_id). */
+    credited_minor?: number; credits?: { id: string; invoice_item_id: string; description: string; value_minor: number; credited_minor: number;
+      refund_due_minor: number; created_at: string }[];
     /** Queue flow: billed to pay later ("Invoiced"). */
     billed_later_at?: string | null; payer_kind?: string | null; payer_name?: string | null; due_on?: string | null;
     items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
   /** Requests for a second person (04.10/04.11). requested_by is a user id; USER.id is the signed-in person. */
   adjustments: { id: string; invoice_id: string; kind: string; status: string; amount_minor: number | null; reason: string;
     method: string | null; provider: string | null; reference: string | null; receipt_id: string | null; requested_by: string;
+    credit_id?: string | null;
     requested_by_name: string; requested_at: string; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }[];
   /** Receipts (04.12), each paying one invoice. */
   receipts: { id: string; receipt_number: string; invoice_id: string; total_minor: number; received_at: string; reversed_at?: string | null;
@@ -214,7 +218,8 @@ export interface MockState {
   /** 11.01 part 2: counter sales (their bill is in invoices, kind "counter"). */
   counterSales?: { sale_id: string; invoice_id: string; location_id: string; created_at: string; handed_over_at: string | null;
     lines: { line_id: string; index: number; item_id: string; item_name: string; unit: string; quantity: number; unit_price_minor: number;
-      returned: number; batches: Record<string, unknown>[] }[] }[];
+      returned: number; batches: Record<string, unknown>[];
+      /** TD-194 */ prescription_only?: boolean; prescriber?: string | null; prescription_from?: string | null }[] }[];
   /** Group 19: adjustments, counts, reagents per lab test (test id → reagents) and lab shortfalls. */
   stockAdjustments?: Record<string, unknown>[];
   stockCounts?: Record<string, unknown>[];
@@ -1352,7 +1357,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         });
       }
       if (["list_pharmacy_queue", "get_prescription_dispensing", "dispense_prescription", "return_dispensed", "list_dispensations",
-        "list_batch_recipients", "link_item_service", "add_medicine", "set_medicine_price"].includes(name)) {
+        "list_batch_recipients", "link_item_service", "add_medicine", "set_medicine_price", "set_prescription_only"].includes(name)) {
       return pharmacyRpc(route, state, name, body);
     }
       if (["create_counter_sale", "list_counter_sales", "hand_over_counter_sale", "cancel_counter_sale", "list_counter_bills",
@@ -1885,6 +1890,20 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           amount_minor: (body.p_amount_minor as number | null) ?? null, reason: String(body.p_reason), method: (body.p_method as string | null) ?? null,
           provider: (body.p_provider as string | null) ?? null, reference: (body.p_reference as string | null) ?? null,
           receipt_id: (body.p_receipt_id as string | null) ?? null, requested_by: USER.id, requested_by_name: USER.fullName,
+          requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
+        state.adjustments.push(a);
+        return json(route, adjustmentJson(state, a));
+      }
+      if (name === "request_credit_refund") {
+        const inv = state.invoices.find((i) => i.credits?.some((c) => c.id === body.p_credit_id));
+        const credit = inv?.credits?.find((c) => c.id === body.p_credit_id);
+        if (!inv || !credit) return fail("NOT_FOUND");
+        if (state.adjustments.some((a) => a.invoice_id === inv.id && a.status === "pending")) return fail("ADJUSTMENT_PENDING");
+        if (body.p_method === "mobile_money" && !body.p_provider) return fail("PROVIDER_REQUIRED");
+        const a = { id: `adj-${state.adjustments.length + 1}`, invoice_id: inv.id, kind: "refund", status: "pending",
+          amount_minor: credit.refund_due_minor, reason: `Cancelled test: ${credit.description}`, method: String(body.p_method),
+          provider: (body.p_provider as string | null) ?? null, reference: (body.p_reference as string | null) ?? null,
+          receipt_id: null, requested_by: USER.id, requested_by_name: USER.fullName, credit_id: credit.id,
           requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
         state.adjustments.push(a);
         return json(route, adjustmentJson(state, a));
@@ -3368,7 +3387,13 @@ function mockIssue(state: MockState, v: MockState["visits"][number]) {
 function invoiceJson(state: MockState, i: MockState["invoices"][number]) {
   return { ...i, items: [...i.items], currency: state.org.default_currency,
     due_minor: i.status === "draft" || i.status === "void" ? 0 : i.total_minor - i.paid_minor,
-    subtotal_minor: i.total_minor + (i.discount_minor ?? 0), discount_minor: i.discount_minor ?? 0, discount_reason: i.discount_reason ?? null,
+    subtotal_minor: i.total_minor + (i.discount_minor ?? 0) + (i.credited_minor ?? 0), discount_minor: i.discount_minor ?? 0, discount_reason: i.discount_reason ?? null,
+    credited_minor: i.credited_minor ?? 0,
+    credits: (i.credits ?? []).map((c) => {
+      const asks = state.adjustments.filter((a) => a.credit_id === c.id);
+      return { ...c, state: c.refund_due_minor === 0 ? "credited" : asks.some((a) => a.status === "approved") ? "refunded"
+        : asks.some((a) => a.status === "pending") ? "refund_asked" : "refund_due" };
+    }),
     refunded_minor: i.refunded_minor ?? 0, voided_at: i.voided_at ?? null, void_reason: i.void_reason ?? null,
     adjustments: state.adjustments.filter((a) => a.invoice_id === i.id).map((a) => adjustmentJson(state, a)),
     issued_by: i.issued_at ? "Aline Mbarga" : null };
@@ -3643,6 +3668,15 @@ function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<
     if (!it) return fail("NOT_FOUND");
     Object.assign(it, { service_id: it.service_id ?? `svc-${String(it.id)}`, service_name: it.name, price_minor: Number(body.p_price_minor),
       currency: state.org.default_currency });
+    return json(route, it);
+  }
+  // TD-194: mark a medicine prescription only.
+  if (name === "set_prescription_only") {
+    if (!perms.includes("medicine.price.manage")) return fail("PERMISSION_DENIED");
+    const it = setup.items.find((i) => i.id === body.p_item_id) as Record<string, unknown> | undefined;
+    if (!it) return fail("NOT_FOUND");
+    if (it.row_version !== body.p_row_version) return fail("CONFLICT");
+    Object.assign(it, { prescription_only: !!body.p_prescription_only, row_version: Number(it.row_version) + 1 });
     return json(route, it);
   }
   if (name === "link_item_service") {
@@ -4198,7 +4232,7 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
   if (!perms.includes("pharmacy.dispense")) return fail("PERMISSION_DENIED");
   if (name === "list_counter_sales") return json(route, [...sales].reverse().map(saleJson));
   if (name === "create_counter_sale") {
-    const wanted = body.p_lines as { item_id: string; quantity: number }[];
+    const wanted = body.p_lines as { item_id: string; quantity: number; prescriber?: string; prescription_from?: string }[];
     const lines: (typeof sales)[number]["lines"] = [];
     for (const [index, w] of wanted.entries()) {
       const it = setup.items.find((i) => i.id === w.item_id) as Record<string, unknown> | undefined;
@@ -4208,8 +4242,11 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
       const usable = lots.filter((l) => l.location_id === body.p_location_id && l.item_id === w.item_id && l.quantity > 0
         && !(l.expiry_date && l.expiry_date < today)).reduce((a, l) => a + l.quantity, 0);
       if (usable < w.quantity) return fail("INSUFFICIENT_STOCK");
+      const rx = !!it.prescription_only;
+      if (rx && ((w.prescriber ?? "").trim().length < 2 || (w.prescription_from ?? "").trim().length < 2)) return fail("PRESCRIPTION_REQUIRED");
       lines.push({ line_id: `csl-${sales.length + 1}-${index}`, index, item_id: w.item_id, item_name: String(it.name), unit: String(it.unit),
-        quantity: w.quantity, unit_price_minor: Number(it.price_minor), returned: 0, batches: [] });
+        quantity: w.quantity, unit_price_minor: Number(it.price_minor), returned: 0, batches: [], prescription_only: rx,
+        prescriber: rx ? w.prescriber! : null, prescription_from: rx ? w.prescription_from! : null });
     }
     const total = lines.reduce((a, l) => a + l.unit_price_minor * l.quantity, 0);
     const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: null, kind: "counter" as const, buyer_name: (body.p_buyer_name as string | null) ?? null,

@@ -43,7 +43,7 @@ async function attempt(user: string, fn: string, args: unknown[], commit = false
 
 /** Inputs that pass the first checks, so a call reaches the permission check rather than stopping at "bad input". */
 const TEXT: Record<string, string> = {
-  "request_adjustment.p_kind": "discount", "set_member_status.p_status": "active", "record_report_export.p_report": "volume",
+  "request_adjustment.p_kind": "discount", "request_credit_refund.p_method": "cash", "set_member_status.p_status": "active", "record_report_export.p_report": "volume",
   "record_report_export.p_format": "xlsx", "export_patient_record.p_reason": "patient_request",
   "create_import_batch.p_kind": "spreadsheet", "decide_import_row.p_decision": "skip", "review_import_row.p_action": "reject",
 };
@@ -160,6 +160,24 @@ beforeAll(async () => {
   const purchase = await call(a.store.user, "select public.save_purchase_order($1, null, null, $2, $3, null, 'Commande mensuelle', $4, $5) as r",
     [a.org, a.facility, supplier.id, JSON.stringify([{ item_id: a.item, quantity: 10, unit_cost_minor: 1500 }]), key()]);
 
+  // A test cancelled after its bill was paid (TD-103): a credit with a refund due, for request_credit_refund.
+  const creditPatient = await call<{ patient_id: string }>(a.reception.user,
+    "select public.register_patient($1, $2, $3, 'Crédit', 'female', null, 30, '+237699000002', null, null, null, null, null, '[]', $4) as r",
+    [a.org, a.facility, "Balayage", key()]);
+  const creditVisit = await call(a.reception.user, "select public.check_in_patient($1, $2, $3, 'lab_only', 'normal', 'doctor', null, null, $4) as r",
+    [a.org, a.facility, creditPatient.patient_id, key()]);
+  const creditOrder = await call<{ items: { id: string; row_version: number }[] }>(a.lab.user,
+    "select public.create_lab_order($1, $2, 'walk_in', null, null, false, $3, $4) as r", [a.org, creditVisit.id, [a.ge], key()]);
+  const creditBill = (await asSuperuser<{ id: string; row_version: number }>(
+    "select i.id, i.row_version from invoices i where i.visit_id = $1 and exists (select 1 from invoice_items it where it.invoice_id = i.id)",
+    [creditVisit.id])).rows[0]!;
+  const issuedCredit = await call<{ row_version: number }>(a.cashier.user, "select public.issue_invoice($1, $2, $3, $4) as r",
+    [a.org, creditBill.id, creditBill.row_version, key()]);
+  await call(a.cashier.user, "select public.record_payment($1, $2, $3, $4, $5) as r",
+    [a.org, creditBill.id, issuedCredit.row_version, JSON.stringify([{ method: "cash", amount_minor: 2000 }]), key()]);
+  await call(a.lab.user, "select public.cancel_lab_item($1, $2, $3, 'Patient parti', $4) as r",
+    [a.org, creditOrder.items[0]!.id, creditOrder.items[0]!.row_version, key()]);
+
   // Import batches (02.12): a spreadsheet with one staged line, register photos with one page and one typed line.
   const sheet = await call(a.owner, "select public.create_import_batch($1, $2, 'spreadsheet', 'registre.xlsx', $3) as r", [a.org, a.facility, key()]);
   const staged = await call<{ rows: { id: string }[] }>(a.owner, "select public.stage_import_rows($1, $2, $3, $4) as r", [a.org, sheet.id,
@@ -196,6 +214,7 @@ beforeAll(async () => {
     p_appointment_id: await ids("select id from appointments where organization_id = $1"),
     p_vital_signs_id: await ids("select id from vital_signs where organization_id = $1"),
     p_specimen_id: await ids("select id from lab_specimens where organization_id = $1"),
+    p_credit_id: await ids("select id from invoice_credits where organization_id = $1"),
     p_batch_id: [sheet.id, photos.id], p_page_id: [pageId], p_row_id: [staged.rows[0]!.id, typed.id], p_row_ids: [staged.rows[0]!.id],
     p_patient_a: [a.patient], p_patient_b: [a.patient], p_keep_id: [a.patient], p_merge_id: [a.patient], p_user_id: [a.doctor.user],
   };

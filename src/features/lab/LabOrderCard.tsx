@@ -10,9 +10,18 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { cancelLabItem, type LabOrder, type LabOrderItem } from "./orders-api";
 import { FlagBadge } from "./FlagBadge";
 
-/** What the cashier side says about a test: paid or not, no price, or a cancelled test still on an issued bill. */
-function billingBadge(item: LabOrderItem): { key: TranslationKey; tone: "success" | "neutral" | "danger" } | null {
+const CANCELLED_BILLING: Partial<Record<LabOrderItem["billing"], { key: TranslationKey; tone: "success" | "neutral" | "warning" }>> = {
+  credited: { key: "labOrder.billing.credited", tone: "neutral" },
+  refund_due: { key: "labOrder.billing.refundDue", tone: "warning" },
+  refund_asked: { key: "labOrder.billing.refundAsked", tone: "warning" },
+  refunded: { key: "labOrder.billing.refunded", tone: "neutral" },
+};
+
+/** What the cashier side says about a test: paid or not, no price, or what happened to a cancelled test's charge (TD-103).
+ * A test cancelled before TD-103 may still be on its issued bill: the cashier corrects it by hand. */
+function billingBadge(item: LabOrderItem): { key: TranslationKey; tone: "success" | "neutral" | "danger" | "warning" } | null {
   if (item.status === "cancelled") {
+    if (CANCELLED_BILLING[item.billing]) return CANCELLED_BILLING[item.billing]!;
     return item.billing === "to_pay" || item.billing === "paid" ? { key: "labOrder.billing.correct", tone: "danger" } : null;
   }
   if (item.billing === "paid") return { key: "labOrder.billing.paid", tone: "success" };

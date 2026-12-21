@@ -51,6 +51,8 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
   const [lines, setLines] = useState<Draft[]>([{ itemId: "", quantity: "1" }]);
   const [buyer, setBuyer] = useState("");
   const [phone, setPhone] = useState("");
+  const [prescriber, setPrescriber] = useState("");
+  const [prescriptionFrom, setPrescriptionFrom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [created, setCreated] = useState<Sale | null>(null);
@@ -68,6 +70,8 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
     return row && qty ? row.item.priceMinor! * qty : 0;
   });
   const total = priced.reduce((a, b) => a + b, 0);
+  // TD-194: a prescription-only medicine on the sale needs the prescriber and where the prescription is from.
+  const needsPrescription = lines.some((l) => byId.get(l.itemId)?.item.prescriptionOnly);
   const currency = forSale[0]?.item.currency ?? null;
   const change = (index: number, patch: Partial<Draft>) => {
     setLines((current) => current.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -88,15 +92,22 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
     if (cleanBuyer && (cleanBuyer.length < 2 || cleanBuyer.length > 80)) return setError("error.INVALID_NAME");
     const cleanPhone = phone.trim() ? normalizePhone(phone) : null;
     if (phone.trim() && !cleanPhone) return setError("error.INVALID_PHONE");
+    const prescription = { prescriber: prescriber.trim().replace(/\s+/g, " "), from: prescriptionFrom.trim().replace(/\s+/g, " ") };
+    if (needsPrescription && [prescription.prescriber, prescription.from].some((x) => x.length < 2 || x.length > 120)) {
+      return setError("error.PRESCRIPTION_REQUIRED");
+    }
     setBusy(true);
     setError(null);
     try {
       const sale = await createCounterSale(organizationId, location.id,
-        chosen.map((l) => ({ itemId: l.itemId, quantity: wholeUnits(l.quantity)! })), cleanBuyer, cleanPhone, requestKey);
+        chosen.map((l) => ({ itemId: l.itemId, quantity: wholeUnits(l.quantity)!,
+          ...(byId.get(l.itemId)!.item.prescriptionOnly ? { prescription } : {}) })), cleanBuyer, cleanPhone, requestKey);
       setCreated(sale);
       setLines([{ itemId: "", quantity: "1" }]);
       setBuyer("");
       setPhone("");
+      setPrescriber("");
+      setPrescriptionFrom("");
       setRequestKey(newIdempotencyKey());
     } catch (caught) {
       setError(errorMessageKey(caught));
@@ -130,6 +141,7 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
                   {forSale.map((r) => (
                     <option key={r.item.id} value={r.item.id}>
                       {r.item.name} · {fmt(r.item.priceMinor!, r.item.currency)} · {t("counter.inStock", { qty: usable(r) })}
+                      {r.item.prescriptionOnly ? ` · ${t("rxOnly.badge")}` : ""}
                     </option>
                   ))}
                 </SelectField>
@@ -144,6 +156,9 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
                     </Button>
                   )}
                 </div>
+                {row?.item.prescriptionOnly && (
+                  <p className="text-sm font-semibold text-warning sm:col-span-4" data-testid="rx-warning">{t("rxOnly.warning")}</p>
+                )}
               </div>
             );
           })}
@@ -153,6 +168,16 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
                 {t("counter.addLine")}
               </Button>
             </div>
+          )}
+          {needsPrescription && (
+            <fieldset className="grid gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 sm:grid-cols-2" data-testid="rx-details">
+              <legend className="px-1 font-bold">{t("rxOnly.title")}</legend>
+              <p className="text-sm sm:col-span-2">{t("rxOnly.intro")}</p>
+              <TextField label={t("rxOnly.prescriber")} hint={t("rxOnly.prescriberHint")} value={prescriber} maxLength={120} autoComplete="off"
+                onChange={(e) => { setPrescriber(e.target.value); setRequestKey(newIdempotencyKey()); }} />
+              <TextField label={t("rxOnly.from")} hint={t("rxOnly.fromHint")} value={prescriptionFrom} maxLength={120} autoComplete="off"
+                onChange={(e) => { setPrescriptionFrom(e.target.value); setRequestKey(newIdempotencyKey()); }} />
+            </fieldset>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField label={t("counter.buyerName")} hint={t("counter.buyerHint")} value={buyer} maxLength={80} autoComplete="off"
@@ -263,6 +288,11 @@ function SaleCard({ organizationId, sale, onChanged }: {
                 <span className="font-semibold">{qty(l.quantity, l.unit)} {l.itemName}</span>
                 <span className="text-muted"> · {fmt(l.lineTotalMinor, sale.currency)}</span>
                 {l.returned > 0 && <span className="text-muted"> · {t("pharmacy.returned", { qty: qty(l.returned, l.unit) })}</span>}
+                {l.prescriptionOnly && (
+                  <span className="block text-sm" data-testid="sale-rx">
+                    {t("rxOnly.recorded", { prescriber: l.prescriber ?? "", from: l.prescriptionFrom ?? "" })}
+                  </span>
+                )}
                 {l.batches.length > 0 && (
                   <span className="block text-sm text-muted">
                     {l.batches.map((b) => `${b.batchNumber ?? "—"} (${b.quantity})`).join(", ")}

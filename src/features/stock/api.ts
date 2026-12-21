@@ -23,6 +23,8 @@ export interface Item {
   serviceId: string | null; serviceName: string | null; priceMinor: number | null; currency: CurrencyCode | null;
   /** What the item's category holds (tasks 11-13): a medicine without a price is flagged. */
   categoryKind: CategoryKind;
+  /** TD-194: sold at the counter only once the prescriber and where the prescription is from are recorded. */
+  prescriptionOnly: boolean;
 }
 export interface Location {
   id: string; facilityId: string; siteName: string; name: string; kind: LocationKind; departmentId: string | null;
@@ -38,7 +40,8 @@ export interface Setup {
 type CategoryJson = { id: string; name: string; kind?: CategoryKind; archived: boolean; row_version: number };
 type ItemJson = { id: string; name: string; code: string | null; unit: string; category_id: string; category_name: string;
   tracks_batches: boolean; min_level: number | string; archived: boolean; row_version: number; service_id?: string | null;
-  service_name?: string | null; price_minor?: number | string | null; currency?: CurrencyCode | null; category_kind?: CategoryKind };
+  service_name?: string | null; price_minor?: number | string | null; currency?: CurrencyCode | null; category_kind?: CategoryKind;
+  prescription_only?: boolean };
 export type LocationJson = { id: string; facility_id: string; site_name: string; name: string; kind: LocationKind; department_id: string | null;
   department_name: string | null; archived: boolean; row_version: number };
 const toCategory = (c: CategoryJson): StockCategory => ({ id: c.id, name: c.name, kind: c.kind ?? "other", archived: c.archived,
@@ -47,7 +50,7 @@ const toItem = (i: ItemJson): Item => ({ id: i.id, name: i.name, code: i.code, u
   categoryName: i.category_name, tracksBatches: i.tracks_batches, minLevel: Number(i.min_level), archived: i.archived,
   rowVersion: i.row_version, serviceId: i.service_id ?? null, serviceName: i.service_name ?? null,
   priceMinor: i.price_minor === null || i.price_minor === undefined ? null : Number(i.price_minor), currency: i.currency ?? null,
-  categoryKind: i.category_kind ?? "other" });
+  categoryKind: i.category_kind ?? "other", prescriptionOnly: i.prescription_only ?? false });
 export const toItemJson = toItem;
 /** A medicine (in a medicines category) that cannot be sold or billed yet (task 12). */
 export const needsPrice = (i: Item) => i.categoryKind === "medicine" && !i.archived && i.priceMinor === null;

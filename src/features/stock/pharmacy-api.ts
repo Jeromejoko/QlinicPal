@@ -126,6 +126,8 @@ export type SaleState = "to_pay" | "paid" | "handed_over" | "cancelled" | "refun
 export interface SaleLine {
   lineId: string; index: number; itemId: string; itemName: string; unit: string; quantity: number; unitPriceMinor: number;
   lineTotalMinor: number; returned: number; refundDueMinor: number; batches: RxBatch[];
+  /** TD-194: the medicine was prescription only at the sale, and the prescription recorded for it. */
+  prescriptionOnly: boolean; prescriber: string | null; prescriptionFrom: string | null;
 }
 export interface Sale {
   saleId: string; invoiceId: string; invoiceNumber: string; invoiceStatus: string; state: SaleState; currency: CurrencyCode;
@@ -139,7 +141,8 @@ type SaleJson = { sale_id: string; invoice_id: string; invoice_number: string; i
   created_at: string; created_by_name: string | null; handed_over_at: string | null; handed_over_by_name: string | null;
   lines: { line_id: string; index: number; item_id: string; item_name: string; unit: string; quantity: number | string;
     unit_price_minor: number | string; line_total_minor: number | string; returned: number | string; refund_due_minor: number | string;
-    batches: { lot_id: string; batch_number: string | null; expiry_date: string | null; quantity: number | string }[] }[];
+    batches: { lot_id: string; batch_number: string | null; expiry_date: string | null; quantity: number | string }[];
+    prescription_only?: boolean; prescriber?: string | null; prescription_from?: string | null }[];
   refund_due_minor?: number | string };
 const toSale = (s: SaleJson): Sale => ({ saleId: s.sale_id, invoiceId: s.invoice_id, invoiceNumber: s.invoice_number,
   invoiceStatus: s.invoice_status, state: s.state, currency: s.currency, totalMinor: Number(s.total_minor), paidMinor: Number(s.paid_minor),
@@ -148,16 +151,21 @@ const toSale = (s: SaleJson): Sale => ({ saleId: s.sale_id, invoiceId: s.invoice
   handedOverAt: s.handed_over_at, handedOverByName: s.handed_over_by_name,
   lines: s.lines.map((l) => ({ lineId: l.line_id, index: l.index, itemId: l.item_id, itemName: l.item_name, unit: l.unit,
     quantity: Number(l.quantity), unitPriceMinor: Number(l.unit_price_minor), lineTotalMinor: Number(l.line_total_minor),
-    returned: Number(l.returned), refundDueMinor: Number(l.refund_due_minor),
+    returned: Number(l.returned), refundDueMinor: Number(l.refund_due_minor), prescriptionOnly: l.prescription_only ?? false,
+    prescriber: l.prescriber ?? null, prescriptionFrom: l.prescription_from ?? null,
     batches: l.batches.map((b) => ({ lotId: b.lot_id, batchNumber: b.batch_number, expiryDate: b.expiry_date, quantity: Number(b.quantity) })) })) });
 
 /** At most this many lines in one sale (as the server). */
 export const SALE_MAX_LINES = 30;
 
-export const createCounterSale = (organizationId: string, locationId: string, lines: { itemId: string; quantity: number }[],
+/** A line; a prescription-only medicine (TD-194) also carries who prescribed it and where the prescription is from. */
+export interface NewSaleLine { itemId: string; quantity: number; prescription?: { prescriber: string; from: string } }
+export const createCounterSale = (organizationId: string, locationId: string, lines: NewSaleLine[],
   buyerName: string, buyerPhone: string | null, idempotencyKey: string) =>
   call<SaleJson>("create_counter_sale", { p_organization_id: organizationId, p_location_id: locationId,
-    p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity })), p_buyer_name: buyerName.trim() || null,
+    p_lines: lines.map((l) => ({ item_id: l.itemId, quantity: l.quantity,
+      ...(l.prescription ? { prescriber: l.prescription.prescriber.trim(), prescription_from: l.prescription.from.trim() } : {}) })),
+    p_buyer_name: buyerName.trim() || null,
     p_buyer_phone: buyerPhone, p_idempotency_key: idempotencyKey }).then(toSale);
 export const listCounterSales = (organizationId: string, facilityId: string, from: string, to: string) =>
   call<SaleJson[]>("list_counter_sales", { p_organization_id: organizationId, p_facility_id: facilityId, p_from: from, p_to: to })
@@ -186,6 +194,10 @@ export const addMedicine = (organizationId: string, m: NewMedicine, idempotencyK
     p_unit: m.unit, p_min_level: m.minLevel, p_price_minor: m.priceMinor, p_location_id: m.first?.locationId ?? null,
     p_quantity: m.first?.quantity ?? null, p_batch_number: m.first?.batchNumber.trim() || null,
     p_expiry_date: m.first?.expiryDate || null, p_idempotency_key: idempotencyKey }).then(toItemJson);
+/** TD-194: mark a medicine prescription only, or remove the mark. */
+export const setPrescriptionOnly = (organizationId: string, item: Item, value: boolean, idempotencyKey: string): Promise<Item> =>
+  call<Parameters<typeof toItemJson>[0]>("set_prescription_only", { p_organization_id: organizationId, p_item_id: item.id,
+    p_row_version: item.rowVersion, p_prescription_only: value, p_idempotency_key: idempotencyKey }).then(toItemJson);
 export const setMedicinePrice = (organizationId: string, itemId: string, priceMinor: number, idempotencyKey: string): Promise<Item> =>
   call<Parameters<typeof toItemJson>[0]>("set_medicine_price", { p_organization_id: organizationId, p_item_id: itemId,
     p_price_minor: priceMinor, p_idempotency_key: idempotencyKey }).then(toItemJson);

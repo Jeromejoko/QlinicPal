@@ -357,3 +357,38 @@ test("task 11: the pharmacist adds a medicine with its price and first delivery 
     p_unit: "gélule", p_price_minor: 75, p_location_id: "loc-2", p_quantity: 30, p_batch_number: "AMX-1", p_expiry_date: LATER });
   await expect(page.getByTestId("pharmacy-stock").getByRole("row", { name: /Amoxicilline/ })).toContainText("30");
 });
+
+test("TD-194: a prescription-only medicine warns at the counter and its prescription is recorded on the sale", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  state.permissions = ["stock.read", "pharmacy.dispense", "medicine.price.manage"];
+  state.stockSetup = pharmacySetup();
+  Object.assign((state.stockSetup.items as Record<string, unknown>[])[1]!, { category_kind: "medicine" });
+  state.stockLots = [{ lot_id: "lot-l", location_id: "loc-2", item_id: "item-2", batch_number: "AMX-1", expiry_date: LATER, quantity: 30 }];
+  await signIn(page, state);
+  await page.goto("/pharmacy?tab=stock");
+  const row = page.getByTestId("pharmacy-stock").getByRole("row", { name: /Amoxicilline/ });
+  await row.getByRole("button", { name: "Marquer sur ordonnance · Amoxicilline 500 mg gélule" }).click();
+  await expect(row).toContainText("Sur ordonnance");
+  expect(state.rpcCalls.find((c) => c.name === "set_prescription_only")!.body)
+    .toMatchObject({ p_item_id: "item-2", p_row_version: 1, p_prescription_only: true });
+
+  await page.goto("/pharmacy?tab=sell");
+  const form = page.getByRole("form", { name: "Nouvelle vente au comptoir" });
+  await expect(page.getByTestId("rx-details")).toHaveCount(0);
+  await form.getByLabel("Médicament").selectOption("item-2");
+  await expect(page.getByTestId("rx-warning")).toHaveText("Sur ordonnance : demandez l'ordonnance.");
+  await form.getByLabel("Quantité (gélule)").fill("12");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(form.getByRole("alert")).toContainText("indiquez qui l'a prescrit");
+  expect(state.rpcCalls.some((c) => c.name === "create_counter_sale")).toBe(false);
+  await form.getByLabel("Prescrit par").fill("Dr Ekane");
+  await form.getByLabel("Ordonnance de").fill("Hôpital Laquintinie");
+  await form.getByRole("button", { name: "Créer la facture" }).click();
+  await expect(page.getByTestId("sale-created")).toBeVisible();
+  expect(state.rpcCalls.find((c) => c.name === "create_counter_sale")!.body).toMatchObject({
+    p_lines: [{ item_id: "item-2", quantity: 12, prescriber: "Dr Ekane", prescription_from: "Hôpital Laquintinie" }] });
+
+  await page.goto("/pharmacy?tab=sales");
+  await expect(page.getByTestId("sale-rx")).toHaveText("Ordonnance : Dr Ekane, Hôpital Laquintinie");
+});

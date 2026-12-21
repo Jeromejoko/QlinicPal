@@ -253,4 +253,16 @@ export const stockFr: Record<StockKey, string> = {
   "valuation.noCost": "{qty} sans coût",
   "valuation.expiredPart": "{amount} périmé",
   "valuation.byCategory": "Valeur par catégorie",
+  // TD-194 : médicaments sur ordonnance (Pharmacie → Stock et Vendre).
+  "rxOnly.badge": "Sur ordonnance",
+  "rxOnly.mark": "Marquer sur ordonnance",
+  "rxOnly.unmark": "Retirer « sur ordonnance »",
+  "rxOnly.warning": "Sur ordonnance : demandez l'ordonnance.",
+  "rxOnly.title": "Ordonnance",
+  "rxOnly.intro": "Cette vente contient un médicament sur ordonnance. Regardez l'ordonnance et notez de qui elle vient.",
+  "rxOnly.prescriber": "Prescrit par",
+  "rxOnly.prescriberHint": "Le médecin ou l'infirmier qui l'a signée",
+  "rxOnly.from": "Ordonnance de",
+  "rxOnly.fromHint": "Hôpital, centre de santé ou clinique",
+  "rxOnly.recorded": "Ordonnance : {prescriber}, {from}",
 };

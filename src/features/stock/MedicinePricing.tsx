@@ -10,7 +10,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { format, money, type CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { needsPrice, parseQuantity, type Item } from "./api";
-import { addMedicine, setMedicinePrice } from "./pharmacy-api";
+import { addMedicine, setMedicinePrice, setPrescriptionOnly } from "./pharmacy-api";
 
 // Backlog tasks 11-12: add a medicine with its selling price, and set or change a medicine's price, from Pharmacy → Stock.
 // Texts are in the "billing" language area, loaded by the page that shows these.
@@ -144,6 +144,43 @@ export function MedicinePriceCell({ organizationId, item, currency, canPrice, on
           {t(shown ? "medicine.changePrice" : "medicine.setPrice")}
         </Button>
       )}
+    </span>
+  );
+}
+
+/** TD-194: the "Prescription only" mark on a medicine, and the button to set or remove it (those who set prices). */
+export function PrescriptionOnlyFlag({ organizationId, item, canChange, onChanged }: {
+  organizationId: string; item: Item; canChange: boolean; onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (item.categoryKind !== "medicine") return null;
+
+  async function toggle() {
+    setBusy(true);
+    setError(null);
+    try {
+      await setPrescriptionOnly(organizationId, item, !item.prescriptionOnly, newIdempotencyKey());
+      onChanged();
+    } catch (caught) {
+      const key = errorMessageKey(caught);
+      if (key === "error.CONFLICT") onChanged();
+      else setError(key);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      {item.prescriptionOnly && <Badge tone="warning">{t("rxOnly.badge")}</Badge>}
+      {canChange && (
+        <Button size="sm" variant="secondary" disabled={busy} aria-pressed={item.prescriptionOnly}
+          aria-label={`${t(item.prescriptionOnly ? "rxOnly.unmark" : "rxOnly.mark")} · ${item.name}`} onClick={() => void toggle()}>
+          {t(item.prescriptionOnly ? "rxOnly.unmark" : "rxOnly.mark")}
+        </Button>
+      )}
+      {error && <span role="alert" className="w-full text-sm text-danger">{t(error)}</span>}
     </span>
   );
 }

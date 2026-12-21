@@ -218,7 +218,8 @@ export interface MockState {
   /** 11.01 part 2: counter sales (their bill is in invoices, kind "counter"). */
   counterSales?: { sale_id: string; invoice_id: string; location_id: string; created_at: string; handed_over_at: string | null;
     lines: { line_id: string; index: number; item_id: string; item_name: string; unit: string; quantity: number; unit_price_minor: number;
-      returned: number; batches: Record<string, unknown>[] }[] }[];
+      returned: number; batches: Record<string, unknown>[];
+      /** TD-194 */ prescription_only?: boolean; prescriber?: string | null; prescription_from?: string | null }[] }[];
   /** Group 19: adjustments, counts, reagents per lab test (test id → reagents) and lab shortfalls. */
   stockAdjustments?: Record<string, unknown>[];
   stockCounts?: Record<string, unknown>[];
@@ -1356,7 +1357,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         });
       }
       if (["list_pharmacy_queue", "get_prescription_dispensing", "dispense_prescription", "return_dispensed", "list_dispensations",
-        "list_batch_recipients", "link_item_service", "add_medicine", "set_medicine_price"].includes(name)) {
+        "list_batch_recipients", "link_item_service", "add_medicine", "set_medicine_price", "set_prescription_only"].includes(name)) {
       return pharmacyRpc(route, state, name, body);
     }
       if (["create_counter_sale", "list_counter_sales", "hand_over_counter_sale", "cancel_counter_sale", "list_counter_bills",
@@ -3669,6 +3670,15 @@ function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<
       currency: state.org.default_currency });
     return json(route, it);
   }
+  // TD-194: mark a medicine prescription only.
+  if (name === "set_prescription_only") {
+    if (!perms.includes("medicine.price.manage")) return fail("PERMISSION_DENIED");
+    const it = setup.items.find((i) => i.id === body.p_item_id) as Record<string, unknown> | undefined;
+    if (!it) return fail("NOT_FOUND");
+    if (it.row_version !== body.p_row_version) return fail("CONFLICT");
+    Object.assign(it, { prescription_only: !!body.p_prescription_only, row_version: Number(it.row_version) + 1 });
+    return json(route, it);
+  }
   if (name === "link_item_service") {
     if (!perms.includes("procurement.manage") && !perms.includes("clinic.settings.manage")) return fail("PERMISSION_DENIED");
     const it = setup.items.find((i) => i.id === body.p_item_id)!;
@@ -4222,7 +4232,7 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
   if (!perms.includes("pharmacy.dispense")) return fail("PERMISSION_DENIED");
   if (name === "list_counter_sales") return json(route, [...sales].reverse().map(saleJson));
   if (name === "create_counter_sale") {
-    const wanted = body.p_lines as { item_id: string; quantity: number }[];
+    const wanted = body.p_lines as { item_id: string; quantity: number; prescriber?: string; prescription_from?: string }[];
     const lines: (typeof sales)[number]["lines"] = [];
     for (const [index, w] of wanted.entries()) {
       const it = setup.items.find((i) => i.id === w.item_id) as Record<string, unknown> | undefined;
@@ -4232,8 +4242,11 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
       const usable = lots.filter((l) => l.location_id === body.p_location_id && l.item_id === w.item_id && l.quantity > 0
         && !(l.expiry_date && l.expiry_date < today)).reduce((a, l) => a + l.quantity, 0);
       if (usable < w.quantity) return fail("INSUFFICIENT_STOCK");
+      const rx = !!it.prescription_only;
+      if (rx && ((w.prescriber ?? "").trim().length < 2 || (w.prescription_from ?? "").trim().length < 2)) return fail("PRESCRIPTION_REQUIRED");
       lines.push({ line_id: `csl-${sales.length + 1}-${index}`, index, item_id: w.item_id, item_name: String(it.name), unit: String(it.unit),
-        quantity: w.quantity, unit_price_minor: Number(it.price_minor), returned: 0, batches: [] });
+        quantity: w.quantity, unit_price_minor: Number(it.price_minor), returned: 0, batches: [], prescription_only: rx,
+        prescriber: rx ? w.prescriber! : null, prescription_from: rx ? w.prescription_from! : null });
     }
     const total = lines.reduce((a, l) => a + l.unit_price_minor * l.quantity, 0);
     const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: null, kind: "counter" as const, buyer_name: (body.p_buyer_name as string | null) ?? null,

@@ -137,7 +137,9 @@ were given both keys so they keep receiving.
 
 **Medicine prices (backlog tasks 11-12, migration `20270130000001_medicine_prices.sql`):** `medicine.price.manage` sets a
 medicine's selling price (`set_medicine_price`) and, with the stock set-up keys, adds a medicine with its required price
-(`add_medicine`; its first delivery also needs `stock.movement.post`). Held by Owner, Clinic admin and Pharmacist (the
+(`add_medicine`; its first delivery also needs `stock.movement.post`), and marks a medicine "prescription only"
+(`set_prescription_only`, TD-194: the counter then asks who prescribed it and where the prescription is from; it never
+refuses the sale once they are recorded). Held by Owner, Clinic admin and Pharmacist (the
 inventory officer lost it in task 23, migration `20270209000001_roles_grid.sql`). It changes only the price of that medicine's own
 service, never the rest of the price list (`price.manage`). Audit: `stock.item_price` (amounts, not names of patients).
 

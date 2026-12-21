@@ -257,6 +257,18 @@ export const stockEn = {
   "valuation.noCost": "{qty} without a cost",
   "valuation.expiredPart": "{amount} expired",
   "valuation.byCategory": "Value per category",
+  // TD-194: prescription-only medicines (Pharmacy → Stock and Sell).
+  "rxOnly.badge": "Prescription only",
+  "rxOnly.mark": "Mark prescription only",
+  "rxOnly.unmark": "Remove prescription only",
+  "rxOnly.warning": "Prescription only: ask for the prescription.",
+  "rxOnly.title": "Prescription",
+  "rxOnly.intro": "This sale has a prescription-only medicine. Look at the prescription and write down whose it is.",
+  "rxOnly.prescriber": "Prescribed by",
+  "rxOnly.prescriberHint": "The doctor or nurse who signed it",
+  "rxOnly.from": "Prescription from",
+  "rxOnly.fromHint": "Hospital, health centre or clinic",
+  "rxOnly.recorded": "Prescription: {prescriber}, {from}",
 } as const;
 
 export type StockKey = keyof typeof stockEn;

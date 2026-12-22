@@ -1,7 +1,8 @@
 # 0009 — AI reading of paper register photos (deviation)
 
-- **Status:** accepted for development, 18 December 2026; legal, retention and patient-notice review **settled on
-  20 December 2026** (see *Review outcome*); real pages only after the pilot below
+- **Status:** accepted for development, 18 December 2026; legal and patient-notice review settled on 20 December 2026;
+  **zero data retention not yet in place** (correction of 22 December 2026, see *Review outcome*); no real page is sent
+  until it is, then only after the pilot below
 - **Context:** clinics move from paper register books to QlinicPal (02.12). Typing a book of thousands of lines is the
   main obstacle; the product owner asked for photos of whole pages to be read by an AI vision model, with every row
   checked by staff. docs/02-Software-Architecture.md says "Do not send medical content to telemetry or AI tools" and
@@ -32,14 +33,17 @@
   on synthetic handwritten pages before relying on its confidence (TD-243).
 - **Review outcome (20 December 2026):** the product owner confirmed that these are settled:
   - **Legal review:** sending patient register pages to the provider outside Cameroon is cleared.
-  - **Retention:** the provider's zero-data-retention terms are agreed for the account whose key is set on the server.
+  - **Retention:** ~~the provider's zero-data-retention terms are agreed for the account whose key is set on the
+    server.~~ **Corrected 22 December 2026:** not yet. Zero data retention was requested from Anthropic on 21 December
+    2026 for the organization "Qola Health", workspace "QlinicPal" (30-day retention until then). Until Anthropic
+    confirms it, no key is set on the server and AI reading stays off.
   - **Patients:** the question of informing patients or asking consent is settled by the clinic.
 
   The signed documents and the wording given to patients are kept in the clinic's records, not in this repository.
   Only the account covered by the retention agreement may have its key in `ANTHROPIC_API_KEY`; a new provider, model
   family or account needs this review again.
 
-  Still open (TD-243): the **pilot**. About 20 real pages are read and corrected by staff, and the counts the review
+  Still open (TD-243): Anthropic's confirmation of zero data retention (above), then the **pilot**. About 20 real pages are read and corrected by staff, and the counts the review
   screen keeps for each row (confirmed as read, corrected, rejected) are compared. Then the highlight threshold is set
   from them. Until then the owner keeps the threshold at its default or higher, and every row is still checked by a
   person (server-enforced, unchanged).

@@ -52,9 +52,10 @@ Decision recorded: go / no-go, date, by whom.
    require the authenticator app for the roles that approve money or manage staff (**Settings → Sign-in security**,
    ADR 0004); if so, each sets it up on their own phone at their next sign-in: check each can sign in with their code
    before go-live.
-8. Old patients: by default they are added from the register when they come (search first, so nobody is registered
-   twice; **Add from register**). Importing whole books, from a spreadsheet or page photos, waits until the staff
-   are at ease with the app (`go-live-plan.md` §4). Paper files stay the reference for past history; what is
+8. Old patients: they are added from the register when they come (search first, so nobody is registered
+   twice; **Add from register**). Importing whole books, from a spreadsheet or page photos, happens only after
+   go-live, one book at a time, once the staff are at ease with the app (decided 22 December 2026,
+   `go-live-plan.md` §4). Paper files stay the reference for past history; what is
    copied from the register shows in the patient file as "to confirm".
 
 ## 3. Go-live day

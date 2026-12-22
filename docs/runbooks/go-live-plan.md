@@ -1,4 +1,4 @@
-# Go-live plan (status on 21 December 2026)
+# Go-live plan (status on 22 December 2026)
 
 For the product owner. It puts the remaining steps in order, says who does each one, and points to the runbook that
 has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the decision is recorded there.
@@ -10,15 +10,18 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
   *Apply database migrations* at 04:10 and 04:38 UTC). `20270303000001` to `20270305000001` were already applied
   when the first run started; `20270306000001` and `20270307000001` were applied by the second. Both runs deployed
   every server function, `register-page-read` included.
-- The legal review, the no-retention agreement and the patient notice for AI reading are settled (ADR 0009). Its
-  accuracy pilot is still to do (step 3).
+- AI reading of register photos is **waiting for zero data retention (ZDR)** (step 3). ZDR was requested from
+  Anthropic on 21 December 2026 for the organization "Qola Health" (workspace "QlinicPal"), which is on 30-day
+  retention until then. AI reading stays off and no API key is set until Anthropic confirms. The legal review and the
+  patient notice are settled (ADR 0009).
+- **Step 4 is decided:** old patients are added when they come; whole books are imported only after go-live.
 
 | # | Step | Who | Details |
 |---|---|---|---|
 | 1 | ✅ Update the production database and server functions (done 21 Dec) | Owner (approves the run) | `production-deploy.md` |
 | 2 | Check the web app and the database are the same version | Owner | below |
-| 3 | Turn on AI reading of register photos and run its pilot | Owner, records clerk | below, ADR 0009 |
-| 4 | Choose how old patients come in from the paper register | Owner, manager | below |
+| 3 | ⏳ Turn on AI reading of register photos and run its pilot (waiting for ZDR) | Owner, records clerk | below, ADR 0009 |
+| 4 | ✅ Choose how old patients come in from the paper register (decided 22 Dec) | Owner, manager | below |
 | 5 | Train on what changed since the training plan was written | Trainer | below, `docs/training/` |
 | 6 | Run the test script in the training clinic | Each role | `docs/testing/uat-scripts.md` |
 | 7 | Go / no-go meeting, one week before | Owner, Kintsugi's manager | `pilot-launch.md` §1 |
@@ -40,8 +43,19 @@ call database commands that production does not have yet, and staff see errors t
 - After step 1, open the Queue board and **Settings → Import patients** on production: both should load without
   an error.
 
-## 3. AI reading of register photos
-Optional: the photo import works without it, with staff typing the rows beside the photo.
+## 3. AI reading of register photos ⏳ waiting for zero data retention
+Optional, and not needed for go-live: the photo import works without it, with staff typing the rows beside the
+photo, and whole books come in only after go-live (step 4).
+
+**Status (22 December 2026):** the zero-data-retention agreement is **not signed yet**. It was requested from Anthropic
+on 21 December 2026 for the organization "Qola Health", workspace "QlinicPal", which is on 30-day retention until
+then. Until Anthropic confirms ZDR for that workspace:
+- no `ANTHROPIC_API_KEY` is set, and `VISION_PROVIDER` stays unset or `off`;
+- AI reading stays off in **Settings → Import patients**;
+- no real register page is sent to any AI model, not even for a test.
+
+When the confirmation arrives, keep it with the clinic's records, then do the steps below with a key from that
+workspace only.
 1. Supabase, QlinicPal-Prod: **Edge Functions → Secrets**: `VISION_PROVIDER` = `anthropic` and
    `ANTHROPIC_API_KEY` = the key of the account covered by the no-retention agreement. Type the key only there:
    never in code, a chat or an email. `VISION_MODEL` stays unset (the default model, `claude-opus-5-5`).
@@ -53,7 +67,10 @@ Optional: the photo import works without it, with staff typing the rows beside t
    counts, and TD-243 is closed.
 5. To stop sending pages at any time: turn AI reading off in Settings, or set `VISION_PROVIDER` = `off`.
 
-## 4. Old patients from the paper register
+## 4. Old patients from the paper register ✅ decided 22 December 2026
+**Decision (product owner):** old patients are added **when they come** (**Add from register**). Whole books are
+imported (spreadsheet or photos) only **after go-live**, one book at a time. Nothing is imported before go-live day.
+
 `pilot-launch.md` §2 step 8 first said that no old records are imported. Three ways now exist, and they can be mixed:
 - **When they come:** reception searches first, then **Add from register** with the old number, book and page
   (02.12). This is the safest way and needs no preparation.
@@ -61,8 +78,8 @@ Optional: the photo import works without it, with staff typing the rows beside t
   The file is previewed and possible duplicates are settled before anything is saved. Undo is possible for 24 hours.
 - **Photos of whole pages:** typed beside the photo, or read by AI (step 3). A person checks every row.
 
-Advice for the pilot: start with *when they come*. Import whole books only once the staff are at ease with the app,
-one book at a time, and never on a busy day. Imported patients are not counted as new patients in the reports or
+As decided: start with *when they come*. Import whole books only after go-live, once the staff are at ease with the
+app, one book at a time, and never on a busy day. Imported patients are not counted as new patients in the reports or
 the DHIS2 form.
 
 ## 5. Training: what changed since the training plan

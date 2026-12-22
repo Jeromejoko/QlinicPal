@@ -256,7 +256,9 @@ export async function updateBillingSettings(organizationId: string, rowVersion: 
 export const UNPAID_LIMIT = 500;
 
 export interface UnpaidInvoice {
-  invoiceId: string; invoiceNumber: string; status: InvoiceStatus; issuedAt: string; kind: InvoiceKind; buyerName: string | null;
+  /** UAT-12: an open (draft) visit bill is owed too; it has no number yet and issuedAt is when it was opened. */
+  invoiceId: string; invoiceNumber: string | null; billOpen: boolean; status: InvoiceStatus; issuedAt: string; kind: InvoiceKind;
+  buyerName: string | null;
   /** Null on a counter bill. */
   visitId: string | null; ticketDate: string | null; ticketNumber: number | null; facilityId: string; facilityName: string;
   patient: { id: string; patientNumber: string; familyName: string; givenNames: string } | null;
@@ -270,7 +272,8 @@ export async function listUnpaidInvoices(organizationId: string, facilityId: str
   const { data, error } = await getSupabase().rpc("list_unpaid_invoices", { p_organization_id: organizationId, p_facility_id: facilityId });
   if (error) throw error;
   return ((data ?? []) as Record<string, string | number | null>[]).map((r) => ({
-    invoiceId: String(r.invoice_id), invoiceNumber: String(r.invoice_number), status: r.status as InvoiceStatus,
+    invoiceId: String(r.invoice_id), invoiceNumber: r.invoice_number == null ? null : String(r.invoice_number),
+    billOpen: (r.bill_open as unknown) === true, status: r.status as InvoiceStatus,
     issuedAt: String(r.issued_at), kind: (r.invoice_kind ?? "visit") as InvoiceKind, buyerName: r.buyer_name == null ? null : String(r.buyer_name),
     visitId: r.visit_id == null ? null : String(r.visit_id), ticketDate: r.ticket_date == null ? null : String(r.ticket_date),
     ticketNumber: r.ticket_number == null ? null : Number(r.ticket_number),

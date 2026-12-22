@@ -1737,9 +1737,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         });
       }
       if (name === "list_unpaid_invoices") {
-        const rows = state.invoices.filter((i) => ["issued", "partially_paid"].includes(i.status))
-          .sort((a, b) => String(a.issued_at).localeCompare(String(b.issued_at)));
-        return json(route, rows.map((i) => {
+        // UAT-12: open (draft) visit bills are owed too, flagged bill_open (private.owed_bills).
+        const rows = mockOwedBills(state)
+          .sort((a, b) => String(a.issued_at ?? a.created_at).localeCompare(String(b.issued_at ?? b.created_at)));
+        return json(route, rows.map((i) => ({ ...unpaidRow(i), bill_open: i.status === "draft",
+          issued_at: i.issued_at ?? i.created_at, paid_minor: i.status === "draft" ? 0 : i.paid_minor,
+          due_minor: i.status === "draft" ? i.total_minor : i.total_minor - i.paid_minor })));
+        function unpaidRow(i: MockState["invoices"][number]) {
           if (i.kind === "counter") {
             return { invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: null,
               ticket_date: null, ticket_number: null, facility_id: state.facility.id, facility_name: state.facility.name, patient_id: null,
@@ -1762,7 +1766,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             given_names: p.given_names, total_minor: i.total_minor, paid_minor: i.paid_minor, due_minor: i.total_minor - i.paid_minor,
             currency: state.org.default_currency, payer_kind: i.billed_later_at ? i.payer_kind ?? "patient" : null,
             payer_name: i.payer_name ?? null, due_on: i.due_on ?? null };
-        }));
+        }
       }
       if (name === "get_patient_billing") {
         const p = state.patients.find((x) => x.id === body.p_patient_id);
@@ -4118,11 +4122,18 @@ function todayBoard(state: MockState) {
         journey: "expected", rx_note_id: null, pay_tag: null })),
     ];
   }
-  const ids = new Set(visits.map((v) => v.id));
   if (has("invoice.read")) {
-    // Queue flow: today's visits tagged "To pay", and what they owe now.
-    const due = visits.filter((v) => ids.has(v.id)).map((v) => visitPayment(state, v)).filter((x) => x.pay_tag === "to_pay");
-    out.to_pay = { count: due.length, due_minor: due.reduce((a, x) => a + x.due_minor, 0), currency: state.org.default_currency };
+    // UAT-14: every bill still owed at the site, split into today and older days.
+    const owed = mockOwedBills(state).map((i) => {
+      const v = state.visits.find((x) => x.id === i.visit_id);
+      const day = v?.ticket_date ?? dayOf(i.issued_at ?? i.created_at);
+      return { due: i.status === "draft" ? i.total_minor : i.total_minor - i.paid_minor, today: day >= today };
+    });
+    const part = (f: (x: { today: boolean }) => boolean) => owed.filter(f);
+    const sum = (xs: { due: number }[]) => xs.reduce((a, x) => a + x.due, 0);
+    out.to_pay = { count: owed.length, due_minor: sum(owed), today_count: part((x) => x.today).length,
+      today_minor: sum(part((x) => x.today)), older_count: part((x) => !x.today).length, older_minor: sum(part((x) => !x.today)),
+      currency: state.org.default_currency };
   }
   const receipts = state.receipts.filter((r) => dayOf(r.received_at) === today && !r.reversed_at);
   if (has("finance.reports.read")) {
@@ -4290,4 +4301,11 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
 /** 02.12: the register number as the database compares it (patients.legacy_register_key). */
 function registerKey(v: string): string {
   return v.replace(/[\s./-]/g, "").toUpperCase();
+}
+
+/** private.owed_bills: issued or partly paid bills, and open (draft) visit bills above zero of a visit not cancelled. */
+function mockOwedBills(state: MockState) {
+  return state.invoices.filter((i) => ["issued", "partially_paid"].includes(i.status)
+    || (i.status === "draft" && i.visit_id !== null && i.total_minor > 0
+        && state.visits.find((v) => v.id === i.visit_id)?.status !== "cancelled"));
 }

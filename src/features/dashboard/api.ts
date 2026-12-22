@@ -77,7 +77,9 @@ export interface TodayBoard {
   patients?: { seen: number; booked: number };
   waiting?: { count: number; longestMinutes: number };
   list?: BoardRow[];
-  toPay?: { count: number; dueMinor: number; currency: CurrencyCode };
+  /** UAT-14: every bill still owed at the site, with the part of today and the older part. */
+  toPay?: { count: number; dueMinor: number; currency: CurrencyCode; todayCount: number; todayMinor: number; olderCount: number;
+    olderMinor: number };
   revenue?: { totalMinor: number; cashMinor: number; mobileMinor: number; otherMinor: number; currency: CurrencyCode };
   labPending?: number;
   pharmacy?: { hasPharmacy: boolean; toDispense: number };
@@ -108,7 +110,9 @@ export function toBoard(r: Raw): TodayBoard {
       payTag: toPayTag(x.pay_tag), dueMinor: n(x.due_minor), currency: String(x.currency ?? "XAF"), hasVitals: x.has_vitals === true,
       paymentRequired: x.payment_required === true, rowVersion: n(x.row_version), visitType: String(x.visit_type ?? "consultation"),
     })) : undefined,
-    toPay: pay ? { count: n(pay.count), dueMinor: n(pay.due_minor), currency: String(pay.currency ?? "XAF") as CurrencyCode } : undefined,
+    toPay: pay ? { count: n(pay.count), dueMinor: n(pay.due_minor), currency: String(pay.currency ?? "XAF") as CurrencyCode,
+      todayCount: n(pay.today_count), todayMinor: n(pay.today_minor), olderCount: n(pay.older_count), olderMinor: n(pay.older_minor) }
+      : undefined,
     revenue: rev ? { totalMinor: n(rev.total_minor), cashMinor: n(rev.cash_minor), mobileMinor: n(rev.mobile_minor),
       otherMinor: n(rev.other_minor), currency: String(rev.currency ?? "XAF") as CurrencyCode } : undefined,
     labPending: r.lab_pending === undefined ? undefined : n(r.lab_pending),

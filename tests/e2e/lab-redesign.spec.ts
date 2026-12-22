@@ -183,6 +183,9 @@ test("a doctor-ordered request shows who asked, and waits for the cashier before
       cancel_reason: null, row_version: 1 }] }];
   await signIn(page, state);
   await page.goto("/lab");
+  // UAT-41: not paid yet, so it waits in "Waiting for payment", not in To sample.
+  await expect(page.getByRole("tab", { name: "À prélever (0)" })).toBeVisible();
+  await page.getByRole("tab", { name: "En attente de paiement (1)" }).click();
   const card = page.getByTestId("lab-order");
   await expect(card).toContainText("Demandé par Dr Daniel");
   await expect(card).toContainText("À payer avant le prélèvement");
@@ -191,6 +194,25 @@ test("a doctor-ordered request shows who asked, and waits for the cashier before
   await expect(page.getByRole("heading", { name: "KIN-LAB-2026-000001" })).toBeVisible();
   await expect(page.getByText("Le paiement se fait à la caisse.", { exact: false })).toBeVisible();
   await expect(page.getByRole("form", { name: "Prélèvements à faire" })).toHaveCount(0);
+});
+
+test("UAT-41: once paid, the request moves from Waiting for payment to To sample without a reload", async ({ page }) => {
+  const state = freshState();
+  seed(state, LAB.filter((p) => p !== "lab.payment.record"));
+  state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
+    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+    with_name: "Dr Daniel", department_id: null, assigned_membership_id: null });
+  state.labOrders = [{ id: "lo-1", order_number: "KIN-LAB-2026-000001", visit_id: "v-1", source: "consultation", urgent: false,
+    clinical_info: null, prescriber: "Dr Daniel", requested_by_me: false, created_at: new Date().toISOString(), row_version: 1,
+    items: [{ id: "li-1", test_id: "lt-nfs", test_name: "NFS", note: null, status: "requested", price_minor: 3000, billing: "to_pay",
+      cancel_reason: null, row_version: 1 }] }];
+  await signIn(page, state);
+  await page.goto("/lab?stage=to_pay");
+  await expect(page.getByTestId("lab-order")).toHaveCount(1);
+  // The cashier takes the payment at the desk.
+  state.labOrders[0]!.items[0]!.billing = "paid";
+  await expect(page.getByRole("tab", { name: "En attente de paiement (0)" })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("tab", { name: "À prélever (1)" })).toBeVisible();
 });
 
 test("the Lab prices add-on sets a test's price from the lab catalogue", async ({ page }) => {

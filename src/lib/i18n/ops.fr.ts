@@ -326,6 +326,7 @@ export const opsFr: Record<OpsKey, string> = {
   "labx.tabCatalog": "Catalogue d'examens",
   "labx.tabHistory": "Historique",
   "labx.newTest": "+ Nouvel examen",
+  "labx.stage.to_pay": "En attente de paiement",
   "labx.stage.to_sample": "À prélever",
   "labx.stage.in_progress": "En cours",
   "labx.stage.to_validate": "À valider",

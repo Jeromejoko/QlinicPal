@@ -1,3 +1,4 @@
+import { useRefresh } from "@/lib/use-refresh";
 import { buttonClass } from "@/components/ui/styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
@@ -19,7 +20,8 @@ import { CounterBillsList } from "./CounterBillsList";
 import { FinanceTabs } from "@/features/finance/FinanceTabs";
 import { STATE_TONE, useMoney } from "./format";
 
-const REFRESH_MS = 20_000;
+/** UAT-13: the day's visits are read again every 5 seconds, and when the tab comes back. */
+const REFRESH_MS = 5_000;
 
 /** A date as YYYY-MM-DD in a timezone. */
 const dayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
@@ -63,12 +65,8 @@ export function BillingDeskPage() {
     }
   }, [organizationId, siteId, view, date]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
-    void refresh();
-    const timer = setInterval(() => void refresh(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
+  const read = useCallback(() => void refresh(), [refresh]);
+  useRefresh(read, REFRESH_MS);
 
   // People without the desk (e.g. prices only) go to the price list, now in Settings.
   if (clinic && !allowed) return <Navigate to="/settings/services" replace />;

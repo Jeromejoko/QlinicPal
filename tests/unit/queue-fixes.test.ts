@@ -23,7 +23,7 @@ describe("ticket", () => {
 });
 
 describe("queue position", () => {
-  it("counts per column and service in Checked in and Waiting: urgent first, then arrival, then ticket; and recalculates", () => {
+  it("counts per service in Checked in (waiting for triage or the doctor, UAT-20): urgent first, then arrival, then ticket; and recalculates", () => {
     const visits = [
       raw({ visit_id: "a", service_label: "C-001", checked_in_at: "2026-12-18T08:00:00Z" }),
       raw({ visit_id: "b", service_label: "C-002", checked_in_at: "2026-12-18T08:05:00Z" }),
@@ -35,10 +35,10 @@ describe("queue position", () => {
       raw({ visit_id: "l", service_label: "L-001", column: "after", service: "lab" }),
     ];
     const pos = queuePositions(board(visits).visits);
-    expect(Object.fromEntries(pos)).toEqual({ u: 1, a: 2, b: 3, n: 1, s: 2, i: 1 });
+    expect(Object.fromEntries(pos)).toEqual({ u: 1, a: 2, n: 3, s: 4, b: 5, i: 1 });
     // C-001 goes in to the doctor: everyone behind moves up.
     const after = queuePositions(board(visits.map((v) => (v.visit_id === "a" ? { ...v, column: "with_doctor" } : v))).visits);
-    expect([after.get("u"), after.get("b"), after.get("a")]).toEqual([1, 2, undefined]);
+    expect([after.get("u"), after.get("n"), after.get("b"), after.get("a")]).toEqual([1, 2, 4, undefined]);
   });
 });
 

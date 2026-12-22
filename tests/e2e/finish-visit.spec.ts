@@ -101,6 +101,6 @@ test("without a time the follow-up waits for reception; the card leaves on its o
   state.permissions = RECEPTION;
   await page.reload();
   await expect(page.getByTestId("board-col-after").getByTestId("queue-card")).toHaveCount(0);
-  await expect(page.getByTestId("board-count-done")).toHaveText("1");
+  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
   expect(state.visits[0]!.left_reason).toBe("finished");
 });

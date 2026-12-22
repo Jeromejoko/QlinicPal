@@ -15,10 +15,10 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { markNoShow, type Appointment } from "@/features/appointments/api";
 import { listSiteClinicians, listSiteDepartments, loadSites, updateAssignment, type Clinician, type Site, type Visit } from "./api";
 import {
-  arriveVisit, BOARD_COLUMNS, boardColumns, bookedKey, busyDetail, callInTarget, cancelVisit, cardTags, closeEarlierVisit,
+  arriveVisit, boardColumns, bookedKey, busyDetail, callInTarget, cancelVisit, cardTags, closeEarlierVisit,
   completeAfterVisit, draftReady, finishServiceVisitCard, LEFT_REASONS, loadReceptionBoard, mayArrive, moveVisitTo, NEXT_STOPS,
-  patientLeft, planMove, previousColumn, queuePositions, removeWalkInCard, setNextStop, settleOf, storedDraft,
-  type BoardColumn, type BookedCard, type BoardPatient, type CardPayTag, type CardTag, type EarlierVisit, type InRoom, type LeftReason,
+  mainAction, patientLeft, planMove, previousColumn, queuePositions, removeWalkInCard, setNextStop, settleOf, storedDraft,
+  VIEW_COLUMNS, viewOf, type BoardColumn, type MainAction, type ViewColumn, type BookedCard, type BoardPatient, type CardPayTag, type CardTag, type EarlierVisit, type InRoom, type LeftReason,
   type NextStop, type ReceptionBoard, type VisitCard,
 } from "./board";
 import { drName } from "@/lib/doctor";
@@ -48,9 +48,22 @@ const TOAST_MS = 3_000;
 const COLUMN_TITLE: Record<BoardColumn, TranslationKey> = {
   checked_in: "board.checkedIn", waiting: "board.waiting", with_doctor: "board.withDoctor", after: "board.after", done: "board.done",
 };
-const COLUMN_EMPTY: Record<BoardColumn, TranslationKey> = {
-  checked_in: "board.emptyCheckedIn", waiting: "board.emptyWaiting", with_doctor: "board.emptyWithDoctor", after: "board.emptyAfter",
-  done: "board.emptyDone",
+
+/** The columns shown (UAT-20): Expected first, always there. */
+const VIEW_TITLE: Record<ViewColumn, TranslationKey> = {
+  expected: "board.expectedCol", checked_in: "board.checkedIn", with_doctor: "board.withDoctor", after: "board.after",
+};
+const VIEW_EMPTY: Record<ViewColumn, TranslationKey> = {
+  expected: "board.emptyExpected", checked_in: "board.emptyCheckedIn", with_doctor: "board.emptyWithDoctor", after: "board.emptyAfter",
+};
+const MAIN_LABEL: Record<MainAction, TranslationKey> = {
+  call_in: "board.callIn", end_visit: "board.endVisit", take_payment: "board.takePayment", finish: "board.finish",
+};
+/** A drop on a shown column: the server column it moves to (Checked in keeps a patient in the doctor's line). */
+const dropTarget = (card: VisitCard, on: ViewColumn | "done"): BoardColumn | null => {
+  if (on === "expected") return null;
+  if (on === "checked_in") return viewOf(card.column) === "checked_in" ? null : "waiting";
+  return on;
 };
 
 /** Who works the board (the server's private.can_work_board). */
@@ -60,13 +73,13 @@ const BOARD_PERMISSIONS = ["queue.manage", "visit.assign", "visit.checkin", "pay
 const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code === "error.INVALID_TRANSITION";
 
 /**
- * Reception queue (docs/feature-specs/03.08c-queue-simplify.md): one board for today at one site (tabs on a phone):
- * Checked in → Waiting for doctor → With doctor → After consultation → Done (collapsed, with today's count). A ticket
- * shows its code, the position in line (Checked in and Waiting only), the name, sex · age (and the doctor, With doctor
- * only) and at most two tags, each a button to the right page. Cards move by drag and drop or the "…" menu; a move
- * that fails snaps back with a short toast. Today's appointments and walk-ins still to arrive are the "Expected" list
- * under Checked in. No clinical content. `?arrive=walk-in` (from Today) opens "Check a patient in"; `?focus=<appointment
- * id>` shows that patient.
+ * Reception queue (docs/feature-specs/03.08c-queue-simplify.md, changed by uat-batch1-queue-board.md): one board for
+ * today at one site (tabs on a phone): Expected → Checked in → With doctor → After consultation, and "Done today" under
+ * the board. A ticket shows its code, the position in line (Checked in only), the name, sex · age (and the doctor, With
+ * doctor only), at most two tags, each a button to the right page, and one main button for the next step (UAT-21).
+ * Cards also move by drag and drop or the "…" menu; a move that fails snaps back with a short toast. No clinical
+ * content. `?arrive=walk-in` (from Today) opens "Check a patient in"; `?focus=<appointment id>` shows that patient;
+ * `?column=checked_in` opens that column (a phone); `?earlier=mine` opens the doctor's own visits to close.
  */
 export function QueuePage() {
   return <AreaTexts areas={QUEUE_AREAS}><QueueBoard /></AreaTexts>;
@@ -88,10 +101,12 @@ function QueueBoard() {
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");
   const [board, setBoard] = useState<ReceptionBoard | null>(null);
-  const [tab, setTab] = useState<BoardColumn | null>(null);
+  const [tab, setTab] = useState<ViewColumn | null>(() => {
+    const c = params.get("column");
+    return (VIEW_COLUMNS as readonly string[]).includes(c ?? "") ? c as ViewColumn : null;
+  });
   const [showDone, setShowDone] = useState(false);
-  const [showExpected, setShowExpected] = useState(true);
-  const [showEarlier, setShowEarlier] = useState(false);
+  const [showEarlier, setShowEarlier] = useState<"all" | "mine" | null>(() => (params.get("earlier") === "mine" ? "mine" : null));
   const [error, setError] = useState<TranslationKey | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "warn"; at: number } | null>(null);
   const [walkIn, setWalkIn] = useState(false);
@@ -101,7 +116,7 @@ function QueueBoard() {
   // A card dropped on a column shows there while the move is saved; it snaps back if the move fails.
   const [placed, setPlaced] = useState<ReadonlyMap<string, BoardColumn>>(() => new Map());
   const [pending, setPending] = useState<PendingMove | null>(null);
-  const [dropOn, setDropOn] = useState<BoardColumn | null>(null);
+  const [dropOn, setDropOn] = useState<ViewColumn | "done" | null>(null);
 
   useEffect(() => {
     if (!organizationId || !canSee) return;
@@ -152,13 +167,18 @@ function QueueBoard() {
     /* eslint-disable react-hooks/set-state-in-effect -- does what the link asked for, once */
     if (wanted === "walk-in") setWalkIn(true);
     else if (booked || visit) {
-      setTab(booked ? "checked_in" : visit!.column);
-      if (booked) setShowExpected(true);
+      const at = booked ? "expected" : viewOf(visit!.column);
+      if (at === "done") setShowDone(true); else setTab(at);
       setFocused(booked ? bookedKey(booked) : visit!.id);
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     setParams((p) => { p.delete("arrive"); p.delete("focus"); return p; }, { replace: true });
   }, [wanted, board, setParams]);
+  // ?column= and ?earlier= are read once, at the first render.
+  useEffect(() => {
+    if (!params.has("column") && !params.has("earlier")) return;
+    setParams((p) => { p.delete("column"); p.delete("earlier"); return p; }, { replace: true });
+  }, [params, setParams]);
 
   const say = useCallback((text: string, tone: "ok" | "warn" = "ok") => setToast({ text, tone, at: Date.now() }), []);
   const changed = useCallback((conflict: boolean, text?: string) => {
@@ -245,14 +265,18 @@ function QueueBoard() {
   const timeZone = board?.timezone ?? sites?.find((s) => s.id === siteId)?.timezone ?? "UTC";
   const columns = board ? boardColumns(board, placed) : null;
   const positions = columns ? queuePositions([...columns.checked_in, ...columns.waiting].map((v) => ({ ...v, column: placed.get(v.id) ?? v.column }))) : new Map<string, number>();
-  const open = BOARD_COLUMNS.filter((c) => c !== "done");
+  // The shown columns: Checked in holds the server's checked_in and waiting, in line order.
+  const inLine = columns ? [...columns.checked_in, ...columns.waiting]
+    .sort((a, b) => a.service.localeCompare(b.service) || (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0)) : [];
+  const shownCount = (c: ViewColumn) => (c === "expected" ? board?.booked.length ?? 0 : c === "checked_in" ? inLine.length : columns?.[c].length ?? 0);
   // On a phone one column shows at a time: the one chosen, else the first with someone in it.
-  const shown = tab ?? open.find((c) => (columns?.[c].length ?? 0) > 0 || (c === "checked_in" && (board?.booked.length ?? 0) > 0)) ?? "checked_in";
+  const shown = tab ?? VIEW_COLUMNS.find((c) => shownCount(c) > 0) ?? "expected";
+  const mine = board?.earlier.filter((e) => e.mine) ?? [];
   const ctx: CardContext = { organizationId: organizationId ?? "", siteId, timeZone, currency: board?.currency ?? "", has, me,
     inRoom: board?.inRoom ?? [], now, positions, billingInUse: board?.billingInUse ?? false, move, leave, say, reasonOf, placed };
-  const dropProps = (c: BoardColumn) => ({
+  const dropProps = (c: ViewColumn | "done") => ({
     onDragOver: (e: DragEvent) => {
-      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      if (c === "expected" || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
       e.preventDefault();
       if (dropOn !== c) setDropOn(c);
     },
@@ -262,7 +286,8 @@ function QueueBoard() {
       setDropOn(null);
       const id = e.dataTransfer.getData(DRAG_TYPE);
       const card = board?.visits.find((v) => v.id === id);
-      if (card) move(card, c, "drag");
+      const to = card ? dropTarget(card, c) : null;
+      if (card && to) move(card, to, "drag");
     },
   });
   const pendingName = pending ? titleCaseName(pending.card.patient) : "";
@@ -296,65 +321,73 @@ function QueueBoard() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="hidden text-sm text-muted lg:block">{t("board.dragHint")}</p>
-            {board.earlier.length > 0 && (
-              <button type="button" onClick={() => setShowEarlier(true)} data-testid="earlier-open"
-                className="min-h-11 text-[15px] font-semibold text-brand underline-offset-2 hover:underline">
-                {t("board.earlier", { n: board.earlier.length })}
-              </button>
-            )}
+            <div className="flex flex-wrap gap-4">
+              {mine.length > 0 && (
+                <button type="button" onClick={() => setShowEarlier("mine")} data-testid="earlier-mine"
+                  className="min-h-11 text-[15px] font-semibold text-brand underline-offset-2 hover:underline">
+                  {t("board.myToClose", { n: mine.length })}
+                </button>
+              )}
+              {board.earlier.length > 0 && (
+                <button type="button" onClick={() => setShowEarlier("all")} data-testid="earlier-open"
+                  className="min-h-11 text-[15px] font-semibold text-brand underline-offset-2 hover:underline">
+                  {t("board.earlier", { n: board.earlier.length })}
+                </button>
+              )}
+            </div>
           </div>
           <div role="tablist" aria-label={t("queue.title")} className="flex flex-wrap gap-2 lg:hidden">
-            {BOARD_COLUMNS.map((c) => (
+            {VIEW_COLUMNS.map((c) => (
               <button key={c} type="button" role="tab" aria-selected={c === shown} aria-controls={`col-${c}`}
-                onClick={() => setTab(c)}
+                onClick={() => setTab(c)} data-testid={`board-tab-${c}`}
                 className={`min-h-11 shrink-0 rounded-full border-2 px-4 text-[15px] font-semibold ${
                   c === shown ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink"}`}>
-                {t(COLUMN_TITLE[c])} · {columns[c].length}
+                {t(VIEW_TITLE[c])} · {shownCount(c)}
               </button>
             ))}
           </div>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:overflow-x-auto lg:pb-2" data-testid="board-columns">
-            {BOARD_COLUMNS.map((c) => {
-              const collapsed = c === "done" && !showDone;
-              const count = (
-                <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand-hover"
-                  data-testid={`board-count-${c}`}>{columns[c].length}</span>
-              );
+            {VIEW_COLUMNS.map((c) => {
+              const cards = c === "expected" ? [] : c === "checked_in" ? inLine : columns[c];
               return (
                 <section key={c} id={`col-${c}`} aria-labelledby={`col-${c}-title`} data-testid={`board-col-${c}`} {...dropProps(c)}
-                  className={`${c === shown ? "flex" : "hidden"} min-w-0 flex-col gap-3 rounded-card lg:flex lg:shrink-0 ${
-                    collapsed ? "lg:w-40" : "lg:w-72"} ${dropOn === c ? "ring-2 ring-brand ring-offset-2" : ""}`}>
+                  className={`${c === shown ? "flex" : "hidden"} min-w-0 flex-col gap-3 rounded-card lg:flex lg:w-72 lg:shrink-0 ${
+                    dropOn === c ? "ring-2 ring-brand ring-offset-2" : ""}`}>
                   <h2 id={`col-${c}-title`} className="flex min-h-8 items-center justify-between gap-2 text-sm font-semibold text-muted">
-                    {c === "done" ? (
-                      <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone} data-testid="done-toggle"
-                        className="flex w-full min-w-0 items-center justify-between gap-2 rounded-md text-left lg:hover:text-ink">
-                        <span className="truncate">{t(COLUMN_TITLE[c])}</span>
-                        <span className="flex shrink-0 items-center gap-2">
-                          <span className="hidden text-[13px] font-medium underline lg:inline">{showDone ? t("board.hideDone") : t("board.doneShow")}</span>
-                          {count}
-                        </span>
-                      </button>
-                    ) : (
-                      <>
-                        <span className="truncate">{t(COLUMN_TITLE[c])}</span>
-                        {count}
-                      </>
-                    )}
+                    <span className="truncate">{t(VIEW_TITLE[c])}</span>
+                    <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[13px] font-semibold text-brand-hover"
+                      data-testid={`board-count-${c}`}>{shownCount(c)}</span>
                   </h2>
-                  {c === "checked_in" && (
-                    <ExpectedList booked={board.booked} ctx={ctx} open={showExpected} onToggle={() => setShowExpected(!showExpected)}
-                      focused={focused} onChanged={changed} />
-                  )}
-                  <div className={`flex flex-col gap-3 ${collapsed ? "lg:hidden" : ""}`}>
-                    {columns[c].length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t(COLUMN_EMPTY[c])}</p>}
-                    {columns[c].map((card) => (
-                      <VisitCardView key={card.id} card={card} column={c} ctx={ctx} focused={focused === card.id} onChanged={changed} />
+                  <div className="flex flex-col gap-3">
+                    {shownCount(c) === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t(VIEW_EMPTY[c])}</p>}
+                    {c === "expected" && <ExpectedList booked={board.booked} ctx={ctx} focused={focused} onChanged={changed} />}
+                    {cards.map((card) => (
+                      <VisitCardView key={card.id} card={card} column={placed.get(card.id) ?? card.column} ctx={ctx}
+                        focused={focused === card.id} onChanged={changed} />
                     ))}
                   </div>
                 </section>
               );
             })}
           </div>
+          <section aria-labelledby="col-done-title" data-testid="board-col-done" {...dropProps("done")}
+            className={`flex flex-col gap-3 rounded-card ${dropOn === "done" ? "ring-2 ring-brand ring-offset-2" : ""}`}>
+            <h2 id="col-done-title" className="text-sm font-semibold text-muted">
+              <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone} data-testid="done-toggle"
+                className="flex min-h-11 items-center gap-2 rounded-md text-left hover:text-ink">
+                <span>{t("board.doneToday", { n: columns.done.length })}</span>
+                <span className="text-[13px] font-medium underline">{showDone ? t("board.hideDone") : t("board.doneShow")}</span>
+              </button>
+            </h2>
+            {showDone && (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {columns.done.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t("board.emptyDone")}</p>}
+                {columns.done.map((card) => (
+                  <VisitCardView key={card.id} card={card} column="done" ctx={ctx} focused={focused === card.id} onChanged={changed} />
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
       {toast && (
@@ -375,16 +408,15 @@ function QueueBoard() {
               if (sent) {
                 say(t("svc.sent", { number: sent.label, name, service: t(`svc.name.${sent.service}`) }));
               } else {
-                setTab("checked_in");
-                setShowExpected(true);
+                setTab("expected");
                 say(t("board.added", { name }));
               }
               void refresh();
             }} />
         )}
         {showEarlier && board && organizationId && (
-          <EarlierDialog organizationId={organizationId} visits={board.earlier}
-            mayClose={has("queue.manage") || has("visit.assign")} onClose={() => setShowEarlier(false)} onChanged={() => void refresh()} />
+          <EarlierDialog organizationId={organizationId} visits={showEarlier === "mine" ? mine : board.earlier} mine={showEarlier === "mine"}
+            mayClose={has("queue.manage") || has("visit.assign")} onClose={() => setShowEarlier(null)} onChanged={() => void refresh()} />
         )}
         {pending?.step === "sendOn" && organizationId && (
           <FinishDialog entry={cardFlowEntry(latestOf(pending.card))} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
@@ -471,12 +503,13 @@ function Tag({ tone, label, name, testId, onClick }: { tone: string; label: stri
 }
 
 /**
- * The ticket every column shares: four rows and nothing else. 1. the code, and the position badge in Checked in and
- * Waiting; 2. the name; 3. sex · age (and the doctor, With doctor only); 4. at most two tags.
+ * The ticket every column shares: 1. the code, and the position badge in Checked in; 2. the name; 3. sex · age (and
+ * the doctor, With doctor only); 4. at most two tags; 5. the one main button for the next step (UAT-21).
  */
-function Ticket({ id, testId, done, focused, saving, ticket, position, name, nameTo, meta, tags, menu, onDragStart }: {
+function Ticket({ id, testId, done, focused, saving, ticket, position, name, nameTo, meta, tags, menu, action, onDragStart }: {
   id: string; testId: string; done: boolean; focused: boolean; saving: boolean; ticket: string; position: number | null;
-  name: string; nameTo: string | null; meta: string; tags: ReactNode; menu: ReactNode; onDragStart?: (e: DragEvent) => void;
+  name: string; nameTo: string | null; meta: string; tags: ReactNode; menu: ReactNode; action?: ReactNode;
+  onDragStart?: (e: DragEvent) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -501,33 +534,25 @@ function Ticket({ id, testId, done, focused, saving, ticket, position, name, nam
       </span>
       {meta && <span className="truncate text-sm text-muted" title={meta} data-testid="card-meta">{meta}</span>}
       {tags && <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">{tags}</div>}
+      {action && <div className="mt-2 flex">{action}</div>}
     </Card>
   );
 }
 
 /**
- * "Expected (n)": today's appointments and walk-ins not yet arrived, under the Checked in header. "Check in" gives the
- * ticket (the check-in popup unless a complete choice is already held) and the patient joins Checked in.
+ * Expected (UAT-20): today's appointments by time and walk-ins not yet arrived, the board's first column. "Check in"
+ * gives the ticket (the check-in popup unless a complete choice is already held) and the patient joins Checked in.
  */
-function ExpectedList({ booked, ctx, open, onToggle, focused, onChanged }: {
-  booked: BookedCard[]; ctx: CardContext; open: boolean; onToggle: () => void; focused: string | null; onChanged: OnChanged;
+function ExpectedList({ booked, ctx, focused, onChanged }: {
+  booked: BookedCard[]; ctx: CardContext; focused: string | null; onChanged: OnChanged;
 }) {
-  const { t } = useI18n();
   if (booked.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2" data-testid="expected">
-      <button type="button" onClick={onToggle} aria-expanded={open} data-testid="expected-toggle"
-        className="flex min-h-9 items-center self-start text-sm font-semibold text-brand underline-offset-2 hover:underline">
-        {t("board.expected", { n: booked.length })}
-      </button>
-      {open && (
-        <ul className="flex flex-col gap-2">
-          {booked.map((card) => (
-            <li key={bookedKey(card)}><ExpectedRow card={card} ctx={ctx} focused={focused === bookedKey(card)} onChanged={onChanged} /></li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <ul className="flex flex-col gap-2" data-testid="expected">
+      {booked.map((card) => (
+        <li key={bookedKey(card)}><ExpectedRow card={card} ctx={ctx} focused={focused === bookedKey(card)} onChanged={onChanged} /></li>
+      ))}
+    </ul>
   );
 }
 
@@ -576,12 +601,13 @@ function ExpectedRow({ card, ctx, focused, onChanged }: { card: BookedCard; ctx:
       else say(t("board.notMoved", { name, reason: reasonOf(caught) }), "warn");
     }
   }
-  async function quiet(task: () => Promise<unknown>) {
+  async function quiet(task: () => Promise<unknown>, then?: () => void) {
     setBusy(true);
     setDialog(null);
     try {
       await task();
       onChanged(false);
+      then?.();
     } catch (caught) {
       const code = errorMessageKey(caught);
       setBusy(false);
@@ -594,6 +620,7 @@ function ExpectedRow({ card, ctx, focused, onChanged }: { card: BookedCard; ctx:
     else if (draftReady(pay)) void next(pay, urgent, vitals);
     else setDialog("next");
   }
+  const noShow = () => markNoShow(organizationId, { id: card.appointmentId, rowVersion: card.rowVersion } as Appointment, newIdempotencyKey());
   // Only what this person may do is listed.
   const manage = !!card.appointmentId && has("appointment.manage");
   const menu = ([
@@ -668,12 +695,20 @@ function ExpectedRow({ card, ctx, focused, onChanged }: { card: BookedCard; ctx:
         {dialog === "no-show" && (
           <FlowDialog title={t("qb.noShow")} onClose={() => setDialog(null)} testId="no-show-confirm">
             <p className="text-[15px]">{t("qb.noShowAsk", { name })}</p>
-            <div className="flex justify-end gap-2">
+            <p className="text-sm text-muted">{t("board.noShowRebookHelp")}</p>
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={() => setDialog(null)}>{t("qb.back")}</Button>
               <Button variant="danger" size="sm" disabled={busy} data-testid="no-show-yes"
-                onClick={() => void quiet(() => markNoShow(organizationId, { id: card.appointmentId, rowVersion: card.rowVersion } as Appointment,
-                  newIdempotencyKey()))}>
+                onClick={() => void quiet(noShow)}>
                 {t("qb.noShowConfirm")}
+              </Button>
+              {/* UAT-16: offer to book the patient again, in the same step. */}
+              <Button size="sm" disabled={busy} data-testid="no-show-rebook"
+                onClick={() => void quiet(noShow, () => {
+                  const q = new URLSearchParams({ patient: card.patient.id, name, number: card.patient.patientNumber });
+                  void navigate(`/appointments/book?${q.toString()}`);
+                })}>
+                {t("board.noShowRebook")}
               </Button>
             </div>
           </FlowDialog>
@@ -745,13 +780,24 @@ function VisitCardView({ card, column, ctx, focused, onChanged }: {
     }
   };
   const tags = cardTags(shownAt, billingInUse);
+  // The one main button (UAT-21): the same move as the menu or a drop.
+  const main = done || saving ? null : mainAction(card, has);
+  const onMain = () => {
+    switch (main) {
+      case "call_in": move(card, "with_doctor", "menu"); return;
+      case "end_visit": move(card, "after", "menu"); return;
+      case "take_payment": setDialog("pay"); return;
+      case "finish": move(card, "done", "menu");
+    }
+  };
 
   // "…": the moves on every card and at every width, then only what this person may do here.
   const open = !done;
   const owes = !card.settled && card.waiver !== "pending";
   const paidSome = card.billTag === "paid" || card.billTag === "partly_paid" || card.paidMinor > 0;
   const menu = ([
-    { key: "move-back", label: "board.moveBack", show: open && card.column !== "checked_in", onClick: () => move(card, previousColumn(card), "menu") },
+    { key: "move-back", label: "board.moveBack", show: open && viewOf(card.column) !== "checked_in",
+      onClick: () => move(card, previousColumn(card), "menu") },
     { key: "move-to", label: "board.moveTo", show: open, onClick: () => setDialog("moveTo") },
     { key: "notes", label: "board.notes", show: card.column === "with_doctor" && has("clinical.write") && has("visit.close_clinical"),
       onClick: () => { void navigate(`/visits/${card.id}/notes?start=consultation`); } },
@@ -775,10 +821,15 @@ function VisitCardView({ card, column, ctx, focused, onChanged }: {
   return (
     <>
       <Ticket id={domId} testId="queue-card" done={done} focused={focused} saving={saving} ticket={card.serviceLabel}
-        position={column === "checked_in" || column === "waiting" ? positions.get(card.id) ?? null : null}
+        position={viewOf(column) === "checked_in" ? positions.get(card.id) ?? null : null}
         name={name} nameTo={has("patient.read") ? `/patients/${card.patient.id}` : null} meta={meta}
         tags={tags.length > 0 ? tags.map(tagNode) : null}
         menu={<CardMenu name={name} items={menu} />}
+        action={main && (
+          <Button size="sm" className="w-full" onClick={onMain} data-testid="card-main" aria-label={`${t(MAIN_LABEL[main])} · ${name}`}>
+            {t(MAIN_LABEL[main])}
+          </Button>
+        )}
         onDragStart={open && !saving ? (e) => { e.dataTransfer.setData(DRAG_TYPE, card.id); e.dataTransfer.effectAllowed = "move"; } : undefined} />
       <Suspense fallback={null}>
         {dialog === "vitals" && <VitalsDialog entry={flow} organizationId={organizationId} onClose={() => setDialog(null)}
@@ -819,8 +870,8 @@ function VisitCardView({ card, column, ctx, focused, onChanged }: {
 }
 
 /** "Open from earlier days": visits never closed, off today's board. Close each one; any bill stays due in Finance. */
-function EarlierDialog({ organizationId, visits, mayClose, onClose, onChanged }: {
-  organizationId: string; visits: EarlierVisit[]; mayClose: boolean; onClose: () => void; onChanged: () => void;
+function EarlierDialog({ organizationId, visits, mine, mayClose, onClose, onChanged }: {
+  organizationId: string; visits: EarlierVisit[]; mine: boolean; mayClose: boolean; onClose: () => void; onChanged: () => void;
 }) {
   const { t, locale } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
@@ -842,8 +893,8 @@ function EarlierDialog({ organizationId, visits, mayClose, onClose, onChanged }:
     setBusy(null);
   }
   return (
-    <FlowDialog title={t("board.earlierTitle")} onClose={onClose} testId="earlier-dialog">
-      <p className="text-sm text-muted">{t("board.earlierHelp")}</p>
+    <FlowDialog title={t(mine ? "board.myToCloseTitle" : "board.earlierTitle")} onClose={onClose} testId="earlier-dialog">
+      <p className="text-sm text-muted">{t(mine ? "board.myToCloseHelp" : "board.earlierHelp")}</p>
       {error && <Alert>{t(error)}</Alert>}
       {left.length === 0 && <p className="text-muted">{t("board.earlierEmpty")}</p>}
       <ul className="flex flex-col gap-2">
@@ -854,7 +905,10 @@ function EarlierDialog({ organizationId, visits, mayClose, onClose, onChanged }:
               <span className="shrink-0 font-mono text-lg font-bold">{v.serviceLabel}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-semibold">{name}</span>
-                <span className="text-sm text-muted">{day.format(new Date(`${v.ticketDate}T12:00:00Z`))} · {t(COLUMN_TITLE[v.column])}</span>
+                <span className="text-sm text-muted">
+                  {[day.format(new Date(`${v.ticketDate}T12:00:00Z`)), t(COLUMN_TITLE[v.column]), !mine && v.withName ? drName(t, v.withName) : null]
+                    .filter(Boolean).join(" · ")}
+                </span>
               </span>
               {mayClose && (
                 <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void close(v)} data-testid="earlier-close"

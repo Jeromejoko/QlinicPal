@@ -4,6 +4,8 @@ import { DHIS2_RPCS, dhis2Rpc, type MockGov } from "./mock-dhis2";
 import { BULK_RPCS, bulkImportRpc, readPageFunction, type MockBulk } from "./mock-imports";
 
 /** Simulated Supabase for browser tests. Synthetic data only. */
+/** The signed-in person's membership in the board's "mine" (UAT-18). */
+export const MY_MEMBERSHIP = "m-me";
 export const USER = { id: "11111111-1111-4111-8111-111111111111", email: "aline@example.test", fullName: "Aline Mbarga" };
 export const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -3035,7 +3037,10 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
       walk_in_pay_first: mockPayFirst(state, fee), billing_in_use: billingInUse(state), in_room: inRoom, booked, visits, done,
       earlier: state.visits.filter((v) => !isToday(v) && stillOpen(v)).map((v) => ({ visit_id: v.id, row_version: v.row_version,
         ticket_date: v.ticket_date ?? localDate(v.checked_in_at), service_label: mockLabel(v), column: mockColumn(v),
-        family_name: person(v.patient_id).family_name, given_names: person(v.patient_id).given_names })),
+        family_name: person(v.patient_id).family_name, given_names: person(v.patient_id).given_names,
+        // UAT-18: the caller's own consultation still with them.
+        mine: mockColumn(v) === "with_doctor" && (v.with_membership_id ?? null) === MY_MEMBERSHIP,
+        with_name: v.with_name ?? memberName(state, v.with_membership_id ?? null) })),
       ...(state.org.queue_services ? { services: state.org.queue_services.filter((s) => s.enabled) } : {}) });
   }
   if (name === "arrival_quote") {
@@ -4102,7 +4107,8 @@ function todayBoard(state: MockState) {
     now: new Date(nowMs).toISOString() };
   const appts = state.appointments.filter((a) => dayOf(a.starts_at) === today);
   if (front || clinician) {
-    const waiting = visits.filter((v) => v.status === "checked_in");
+    // UAT-23: Waiting now is the board's Checked in column.
+    const waiting = visits.filter((v) => ["checked_in", "waiting"].includes(mockColumn(v)));
     out.patients = { seen: visits.filter((v) => v.status !== "checked_in").length, booked: appts.filter((a) => a.status !== "cancelled").length };
     out.waiting = { count: waiting.length, longest_minutes: waiting.length
       ? Math.floor((nowMs - Math.min(...waiting.map((v) => Date.parse(v.checked_in_at)))) / 60000) : 0 };
@@ -4117,6 +4123,10 @@ function todayBoard(state: MockState) {
         status: "expected", waiting_for: null, urgent: false, visit_type: a.appointment_type, mine: false, lab_order_id: null, to_pay: false,
         journey: "expected", rx_note_id: null, pay_tag: null })),
     ];
+  }
+  if (has("visit.close_clinical")) {
+    out.my_to_close = state.visits.filter((v) => (v.ticket_date ?? dayOf(v.checked_in_at)) < today && mockColumn(v) === "with_doctor"
+      && v.with_membership_id === MY_MEMBERSHIP).length;
   }
   const ids = new Set(visits.map((v) => v.id));
   if (has("invoice.read")) {

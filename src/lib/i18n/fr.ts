@@ -2180,6 +2180,7 @@ export const fr: Record<TranslationKey, string> = {
   "today.tests": "{n} examen(s)",
   "today.needs": "À traiter",
   "today.needs.allClear": "Tout est à jour : rien ne vous attend.",
+  "today.needs.myToClose": "Mes visites à clôturer",
   "today.needs.labReview": "Résultats de labo à lire",
   "today.needs.dispense": "Ordonnances à servir",
   "today.needs.stock": "Stock sous le minimum",

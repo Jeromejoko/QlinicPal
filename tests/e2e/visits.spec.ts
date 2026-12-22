@@ -49,12 +49,12 @@ test("reception checks a patient in from the record and sees them in the waiting
   await expect(page.getByRole("button", { name: "Enregistrer l'arrivée" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Ouvrir la salle d'attente" }).click();
-  const doctorColumn = page.getByRole("region", { name: /En attente du médecin/ });
-  // The ticket's rows: code and position, name in Title Case, "F · 36 ans", tags; no button.
+  const doctorColumn = page.getByRole("region", { name: /^Arrivés/ });
+  // The ticket's rows: code and position, name in Title Case, "F · 36 ans", tags, and Call in (UAT-21).
   await expect(doctorColumn.getByTestId("card-name")).toHaveText("Ngo Testa Hélène");
   await expect(doctorColumn.getByTestId("card-meta")).toHaveText(/^F · \d+ ans$/);
   await expect(doctorColumn.getByTestId("queue-position")).toHaveText("1");
-  await expect(doctorColumn.getByTestId("queue-card").getByRole("button", { name: /Faire entrer/ })).toHaveCount(0);
+  await expect(doctorColumn.getByTestId("queue-card").getByTestId("card-main")).toHaveText("Faire entrer");
 });
 
 test("an emergency is always urgent and goes to the top of the queue", async ({ page }) => {
@@ -97,7 +97,7 @@ test("the nurse takes vitals without moving anyone; a patient who left is remove
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "File d'attente", exact: true }).click();
 
-  const waiting = page.getByRole("region", { name: /En attente du médecin/ });
+  const waiting = page.getByRole("region", { name: /^Arrivés/ });
   const card = (name: string) => page.getByTestId("queue-card").filter({ hasText: name });
   // Waiting for the doctor: the meta has no doctor.
   await expect(card("Ngo Testa Hélène").getByTestId("card-meta")).toHaveText(/^F · \d+ ans$/);
@@ -118,7 +118,7 @@ test("the nurse takes vitals without moving anyone; a patient who left is remove
   await expect(left.getByTestId("choice-finished")).toHaveCount(0);
   await left.getByTestId("choice-left_before_seen").click();
   await expect(waiting.getByTestId("queue-card").filter({ hasText: "Mballa" })).toHaveCount(0);
-  await expect(page.getByTestId("board-count-done")).toHaveText("1");
+  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
   expect(state.rpcCalls.at(-1)).toMatchObject({ name: "patient_left", body: { p_visit_id: "v-2", p_reason: "left_before_seen" } });
 });
 
@@ -141,7 +141,7 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
   await doctor.click();
   // The move fails: the card stays where it was and a toast says why.
   await expect(page.getByTestId("board-toast")).toContainText("Un collègue a mis à jour ce patient");
-  await expect(page.getByTestId("board-col-waiting").getByTestId("queue-card")).toHaveCount(1);
+  await expect(page.getByTestId("board-col-checked_in").getByTestId("queue-card")).toHaveCount(1);
 });
 
 test("people without visit access do not see the waiting room", async ({ page }) => {

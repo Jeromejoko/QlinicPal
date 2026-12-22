@@ -94,4 +94,14 @@ export const queueFr: Record<QueueKey, string> = {
   "board.checkInFree": "Enregistrer gratuitement (urgence)",
   "board.notMoved": "{name} non déplacé : {reason}",
   "error.NOT_EARLIER": "Cette visite est d'aujourd'hui : déplacez-la sur le tableau.",
+  // UAT lot 1, file d'attente (docs/feature-specs/uat-batch1-queue-board.md).
+  "board.emptyExpected": "Personne d'autre n'est attendu aujourd'hui.",
+  "board.endVisit": "Terminer la visite",
+  "board.finish": "Clôturer",
+  "board.doneToday": "Terminés aujourd'hui ({n})",
+  "board.myToClose": "Mes visites à clôturer ({n})",
+  "board.myToCloseTitle": "Mes visites à clôturer",
+  "board.myToCloseHelp": "Vos consultations des jours précédents jamais terminées. Clôturez chacune : toute facture reste due dans Finances.",
+  "board.noShowRebook": "Pas venu, reprogrammer",
+  "board.noShowRebookHelp": "Vous pouvez reprendre un rendez-vous pour le patient tout de suite.",
 };

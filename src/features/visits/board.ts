@@ -14,6 +14,14 @@ import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
 /** The board's columns. A visit is in exactly one, decided by the server (private.board_column). */
 export const BOARD_COLUMNS = ["checked_in", "waiting", "with_doctor", "after", "done"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
+/**
+ * The columns shown (UAT-20, docs/feature-specs/uat-batch1-queue-board.md): Expected, Checked in (arrived and not yet
+ * with the doctor: the server's checked_in and waiting), With doctor, After consultation. Done is a list under the board.
+ */
+export const VIEW_COLUMNS = ["expected", "checked_in", "with_doctor", "after"] as const;
+export type ViewColumn = (typeof VIEW_COLUMNS)[number];
+/** Where a server column shows: "waiting" (for the doctor) is part of Checked in. */
+export const viewOf = (c: BoardColumn): Exclude<ViewColumn, "expected"> | "done" => (c === "waiting" ? "checked_in" : c);
 /** A move's ends in History: "booked" is Expected (before the ticket). */
 export const MOVE_COLUMNS = ["booked", ...BOARD_COLUMNS] as const;
 export type MoveColumn = (typeof MOVE_COLUMNS)[number];
@@ -133,6 +141,8 @@ export interface InRoom { membershipId: string; name: string; ticket: string; vi
 export interface EarlierVisit {
   id: string; rowVersion: number; ticketDate: string; serviceLabel: string; column: BoardColumn;
   familyName: string; givenNames: string;
+  /** The caller's own consultation, still with them (UAT-18: the doctor's "Visits to close"). */
+  mine: boolean; withName: string | null;
 }
 
 export interface ReceptionBoard {
@@ -184,7 +194,8 @@ export function queuePositions(visits: Pick<VisitCard, "id" | "column" | "servic
   const lines = new Map<string, typeof visits>();
   for (const v of visits) {
     if (v.column !== "waiting" && v.column !== "checked_in") continue;
-    const line = `${v.column}:${v.service}`;
+    // One line per service in Checked in (UAT-20): waiting for triage and for the doctor share it.
+    const line = v.service;
     lines.set(line, [...(lines.get(line) ?? []), v]);
   }
   const positions = new Map<string, number>();
@@ -278,6 +289,32 @@ export function planMove(c: Pick<VisitCard, "column" | "service">, to: BoardColu
   }
 }
 
+/**
+ * The one main button of a card (UAT-21): Call in (Checked in), End visit (With doctor), then the next step after the
+ * consultation: Take payment while money is due, else Finish. Null when this person cannot do it here; the "…" menu
+ * and drag stay for everything else. The same permissions as the server's move_visit_to, send_visit_on and finish.
+ */
+export type MainAction = "call_in" | "end_visit" | "take_payment" | "finish";
+export function mainAction(c: Pick<VisitCard, "column" | "service" | "settled" | "waiver" | "dueMinor">,
+  has: (p: string) => boolean): MainAction | null {
+  const clinician = has("visit.close_clinical") || has("triage.record");
+  const desk = mayArrive(has);
+  switch (c.column) {
+    case "checked_in":
+    case "waiting":
+      if (c.service !== "consultation") return null;
+      return clinician || desk ? "call_in" : null;
+    case "with_doctor":
+      return clinician ? "end_visit" : null;
+    case "after":
+      if (!c.settled && c.waiver !== "pending" && c.dueMinor > 0) return has("payment.record") ? "take_payment" : null;
+      if (!c.settled) return null;
+      return desk || has("queue.manage") || has("visit.assign") ? "finish" : null;
+    default:
+      return null;
+  }
+}
+
 /** Move back: the column before this one (Checked in has none: Cancel visit is the undo). */
 export const previousColumn = (c: Pick<VisitCard, "column">): BoardColumn =>
   BOARD_COLUMNS[Math.max(0, BOARD_COLUMNS.indexOf(c.column) - 1)]!;
@@ -366,7 +403,8 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
     done: ((r.done ?? []) as Raw[]).map(toVisitCard),
     earlier: ((r.earlier ?? []) as Raw[]).map((e) => ({ id: String(e.visit_id), rowVersion: n(e.row_version),
       ticketDate: String(e.ticket_date ?? ""), serviceLabel: String(e.service_label ?? ""), column: oneOf(BOARD_COLUMNS, e.column) ?? "waiting",
-      familyName: String(e.family_name ?? ""), givenNames: String(e.given_names ?? "") })),
+      familyName: String(e.family_name ?? ""), givenNames: String(e.given_names ?? ""), mine: e.mine === true,
+      withName: s(e.with_name) })),
   };
 }
 

@@ -34,8 +34,9 @@ const leave = async (user: string, org: string, visit: string, reason = "left") 
   call<{ left_queue_at: string }>(user, "select public.leave_queue($1, $2, $3, $4, $5) as r",
     [org, visit, await version(visit), reason, key()]);
 const visitRow = (visit: string) =>
-  asSuperuser<{ status: string; outcome: string | null; left_queue_at: string | null; closed_by: string | null }>(
-    "select status, outcome, left_queue_at, closed_by from visits where id = $1", [visit]).then((r) => r.rows[0]!);
+  asSuperuser<{ status: string; outcome: string | null; left_queue_at: string | null; closed_by: string | null;
+    cancel_reason: string | null; left_reason: string | null }>(
+    "select status, outcome, left_queue_at, closed_by, cancel_reason, left_reason from visits where id = $1", [visit]).then((r) => r.rows[0]!);
 
 async function clinic(label: string, timing: "before_doctor" | "after_visit" = "after_visit") {
   const c = await createClinic(label);
@@ -176,7 +177,7 @@ describe("after the doctor: medicine to give out", () => {
 });
 
 describe("visits from earlier days", () => {
-  it("show apart and stay open after the nightly job (never closed silently); bills stay open", async () => {
+  it("show apart; the nightly job closes them (UAT-17, UAT-19) except a visit still with the doctor; bills stay due", async () => {
     const c = await clinic("Queue-Nightly");
     const reg = (name: string) => patient(c.reception.user, c.org, c.facility, name);
     const yesterdayWaiting = await checkIn(c.reception.user, c.org, c.facility, await reg("Kilo"));
@@ -201,24 +202,34 @@ describe("visits from earlier days", () => {
 
     // Only the service key runs the job.
     await expect(asUser(c.owner, "select public.close_stale_visits()")).rejects.toThrow(/permission denied/);
-    // Queue moves (03.08b): the job never closes a visit; it counts those left open for the board to flag.
+    // UAT-17 / UAT-19 (22 December 2026): still waiting → left without being seen; after the doctor → closed, bill
+    // due; still with the doctor → left for the doctor to close.
     const run = await asServiceRole<{ r: { closed: number; left_queue: number; to_close: number } }>(
       "select public.close_stale_visits() as r");
-    expect(run.rows[0]!.r).toMatchObject({ closed: 0, left_queue: 0 });
-    expect(run.rows[0]!.r.to_close).toBeGreaterThanOrEqual(3);
+    // The job runs over every clinic in the database, so its counts are at least this clinic's.
+    expect(run.rows[0]!.r.closed).toBeGreaterThanOrEqual(1);
+    expect(run.rows[0]!.r.left_queue).toBeGreaterThanOrEqual(1);
+    expect(run.rows[0]!.r.to_close).toBeGreaterThanOrEqual(1);
 
-    expect(await visitRow(yesterdayWaiting)).toMatchObject({ status: "checked_in", outcome: null, left_queue_at: null });
+    expect(await visitRow(yesterdayWaiting)).toMatchObject({ status: "cancelled", cancel_reason: "left_without_being_seen",
+      left_reason: "left_before_seen" });
     expect(await visitRow(yesterdayInCare)).toMatchObject({ status: "in_care", outcome: null, left_queue_at: null });
-    expect(await visitRow(yesterdayAfter)).toMatchObject({ outcome: "home", left_queue_at: null });
+    expect(await visitRow(yesterdayAfter)).toMatchObject({ status: "clinically_closed", outcome: "home", left_reason: "finished" });
     expect((await visitRow(today)).status).toBe("checked_in");
-    expect((await queue(c.reception.user, c.org, c.facility)).filter((r) => r.earlier).map((r) => r.family_name).sort())
-      .toEqual(["Kilo", "Lima", "Mike"]);
-    // The bill is untouched: still due in Finance.
+    expect((await queue(c.reception.user, c.org, c.facility)).filter((r) => r.earlier).map((r) => r.family_name))
+      .toEqual(["Lima"]);
+    // The bills are still due in Finance: the waiting patient's as it was, the seen patient's issued.
     const i = await asSuperuser<{ status: string; paid_minor: number }>("select status, paid_minor::int as paid_minor from invoices where id = $1", [inv.id]);
     expect(i.rows[0]).toEqual({ status: "issued", paid_minor: 0 });
-    const audit = await asSuperuser("select 1 from audit_events where organization_id = $1 and action = 'visit.closed' and summary->>'by' = 'nightly'",
+    const after = await asSuperuser<{ status: string }>("select status from invoices where visit_id = $1 and total_minor > 0", [yesterdayAfter]);
+    expect(after.rows.map((r) => r.status)).not.toContain("draft");
+    const audit = await asSuperuser("select 1 from audit_events where organization_id = $1 and action = 'visit.close_earlier' and summary->>'by' = 'end_of_day'",
       [c.org]);
-    expect(audit.rowCount).toBe(0);
+    expect(audit.rowCount).toBe(2);
+    // A second run changes nothing here.
+    await asServiceRole("select public.close_stale_visits()");
+    const audit2 = await asSuperuser("select 1 from audit_events where organization_id = $1 and action = 'visit.close_earlier'", [c.org]);
+    expect(audit2.rowCount).toBe(2);
   });
 
   it("uses the site's time zone: a visit from today in Douala is not touched", async () => {
@@ -227,10 +238,10 @@ describe("visits from earlier days", () => {
     const v = await checkIn(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Oscar"));
     await asServiceRole("select public.close_stale_visits()");
     expect((await visitRow(v)).status).toBe("checked_in");
-    // Moved to the previous site day, it is still never closed (03.08b): the board flags it "to close".
+    // Moved to the previous site day, it is closed: left without being seen (UAT-17).
     await asSuperuser("update visits set ticket_date = (now() at time zone 'Africa/Douala')::date - 1 where id = $1", [v]);
     await asServiceRole("select public.close_stale_visits()");
-    expect((await visitRow(v)).status).toBe("checked_in");
+    expect((await visitRow(v)).status).toBe("cancelled");
   });
 });
 

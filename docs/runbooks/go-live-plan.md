@@ -67,13 +67,14 @@ UAT-41) can be tested on production once steps 6 and 7 are done. The run applied
    Production deployment must be commit `3a7ad0c` (or later) of `main`. If not, open that commit's deployment →
    **… → Promote to Production**. In **Settings → Environment Variables**, `VITE_SUPABASE_URL` for Production must
    be the QlinicPal-Prod address (backlog row 39).
-7. **Turn on the nightly job for production.** It is not set up yet: the run of 23 December at 00:43 UTC said
-   "Closing old visits for production not set up yet". Create the `production-jobs` environment as in
-   `production-deploy.md` §"Scheduled jobs on production" (`SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY`).
-   Then **Actions → Close visits left open → Run workflow** once, and read its output: `no_show`, `left_queue`,
-   `closed`, `skipped` and `to_close` are counts only. `skipped` above 0 means a visit could not be closed (for example
-   a bill adjustment waiting for approval); close it by hand (TD-276). The same environment also turns on the
-   reminders, the daily error check and the files backup for production.
+7. ✅ **Turn on the nightly job for production** (done 23 December 2026): `production-jobs` is set up, limited to
+   `main`; run #34 of **Close visits left open** on production returned closed 2, no_show 9, left_queue 9, to_close 2,
+   skipped 0 (demo data only). `skipped` above 0 means a visit could not be closed (for example a bill adjustment
+   waiting for approval); close it by hand (TD-276).
+7b. **Jobs on time** (after the database run of `20270310000001`): GitHub started its schedule only every 4 to 10
+   hours, so both jobs now run in the database (`production-deploy.md` §"Jobs run by the database"). Add the two Vault
+   secrets to QlinicPal-Prod (and to development), then check **Integrations → Cron → Jobs**: `close-old-visits` and
+   `send-reminders` show runs that *succeeded*. Until then, keep automatic reminders off for the pilot clinic.
 8. **Check production** (as the owner, without changing records): Queue loads with the four columns; Today shows
    "Waiting now" and "To pay"; **Finance → Unpaid** loads; **Lab** shows the tab "Waiting for payment". Then tell the
    testers that batch 1 can be tested.

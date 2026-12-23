@@ -20,8 +20,26 @@ branches → `main`**.
 The Supabase sign-in settings of section 2 of `supabase-setup.md` (Site URL, redirect URLs, second factor, email
 sender) must also be set on QlinicPal-Prod, with the production web address only (no `*.vercel.app` previews).
 
+## Jobs run by the database (Supabase Cron)
+Since migration `20270310000001`, each project runs two jobs itself (`docs/feature-specs/jobs-in-database.md`):
+closing old visits (`close-old-visits`, at 7 and 37 minutes past each hour) and asking for due reminders
+(`send-reminders`, every 10 minutes). GitHub's schedule started them only every 4 to 10 hours.
+
+Closing old visits needs nothing more. **Reminders need two Vault secrets, once per project** (development and
+QlinicPal-Prod): in the project's dashboard, **Integrations → Vault → Add new secret**:
+
+| Name | Value |
+|---|---|
+| `qlinicpal_project_url` | The project's address, `https://<project ID>.supabase.co` |
+| `qlinicpal_service_role_key` | **Project Settings → API keys** → the secret key (the same as in `production-jobs`) |
+
+Until both are there, the reminder job runs and does nothing. To check a job: **Integrations → Cron → Jobs →** the job
+**→ History**: each run is *succeeded* or *failed*, with no patient data. To run one now, use the GitHub workflow
+(**Close visits left open** or **Send patient reminders → Run workflow**), which reads its counts back.
+
 ## Scheduled jobs on production (TD-181)
-The daily error check and the weekly files backup also run on production. They cannot use the `production`
+The daily error check and the weekly files backup also run on production, and the two workflows above can be run by
+hand there. They cannot use the `production`
 environment, because its required reviewer would have to approve every run. They use a second environment instead:
 
 **Settings → Environments → New environment** named `production-jobs`:
@@ -31,7 +49,7 @@ environment, because its required reviewer would have to approve every run. They
 - For the files backup, also the store settings of `backup-restore.md` §2b, step 3.
 
 It never holds `SUPABASE_ACCESS_TOKEN` or the database password: those can change the database and stay behind the
-approval of `production`. Until it is set up, both jobs skip production with a warning.
+approval of `production`. Until it is set up, these workflows skip production with a warning.
 
 ## Each time
 1. Merge the pull request into `main` and wait for **CI** to finish green on `main`.

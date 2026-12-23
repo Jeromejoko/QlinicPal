@@ -56,10 +56,11 @@ select public.set_message_price('whatsapp', 20);   -- FCFA per WhatsApp message
 
 ## 7. Automatic reminders (backlog task 18)
 1. Each clinic turns them on in **Settings → Messages → Automatic reminders** (off by default).
-2. The workflow **Send patient reminders** (`.github/workflows/send-reminders.yml`) calls the `send-reminders`
-   function every 10 minutes, for development and production, with the same GitHub settings as the daily error check
-   (`SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY` in the environments `development` and `production-jobs`).
-   GitHub can start a scheduled run a few minutes late; a booking confirmation can take up to about 20 minutes.
+2. The database calls the `send-reminders` function every 10 minutes (Supabase Cron job `send-reminders`, since
+   migration `20270310000001`), once the project has its two Vault secrets (`production-deploy.md` §"Jobs run by the
+   database"). A booking confirmation goes out within about 10 minutes. The workflow **Send patient reminders**
+   (`.github/workflows/send-reminders.yml`) still sends once by hand, with the GitHub settings `SUPABASE_PROJECT_REF`
+   and `SUPABASE_SERVICE_ROLE_KEY` in the environments `development` and `production-jobs`.
 3. While `MESSAGING_PROVIDER` is not `twilio`, the function sends **nothing** and leaves every reminder on the manual
    list (Appointments → Reminders to send). On a development project only, `ALLOW_FAKE_REMINDERS=true` lets it run
    with fake sends (the reminders are then marked as sent although nothing left).
@@ -90,7 +91,7 @@ select public.set_message_price('whatsapp', 20);   -- FCFA per WhatsApp message
 ## 9. News messages (backlog task 22)
 1. The owner or clinic admin sends them from **Patients → Segments**, after seeing the number of recipients and the
    estimated cost. Only patients who agreed to News receive them; the consent is checked again just before each message.
-2. They go out with the same scheduled job as the reminders (`send-reminders`, every 10 minutes), 50 per run per kind.
+2. They go out with the same job as the reminders (Supabase Cron `send-reminders`, every 10 minutes), 50 per run per kind.
    They do not need automatic reminders switched on. With fake sends (no Twilio keys yet) they stay "waiting".
 3. WhatsApp: WhatsApp needs an approved **marketing** template. Create one per language with `{{1}}` clinic and
    `{{2}}` the clinic's text, ending with "Répondez STOP pour vous désabonner." / "Reply STOP to unsubscribe.", and add

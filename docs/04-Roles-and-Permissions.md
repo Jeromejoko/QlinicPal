@@ -552,7 +552,8 @@ carry the same visit status (`private.visit_journey`). The queue also shows pati
 lab request and of the prescription to give out, and whether money is due; no tests, medicines or amounts. Taking an
 after-the-doctor patient off the queue (`leave_queue`, "Patient left" / "Close visit, bill unpaid") needs `queue.manage`
 or `visit.assign` and membership of the site; the bill is not touched. The nightly close (`close_stale_visits`) runs
-with the service key only (not `anon`, not `authenticated`), by `.github/workflows/close-old-visits.yml`. D12 is
+with the service key only (not `anon`, not `authenticated`), by the Supabase Cron job `close-old-visits` (database owner;
+`jobs-in-database.md`), or by hand with `.github/workflows/close-old-visits.yml`. D12 is
 unchanged: with "before the doctor", the doctor's Call waits for payment for every patient, except urgent ones (emergency
 care is never blocked). Audit: `visit.left_queue` (reason), `visit.closed` with `by: nightly`. **Tests:**
 `tests/db/queue-v2.test.ts`, `tests/e2e/queue-v2.spec.ts`.

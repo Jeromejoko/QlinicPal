@@ -36,7 +36,7 @@ const APPROVAL_LINKS: Record<ApprovalKind, string> = {
 };
 const STATUS_TONE: Record<Status | LabChip, "brand" | "success" | "neutral" | "danger" | "warning"> = {
   expected: "neutral", waiting_nurse: "warning", waiting_doctor: "warning", being_seen: "brand", after_doctor: "brand",
-  done: "success", toCollect: "neutral", inProgress: "brand", toValidate: "danger",
+  done: "success", toPay: "danger", toCollect: "neutral", inProgress: "brand", toValidate: "danger",
 };
 
 interface Tile { key: string; label: string; value: string; sub?: string; to?: string; alert?: boolean; money?: boolean }

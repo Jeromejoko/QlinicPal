@@ -122,4 +122,10 @@ describe("lab list", () => {
       order(3, ["resulted", "cancelled"]), order(4, ["validated"], { urgent: true })]);
     expect(rows.map((r) => [r.key, r.chip, r.tests])).toEqual([["o-1", "toCollect", 2], ["o-2", "inProgress", 2], ["o-3", "toValidate", 1]]);
   });
+
+  it("says the sample waits for payment, as Lab does, when the clinic asks to pay first", () => {
+    const rows = labRequests([order(1, ["requested"], { payFirst: true }), order(2, ["requested"]),
+      order(3, ["collected"], { payFirst: true })]);
+    expect(rows.map((r) => [r.key, r.chip])).toEqual([["o-1", "toPay"], ["o-2", "toCollect"], ["o-3", "inProgress"]]);
+  });
 });

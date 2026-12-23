@@ -19,7 +19,8 @@ export type Status = Journey;
  */
 export type NextStep = "checkIn" | "flow";
 /** Where a lab request is. */
-export type LabChip = "toCollect" | "inProgress" | "toValidate" | "done";
+/** `toPay`: the sample waits for payment (the clinic asks to pay before the sample), as Lab's "Waiting for payment". */
+export type LabChip = "toPay" | "toCollect" | "inProgress" | "toValidate" | "done";
 
 export interface LabRow { key: string; at: string; orderNumber: string; familyName: string; givenNames: string; tests: number;
   chip: LabChip; urgent: boolean }
@@ -68,7 +69,8 @@ export function greetingName(fullName: string | null | undefined, isDoctor: bool
 export function labRequests(orders: WorklistOrder[]): LabRow[] {
   return orders.map((o) => {
     const live = o.items.filter((i) => i.status !== "cancelled");
-    const chip: LabChip = live.some((i) => i.status === "requested") ? "toCollect" : live.some((i) => i.status === "collected")
+    const toCollect = live.some((i) => i.status === "requested");
+    const chip: LabChip = toCollect ? (o.payFirst ? "toPay" : "toCollect") : live.some((i) => i.status === "collected")
       ? "inProgress" : live.some((i) => i.status === "resulted") ? "toValidate" : "done";
     return { key: o.id, at: o.createdAt, orderNumber: o.orderNumber, familyName: o.familyName, givenNames: o.givenNames,
       tests: live.length, chip, urgent: o.urgent };

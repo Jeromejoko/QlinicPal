@@ -2171,6 +2171,7 @@ export const en = {
   "today.mine": "Yours",
   "today.chip.expected": "Booked",
   "today.chip.done": "Done",
+  "today.chip.toPay": "To pay before the sample",
   "today.chip.toCollect": "To collect",
   "today.chip.inProgress": "In progress",
   "today.chip.toValidate": "To validate",

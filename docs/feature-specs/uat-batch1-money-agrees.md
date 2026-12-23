@@ -44,6 +44,8 @@ Out of scope: instant updates (Supabase Realtime, TD-224); issuing a bill earlie
 4. A lab request that must be paid before its sample (`pay_first`: not urgent, billing in use, a test line not paid)
    is in **Waiting for payment**, not in To sample. Once paid, it moves to To sample. The server rule is unchanged: a
    sample is refused while unpaid (`NOT_PAID`), and urgent tests never wait.
+   Today's lab list says the same: such a request shows **To pay before the sample** (the badge Lab shows), not
+   To collect (added 23 December 2026: Today had kept To collect).
 5. Today, Finance (day view and Unpaid) and the Lab worklist read again every 5 seconds and when the tab is shown again.
 
 ## Permissions
@@ -61,6 +63,7 @@ new column `bill_open`; `public.today_board` replaced (To pay gains `today_count
 - Today: "{total} · {today} today, {older} older ({olderDue})" / "{total} · {today} aujourd'hui, {older} plus
   anciennes ({olderDue})", shown only when some bills are older.
 - Lab: "Waiting for payment" / "En attente de paiement".
+- Today's lab list: "To pay before the sample" / "À payer avant le prélèvement".
 
 ## Acceptance criteria
 - Given a visit whose consultation is paid and whose lab test is not, when the cashier opens Finance → Unpaid, then

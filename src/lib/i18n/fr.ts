@@ -2173,6 +2173,7 @@ export const fr: Record<TranslationKey, string> = {
   "today.mine": "À vous",
   "today.chip.expected": "Réservé",
   "today.chip.done": "Terminé",
+  "today.chip.toPay": "À payer avant le prélèvement",
   "today.chip.toCollect": "À prélever",
   "today.chip.inProgress": "En cours",
   "today.chip.toValidate": "À valider",

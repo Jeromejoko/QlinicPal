@@ -1,16 +1,15 @@
 name: Close visits left open
 
-# Reception queue (docs/feature-specs/reception-queue.md): twice an hour, end each site's day soon after its closing
-# time: booked appointments become "Did not come"; visits of earlier days still waiting become "Left without being
+# Reception queue (docs/feature-specs/reception-queue.md): end each site's day soon after its closing time: booked appointments become "Did not come"; visits of earlier days still waiting become "Left without being
 # seen", and those After consultation are closed with their bill issued and still due (uat-batch1-queue-board.md);
 # visits still with the doctor stay open for someone to close. The database function public.close_stale_visits decides,
 # per site, with its time zone and opening hours; it is idempotent and never changes payments, lab requests or
 # prescriptions.
-# Same settings as the reminder sending: the project's service key and ID, in the environments `development` and
-# `production-jobs`. The output holds counts only: this repository is public.
+# Since 20270310000001 the database runs this twice an hour itself (Supabase Cron job `close-old-visits`,
+# docs/feature-specs/jobs-in-database.md): GitHub started its schedule only every 4 to 10 hours. This workflow is kept
+# to run it once by hand and read the counts. Same settings as before: the project's service key and ID, in the
+# environments `development` and `production-jobs`. The output holds counts only: this repository is public.
 on:
-  schedule:
-    - cron: "7,37 * * * *"
   workflow_dispatch:
 
 permissions:

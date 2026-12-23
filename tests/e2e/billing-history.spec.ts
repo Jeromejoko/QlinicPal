@@ -125,3 +125,31 @@ test("the patient record links to the billing history only for billing staff", a
   await expect(page).toHaveURL(/\/today$/);
   expect(state.rpcCalls.some((c) => c.name === "get_patient_billing")).toBe(false);
 });
+
+test("UAT-12 / UAT-14: an open visit bill is owed in Unpaid, and Today's To pay splits today from older bills", async ({ page }) => {
+  const state = freshState();
+  seed(state, CASHIER);
+  state.visits = [visit("v-1", "p-1", 1, { ticket_date: "2026-11-20", status: "clinically_closed" }), visit("v-3", "p-2", 3)];
+  issued(state, "v-1", daysAgo(16));
+  // Paul Mballa's lab test went onto an open (draft) bill of today's visit: owed, though not issued yet.
+  state.invoices.push({ id: "inv-open", visit_id: "v-3", invoice_number: null, status: "draft", total_minor: 1500, paid_minor: 0,
+    created_at: new Date().toISOString(), issued_at: null, row_version: 1,
+    items: [{ id: "it-g", service_id: "svc-2", description: "Goutte épaisse", unit_price_minor: 1500, quantity: 1, line_total_minor: 1500 }] });
+  await signIn(page, state);
+
+  const tile = page.getByTestId("tile-toPay");
+  await expect(tile).toContainText("2");
+  await expect(tile).toContainText(/6\s500\sFCFA · 1 aujourd'hui, 1 plus anciennes \(5\s000\sFCFA\)/);
+  await tile.click();
+  await expect(page).toHaveURL(/\/finance\/invoices\?view=unpaid$/);
+  const rows = page.getByTestId("unpaid-invoice");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText("MBALLA Paul");
+  await expect(rows.nth(1).getByTestId("unpaid-bill-open")).toHaveText("Facture ouverte");
+  await expect(rows.nth(1)).toContainText("ouverte aujourd'hui");
+  await expect(rows.nth(1)).toContainText(/1\s500\sFCFA/);
+
+  // Paid elsewhere: the list follows within seconds, without reloading the page (UAT-13).
+  Object.assign(state.invoices.find((i) => i.id === "inv-open")!, { status: "paid", paid_minor: 1500, invoice_number: "ESP-INV-2026-000009" });
+  await expect(rows).toHaveCount(1, { timeout: 8000 });
+});

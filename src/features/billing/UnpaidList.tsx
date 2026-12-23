@@ -1,5 +1,5 @@
 import { buttonClass } from "@/components/ui/styles";
-import { useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -10,10 +10,15 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { billPath, listUnpaidInvoices, UNPAID_LIMIT, type UnpaidInvoice } from "./billing-api";
 import { useMoney } from "./format";
+import { useRefresh } from "@/lib/use-refresh";
+
+/** UAT-13: the list is read again every 5 seconds and when the tab comes back. */
+const REFRESH_MS = 5_000;
 
 const DAY_MS = 86_400_000;
 
-/** 04.09: every invoice still owed at the sites the person works at, oldest first. */
+/** 04.09 + UAT-12: every bill still owed at the sites the person works at, oldest first: issued invoices with a balance
+ * and open visit bills ("Bill open", not issued yet), the same bills the queue's Pay tag counts. */
 export function UnpaidList({ organizationId }: { organizationId: string }) {
   const { t, locale } = useI18n();
   const billingReady = useI18nArea("billing");
@@ -22,12 +27,17 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
   const [loadedAt, setLoadedAt] = useState(0);
   const [error, setError] = useState<TranslationKey | null>(null);
 
-  useEffect(() => {
+  const latest = useRef(0);
+  const read = useCallback(() => {
+    const request = ++latest.current;
     listUnpaidInvoices(organizationId).then((list) => {
+      if (request !== latest.current) return;
       setRows(list);
       setLoadedAt(Date.now());
-    }, (caught: unknown) => setError(errorMessageKey(caught)));
+      setError(null);
+    }, (caught: unknown) => { if (request === latest.current) setError(errorMessageKey(caught)); });
   }, [organizationId]);
+  useRefresh(read, REFRESH_MS);
 
   if (error) return <Alert>{t(error)}</Alert>;
   if (!rows) return <p className="text-muted">{t("common.loading")}</p>;
@@ -69,7 +79,10 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                     <tr key={r.invoiceId} className="border-t border-line-soft" data-testid="unpaid-invoice">
                       <td className="py-2.5 pr-3 text-sm">
                         {r.ticketDate ? dateFormat.format(new Date(`${r.ticketDate}T00:00:00Z`)) : dateFormat.format(new Date(r.issuedAt))}
-                        <span className="block text-muted">{days === 0 ? t("unpaid.today") : t("unpaid.daysAgo", { days })}</span>
+                        <span className="block text-muted">
+                          {r.billOpen ? (days === 0 ? t("unpaid.openedToday") : t("unpaid.openedDaysAgo", { days }))
+                            : days === 0 ? t("unpaid.today") : t("unpaid.daysAgo", { days })}
+                        </span>
                       </td>
                       <td className="py-2.5 pr-3">
                         {r.patient ? (<>
@@ -81,7 +94,9 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                         </>)}
                       </td>
                       <td className="py-2.5 pr-3">
-                        <span className="font-mono text-sm">{r.invoiceNumber}</span>
+                        {r.billOpen
+                          ? <span className="block" data-testid="unpaid-bill-open"><Badge tone="warning">{t("unpaid.billOpen")}</Badge></span>
+                          : <span className="font-mono text-sm">{r.invoiceNumber}</span>}
                         {r.status === "partially_paid" && <span className="block"><Badge tone="brand">{t("invoiceStatus.partially_paid")}</Badge></span>}
                         {r.payerKind && billingReady && (
                           <span className="block text-[13px] text-muted" data-testid="unpaid-payer">
@@ -96,7 +111,7 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                       <td className="py-2.5 text-right">
                         <Link to={billPath(r)}
                           className={buttonClass("secondary", "sm")}
-                          aria-label={`${t("unpaid.collect")} ${r.invoiceNumber}`}>
+                          aria-label={`${t("unpaid.collect")} ${r.invoiceNumber ?? (r.patient ? patientName(r.patient) : t("unpaid.billOpen"))}`}>
                           {t("unpaid.collect")}
                         </Link>
                       </td>

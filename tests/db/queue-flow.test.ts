@@ -92,11 +92,16 @@ describe("the bill at arrival and the payment tag", () => {
     const board = await call<{ list: { family_name: string; pay_tag: string | null; due_minor: number }[];
       to_pay: { count: number; due_minor: number } }>(c.owner, "select public.today_board($1, $2) as r", [c.org, c.facility]);
     expect(Object.fromEntries(board.list.map((r) => [r.family_name, [r.pay_tag, String(r.due_minor)]]))).toEqual(q);
-    expect(board.to_pay).toMatchObject({ count: 1, due_minor: 5000 });
-    // Finance → Unpaid: the bill billed for later, with who pays.
-    const unpaid = await asUser<{ family_name: string; due_minor: string; payer_kind: string; payer_name: string }>(c.owner,
-      "select family_name, due_minor, payer_kind, payer_name from public.list_unpaid_invoices($1, $2)", [c.org, c.facility]);
-    expect(unpaid.rows).toEqual([{ family_name: "Charlie", due_minor: "5000", payer_kind: "employer", payer_name: "Brasseries Test SA" }]);
+    // UAT-14: To pay is every bill still owed, as Finance → Unpaid lists them: Alpha's open bill and Charlie's bill
+    // for later, all of today.
+    expect(board.to_pay).toMatchObject({ count: 2, due_minor: 10000, today_count: 2, older_count: 0, older_minor: 0 });
+    // Finance → Unpaid (UAT-12): Alpha's open bill, flagged, and the bill billed for later, with who pays.
+    const unpaid = await asUser<{ family_name: string; due_minor: string; payer_kind: string | null; payer_name: string | null;
+      bill_open: boolean }>(c.owner,
+      "select family_name, due_minor, payer_kind, payer_name, bill_open from public.list_unpaid_invoices($1, $2)", [c.org, c.facility]);
+    expect(unpaid.rows).toEqual([
+      { family_name: "Alpha", due_minor: "5000", payer_kind: null, payer_name: null, bill_open: true },
+      { family_name: "Charlie", due_minor: "5000", payer_kind: "employer", payer_name: "Brasseries Test SA", bill_open: false }]);
   });
 });
 

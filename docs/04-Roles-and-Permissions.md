@@ -540,8 +540,10 @@ consultation needs a clinician (`visit.close_clinical`, `triage.record`) or `que
 stays `move_visit('cancel')` with `queue.manage`. `list_visit_moves` (History) needs board access at the site; it shows
 who moved the card, when, from and to, never clinical content. `set_queue_stale_hours` needs `clinic.settings.manage`.
 One patient per doctor holds on every path (the `visits_queue_rules` trigger, `DOCTOR_BUSY` with the doctor's name and the
-ticket; the patient's name only for the same site). `close_stale_visits` (service key only) now only marks appointments
-"Did not come"; it never closes a visit. Audit: `visit.moved` (ticket, from, to, via), `clinic.queue_stale_hours`.
+ticket; the patient's name only for the same site). `close_stale_visits` (service key only) marks appointments
+"Did not come" and, since 22 December 2026 (uat-batch1-queue-board.md), closes visits of earlier days still waiting
+(Left without being seen) or After consultation (bill due); a visit still With doctor stays for the doctor or the desk
+to close (`close_earlier_visit`, `queue.manage` or `visit.assign`, audit `by` = desk, doctor or end_of_day). Audit: `visit.moved` (ticket, from, to, via), `clinic.queue_stale_hours`.
 **Tests:** `tests/db/queue-moves.test.ts`, `tests/e2e/queue-moves.spec.ts`.
 
 ### 5z-ter. Queue v2: one visit status, "after the doctor", leaving the queue, the nightly close

@@ -99,6 +99,16 @@ export const queueEn = {
   "board.checkInFree": "Check in free (urgent)",
   "board.notMoved": "{name} not moved: {reason}",
   "error.NOT_EARLIER": "This visit is from today: move it on the board.",
+  // UAT batch 1, queue board (docs/feature-specs/uat-batch1-queue-board.md).
+  "board.emptyExpected": "No one else expected today.",
+  "board.endVisit": "End visit",
+  "board.finish": "Finish",
+  "board.doneToday": "Done today ({n})",
+  "board.myToClose": "My visits to close ({n})",
+  "board.myToCloseTitle": "My visits to close",
+  "board.myToCloseHelp": "Your consultations from earlier days that were never ended. Close each one: any bill stays due in Finance.",
+  "board.noShowRebook": "Did not come, book again",
+  "board.noShowRebookHelp": "You can book the patient again straight away.",
 } as const;
 
 export type QueueKey = keyof typeof queueEn;

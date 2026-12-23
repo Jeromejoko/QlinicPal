@@ -170,15 +170,20 @@ describe("stale visits and the end of the day", () => {
     await asUser(c.owner, "select public.set_queue_stale_hours($1, $2, 4, $3)", [c.org, await orgVersion(), key()]);
     expect((await c.card(a.id)).stale).toBe(false);
 
-    // 03.08c: a visit from yesterday is off today's board, listed under "earlier"; the end-of-day job does not close it.
+    // 03.08c: a visit from yesterday is off today's board, listed under "earlier". UAT-17 (22 December 2026): the
+    // end-of-day job marks it "Left without being seen"; a visit still with the doctor stays to close.
     const b = await c.arrive("Bravo");
     await asSuperuser("update visits set ticket_date = ticket_date - 1 where id = $1", [b.id]);
     expect(await c.card(b.id)).toBeUndefined();
     const earlier = async () => (await call<{ earlier: { visit_id: string; column: string }[] }>(c.reception.user,
       "select public.reception_board($1, $2) as r", [c.org, c.facility])).earlier;
     expect(await earlier()).toEqual([expect.objectContaining({ visit_id: b.id, column: "checked_in" })]);
+    await asSuperuser("update visits set ticket_date = ticket_date - 1 where id = $1", [a.id]);
+    expect((await earlier()).map((e) => e.visit_id).sort()).toEqual([a.id, b.id].sort());
     await asSuperuser("select public.close_stale_visits()");
-    expect((await earlier()).map((e) => e.visit_id)).toEqual([b.id]);
+    expect((await earlier()).map((e) => e.visit_id)).toEqual([a.id]);
+    const bravo = await asSuperuser<{ status: string; cancel_reason: string }>("select status, cancel_reason from visits where id = $1", [b.id]);
+    expect(bravo.rows[0]).toEqual({ status: "cancelled", cancel_reason: "left_without_being_seen" });
   });
 });
 

@@ -64,7 +64,7 @@ for (const [label, size] of [["narrow", { width: 375, height: 800 }], ["wide", {
     await page.goto("/visits");
     const tags: Record<string, [string, string]> = { Achu: ["C-001", "Non payé"], Bello: ["C-002", "Payé"], Chia: ["C-003", "Payé en partie"],
       Dibo: ["L-001", "Payé"] };
-    const tabs: Record<string, RegExp> = { Achu: /^En attente du médecin/, Bello: /^Avec le médecin/, Chia: /^En attente du médecin/,
+    const tabs: Record<string, RegExp> = { Achu: /^Arrivés/, Bello: /^Avec le médecin/, Chia: /^Arrivés/,
       Dibo: /^Après consultation/ };
     for (const [name, [ticket, pay]] of Object.entries(tags)) {
       if (label === "narrow") await page.getByRole("tab", { name: tabs[name] }).click();
@@ -99,8 +99,8 @@ for (const [label, size] of [["narrow", { width: 375, height: 800 }], ["wide", {
     // Move back: With doctor → Waiting.
     await openMenu(page, "Bello");
     await page.getByTestId("menu-move-back").click();
-    if (label === "narrow") await page.getByRole("tab", { name: /^En attente du médecin/ }).click();
-    await expect(col(page, "waiting")).toContainText("Bello Fictif");
+    if (label === "narrow") await page.getByRole("tab", { name: /^Arrivés/ }).click();
+    await expect(col(page, "checked_in")).toContainText("Bello Fictif");
     // Move to… With doctor again (Dr Daniel is free now).
     await openMenu(page, "Bello");
     await page.getByTestId("menu-move-to").click();
@@ -128,7 +128,7 @@ for (const [label, size] of [["narrow", { width: 375, height: 800 }], ["wide", {
     await page.setViewportSize(size);
     await signIn(page, state);
     await page.goto("/visits");
-    if (label === "narrow") await page.getByRole("tab", { name: /^En attente du médecin/ }).click();
+    if (label === "narrow") await page.getByRole("tab", { name: /^Arrivés/ }).click();
     // Chia has no doctor: Move to… With doctor asks which; Dr Daniel is shown busy.
     await openMenu(page, "Chia");
     await page.getByTestId("menu-move-to").click();
@@ -140,7 +140,7 @@ for (const [label, size] of [["narrow", { width: 375, height: 800 }], ["wide", {
     await page.getByTestId("menu-move-to").click();
     await page.getByTestId("move-to-dialog").getByTestId("move-to-with_doctor").click();
     await expect(page.getByTestId("board-toast")).toHaveText("Achu Kevin non déplacé : Dr Daniel voit déjà C-002");
-    await expect(col(page, "waiting")).toContainText("Achu Kevin");
+    await expect(col(page, "checked_in")).toContainText("Achu Kevin");
     await expect(card(page, "Achu").getByTestId("card-error")).toHaveCount(0);
     expect(state.rpcCalls.filter((c) => c.name === "move_visit_to")).toHaveLength(0);
   });
@@ -154,17 +154,17 @@ test("wide: a card dragged to another column runs the same move, and a refused d
   await page.goto("/visits");
   await expect(page.getByTestId("board-columns")).toBeVisible();
   // With doctor → Waiting by drag.
-  await card(page, "Bello").dragTo(col(page, "waiting"));
-  await expect(col(page, "waiting")).toContainText("Bello Fictif");
+  await card(page, "Bello").dragTo(col(page, "checked_in"));
+  await expect(col(page, "checked_in")).toContainText("Bello Fictif");
   expect(state.rpcCalls.filter((c) => c.name === "move_visit_to").map((c) => [c.body.p_to, c.body.p_via])).toEqual([["waiting", "drag"]]);
   // Waiting → With doctor by drag (Achu's doctor is free now).
   await card(page, "Achu").dragTo(col(page, "with_doctor"));
   await expect(col(page, "with_doctor")).toContainText("Achu Kevin");
   // A lab walk-in cannot go to the doctor.
-  await card(page, "Dibo").dragTo(col(page, "waiting"));
+  await card(page, "Dibo").dragTo(col(page, "checked_in"));
   await expect(page.getByTestId("board-toast")).toContainText("Dibo Paul non déplacé : Les tickets labo, pharmacie et imagerie ne vont pas chez le médecin.");
   await expect(col(page, "after")).toContainText("Dibo Paul");
-  await expect(col(page, "waiting")).not.toContainText("Dibo Paul");
+  await expect(col(page, "checked_in")).not.toContainText("Dibo Paul");
   // With doctor → After consultation opens Send on, as from the menu.
   await card(page, "Achu").dragTo(col(page, "after"));
   await expect(page.getByTestId("finish-dialog").or(page.getByRole("dialog"))).toBeVisible();
@@ -185,7 +185,7 @@ test("Mark paid opens Take payment; Mark unpaid opens the bill; Cancel visit ask
   const confirm = page.getByTestId("cancel-visit-dialog");
   await expect(confirm).toContainText("Annuler la visite de Chia Awa ?");
   await confirm.getByTestId("cancel-visit-yes").click();
-  await expect(col(page, "waiting")).not.toContainText("Chia Awa");
+  await expect(col(page, "checked_in")).not.toContainText("Chia Awa");
   await openMenu(page, "Bello");
   await page.getByTestId("menu-unpaid").click();
   await expect(page).toHaveURL(/\/finance\/invoices\/visits\/v-2$/);

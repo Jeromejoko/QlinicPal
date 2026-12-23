@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { busyDetail, planMove, previousColumn, toReceptionBoard } from "@/features/visits/board";
+import { busyDetail, mainAction, planMove, previousColumn, toReceptionBoard, type BoardColumn, type VisitCard } from "@/features/visits/board";
 import { drName, withoutTitle } from "@/lib/doctor";
 
 // Queue moves (docs/feature-specs/03.08b-queue-moves.md): the same plan for Move to…, Move back and a drop.
@@ -66,5 +66,27 @@ describe("the board's cards", () => {
     expect(b.visits.map((v) => [v.serviceLabel, v.billTag, v.stale, v.toClose])).toEqual([
       ["C-001", "partly_paid", true, true], ["L-002", "none", false, false]]);
     expect(b.staleHours).toBe(3);
+  });
+});
+
+describe("the card's main button (UAT-21)", () => {
+  const all = () => true;
+  const only = (...keys: string[]) => (k: string) => keys.includes(k);
+  const card = (column: BoardColumn, extra: Partial<Pick<VisitCard, "service" | "settled" | "waiver" | "dueMinor">> = {}) =>
+    ({ column, service: "consultation" as const, settled: true, waiver: null, dueMinor: 0, ...extra });
+  it("is Call in, End visit, then Take payment while money is due, else Finish", () => {
+    expect(mainAction(card("checked_in"), all)).toBe("call_in");
+    expect(mainAction(card("waiting"), all)).toBe("call_in");
+    expect(mainAction(card("with_doctor"), all)).toBe("end_visit");
+    expect(mainAction(card("after", { settled: false, dueMinor: 5000 }), all)).toBe("take_payment");
+    expect(mainAction(card("after"), all)).toBe("finish");
+    expect(mainAction(card("done"), all)).toBeNull();
+  });
+  it("shows only what this person may do", () => {
+    expect(mainAction(card("with_doctor"), only("visit.checkin"))).toBeNull();
+    expect(mainAction(card("checked_in"), only("pharmacy.dispense"))).toBeNull();
+    expect(mainAction(card("after", { settled: false, dueMinor: 5000 }), only("visit.checkin"))).toBeNull();
+    expect(mainAction(card("after", { settled: false, dueMinor: 5000, waiver: "pending" }), all)).toBeNull();
+    expect(mainAction(card("checked_in", { service: "lab" }), all)).toBeNull();
   });
 });

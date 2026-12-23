@@ -52,7 +52,7 @@ async function signIn(page: Page, state: MockState) {
 const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
 const card = (page: Page, name: string) => page.getByTestId("queue-card").filter({ hasText: name });
 /** The Expected list under Checked in: appointments and walk-ins not yet arrived. */
-const expected = (page: Page) => col(page, "checked_in").getByTestId("booked-card");
+const expected = (page: Page) => col(page, "expected").getByTestId("booked-card");
 const toast = (page: Page) => page.getByTestId("board-toast");
 /** Opens a card's "…" menu and picks an item. */
 async function menu(scope: ReturnType<Page["getByTestId"]>, page: Page, item: string) {
@@ -151,7 +151,7 @@ test("Check in with no payment: Unpaid in red; after the doctor the card waits, 
   Object.assign(state.invoices.find((i) => i.visit_id === "v-1")!, { status: "void" });
   await page.reload();
   await expect(col(page, "after").getByTestId("queue-card")).toHaveCount(0);
-  await expect(page.getByTestId("board-count-done")).toHaveText("1");
+  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
   expect(v.left_reason).toBe("finished");
   expect(state.rpcCalls.some((c) => c.name === "complete_after_visit")).toBe(false);
 });
@@ -223,10 +223,10 @@ test("a new walk-in is quick-registered; vitals taken before Check in are saved 
   await expect(ewane.getByTestId("queue-number")).toHaveText("C-002");
   await expect(ewane.getByTestId("pay-chip")).toHaveText("Exonération en attente");
   await expect(ewane.getByTestId("tag-vitals")).toHaveText("Constantes ✓");
-  // Ewane is 1st in Checked in; MBALLA is 1st in Waiting for doctor: one line per column and service.
-  await expect(col(page, "checked_in").getByTestId("queue-card")).toContainText("Ewane");
-  await expect(ewane.getByTestId("queue-position")).toHaveText("1");
+  // UAT-20: one line per service in Checked in (waiting for triage or the doctor), by arrival.
+  await expect(col(page, "checked_in").getByTestId("queue-card")).toContainText(["Mballa", "Ewane"]);
   await expect(card(page, "Mballa").getByTestId("queue-position")).toHaveText("1");
+  await expect(ewane.getByTestId("queue-position")).toHaveText("2");
   expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_settle: "waive", p_waive_reason: "Cas social",
     p_waive_approver: "44444444-4444-4444-8444-444444444444" });
   expect(state.rpcCalls.find((c) => c.name === "record_vital_signs")!.body).toMatchObject({ p_measures: { temperature: 37.8 } });
@@ -304,7 +304,7 @@ test("the doctor takes a patient in (one at a time), sends on to the lab, and Do
   await expect(bello.getByTestId("queue-position")).toHaveText("1");
   await moveTo(bello, page, "with_doctor");
   await expect(toast(page)).toContainText("Bello Fictif non déplacé : Dr Daniel voit déjà C-001");
-  await expect(col(page, "waiting")).toContainText("Bello Fictif");
+  await expect(col(page, "checked_in")).toContainText("Bello Fictif");
 
   await moveTo(card(page, "Mballa"), page, "after");
   const form = page.getByTestId("end-dialog");
@@ -330,7 +330,7 @@ test("the doctor takes a patient in (one at a time), sends on to the lab, and Do
   await expect(page.getByTestId("board-check-in")).toHaveCount(0);
   await moveTo(col(page, "after").getByTestId("queue-card"), page, "done");
   await expect(col(page, "after").getByTestId("queue-card")).toHaveCount(0);
-  await expect(page.getByTestId("board-count-done")).toHaveText("1");
+  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
   expect(state.rpcCalls.filter((c) => c.name === "complete_after_visit")).toHaveLength(2);
 });
 
@@ -343,12 +343,12 @@ test("in English, and on a phone the columns are tabs", async ({ page }) => {
   await page.goto("/visits");
   await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
   const tabs = page.getByRole("tab");
-  await expect(tabs).toHaveText([/^Checked in/, /^Waiting for doctor/, /^With doctor/, /^After consultation/, /^Done/]);
-  await expect(page.getByTestId("expected-toggle")).toHaveText("Expected (1)");
+  await expect(tabs).toHaveText([/^Expected/, /^Checked in/, /^With doctor/, /^After consultation/]);
+  await expect(page.getByTestId("board-count-expected")).toHaveText("1");
   await expect(page.getByTestId("booked-card").getByTestId("booked-next")).toHaveText("Check in");
-  await page.getByRole("tab", { name: /^Waiting for doctor/ }).click();
-  await expect(col(page, "waiting")).toBeVisible();
-  await expect(col(page, "waiting")).toContainText("Mballa Fictive");
-  await expect(col(page, "waiting").getByTestId("pay-chip")).toBeVisible();
-  await expect(col(page, "checked_in")).toBeHidden();
+  await page.getByRole("tab", { name: /^Checked in/ }).click();
+  await expect(col(page, "checked_in")).toBeVisible();
+  await expect(col(page, "checked_in")).toContainText("Mballa Fictive");
+  await expect(col(page, "checked_in").getByTestId("pay-chip")).toBeVisible();
+  await expect(col(page, "expected")).toBeHidden();
 });

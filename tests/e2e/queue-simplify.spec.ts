@@ -82,21 +82,25 @@ test("a ticket shows only its code, position, name, sex · age and at most two t
   const state = freshState();
   seed(state);
   await open(page, state);
-  for (const [c, n] of [["checked_in", 1], ["waiting", 2], ["with_doctor", 1], ["after", 2], ["done", 1]] as const) {
+  // UAT-20: Expected, Checked in (waiting for triage and for the doctor), With doctor, After consultation; Done below.
+  for (const [c, n] of [["expected", 1], ["checked_in", 3], ["with_doctor", 1], ["after", 2]] as const) {
     await expect(page.getByTestId(`board-count-${c}`)).toHaveText(String(n));
   }
+  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
   const bello = card(page, "Bello Fictif");
-  await expect(col(page, "waiting").getByTestId("queue-card").first()).toContainText("Bello Fictif");
+  await expect(col(page, "checked_in").getByTestId("queue-card").first()).toContainText("Bello Fictif");
   await expect(bello.getByTestId("queue-number")).toHaveText("C-002");
   await expect(bello.getByTestId("queue-position")).toHaveText("1");
   await expect(bello.getByTestId("card-meta")).toHaveText(/^F · \d+ ans$/);
   await expect(bello.getByTestId("pay-chip")).toHaveText("Non payé");
   await expect(bello.getByTestId("tag-vitals")).toHaveText("Constantes à prendre");
-  // Tags, the "…" menu and the name: nothing else on a ticket.
-  await expect(bello.getByRole("button")).toHaveCount(3);
+  // Tags, the "…" menu, the name and one main button (UAT-21): nothing else on a ticket.
+  await expect(bello.getByRole("button")).toHaveCount(4);
+  await expect(bello.getByTestId("card-main")).toHaveText("Faire entrer");
+  // One line in Checked in, by arrival.
   await expect(card(page, "Chia Awa").getByTestId("queue-position")).toHaveText("2");
   await expect(card(page, "Chia Awa").getByTestId("pay-chip")).toHaveText("Payé en partie");
-  await expect(card(page, "Dibo Paul").getByTestId("queue-position")).toHaveText("1");
+  await expect(card(page, "Dibo Paul").getByTestId("queue-position")).toHaveText("3");
   await expect(card(page, "Dibo Paul").getByTestId("tag-vitals")).toHaveText("Constantes ✓");
   // The doctor only on the With doctor card; no position after Waiting; no tags in Done.
   const achu = card(page, "Achu Kevin");
@@ -108,12 +112,12 @@ test("a ticket shows only its code, position, name, sex · age and at most two t
   await page.getByTestId("done-toggle").click();
   await expect(card(page, "Gwan Tita").locator(TAGS)).toHaveCount(0);
   for (const c of await page.getByTestId("queue-card").all()) expect(await c.locator(TAGS).count()).toBeLessThanOrEqual(2);
-  for (const gone of ["1er dans la file", "À clôturer", "Pas de facture", "Faire entrer", "Orienter", "Terminer"]) {
+  for (const gone of ["1er dans la file", "À clôturer", "Pas de facture", "Orienter"]) {
     await expect(page.getByTestId("board-columns")).not.toContainText(gone);
   }
   // Achu has an appointment today but is already on the board: listed once. Haman, not yet arrived, is Expected.
   await expect(page.getByTestId("board-columns").getByText("Achu Kevin")).toHaveCount(1);
-  await expect(page.getByTestId("expected-toggle")).toHaveText("Attendus (1)");
+  await expect(page.getByTestId("board-count-expected")).toHaveText("1");
   await expect(page.getByTestId("booked-card")).toContainText("Haman Joel");
   // An earlier day's visit is not on today's board.
   await expect(page.getByTestId("board-columns")).not.toContainText("Issa Fictive");
@@ -151,29 +155,29 @@ test("a move that fails snaps back with a short toast; the board is never left h
   // Dr Daniel already has Achu: Bello (his patient) cannot go in, by drag or by the menu.
   await card(page, "Bello Fictif").dragTo(col(page, "with_doctor"));
   await expect(toast).toHaveText("Bello Fictif non déplacé : Dr Daniel voit déjà C-001");
-  await expect(col(page, "waiting")).toContainText("Bello Fictif");
+  await expect(col(page, "checked_in")).toContainText("Bello Fictif");
   await expect(toast).toBeHidden({ timeout: 5_000 });
   // A lab ticket does not go to the doctor.
-  await card(page, "Ekane Rose").dragTo(col(page, "waiting"));
+  await card(page, "Ekane Rose").dragTo(col(page, "checked_in"));
   await expect(toast).toContainText("Ekane Rose non déplacé : Les tickets labo, pharmacie et imagerie ne vont pas chez le médecin.");
   await expect(col(page, "after")).toContainText("Ekane Rose");
-  // A colleague changed Chia first: the server refuses, the card goes back and the board is read again.
-  state.visits.find((v) => v.id === "v-3")!.row_version = 9;
-  await card(page, "Chia Awa").getByTestId("card-menu").click();
-  await page.getByTestId("menu-move-back").click();
-  await expect(toast).toContainText("Chia Awa non déplacé : Un collègue a mis à jour ce patient");
-  await expect(col(page, "waiting")).toContainText("Chia Awa");
-  await expect(col(page, "checked_in")).not.toContainText("Chia Awa");
-  // The same move works once the board is fresh.
-  await card(page, "Chia Awa").getByTestId("card-menu").click();
-  await page.getByTestId("menu-move-back").click();
-  await expect(col(page, "checked_in")).toContainText("Chia Awa");
   // Closing a move's dialog puts the card back too.
   await card(page, "Achu Kevin").dragTo(col(page, "after"));
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(col(page, "with_doctor")).toContainText("Achu Kevin");
   await expect(col(page, "after")).not.toContainText("Achu Kevin");
+  // A colleague changed Achu first: the server refuses, the card goes back and the board is read again.
+  state.visits.find((v) => v.id === "v-1")!.row_version = 9;
+  await card(page, "Achu Kevin").getByTestId("card-menu").click();
+  await page.getByTestId("menu-move-back").click();
+  await expect(toast).toContainText("Achu Kevin non déplacé : Un collègue a mis à jour ce patient");
+  await expect(col(page, "with_doctor")).toContainText("Achu Kevin");
+  // The same move works once the board is fresh: back in Checked in (the doctor's line).
+  await expect(toast).toBeHidden({ timeout: 5_000 });
+  await card(page, "Achu Kevin").getByTestId("card-menu").click();
+  await page.getByTestId("menu-move-back").click();
+  await expect(col(page, "checked_in")).toContainText("Achu Kevin");
 });
 
 test("a service with no price asks: Set price, or Check in free (urgent); closing leaves the patient expected", async ({ page }) => {
@@ -192,7 +196,7 @@ test("a service with no price asks: Set price, or Check in free (urgent); closin
   await dialog.getByTestId("no-price-free").click();
   // Urgent: straight to the doctor's line, with its ticket and first place.
   const ticket = card(page, "Haman Joel");
-  await expect(col(page, "waiting").getByTestId("queue-card").first()).toContainText("Haman Joel");
+  await expect(col(page, "checked_in").getByTestId("queue-card").first()).toContainText("Haman Joel");
   await expect(ticket.getByTestId("queue-number")).toHaveText(/^C-\d{3}$/);
   await expect(ticket.getByTestId("queue-position")).toHaveText("1");
   await expect(page.getByTestId("booked-card")).toHaveCount(0);

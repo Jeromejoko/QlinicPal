@@ -291,7 +291,9 @@ function boardTiles(b: TodayBoard, t: T, money: ReturnType<typeof useMoney>, has
   if (b.patients) out.push({ key: "patients", label: t("today.tile.patients"), value: `${b.patients.seen} / ${b.patients.booked}`,
     sub: t("today.tile.patientsSub"), to: queue ? "/visits" : undefined });
   if (b.waiting) out.push({ key: "waiting", label: t("today.tile.waiting"), value: String(b.waiting.count),
-    sub: b.waiting.count > 0 ? t("today.tile.waitingSub", { n: b.waiting.longestMinutes }) : undefined, to: queue ? "/visits" : undefined });
+    sub: b.waiting.count > 0 ? t("today.tile.waitingSub", { n: b.waiting.longestMinutes }) : undefined,
+    // UAT-23: the count is the board's Checked in column, and the tile opens it.
+    to: queue ? "/visits?column=checked_in" : undefined });
   if (b.toPay) {
     const p = b.toPay;
     out.push({ key: "toPay", label: t("today.tile.toPay"), value: String(p.count),
@@ -319,6 +321,7 @@ function needsAction(b: TodayBoard | null, d: DashboardSummary | null, t: T): Ac
   const out: ActionItem[] = [];
   for (const k of APPROVAL_KINDS) out.push({ key: k, label: t(`today.approval.${k}`), count: d?.approvals[k] ?? 0, to: APPROVAL_LINKS[k] });
   out.push({ key: "labReview", label: t("today.needs.labReview"), count: d?.clinical?.myLabReady ?? 0, to: "/visits" });
+  out.push({ key: "myToClose", label: t("today.needs.myToClose"), count: b?.myToClose ?? 0, to: "/visits?earlier=mine" });
   if (b?.pharmacy?.hasPharmacy) out.push({ key: "dispense", label: t("today.needs.dispense"), count: b.pharmacy.toDispense, to: "/pharmacy" });
   out.push({ key: "stock", label: t("today.needs.stock"), count: b?.stockLow ?? 0, to: "/stock/alerts" });
   return out.filter((a) => a.count > 0);

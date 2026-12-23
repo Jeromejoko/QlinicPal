@@ -2182,6 +2182,7 @@ export const en = {
   "today.tests": "{n} test(s)",
   "today.needs": "Needs action",
   "today.needs.allClear": "All clear: nothing waits for you.",
+  "today.needs.myToClose": "My visits to close",
   "today.needs.labReview": "Lab results to review",
   "today.needs.dispense": "Prescriptions to dispense",
   "today.needs.stock": "Stock below minimum",

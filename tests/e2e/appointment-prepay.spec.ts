@@ -134,7 +134,7 @@ test("on the day, a paid appointment is preselected on the Expected row: Check i
   await expect(panel.getByTestId("appt-take-payment")).toHaveCount(0);
 
   await page.goto("/visits");
-  const booked = page.getByTestId("board-col-checked_in").getByTestId("booked-card");
+  const booked = page.getByTestId("board-col-expected").getByTestId("booked-card");
   // Already paid: Check in sends at once, without the payment popup.
   await booked.getByTestId("booked-next").click();
   await expect(page.getByTestId("pay-dialog")).toHaveCount(0);

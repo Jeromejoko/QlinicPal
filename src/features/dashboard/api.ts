@@ -84,6 +84,8 @@ export interface TodayBoard {
   labPending?: number;
   pharmacy?: { hasPharmacy: boolean; toDispense: number };
   stockLow?: number;
+  /** A doctor's own consultations of earlier days never ended (UAT-18). */
+  myToClose?: number;
   activity: BoardEvent[];
 }
 
@@ -118,6 +120,7 @@ export function toBoard(r: Raw): TodayBoard {
     labPending: r.lab_pending === undefined ? undefined : n(r.lab_pending),
     pharmacy: ph ? { hasPharmacy: ph.has_pharmacy === true, toDispense: n(ph.to_dispense) } : undefined,
     stockLow: r.stock_low === undefined ? undefined : n(r.stock_low),
+    myToClose: r.my_to_close === undefined ? undefined : n(r.my_to_close),
     activity: Array.isArray(r.activity) ? (r.activity as Raw[]).map((e) => ({ at: String(e.at), kind: String(e.kind) as BoardEventKind,
       familyName: String(e.family_name ?? ""), givenNames: String(e.given_names ?? ""),
       ticket: e.ticket === null || e.ticket === undefined ? null : n(e.ticket), number: str(e.number) })) : [],

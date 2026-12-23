@@ -179,7 +179,7 @@ test("queue arrival controls: payment never holds the doctor; Unpaid stays in re
   withVitals(state, "v-1", "v-2");
   await signIn(page, state);
   await page.goto("/visits");
-  const doctor = page.getByRole("region", { name: /En attente du médecin/ });
+  const doctor = page.getByRole("region", { name: /^Arrivés/ });
   const normal = doctor.getByTestId("queue-card").filter({ hasText: "Ngo Testa Hélène" });
   await expect(normal.getByTestId("pay-chip")).toHaveText("Non payé");
   // The doctor calls in at once (Move to… → With doctor): no payment check.
@@ -226,7 +226,7 @@ test("with 'after the visit' the doctor calls an unpaid patient, the same for ev
   withVitals(state, "v-1", "v-2");
   await signIn(page, state);
   await page.goto("/visits");
-  const doctor = page.getByRole("region", { name: /En attente du médecin/ });
+  const doctor = page.getByRole("region", { name: /^Arrivés/ });
   await expect(doctor.getByTestId("pay-chip")).toHaveText(["Non payé", "Non payé"]);
   await callIn(page, "Ngo Testa Hélène");
   await expect(page.getByRole("region", { name: /Avec le médecin/ })).toContainText("Ngo Testa Hélène");
@@ -240,7 +240,7 @@ test("reception only sees whether a visit is paid, never the invoices", async ({
   issued(state, "v-1");
   await signIn(page, state);
   await page.goto("/visits");
-  await expect(page.getByRole("region", { name: /En attente du médecin/ }).getByTestId("pay-chip")).toHaveText("Non payé");
+  await expect(page.getByRole("region", { name: /^Arrivés/ }).getByTestId("pay-chip")).toHaveText("Non payé");
   await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Caisse", exact: true })).toHaveCount(0);

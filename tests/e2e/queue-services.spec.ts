@@ -67,7 +67,7 @@ test("reception sends walk-ins straight to Lab and Pharmacy, each with its own n
   await expect(pharmacy.getByTestId("queue-number")).toHaveText("P-001");
   await expect(pharmacy.getByTestId("tag-pharmacy")).toHaveText("Pharmacie");
   // Neither waits for the doctor, and neither gets a consultation card on Checked in.
-  await expect(page.getByTestId("board-col-waiting")).not.toContainText("Kouam");
+  await expect(page.getByTestId("board-col-checked_in")).not.toContainText("Kouam");
   await expect(page.getByTestId("board-col-checked_in")).not.toContainText("Njoya");
 
   // No Finish button on the ticket: Move to… Done.
@@ -76,7 +76,7 @@ test("reception sends walk-ins straight to Lab and Pharmacy, each with its own n
   await page.getByTestId("menu-move-to").click();
   await page.getByTestId("move-to-dialog").getByTestId("move-to-done").click();
   await expect(pharmacy).toHaveCount(0);
-  await expect(page.getByTestId("board-count-done")).toHaveText("1");
+  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
   expect(state.rpcCalls.find((c) => c.name === "finish_service_visit")!.body).toMatchObject({ p_row_version: 1 });
   expect(state.visits.find((v) => v.service_label === "P-001")!.status).toBe("clinically_closed");
   await expect(lab.getByTestId("queue-number")).toHaveText("L-001");
@@ -98,7 +98,7 @@ test("a consultation walk-in still goes to Checked in; a turned-off service is n
   await dialog.getByRole("button", { name: "Rechercher" }).click();
   await dialog.getByRole("button", { name: /ESSOMBA Fictif/ }).click();
   // Not arrived yet: on the Expected list under Checked in, without a ticket.
-  const expected = page.getByTestId("board-col-checked_in").getByTestId("expected");
+  const expected = page.getByTestId("board-col-expected").getByTestId("expected");
   await expect(expected.getByTestId("booked-card")).toContainText("Essomba Fictif");
   await expect(expected.getByTestId("walk-in-chip")).toHaveText("Sans rendez-vous");
   expect(state.rpcCalls.some((c) => c.name === "check_in_service")).toBe(false);

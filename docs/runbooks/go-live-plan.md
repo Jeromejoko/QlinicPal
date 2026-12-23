@@ -5,11 +5,16 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
 
 **Where things stand**
 - All the software for the pilot is on `main` (last change: PR #141, UAT batch 1 queue board, after PR #140, UAT
-  batch 1 money agrees). No 🔴 row is left in `docs/tech-debt.md`. Batch 1 is not on production yet: step 1a.
-- **Step 1 is done.** On 21 December 2026 the production database was updated up to `20270307000001` (runs of
-  *Apply database migrations* at 04:10 and 04:38 UTC). `20270303000001` to `20270305000001` were already applied
-  when the first run started; `20270306000001` and `20270307000001` were applied by the second. Both runs deployed
-  every server function, `register-page-read` included.
+  batch 1 money agrees). No 🔴 row is left in `docs/tech-debt.md`. Batch 1's database is on production; the web app and
+  the nightly job are still to do (step 1a).
+- **Step 1 is done (23 December 2026, corrected).** The production database is at `20270309000001` and every
+  server function is deployed, `register-page-read` included: the run of *Apply database migrations* started by hand
+  on 23 December 2026 at 08:33 UTC (commit `490fb55`, project QlinicPal-Prod) applied `20270303000001` to
+  `20270309000001`. **Correction:** this plan said on 21 December that production was at `20270307000001`. That was
+  wrong. The two runs of 21 December (04:10 and 04:38 UTC) were the automatic runs on **development**; production
+  had last been updated on 19 December, up to `20270302000001`. That is why the live Queue still showed visits of
+  earlier days on 22 December (backlog row 39). To tell the two apart in **Actions**: a production run is
+  *workflow_dispatch* (started by hand) and waits for approval; an automatic run after CI is development.
 - AI reading of register photos is **waiting for zero data retention (ZDR)** (step 3). ZDR was requested from
   Anthropic on 21 December 2026 for the organization "Qola Health" (workspace "QlinicPal"), which is on 30-day
   retention until then. AI reading stays off and no API key is set until Anthropic confirms. The legal review and the
@@ -18,8 +23,8 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
 
 | # | Step | Who | Details |
 |---|---|---|---|
-| 1 | ✅ Update the production database and server functions (done 21 Dec) | Owner (approves the run) | `production-deploy.md` |
-| 1a | Deploy UAT batch 1 (#140, #141): database, web app, nightly job | Owner | below |
+| 1 | ✅ Update the production database and server functions (done 23 Dec) | Owner (approves the run) | `production-deploy.md` |
+| 1a | Deploy UAT batch 1 (#140, #141): database ✅ (23 Dec); web app and nightly job to do | Owner | below |
 | 2 | Check the web app and the database are the same version | Owner | below |
 | 3 | ⏳ Turn on AI reading of register photos and run its pilot (waiting for ZDR) | Owner, records clerk | below, ADR 0009 |
 | 4 | ✅ Choose how old patients come in from the paper register (decided 22 Dec) | Owner, manager | below |
@@ -28,16 +33,17 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
 | 7 | Go / no-go meeting, one week before | Owner, Kintsugi's manager | `pilot-launch.md` §1 |
 | 8 | Set up the real clinic, then the go-live day | Owner, all staff | `pilot-launch.md` §2–3 |
 
-## 1. Update the production database ✅ done 21 December 2026
-Production is at `20270307000001` and `register-page-read` is deployed (see above). For later updates, follow
+## 1. Update the production database ✅ done 23 December 2026
+Production is at `20270309000001` and `register-page-read` is deployed (see above). For later updates, follow
 `production-deploy.md` §"Each time", steps 3 to 6: **Actions → Apply database migrations → Run workflow →
 production**, then approve. Afterwards every migration must show a value in the *Remote* column.
 
 ## 1a. Deploy UAT batch 1 (PR #140 and PR #141)
-Both are merged on `main` (merge commit `3a7ad0c`, 23 December 2026). Production is still at `20270307000001`, so the
-live app does not show them yet, and the UAT tasks marked "Ready to test" (UAT-12 to UAT-23, UAT-41) can be tested
-only once these steps are done. Two migrations, applied in this order by the run itself:
-`20270308000001_money_agrees.sql` (#140), then `20270309000001_queue_board_uat.sql` (#141).
+Both are merged on `main` (merge commit `3a7ad0c`, 23 December 2026). **Step 5 is done:** the production database
+is at `20270309000001` (run of 23 December, 08:33 UTC). The UAT tasks marked "Ready to test" (UAT-12 to UAT-23,
+UAT-41) can be tested on production once steps 6 and 7 are done. The run applied seven migrations, in order
+(`20270303000001` to `20270309000001`), batch 1's being `20270308000001_money_agrees.sql` (#140) and
+`20270309000001_queue_board_uat.sql` (#141).
 
 1. **CI green on `main`.** In **Actions**, the **CI** run for `3a7ad0c` and the automatic **Apply database
    migrations** run on development that follows it must both finish green.
@@ -52,9 +58,10 @@ only once these steps are done. Two migrations, applied in this order by the run
 
    Close by hand, now, any visit that should end differently.
 4. **Take a backup** (`backup-restore.md`): the job issues bills, and an applied migration has no automatic undo.
-5. **Update the database:** **Actions → Apply database migrations → Run workflow**, *Use workflow from* `main`,
-   project `production`, then **Review deployments → production → Approve and deploy** (`production-deploy.md`
-   §"Each time"). In **Show migrations after the run**, `20270308000001` and `20270309000001` must have a value in the
+5. ✅ **Update the database** (done 23 December 2026, 08:33 UTC): **Actions → Apply database migrations → Run
+   workflow**, *Use workflow from* `main`, *Which Supabase project to update* **`production`** (the default is
+   development), then **Review deployments → production → Approve and deploy** (`production-deploy.md` §"Each
+   time"). In **Show migrations after the run**, every migration up to `20270309000001` must have a value in the
    *Remote* column.
 6. **Update the web app after the database.** In Vercel, **QlinicPal production project → Deployments**: the
    Production deployment must be commit `3a7ad0c` (or later) of `main`. If not, open that commit's deployment →

@@ -44,6 +44,9 @@ approval of `production`. Until it is set up, both jobs skip production with a w
    project (`email-templates.md`).
 6. Read the step **Show pending migrations** before and **Show migrations after the run**: every migration should
    now have a value in the *Remote* column.
+7. Check it was production: in **Actions → Apply database migrations**, the run's event is *workflow_dispatch* and it
+   waited for the `production` approval. The automatic runs after CI (event *workflow_run*) update **development**
+   only (on 21 December 2026 two of them were mistaken for production runs; see `go-live-plan.md`).
 
 ## If something goes wrong
 - A run stopped by `guard` changed nothing.

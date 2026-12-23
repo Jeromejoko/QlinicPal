@@ -1,3 +1,4 @@
+import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -26,8 +27,8 @@ import {
   type Status,
 } from "./today-model";
 
-/** How often the board, the lab list and the activity are read again. */
-const REFRESH_MS = 30_000;
+/** How often the board, the lab list and the activity are read again (UAT-13: also when the tab comes back). */
+const REFRESH_MS = 5_000;
 
 const APPROVAL_LINKS: Record<ApprovalKind, string> = {
   billing: "/finance/invoices?view=approvals", expenses: "/finance/expenses", supplier_bills: "/finance/suppliers",
@@ -70,7 +71,9 @@ export function TodayPage() {
   const canLab = has("lab.worklist.read");
 
   useEffect(() => {
-    if (organizationId) loadSites(organizationId).then(setSites, () => setSites([]));
+    // The same site as the Queue and Finance: the one this device works at.
+    if (organizationId) loadSites(organizationId).then((list) => { setSites(list); setSiteId(rememberedSite(organizationId, list)); },
+      () => setSites([]));
   }, [organizationId]);
 
   // The clock, and the wait times, move on their own.
@@ -98,7 +101,9 @@ export function TodayPage() {
     };
     read();
     const id = window.setInterval(read, REFRESH_MS);
-    return () => { live = false; window.clearInterval(id); };
+    const onFocus = () => { if (document.visibilityState === "visible") read(); };
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { live = false; window.clearInterval(id); document.removeEventListener("visibilitychange", onFocus); };
   }, [organizationId, facility, canLab, reload]);
 
   const intl = locale === "fr" ? "fr-CM" : "en-GB";
@@ -143,7 +148,7 @@ export function TodayPage() {
             {sites.length > 1 && (
               <div className="w-full md:w-56">
                 <SelectField label={t("today.siteLabel")} value={facility}
-                  onChange={(e) => { setSiteId(e.target.value); setBoard(null); setLab(null); }}>
+                  onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); setBoard(null); setLab(null); }}>
                   {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </SelectField>
               </div>
@@ -287,8 +292,15 @@ function boardTiles(b: TodayBoard, t: T, money: ReturnType<typeof useMoney>, has
     sub: t("today.tile.patientsSub"), to: queue ? "/visits" : undefined });
   if (b.waiting) out.push({ key: "waiting", label: t("today.tile.waiting"), value: String(b.waiting.count),
     sub: b.waiting.count > 0 ? t("today.tile.waitingSub", { n: b.waiting.longestMinutes }) : undefined, to: queue ? "/visits" : undefined });
-  if (b.toPay) out.push({ key: "toPay", label: t("today.tile.toPay"), value: String(b.toPay.count),
-    sub: money(b.toPay.dueMinor, b.toPay.currency), to: "/finance/invoices" });
+  if (b.toPay) {
+    const p = b.toPay;
+    out.push({ key: "toPay", label: t("today.tile.toPay"), value: String(p.count),
+      sub: p.olderCount > 0
+        ? t("today.tile.toPaySplit", { total: money(p.dueMinor, p.currency), today: p.todayCount, older: p.olderCount,
+            olderDue: money(p.olderMinor, p.currency) })
+        : money(p.dueMinor, p.currency),
+      to: "/finance/invoices?view=unpaid" });
+  }
   if (b.revenue) {
     const c = b.revenue.currency;
     out.push({ key: "revenue", label: t("today.tile.revenue"), value: money(b.revenue.totalMinor, c), money: true,

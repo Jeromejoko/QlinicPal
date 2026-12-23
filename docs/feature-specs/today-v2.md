@@ -54,7 +54,9 @@ decision, and what just happened. One screen for everyone, showing the union of 
 - Patients tile: *seen* = visits of the day that reached a clinician or ended (in care or closed); *booked* =
   appointments of the day not cancelled.
 - Waiting now: visits of the day with status checked in; longest wait in whole minutes since arrival.
-- To pay: visits of the day whose bill has a balance; total in the clinic's currency.
+- To pay: visits of the day whose bill has a balance; total in the clinic's currency. **Changed on 22 December 2026
+  (UAT-14, `uat-batch1-money-agrees.md`):** every bill still owed at the site, today and older, as Finance → Unpaid
+  lists them; the tile opens Finance → Unpaid.
 - Revenue today: receipts of the day, not reversed, split by payment method (cash, mobile money, other).
 - Row status: Expected (appointment not arrived) → Waiting → In consultation → Lab ordered (open tests) → To pay
   (balance due) → Done. Next step: Check in, Call in, Open, View lab, Take payment.

@@ -329,6 +329,7 @@ export const opsEn = {
   "labx.tabCatalog": "Test catalog",
   "labx.tabHistory": "History",
   "labx.newTest": "+ New test",
+  "labx.stage.to_pay": "Waiting for payment",
   "labx.stage.to_sample": "To sample",
   "labx.stage.in_progress": "In progress",
   "labx.stage.to_validate": "To validate",

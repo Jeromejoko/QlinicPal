@@ -1,3 +1,4 @@
+import { useRefresh } from "@/lib/use-refresh";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -18,11 +19,14 @@ import { LabTabs } from "./LabTabs";
 import { requesterLabel, useLabSite } from "./lab-helpers";
 import { createLabOrder, listLabWorklist, type LabPatient, type WaitingVisit, type Worklist, type WorklistOrder } from "./orders-api";
 
-const REFRESH_MS = 30_000;
+/** UAT-13 / UAT-41: read again every 5 seconds and when the tab comes back, so a payment shows without a reload. */
+const REFRESH_MS = 5_000;
 const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-const STAGES = ["to_sample", "in_progress", "to_validate", "done"] as const;
+/** UAT-41: a request still to be paid before its sample (not urgent) waits in "Waiting for payment", apart from To sample. */
+const STAGES = ["to_pay", "to_sample", "in_progress", "to_validate", "done"] as const;
 type Stage = (typeof STAGES)[number];
+const stageOfCard = (o: WorklistOrder): Stage => (o.stage === "to_sample" && o.payFirst ? "to_pay" : o.stage as Stage);
 
 export function SitePicker({ sites, siteId, choose }: { sites: Site[] | null; siteId: string; choose: (id: string) => void }) {
   const { t } = useI18n();
@@ -69,19 +73,16 @@ export function LabWorklistPage() {
     }
   }, [organizationId, siteId]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
-    void refresh();
-    const timer = setInterval(() => void refresh(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
+  const read = useCallback(() => void refresh(), [refresh]);
+  useRefresh(read, REFRESH_MS);
 
   // Catalogue keepers and lab price setters without the worklist go to the catalogue.
   if (clinic && !allowed) {
     return <Navigate to={clinic.permissions.has("lab.catalog.manage") || canSetLabPrices(clinic.permissions) ? "/lab/catalog" : "/today"} replace />;
   }
   if (!ready) return null;
-  const shown = (list?.orders ?? []).filter((o) => o.stage === stage);
+  const shown = (list?.orders ?? []).filter((o) => stageOfCard(o) === stage);
+  const counts = Object.fromEntries(STAGES.map((s) => [s, (list?.orders ?? []).filter((o) => stageOfCard(o) === s).length]));
   const shownError = error ?? siteError;
 
   return (
@@ -117,7 +118,7 @@ export function LabWorklistPage() {
                 className={`min-h-11 rounded-full border-2 px-4 text-[15px] font-semibold ${
                   s === stage ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink"}`}
                 onClick={() => setParams(s === "to_sample" ? {} : { stage: s }, { replace: true })}>
-                {t("labx.stageTab", { stage: t(`labx.stage.${s}`), count: list.counts[s] })}
+                {t("labx.stageTab", { stage: t(`labx.stage.${s}`), count: s === "to_pay" || s === "to_sample" ? counts[s] ?? 0 : list.counts[s] })}
               </button>
             ))}
           </div>

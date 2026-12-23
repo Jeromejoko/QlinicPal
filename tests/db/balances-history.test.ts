@@ -48,7 +48,7 @@ async function clinic(label: string) {
 }
 
 const unpaid = (user: string, org: string, facility: string | null = null) =>
-  asUser<{ invoice_number: string; due_minor: string; family_name: string; facility_name: string; ticket_date: string }>(user,
+  asUser<{ invoice_number: string; due_minor: string; family_name: string; facility_name: string; ticket_date: string; bill_open: boolean }>(user,
     "select * from public.list_unpaid_invoices($1, $2)", [org, facility]).then((r) => r.rows);
 interface History { patient: { patient_number: string }; due_minor: number;
   invoices: { invoice_number: string | null; status: string; due_minor: number; facility_name: string; item_count: number }[];
@@ -70,7 +70,7 @@ async function bill(c: Awaited<ReturnType<typeof clinic>>, visit: string, svc: s
 const close = (visit: string) => asSuperuser("update visits set status = 'clinically_closed' where id = $1", [visit]);
 
 describe("outstanding balances (04.09)", () => {
-  it("lists every invoice still owed, oldest first; paid invoices and drafts are left out", async () => {
+  it("lists every invoice still owed, oldest first, with open visit bills; paid invoices are left out", async () => {
     const c = await clinic("Bal-List");
     // The patient's first visit: issued, then partly paid.
     let first = await start(c.cashier.user, c.org, c.visit);
@@ -91,10 +91,12 @@ describe("outstanding balances (04.09)", () => {
     const later = await billedVisit(c, delta, c.dressing);
 
     const rows = await unpaid(c.cashier.user, c.org);
-    expect(rows.map((r) => [r.family_name, Number(r.due_minor)])).toEqual([["Alpha", 3000], ["Delta", 1500]]);
-    expect(rows[1]!.invoice_number).toBe(later.inv.invoice_number);
+    // UAT-12: Charlie's open (draft) visit bill is owed too, flagged "bill open", as the queue's Pay tag counts it.
+    expect(rows.map((r) => [r.family_name, Number(r.due_minor), r.bill_open])).toEqual(
+      [["Alpha", 3000, false], ["Charlie", 5000, true], ["Delta", 1500, false]]);
+    expect(rows[2]!.invoice_number).toBe(later.inv.invoice_number);
     // The owner sees the same; one site only works too.
-    expect(await unpaid(c.owner, c.org, c.facility)).toHaveLength(2);
+    expect(await unpaid(c.owner, c.org, c.facility)).toHaveLength(3);
   });
 
   it("is limited to the full billing view, the person's sites and the clinic", async () => {

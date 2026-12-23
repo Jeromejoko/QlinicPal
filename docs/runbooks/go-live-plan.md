@@ -1,11 +1,11 @@
-# Go-live plan (status on 22 December 2026)
+# Go-live plan (status on 23 December 2026)
 
 For the product owner. It puts the remaining steps in order, says who does each one, and points to the runbook that
 has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the decision is recorded there.
 
 **Where things stand**
-- All the software for the pilot is on `main` (last change: PR #137, cancelled-test credit and prescription-only
-  medicines). No 🔴 row is left in `docs/tech-debt.md`.
+- All the software for the pilot is on `main` (last change: PR #141, UAT batch 1 queue board, after PR #140, UAT
+  batch 1 money agrees). No 🔴 row is left in `docs/tech-debt.md`. Batch 1 is not on production yet: step 1a.
 - **Step 1 is done.** On 21 December 2026 the production database was updated up to `20270307000001` (runs of
   *Apply database migrations* at 04:10 and 04:38 UTC). `20270303000001` to `20270305000001` were already applied
   when the first run started; `20270306000001` and `20270307000001` were applied by the second. Both runs deployed
@@ -19,6 +19,7 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
 | # | Step | Who | Details |
 |---|---|---|---|
 | 1 | ✅ Update the production database and server functions (done 21 Dec) | Owner (approves the run) | `production-deploy.md` |
+| 1a | Deploy UAT batch 1 (#140, #141): database, web app, nightly job | Owner | below |
 | 2 | Check the web app and the database are the same version | Owner | below |
 | 3 | ⏳ Turn on AI reading of register photos and run its pilot (waiting for ZDR) | Owner, records clerk | below, ADR 0009 |
 | 4 | ✅ Choose how old patients come in from the paper register (decided 22 Dec) | Owner, manager | below |
@@ -31,6 +32,47 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
 Production is at `20270307000001` and `register-page-read` is deployed (see above). For later updates, follow
 `production-deploy.md` §"Each time", steps 3 to 6: **Actions → Apply database migrations → Run workflow →
 production**, then approve. Afterwards every migration must show a value in the *Remote* column.
+
+## 1a. Deploy UAT batch 1 (PR #140 and PR #141)
+Both are merged on `main` (merge commit `3a7ad0c`, 23 December 2026). Production is still at `20270307000001`, so the
+live app does not show them yet, and the UAT tasks marked "Ready to test" (UAT-12 to UAT-23, UAT-41) can be tested
+only once these steps are done. Two migrations, applied in this order by the run itself:
+`20270308000001_money_agrees.sql` (#140), then `20270309000001_queue_board_uat.sql` (#141).
+
+1. **CI green on `main`.** In **Actions**, the **CI** run for `3a7ad0c` and the automatic **Apply database
+   migrations** run on development that follows it must both finish green.
+2. **Look at development first** (optional, 5 minutes). Queue: Expected, Checked in, With doctor, After
+   consultation, and "Done today" under the board. Today: "Waiting now" opens Checked in; "To pay" counts older
+   bills too. Finance → Unpaid: open bills show "Bill open".
+3. **Note what is left open on production.** On production, open **Queue → Open from earlier days** and write down
+   how many visits are listed. Once the nightly job runs on production (step 7), it closes them at once:
+   - still waiting → cancelled, "Left without being seen" (the bill stays as it is);
+   - After consultation → closed; draft bills are **issued** and stay due in **Finance → Unpaid**;
+   - still With doctor → left open, in the doctor's "My visits to close".
+
+   Close by hand, now, any visit that should end differently.
+4. **Take a backup** (`backup-restore.md`): the job issues bills, and an applied migration has no automatic undo.
+5. **Update the database:** **Actions → Apply database migrations → Run workflow**, *Use workflow from* `main`,
+   project `production`, then **Review deployments → production → Approve and deploy** (`production-deploy.md`
+   §"Each time"). In **Show migrations after the run**, `20270308000001` and `20270309000001` must have a value in the
+   *Remote* column.
+6. **Update the web app after the database.** In Vercel, **QlinicPal production project → Deployments**: the
+   Production deployment must be commit `3a7ad0c` (or later) of `main`. If not, open that commit's deployment →
+   **… → Promote to Production**. In **Settings → Environment Variables**, `VITE_SUPABASE_URL` for Production must
+   be the QlinicPal-Prod address (backlog row 39).
+7. **Turn on the nightly job for production.** It is not set up yet: the run of 23 December at 00:43 UTC said
+   "Closing old visits for production not set up yet". Create the `production-jobs` environment as in
+   `production-deploy.md` §"Scheduled jobs on production" (`SUPABASE_PROJECT_REF`, `SUPABASE_SERVICE_ROLE_KEY`).
+   Then **Actions → Close visits left open → Run workflow** once, and read its output: `no_show`, `left_queue`,
+   `closed`, `skipped` and `to_close` are counts only. `skipped` above 0 means a visit could not be closed (for example
+   a bill adjustment waiting for approval); close it by hand (TD-276). The same environment also turns on the
+   reminders, the daily error check and the files backup for production.
+8. **Check production** (as the owner, without changing records): Queue loads with the four columns; Today shows
+   "Waiting now" and "To pay"; **Finance → Unpaid** loads; **Lab** shows the tab "Waiting for payment". Then tell the
+   testers that batch 1 can be tested.
+
+If a screen shows an error after step 6, promote the previous Vercel deployment again; fix the database with a new
+migration (never edit an applied one).
 
 ## 2. Web app and database at the same version
 The web app on Vercel and the database are updated separately. While the database is behind, the newest screens

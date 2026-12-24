@@ -31,3 +31,16 @@ export function requesterLabel(t: ReturnType<typeof useI18n>["t"], o: { source: 
   return t("labx.walkIn");
 }
 
+
+/**
+ * UAT-40: the steps of a request, the same on the worklist and on the request page, in this order: Waiting for payment,
+ * Take sample, Enter result, Check result, Give result. A request still to be paid before its sample (not urgent) waits
+ * for payment (UAT-41).
+ */
+export const LAB_STEPS = ["to_pay", "to_sample", "in_progress", "to_validate", "done"] as const;
+export type LabStep = (typeof LAB_STEPS)[number];
+export const labStepOf = (o: { stage: string; payFirst: boolean }): LabStep | "cancelled" =>
+  o.stage === "to_sample" && o.payFirst ? "to_pay" : (o.stage as LabStep | "cancelled");
+
+/** UAT-46: the lab confirms normal results; a doctor confirms the others (abnormal, critical, or not compared). */
+export const needsDoctor = (flag: string | null) => flag !== "normal";

@@ -16,17 +16,17 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { canSetLabPrices, listLabTests, type LabTest } from "./api";
 import { FlagBadge } from "./FlagBadge";
 import { LabTabs } from "./LabTabs";
-import { requesterLabel, useLabSite } from "./lab-helpers";
+import { LAB_STEPS, labStepOf, needsDoctor, requesterLabel, useLabSite, type LabStep } from "./lab-helpers";
 import { createLabOrder, listLabWorklist, type LabPatient, type WaitingVisit, type Worklist, type WorklistOrder } from "./orders-api";
 
 /** UAT-13 / UAT-41: read again every 5 seconds and when the tab comes back, so a payment shows without a reload. */
 const REFRESH_MS = 5_000;
 const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** UAT-41: a request still to be paid before its sample (not urgent) waits in "Waiting for payment", apart from To sample. */
-const STAGES = ["to_pay", "to_sample", "in_progress", "to_validate", "done"] as const;
-type Stage = (typeof STAGES)[number];
-const stageOfCard = (o: WorklistOrder): Stage => (o.stage === "to_sample" && o.payFirst ? "to_pay" : o.stage as Stage);
+/** UAT-40 / UAT-41: the same steps as the request page (lab-helpers). */
+const STAGES = LAB_STEPS;
+type Stage = LabStep;
+const stageOfCard = (o: WorklistOrder): Stage => labStepOf(o) as Stage;
 
 export function SitePicker({ sites, siteId, choose }: { sites: Site[] | null; siteId: string; choose: (id: string) => void }) {
   const { t } = useI18n();
@@ -140,23 +140,31 @@ export function LabRequestCard({ order, timezone, extra }: { order: WorklistOrde
   const when = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: timezone })
     .format(new Date(order.createdAt));
   const live = order.items.filter((i) => i.status !== "cancelled");
+  const forDoctor = live.some((i) => i.status === "resulted" && needsDoctor(i.resultFlag));
   return (
     <div className="relative flex flex-col gap-2 rounded-card border-2 border-ink bg-surface p-4 hover:bg-brand-soft/40" data-testid="lab-order">
+      {/* UAT-45: the patient is the headline; the request number is small. The whole card opens the request. */}
       <div className="flex flex-wrap items-center gap-2">
         <Link to={`/lab/orders/${order.id}`} aria-label={t("labx.openRequest", { number: order.orderNumber })}
-          className="font-mono font-semibold text-brand-hover underline after:absolute after:inset-0 after:content-['']">
-          {order.orderNumber}
+          className="text-lg font-bold text-ink after:absolute after:inset-0 after:content-['']" data-testid="lab-order-patient">
+          {patientName(order)}
         </Link>
         {order.serviceLabel && (
           <span className="font-mono text-lg font-bold" data-testid="lab-number">{order.serviceLabel}</span>
         )}
         {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
-        <Badge tone={order.source === "consultation" ? "brand" : "neutral"}>{requesterLabel(t, order)}</Badge>
+        {order.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
         {order.payFirst && <Badge tone="danger">{t("labx.payFirst")}</Badge>}
-        {order.deliveredAt && <Badge tone="success">{t("labx.delivered")}</Badge>}
-        <span className="text-sm text-muted">{when}</span>
+        {forDoctor && <Badge tone="warning">{t("labx.waitingDoctor")}</Badge>}
+        {order.deliveredAt && <Badge tone="success">{t("labx.given")}</Badge>}
       </div>
-      <PatientLine patient={order} />
+      <p className="flex flex-wrap gap-x-2 text-sm text-muted">
+        <span className="font-mono">{order.patientNumber}</span>
+        <span>· {t(`patients.sex.${order.sex}` as TranslationKey)} · {patientAge(t, order)}</span>
+        <span>· <span className="font-mono" data-testid="lab-order-number">{order.orderNumber}</span></span>
+        <span>· {requesterLabel(t, order)}</span>
+        <span>· {when}</span>
+      </p>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {live.map((i) => (
           <li key={i.id} className="flex items-center gap-1.5" data-testid="lab-item">

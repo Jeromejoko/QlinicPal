@@ -67,10 +67,10 @@ function BellButton({ organizationId }: { organizationId: string }) {
   function toggle() {
     const next = !open;
     setOpen(next);
-    if (next && data && data.unseen > 0 && data.latestId !== null) {
-      // The "new" marks stay visible while the panel is open; the count goes.
+    if (next && data && data.unseen > 0) {
+      // The "new" marks stay visible while the panel is open; the count goes. Lab notices alone have no event id.
       setData({ ...data, unseen: 0 });
-      void markNoticesSeen(organizationId, siteId, data.latestId).catch(() => undefined);
+      void markNoticesSeen(organizationId, siteId, data.latestId ?? 0).catch(() => undefined);
     } else if (!next) {
       refresh();
     }
@@ -130,6 +130,8 @@ function BellButton({ organizationId }: { organizationId: string }) {
               </ul>
             )}
 
+          <LabSection data={data} time={time} close={() => setOpen(false)} />
+
           <div className="mt-4 flex flex-col gap-1.5 text-sm">
             <Link to="/appointments" onClick={() => setOpen(false)} className="font-semibold underline">{t("bell.openCalendar")}</Link>
             {!data.morningSummary && (
@@ -147,4 +149,46 @@ function noticeLine(n: Notice, time: (iso: string) => string, t: ReturnType<type
   if (n.event === "cancelled") return t("bell.cancelled", { time: time(n.startsAt) });
   if (n.removed) return t("bell.movedAway", { time: time(n.from ?? n.startsAt) });
   return n.from ? t("bell.moved", { from: time(n.from), to: time(n.startsAt) }) : t("bell.booked", { time: time(n.startsAt) });
+}
+
+/**
+ * UAT-56: results of my requests confirmed today. Each opens the report; abnormal and critical are marked. A doctor
+ * also sees how many results wait for a doctor (UAT-46).
+ */
+function LabSection({ data, time, close }: { data: MyNotices; time: (iso: string) => string; close: () => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <h2 className="mt-4 text-[17px] font-bold">{t("bell.labTitle")}</h2>
+      {data.labToConfirm !== null && data.labToConfirm > 0 && (
+        <Link to="/lab/confirm" onClick={close} data-testid="notice-lab-confirm"
+          className="mt-2 flex min-h-11 items-center rounded-[10px] border-2 border-warning px-3 text-sm font-semibold text-ink">
+          {t("bell.toConfirm", { count: data.labToConfirm })}
+        </Link>
+      )}
+      {data.lab.length === 0
+        ? <p className="mt-1 text-sm text-muted">{t("bell.labEmpty")}</p>
+        : (
+          <ul className="mt-2 flex flex-col gap-2" data-testid="notice-lab">
+            {data.lab.map((n) => (
+              <li key={n.orderId}>
+                <Link to={`/lab/orders/${n.orderId}/report`} onClick={close}
+                  className="flex flex-col rounded-[10px] border border-line-soft px-3 py-2 text-sm hover:bg-canvas">
+                  <span className="flex flex-wrap items-center gap-1.5 font-semibold">
+                    {n.isNew && <span className="inline-block size-2 rounded-full bg-brand" aria-hidden />}
+                    {t(n.allDone ? "bell.labReady" : "bell.labPartly", { number: n.orderNumber })}
+                    {n.flag === "critical" && <Badge tone="danger">{t("bell.labCritical")}</Badge>}
+                    {n.flag === "abnormal" && <Badge tone="warning">{t("bell.labAbnormal")}</Badge>}
+                  </span>
+                  <span className="text-[13px] text-muted">
+                    {n.patientName ?? t("bell.patient")} · {time(n.at)}
+                    {n.isNew && <span className="sr-only"> · {t("bell.new")}</span>}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+    </>
+  );
 }

@@ -57,17 +57,23 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("the lab validates a result, prints the report and corrects a validated result with a reason", async ({ page }) => {
+test("an abnormal result waits for a doctor, who confirms it; the report; correcting a confirmed result needs a reason", async ({ page }) => {
   const state = freshState();
   seed(state, LAB);
   await signIn(page, state);
   await page.goto("/lab/orders/lo-1");
   const nfs = page.getByRole("article", { name: "NFS" });
-  await expect(nfs).toContainText("Validé par Léa Labo");
+  await expect(nfs).toContainText("Confirmé par Léa Labo");
+  // UAT-46: the lab confirms normal results only; a positive smear waits for a doctor.
   const ge = page.getByRole("article", { name: "Goutte épaisse" });
-  await ge.getByRole("button", { name: "Valider" }).click();
-  await expect(ge).toContainText("Validé par Aline Mbarga");
-  await expect(ge.getByRole("button", { name: "Valider" })).toHaveCount(0);
+  await expect(ge.getByTestId("lab-waiting-doctor")).toHaveText("Pas normal : un médecin confirme ce résultat.");
+  await expect(ge.getByRole("button", { name: "Confirmer le résultat" })).toHaveCount(0);
+  // The doctor confirms it.
+  state.permissions = [...LAB, "lab.result.confirm_abnormal"];
+  await page.reload();
+  await ge.getByRole("button", { name: "Confirmer le résultat" }).click();
+  await expect(ge).toContainText("Confirmé par Aline Mbarga");
+  await expect(ge.getByRole("button", { name: "Confirmer le résultat" })).toHaveCount(0);
   expect(state.access.map((a) => a.action)).toContain("patient.lab_validate");
 
   // The report: both tests, values, flags in words.
@@ -85,11 +91,11 @@ test("the lab validates a result, prints the report and corrects a validated res
   // Correcting a validated result needs a reason; it is then to validate again.
   await nfs.getByRole("button", { name: "Corriger" }).click();
   await nfs.getByLabel("Hémoglobine (g/dL)").fill("12,4");
-  await nfs.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await nfs.getByRole("button", { name: "Saisir le résultat" }).click();
   await expect(nfs.getByRole("alert")).toHaveText("Indiquez le motif de la correction (3 caractères au moins).");
   await nfs.getByLabel("Motif de la correction").fill("Mauvais tube analysé");
-  await nfs.getByRole("button", { name: "Enregistrer le résultat" }).click();
-  await expect(nfs).toContainText("Correction de la version validée 1 : à valider de nouveau.");
+  await nfs.getByRole("button", { name: "Saisir le résultat" }).click();
+  await expect(nfs).toContainText("Correction de la version confirmée 1 : à confirmer de nouveau.");
   await expect(nfs).toContainText("Motif de la correction : Mauvais tube analysé");
   expect(state.rpcCalls.filter((c) => c.name === "enter_lab_result").at(-1)!.body).toMatchObject({
     p_values: { hb: 12.4 }, p_reason: "Mauvais tube analysé" });
@@ -99,11 +105,13 @@ test("with the second-technician setting, the person who entered a result does n
   const state = freshState();
   seed(state, LAB);
   state.org.lab_second_validation = true;
+  // A normal result, so the lab confirms it (UAT-46).
+  state.labOrders[0]!.items[1]!.result_flag = "normal";
   await signIn(page, state);
   await page.goto("/lab/orders/lo-1");
   const ge = page.getByRole("article", { name: "Goutte épaisse" });
-  await expect(ge).toContainText("Vous avez saisi ce résultat : un autre technicien le valide.");
-  await expect(ge.getByRole("button", { name: "Valider" })).toHaveCount(0);
+  await expect(ge).toContainText("Vous avez saisi ce résultat : un autre technicien le confirme.");
+  await expect(ge.getByRole("button", { name: "Confirmer le résultat" })).toHaveCount(0);
 });
 
 test("the doctor reads validated results on the consultation page and in the patient's record", async ({ page }) => {

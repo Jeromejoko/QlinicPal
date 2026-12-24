@@ -42,7 +42,7 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
   seed(state, LAB);
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Laboratoire", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "À prélever (0)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Prélever (0)" })).toBeVisible();
   // The lab never sees the Patients list.
   await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients" })).toHaveCount(0);
 
@@ -63,14 +63,16 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
   await form.getByRole("button", { name: "Créer la demande (2 examen(s))" }).click();
 
   // The request page: a lab-only visit, the bill, pay before the sample.
-  await expect(page.getByRole("heading", { name: "KIN-LAB-2026-000001" })).toBeVisible();
-  await expect(page.getByText("MVONDO Cyrille")).toBeVisible();
+  await expect(page.getByTestId("lab-order-number")).toHaveText("KIN-LAB-2026-000001");
+  // UAT-45: the patient is the headline.
+  await expect(page.getByRole("heading", { name: "MVONDO Cyrille", level: 1 })).toBeVisible();
   await expect(page.getByText("Enregistré au labo")).toBeVisible();
   const walkIn = state.rpcCalls.find((c) => c.name === "create_walk_in_lab_request")!.body;
   expect(walkIn).toMatchObject({ p_patient_id: null, p_test_ids: ["lt-nfs", "lt-ge"], p_prescriber: null, p_urgent: false,
     p_new_patient: { family_name: "Mvondo", given_names: "Cyrille", sex: "male", estimated_age_years: 41, phone: "+237699000042" } });
   expect(state.visits.at(-1)).toMatchObject({ visit_type: "lab_only", waiting_for: "lab" });
-  await expect(page.getByTestId("lab-lifecycle")).toContainText("Demandé");
+  // UAT-40: the same steps as the worklist; it waits for payment.
+  await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("En attente de paiement");
   await expect(page.getByTestId("lab-due")).toContainText("5 000 FCFA");
   await expect(page.getByRole("form", { name: "Prélèvements à faire" })).toHaveCount(0);
   const pay = page.getByRole("form", { name: "Paiement" });
@@ -85,35 +87,45 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
     p_parts: [{ method: "mobile_money", amount_minor: 5000, provider: "mtn", reference: "MP-0001" }] });
 
   // Samples, then results.
-  await page.getByRole("form", { name: "Prélèvements à faire" }).getByRole("button", { name: "Échantillons prélevés (2 examen(s))" }).click();
+  await page.getByRole("form", { name: "Prélèvements à faire" }).getByRole("button", { name: "Prélèvement fait (2 examen(s))" }).click();
   await expect(page.getByTestId("lab-specimen")).toHaveCount(1);
   const nfs = page.getByRole("form", { name: "Résultat de NFS" });
   await nfs.getByLabel("Hémoglobine (g/dL)").fill("13,1");
-  await nfs.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await nfs.getByRole("button", { name: "Saisir le résultat" }).click();
   const ge = page.getByRole("form", { name: "Résultat de Goutte épaisse" });
   await ge.getByLabel("Résultat").selectOption("Négatif");
-  await ge.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await ge.getByRole("button", { name: "Saisir le résultat" }).click();
 
   // Second-technician rule: the person who entered a result does not validate it.
-  await expect(page.getByRole("article", { name: "NFS" })).toContainText("un autre technicien le valide");
-  await expect(page.getByRole("button", { name: "Valider" })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: "NFS" })).toContainText("un autre technicien le confirme");
+  await expect(page.getByRole("button", { name: "Confirmer le résultat" })).toHaveCount(0);
   for (const id of ["li-1-1", "li-1-2"]) for (const r of state.labResults[id]!) r.entered_by_name = "Luc Labo";
   await page.reload();
-  await page.getByRole("article", { name: "NFS" }).getByRole("button", { name: "Valider" }).click();
-  await page.getByRole("article", { name: "Goutte épaisse" }).getByRole("button", { name: "Valider" }).click();
+  await page.getByRole("article", { name: "NFS" }).getByRole("button", { name: "Confirmer le résultat" }).click();
+  await page.getByRole("article", { name: "Goutte épaisse" }).getByRole("button", { name: "Confirmer le résultat" }).click();
 
-  // Done: give the results. SMS is only recorded (TD-217); printing records the delivery.
+  // Done: give the results (UAT-43, UAT-49). No SMS or WhatsApp; printing is logged but is not a handover.
   const deliver = page.getByRole("region", { name: "Remettre les résultats" });
-  await expect(deliver).toContainText("+237 699 00 00 42");
-  await deliver.getByRole("button", { name: "Envoyer par SMS" }).click();
-  await expect(deliver).toContainText("SMS noté par Aline Mbarga");
+  await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("Remettre le résultat");
+  await expect(deliver.getByRole("button", { name: /SMS|WhatsApp/ })).toHaveCount(0);
   await deliver.getByRole("link", { name: "Imprimer le compte rendu" }).click();
   const report = page.getByTestId("lab-report");
   await expect(report).toContainText("MVONDO Cyrille");
   await expect(report).toContainText("12");
   await page.getByRole("button", { name: "Imprimer" }).click();
-  await expect.poll(() => state.rpcCalls.filter((c) => c.name === "record_lab_delivery").map((c) => c.body.p_method)).toEqual(["sms", "print"]);
+  await expect.poll(() => state.rpcCalls.filter((c) => c.name === "record_lab_delivery").map((c) => c.body.p_method)).toEqual(["print"]);
+  expect(state.labOrders[0]!.delivered_at ?? null).toBeNull();
+  await page.goBack();
+  await expect(deliver).toContainText("Imprimé par Aline Mbarga");
+  await deliver.getByRole("button", { name: "Remis au patient" }).click();
+  await expect(deliver).toContainText("Remis au patient par Aline Mbarga");
+  await expect(deliver.getByRole("button", { name: "Remis au patient" })).toHaveCount(0);
+  await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("✓ Remis au patient");
+  expect(state.rpcCalls.filter((c) => c.name === "record_lab_delivery").map((c) => c.body.p_method)).toEqual(["print", "given"]);
   expect(state.visits.at(-1)!.status).toBe("completed");
+  // It leaves the worklist.
+  await page.goto("/lab?stage=done");
+  await expect(page.getByRole("tab", { name: "Remettre le résultat (0)" })).toBeVisible();
 
   // History: found by test name, reprint.
   await page.goto("/lab/history");
@@ -155,13 +167,16 @@ test("a walk-in for a known patient: search by phone, possible duplicate, cancel
   await expect(form.getByTestId("walkin-chosen")).toContainText("ESP-000001");
   await form.getByLabel("Médecin demandeur (extérieur, facultatif)").fill("Dr Kamga, CMA Fictif");
   await form.getByRole("button", { name: "Créer la demande (1 examen(s))" }).click();
-  await expect(page.getByRole("heading", { name: "KIN-LAB-2026-000001" })).toBeVisible();
+  await expect(page.getByTestId("lab-order-number")).toHaveText("KIN-LAB-2026-000001");
   expect(state.patients).toHaveLength(1);
   await expect(page.getByText("Dr Kamga, CMA Fictif (médecin extérieur)")).toBeVisible();
 
   // No price: nothing to pay, the sample can be taken; the lab cancels instead, with a reason.
   await expect(page.getByRole("form", { name: "Paiement" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Annuler la demande" }).click();
+  // UAT-42: cancelling is not a step, it is in the ⋯ menu.
+  await expect(page.getByRole("button", { name: "Annuler la demande" })).toHaveCount(0);
+  await page.getByTestId("card-menu").click();
+  await page.getByRole("menuitem", { name: "Annuler la demande" }).click();
   const cancel = page.getByRole("form", { name: "Annuler la demande KIN-LAB-2026-000001 ?" });
   await cancel.getByRole("button", { name: "Oui, annuler la demande" }).click();
   await expect(cancel.getByRole("alert")).toHaveText("Dites pourquoi la demande est annulée.");
@@ -184,15 +199,19 @@ test("a doctor-ordered request shows who asked, and waits for the cashier before
   await signIn(page, state);
   await page.goto("/lab");
   // UAT-41: not paid yet, so it waits in "Waiting for payment", not in To sample.
-  await expect(page.getByRole("tab", { name: "À prélever (0)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Prélever (0)" })).toBeVisible();
   await page.getByRole("tab", { name: "En attente de paiement (1)" }).click();
   const card = page.getByTestId("lab-order");
   await expect(card).toContainText("Demandé par Dr Daniel");
-  await expect(card).toContainText("À payer avant le prélèvement");
+  await expect(card).toContainText("En attente de paiement");
+  // UAT-45: the patient's name is the headline; the request number is small.
+  await expect(card.getByTestId("lab-order-patient")).toHaveText("NGO TESTA Hélène");
+  await expect(card.getByTestId("lab-order-number")).toHaveText("KIN-LAB-2026-000001");
   // The whole card opens the request.
   await card.click();
-  await expect(page.getByRole("heading", { name: "KIN-LAB-2026-000001" })).toBeVisible();
-  await expect(page.getByText("Le paiement se fait à la caisse.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "NGO TESTA Hélène", level: 1 })).toBeVisible();
+  // UAT-42: no payment right, so it says it waits for the cashier.
+  await expect(page.getByText("En attente de la caisse", { exact: false })).toBeVisible();
   await expect(page.getByRole("form", { name: "Prélèvements à faire" })).toHaveCount(0);
 });
 
@@ -212,7 +231,7 @@ test("UAT-41: once paid, the request moves from Waiting for payment to To sample
   // The cashier takes the payment at the desk.
   state.labOrders[0]!.items[0]!.billing = "paid";
   await expect(page.getByRole("tab", { name: "En attente de paiement (0)" })).toBeVisible({ timeout: 8000 });
-  await expect(page.getByRole("tab", { name: "À prélever (1)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Prélever (1)" })).toBeVisible();
 });
 
 test("the Lab prices add-on sets a test's price from the lab catalogue", async ({ page }) => {

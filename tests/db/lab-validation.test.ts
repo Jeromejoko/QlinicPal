@@ -6,7 +6,7 @@ afterAll(async () => {
 });
 
 // Group 14: validation, report, results for doctors and nurses, lab revenue (06.11-06.14). Synthetic data only.
-interface Item { id: string; test_name: string; status: string; validated_version: number; row_version: number }
+interface Item { id: string; test_name: string; status: string; validated_version: number; row_version: number; result_flag?: string | null }
 interface Validated { item_id: string; test_name: string; version: number; values: { key: string; value: unknown; flag: string | null }[];
   flag: string | null; validated_by_name: string; correcting: boolean }
 interface Detail { id: string; order_number: string; items: Item[]; second_validation: boolean;

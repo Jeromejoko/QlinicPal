@@ -100,7 +100,8 @@ describe("today board (Today v2)", () => {
     d = await call<D>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [c.org, d.id, [d.items[0]!.id], key()]);
     d = await call<D>(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
       [c.org, d.items[0]!.id, d.items[0]!.row_version, JSON.stringify({ x: "Normal" }), key()]);
-    await call(c.lab.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [c.org, d.items[0]!.id, d.items[0]!.row_version, key()]);
+    // A text result is not compared with normal values: the doctor confirms it (UAT-46).
+    await call(c.doctor.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [c.org, d.items[0]!.id, d.items[0]!.row_version, key()]);
     // A visit from yesterday, with its events moved back a day.
     const old = await checkIn(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Yankee"));
     await asSuperuser("update visits set ticket_date = ticket_date - 1, checked_in_at = checked_in_at - interval '1 day' where id = $1", [old]);

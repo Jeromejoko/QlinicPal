@@ -164,8 +164,10 @@ describe("samples and results (06.06-06.08, 06.10)", () => {
   it("only the lab takes samples and enters results; other clinics and sites are refused", async () => {
     const c = await clinic("LabResults-Roles");
     const d = await detail(c.lab.user, c.org, c.order.id);
+    // The doctor opens a request to confirm results that are not normal (UAT-46), but takes no sample.
+    await expect(detail(c.doctor.user, c.org, c.order.id)).resolves.toMatchObject({ id: c.order.id });
+    await expect(detail(c.reception.user, c.org, c.order.id)).rejects.toThrow("PERMISSION_DENIED");
     for (const who of [c.doctor.user, c.reception.user]) {
-      await expect(detail(who, c.org, c.order.id)).rejects.toThrow("PERMISSION_DENIED");
       await expect(collect(who, c.org, c.order.id, [d.items[0]!.id])).rejects.toThrow("PERMISSION_DENIED");
     }
     const collected = await collect(c.lab.user, c.org, c.order.id, [d.items[0]!.id]);

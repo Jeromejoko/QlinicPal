@@ -493,6 +493,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (state.notices) {
           state.notices.unseen = 0;
           state.notices.notices = (state.notices.notices as Record<string, unknown>[]).map((n) => ({ ...n, new: false }));
+          if (Array.isArray(state.notices.lab)) state.notices.lab = (state.notices.lab as Record<string, unknown>[]).map((n) => ({ ...n, new: false }));
         }
         return json(route, { seen_up_to: b.p_up_to });
       }
@@ -972,8 +973,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const unpaid = (o: MockState["labOrders"][number]) => o.items.filter((i) => i.status !== "cancelled" && ["draft", "to_pay"].includes(i.billing));
       const enrich = (o: MockState["labOrders"][number]) => {
         const v = state.visits.find((x) => x.id === o.visit_id);
-        return { ...o, stage: labStage(o), delivered_at: o.delivered_at ?? null,
-          pay_first: !o.urgent && state.org.payment_timing === "before_doctor" && billingInUse(state) && unpaid(o).length > 0,
+        // As private.lab_unpaid_before_sample: never for an urgent request or an urgent visit (UAT-44).
+        const urgent = o.urgent || v?.priority === "urgent";
+        return { ...o, urgent, stage: labStage(o), delivered_at: o.delivered_at ?? null,
+          pay_first: !urgent && billingInUse(state) && unpaid(o).length > 0,
           bill: { lab_visit: v?.visit_type === "lab_only", state: unpaid(o).length ? "to_pay" : "paid",
             due_minor: unpaid(o).reduce((sum, i) => sum + (i.price_minor ?? 0), 0), currency: state.org.default_currency } };
       };
@@ -995,10 +998,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const perms = state.permissions ?? [];
         if (!perms.includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
         const visitOf = (id: string) => state.visits.find((v) => v.id === id)!;
-        const today = new Date().toISOString().slice(0, 10);
-        const orders = state.labOrders.filter((o) => labStage(o) !== "cancelled" && (!o.delivered_at || o.delivered_at.startsWith(today)))
-          .sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.created_at.localeCompare(b.created_at))
-          .map((o) => ({ ...enrich(o), requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id),
+        // UAT-43: a request leaves the worklist once given to the patient.
+        const orders = state.labOrders.filter((o) => labStage(o) !== "cancelled" && !o.delivered_at)
+          .map(enrich).sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.created_at.localeCompare(b.created_at))
+          .map((o) => ({ ...o, requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id),
             service_label: visitOf(o.visit_id).after_lab_label ?? (visitOf(o.visit_id).service === "lab" ? visitOf(o.visit_id).service_label : null) ?? null }));
         const counts = Object.fromEntries(["to_sample", "in_progress", "to_validate", "done"]
           .map((k) => [k, orders.filter((o) => o.stage === k).length]));
@@ -1052,7 +1055,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       };
       const labOrderOf = (itemId: string) => state.labOrders.find((x) => x.items.some((i) => i.id === itemId));
       if (name === "get_lab_order") {
-        if (!(state.permissions ?? []).includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
+        if (!(state.permissions ?? []).some((k) => k === "lab.worklist.read" || k === "lab.result.confirm_abnormal")) return fail("PERMISSION_DENIED");
         const o = state.labOrders.find((x) => x.id === body.p_order_id);
         if (!o) return fail("NOT_FOUND");
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_open", section: "lab", fields: [] });
@@ -1146,11 +1149,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, labDetail(o));
       }
       if (name === "validate_lab_result") {
-        if (!(state.permissions ?? []).includes("lab.result.validate")) return fail("PERMISSION_DENIED");
+        const perms = state.permissions ?? [];
+        const doctor = perms.includes("lab.result.confirm_abnormal");
+        if (!perms.includes("lab.result.validate") && !doctor) return fail("PERMISSION_DENIED");
         const o = labOrderOf(String(body.p_item_id))!;
         const item = o.items.find((i) => i.id === body.p_item_id)!;
         if (item.row_version !== body.p_row_version) return fail("CONFLICT");
         if (item.status !== "resulted") return fail("INVALID_TRANSITION");
+        // UAT-46: only a doctor confirms a result that is not normal.
+        if (item.result_flag !== "normal" && !doctor) return fail("DOCTOR_CONFIRMS");
         const last = state.labResults[item.id]!.at(-1)!;
         if (state.org.lab_second_validation && last.entered_by_name === "Aline Mbarga") return fail("SAME_VALIDATOR");
         Object.assign(item, { status: "validated", validated_version: last.version, validated_at: new Date().toISOString(),
@@ -1232,16 +1239,19 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return json(route, labDetail(o));
       }
       if (name === "record_lab_delivery") {
-        if (!(state.permissions ?? []).includes("lab.specimen.manage")) return fail("PERMISSION_DENIED");
+        // UAT-43 / UAT-49: anyone who reads results logs a print; only the lab marks "given"; no SMS or WhatsApp yet.
+        const perms = state.permissions ?? [];
+        const method = String(body.p_method);
+        if (method === "print" ? !perms.some((k) => ["lab.worklist.read", "lab.result.read", "lab.result.confirm_abnormal"].includes(k))
+          : !perms.includes("lab.specimen.manage")) return fail("PERMISSION_DENIED");
+        if (!["print", "given", "sms", "whatsapp"].includes(method)) return fail("INVALID_REQUEST");
+        if (method === "sms" || method === "whatsapp") return fail("NOT_AVAILABLE");
         const o = state.labOrders.find((x) => x.id === body.p_order_id);
         if (!o) return fail("NOT_FOUND");
         if (labStage(o) !== "done") return fail("NOT_VALIDATED");
-        const method = String(body.p_method);
-        if (method !== "print" && !state.patients.find((x) => x.id === state.visits.find((v) => v.id === o.visit_id)!.patient_id)!.phone_primary) {
-          return fail("NO_PHONE");
-        }
         const at = new Date().toISOString();
-        (o.deliveries ??= []).push({ method, status: method === "print" ? "done" : "queued", delivered_at: at, delivered_by_name: "Aline Mbarga" });
+        (o.deliveries ??= []).push({ method, status: "done", delivered_at: at, delivered_by_name: "Aline Mbarga" });
+        if (method === "print") return json(route, labDetail(o));
         o.delivered_at ??= at;
         const v = state.visits.find((x) => x.id === o.visit_id)!;
         if (v.visit_type === "lab_only" && v.waiting_for === "lab") Object.assign(v, { status: "completed", outcome: "completed", closed_at: at });
@@ -1262,10 +1272,19 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const number = `KIN-RC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`;
         return json(route, { ...labDetail(o), receipt: { receipt_id: `rc-lab-${state.receipts.length + 1}`, receipt_number: number } });
       }
+      if (name === "list_lab_to_confirm") {
+        if (!(state.permissions ?? []).includes("lab.result.confirm_abnormal")) return fail("PERMISSION_DENIED");
+        const waits = (o: MockState["labOrders"][number]) => o.items.filter((i) => i.status === "resulted" && i.result_flag !== "normal");
+        const orders = state.labOrders.filter((o) => waits(o).length > 0).map(enrich)
+          .sort((a, b) => Number(waits(b).some((i) => i.result_flag === "critical")) - Number(waits(a).some((i) => i.result_flag === "critical"))
+            || Number(b.urgent) - Number(a.urgent) || a.created_at.localeCompare(b.created_at))
+          .map((o) => ({ ...o, requested_by_me: null, ...labPatient(state.visits.find((v) => v.id === o.visit_id)!.patient_id) }));
+        return json(route, { orders });
+      }
       if (name === "list_lab_history") {
         if (!(state.permissions ?? []).includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
         const q = String(body.p_query ?? "").trim().toLowerCase();
-        const found = state.labOrders.filter((o) => labStage(o) === "done").map((o) => ({ ...enrich(o), requested_by_me: null,
+        const found = state.labOrders.filter((o) => labStage(o) === "done" && o.delivered_at).map((o) => ({ ...enrich(o), requested_by_me: null,
           ...labPatient(state.visits.find((v) => v.id === o.visit_id)!.patient_id) }))
           .filter((o) => !q || `${o.family_name} ${o.given_names} ${o.patient_number} ${o.order_number} ${o.items.map((i) => i.test_name).join(" ")}`
             .toLowerCase().includes(q))

@@ -51,13 +51,14 @@ async function clinic(label: string) {
   const tests = { glu: await test(NUM, 1500), ge: await test(GE, 2000), text: await test(TEXT, 1000) };
   let n = 0;
   // A request the doctor asked for, for a new synthetic patient; paid unless asked otherwise.
-  const order = async (testIds: string[], opts: { pay?: boolean; urgent?: boolean } = {}) => {
+  const order = async (testIds: string[], opts: { pay?: boolean; urgent?: boolean; urgentVisit?: boolean } = {}) => {
     n += 1;
     const who = await call<{ patient_id: string }>(reception.user,
       "select public.register_patient($1, $2, $3, 'Synthia', 'female', null, 40, null, null, null, null, null, null, '[]', $4) as r",
       [c.org, c.facility, `Fictif${"ABCDEFGH"[n]}`, key()]).then((r) => r.patient_id);
     const visit = await call<{ id: string }>(reception.user,
-      "select public.check_in_patient($1, $2, $3, 'lab_only', 'normal', 'doctor', null, null, $4) as r", [c.org, c.facility, who, key()]);
+      "select public.check_in_patient($1, $2, $3, 'lab_only', $4, 'doctor', null, null, $5) as r",
+      [c.org, c.facility, who, opts.urgentVisit ? "urgent" : "normal", key()]);
     const o = await call<{ id: string }>(lab.user, "select public.create_lab_order($1, $2, 'walk_in', null, null, $3, $4, $5) as r",
       [c.org, visit.id, opts.urgent ?? false, testIds, key()]);
     // Synthetic set-up: the doctor is the one who asked (as from a consultation).
@@ -180,8 +181,11 @@ describe("UAT batch 2: handover and shares (UAT-43, UAT-49, UAT-56)", () => {
     expect((await detail(c.lab.user, c.org, plain.id)).pay_first).toBe(true);
     const u = await detail(c.lab.user, c.org, urgent.id);
     expect(u).toMatchObject({ pay_first: false, stage: "to_sample" });
-    const list = await call<{ orders: { id: string }[] }>(c.lab.user, "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
-    expect(list.orders.map((o) => o.id)).toEqual([urgent.id, plain.id]);
+    // An ordinary request for an urgent visit is urgent too: not held for payment, tagged, before the others.
+    const forUrgentVisit = await c.order([c.tests.text], { pay: false, urgentVisit: true });
+    expect((await detail(c.lab.user, c.org, forUrgentVisit.id)).pay_first).toBe(false);
+    const list = await call<{ orders: { id: string; urgent: boolean }[] }>(c.lab.user, "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
+    expect(list.orders.map((o) => [o.id, o.urgent])).toEqual([[urgent.id, true], [forUrgentVisit.id, true], [plain.id, false]]);
     await collect(c.lab.user, c.org, u);
     const owed = await asSuperuser<{ n: string }>(
       "select count(*) as n from private.owed_bills($1, $2) b join invoices i on i.id = b.invoice_id where i.visit_id = $3", [c.org, c.facility, urgent.visit]);

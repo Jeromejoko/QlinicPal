@@ -114,7 +114,7 @@ describe("reports (09.06-09.13)", () => {
     d = await call(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [c.org, d.id, d.items.map((i) => i.id), key()]);
     d = await call(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
       [c.org, d.items[0]!.id, d.items[0]!.row_version, JSON.stringify({ r: "Positif" }), key()]);
-    await call(c.lab.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [c.org, d.items[0]!.id, d.items[0]!.row_version, key()]);
+    await call(c.doctor.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [c.org, d.items[0]!.id, d.items[0]!.row_version, key()]);
 
     const r = await report(c.owner, "laboratory", c.org);
     expect(r.totals).toMatchObject({ requested: 1, validated: 1, cancelled: 0, open: 0, urgent: 1, abnormal: 1 });

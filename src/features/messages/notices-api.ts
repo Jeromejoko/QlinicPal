@@ -7,9 +7,16 @@ export interface Notice {
   /** Moved off this doctor's day (to another doctor or day). */
   removed: boolean; patientName: string | null; by: string | null; isNew: boolean;
 }
+/** UAT-56: a request I asked for with results confirmed today. Never values or test names. */
+export interface LabNotice {
+  orderId: string; orderNumber: string; at: string; flag: "abnormal" | "critical" | null; allDone: boolean;
+  patientName: string | null; isNew: boolean;
+}
 export interface MyNotices {
   timezone: string; appointments: DayAppointment[]; notices: Notice[]; unseen: number; latestId: number | null;
-  morningSummary: boolean;
+  morningSummary: boolean; lab: LabNotice[];
+  /** UAT-46: how many requests wait for a doctor to confirm; null for those who do not confirm. */
+  labToConfirm: number | null;
 }
 
 interface NoticesJson {
@@ -17,6 +24,9 @@ interface NoticesJson {
   appointments: { id: string; starts_at: string; status: DayAppointment["status"]; patient_name: string | null }[];
   notices: { id: number; event: Notice["event"]; occurred_at: string; starts_at: string; from: string | null; removed: boolean;
     patient_name: string | null; by: string | null; new: boolean }[];
+  lab?: { order_id: string; order_number: string; at: string; flag: LabNotice["flag"]; all_done: boolean;
+    patient_name: string | null; new: boolean }[];
+  lab_to_confirm?: number | null;
 }
 
 /** Null when the person takes no appointments at this site (no bell). */
@@ -30,6 +40,9 @@ export async function listMyNotices(organizationId: string, facilityId: string):
     appointments: r.appointments.map((a) => ({ id: a.id, startsAt: a.starts_at, status: a.status, patientName: a.patient_name })),
     notices: r.notices.map((n) => ({ id: n.id, event: n.event, occurredAt: n.occurred_at, startsAt: n.starts_at, from: n.from,
       removed: n.removed, patientName: n.patient_name, by: n.by, isNew: n.new })),
+    lab: (r.lab ?? []).map((n) => ({ orderId: n.order_id, orderNumber: n.order_number, at: n.at, flag: n.flag, allDone: n.all_done,
+      patientName: n.patient_name, isNew: n.new })),
+    labToConfirm: r.lab_to_confirm ?? null,
   };
 }
 

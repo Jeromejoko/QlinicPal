@@ -272,7 +272,8 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
   lab1 = await db.call(as("lab"), "enter_lab_result", { p_organization_id: org, p_item_id: lab1.items[0]!.id,
     p_row_version: lab1.items[0]!.row_version, p_values: json({ result: "Positif", density: 12000 }), p_comment: null,
     p_reason: null, p_idempotency_key: key() });
-  await db.call(as("lab"), "validate_lab_result", { p_organization_id: org, p_item_id: lab1.items[0]!.id,
+  // A positive smear is not normal: the doctor confirms it (UAT-46).
+  await db.call(as("doctor"), "validate_lab_result", { p_organization_id: org, p_item_id: lab1.items[0]!.id,
     p_row_version: lab1.items[0]!.row_version, p_idempotency_key: key() });
   // The lab bill is paid by MTN Mobile Money.
   const billing1 = await db.call<{ invoices: Row[] }>(as("cashier"), "get_visit_billing", { p_organization_id: org, p_visit_id: v1.id });

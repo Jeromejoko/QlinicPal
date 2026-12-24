@@ -123,6 +123,13 @@ async function call<T>(name: string, args: Record<string, unknown>): Promise<T> 
 }
 
 /** Opening the worklist is audited with counts only. */
+/** UAT-46: requests with a result that waits for a doctor at this site (not normal); doctors only. */
+export async function listLabToConfirm(organizationId: string, facilityId: string): Promise<WorklistOrder[]> {
+  const r = await call<{ orders: (OrderJson & PatientJson)[] }>("list_lab_to_confirm",
+    { p_organization_id: organizationId, p_facility_id: facilityId });
+  return r.orders.map((o) => ({ ...toOrder(o), ...toPatient(o), serviceLabel: null }));
+}
+
 export async function listLabWorklist(organizationId: string, facilityId: string): Promise<Worklist> {
   const r = await call<{ orders: (OrderJson & PatientJson & { service_label?: string | null })[]; waiting: ({ visit_id: string; ticket_number: number; service_label?: string | null;
     checked_in_at: string; priority: string } & PatientJson)[]; counts?: Record<string, number | string> }>("list_lab_worklist",
@@ -179,7 +186,7 @@ export interface ValidatedResult {
 export interface LabParameterDef {
   key: string; name: string; kind: "number" | "choice" | "text"; unit?: string; decimals?: number; choices?: string[];
 }
-export interface LabDelivery { method: "print" | "sms" | "whatsapp"; status: "done" | "queued"; deliveredAt: string; deliveredByName: string }
+export interface LabDelivery { method: "print" | "given" | "sms" | "whatsapp"; status: "done" | "queued"; deliveredAt: string; deliveredByName: string }
 export interface LabOrderDetail extends LabOrder, LabPatient {
   timezone: string; facilityName: string; secondValidation: boolean; specimens: Specimen[]; entries: ItemResult[];
   deliveries: LabDelivery[];

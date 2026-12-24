@@ -165,12 +165,15 @@ begin
   perform private.require_permission(p_organization_id, 'lab.worklist.read');
   perform private.require_site_member(p_organization_id, p_facility_id);
   select f.timezone into v_tz from public.facilities f where f.id = p_facility_id;
+  -- UAT-44: an urgent request, or one for an urgent visit, is first and tagged Urgent; it is never held for payment.
   select coalesce(jsonb_agg(x.j order by x.urgent desc, x.created_at), '[]'::jsonb) into v_orders from (
-    select o.urgent, o.created_at, private.lab_order_json(o.id) || private.lab_patient_json(o.patient_id)
-             || jsonb_build_object('service_label', (select coalesce(v.after_lab_label,
-                                                        case when v.service = 'lab' then private.service_label(v) end)
-                                                     from public.visits v where v.id = o.visit_id)) as j
+    select (o.urgent or vv.priority = 'urgent') as urgent, o.created_at,
+           private.lab_order_json(o.id) || private.lab_patient_json(o.patient_id)
+             || jsonb_build_object('urgent', o.urgent or vv.priority = 'urgent',
+                                   'service_label', coalesce(vv.after_lab_label,
+                                                       case when vv.service = 'lab' then private.service_label(vv) end)) as j
     from public.lab_orders o
+    join public.visits vv on vv.id = o.visit_id
     where o.organization_id = p_organization_id and o.facility_id = p_facility_id
       and (exists (select 1 from public.lab_order_items it where it.order_id = o.id
                    and it.status in ('requested', 'collected', 'resulted'))

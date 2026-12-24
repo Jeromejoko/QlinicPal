@@ -48,14 +48,14 @@ test("the lab takes samples, prints labels, enters a critical result, corrects i
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Laboratoire", exact: true }).click();
   await page.getByRole("link", { name: "KIN-LAB-2026-000001" }).click();
-  await expect(page.getByRole("heading", { name: "KIN-LAB-2026-000001" })).toBeVisible();
-  await expect(page.getByText("NGO TESTA Hélène")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "NGO TESTA Hélène", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("lab-order-number")).toHaveText("KIN-LAB-2026-000001");
   expect(state.access.map((a) => a.action)).toContain("patient.lab_open");
 
   // One sample per sample type: blood (NFS + smear) and urine.
   const collect = page.getByRole("form", { name: "Prélèvements à faire" });
   await expect(collect.getByRole("checkbox")).toHaveCount(3);
-  await collect.getByRole("button", { name: "Échantillons prélevés (3 examen(s))" }).click();
+  await collect.getByRole("button", { name: "Prélèvement fait (3 examen(s))" }).click();
   const samples = page.getByTestId("lab-specimen");
   await expect(samples).toHaveCount(2);
   await expect(samples.first()).toContainText("KIN-S-2026-000001 · Sang · NFS, Goutte épaisse");
@@ -68,10 +68,10 @@ test("the lab takes samples, prints labels, enters a critical result, corrects i
   // A critical haemoglobin, typed with a French comma.
   const nfs = page.getByRole("form", { name: "Résultat de NFS" });
   await nfs.getByLabel("Hémoglobine (g/dL)").fill("6,2");
-  await nfs.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await nfs.getByRole("button", { name: "Saisir le résultat" }).click();
   await expect(nfs.getByRole("alert")).toContainText("Remplissez chaque valeur");
   await nfs.getByLabel("Globules blancs (10³/µL)").fill("12");
-  await nfs.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await nfs.getByRole("button", { name: "Saisir le résultat" }).click();
   expect(state.rpcCalls.filter((c) => c.name === "enter_lab_result").at(-1)!.body).toMatchObject({ p_values: { hb: 6.2, gb: 12 } });
   const block = page.getByRole("article", { name: "NFS" });
   await expect(block.getByRole("row", { name: /Hémoglobine/ })).toContainText("6,2 g/dL");
@@ -84,7 +84,7 @@ test("the lab takes samples, prints labels, enters a critical result, corrects i
   await block.getByRole("button", { name: "Corriger" }).click();
   await expect(block.getByLabel("Hémoglobine (g/dL)")).toHaveValue("6,2");
   await block.getByLabel("Hémoglobine (g/dL)").fill("11,5");
-  await block.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await block.getByRole("button", { name: "Saisir le résultat" }).click();
   await expect(block.getByRole("row", { name: /Hémoglobine/ })).toContainText("Bas");
   await expect(block).toContainText("version 2");
   await expect(page.getByText("Résultat critique")).toHaveCount(0);
@@ -92,7 +92,7 @@ test("the lab takes samples, prints labels, enters a critical result, corrects i
   // The smear: a choice.
   const ge = page.getByRole("form", { name: "Résultat de Goutte épaisse" });
   await ge.getByLabel("Résultat").selectOption("Positif");
-  await ge.getByRole("button", { name: "Enregistrer le résultat" }).click();
+  await ge.getByRole("button", { name: "Saisir le résultat" }).click();
   await expect(page.getByRole("article", { name: "Goutte épaisse" })).toContainText("Anormal");
 
   // The blood sample has results: it cannot be rejected; the urine one can, and its test is to take again.

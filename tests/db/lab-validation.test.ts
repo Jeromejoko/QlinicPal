@@ -96,12 +96,14 @@ describe("validation, report and results for readers (06.11-06.13)", () => {
     expect(byName(seen!, "Hémoglobine")).toMatchObject({ status: "resulted", validated_version: 0 });
     expect(seen!.results).toEqual([]);
 
+    // UAT-46: the haemoglobin of 6.5 is critical, so the lab cannot confirm it: a doctor does.
+    await expect(validate(c.lab.user, c.org, byName(d, "Hémoglobine"))).rejects.toThrow("DOCTOR_CONFIRMS");
     const idem = key();
-    d = await validate(c.lab.user, c.org, byName(d, "Hémoglobine"), idem);
+    d = await validate(c.doctor.user, c.org, byName(d, "Hémoglobine"), idem);
     expect(byName(d, "Hémoglobine")).toMatchObject({ status: "validated", validated_version: 1 });
     await expect(validate(c.lab.user, c.org, byName(d, "Hémoglobine"))).rejects.toThrow("INVALID_TRANSITION");
     [seen] = await visitOrders(c.nurse.user, c.org, o.visit);
-    expect(seen!.results).toMatchObject([{ test_name: "Hémoglobine", version: 1, flag: "critical", validated_by_name: "Luc Labo",
+    expect(seen!.results).toMatchObject([{ test_name: "Hémoglobine", version: 1, flag: "critical", validated_by_name: "Daniel",
       correcting: false, values: [{ key: "hb", value: 6.5, flag: "critical_low" }] }]);
 
     // Correction after validation needs a reason; the readers keep version 1 until version 2 is validated.
@@ -147,7 +149,7 @@ describe("validation, report and results for readers (06.11-06.13)", () => {
     expect(changes.rowCount).toBe(1);
     const o = await c.order([c.tests.ge]);
     let d = await collect(c.lab.user, c.org, await detail(c.lab.user, c.org, o.id));
-    d = await enter(c.lab.user, c.org, d.items[0]!, { result: "Positif" });
+    d = await enter(c.lab.user, c.org, d.items[0]!, { result: "Négatif" });
     expect(d.second_validation).toBe(true);
     expect(d.results[0]!.entered_by_me).toBe(true);
     await expect(validate(c.lab.user, c.org, d.items[0]!)).rejects.toThrow("SAME_VALIDATOR");
@@ -160,13 +162,20 @@ describe("validation, report and results for readers (06.11-06.13)", () => {
     expect((await validate(c.lab.user, c.org, d.items[0]!)).items[0]!.status).toBe("validated");
   });
 
-  it("only the lab validates; only the lab, nurses and doctors read results; other clinics are refused", async () => {
+  it("the lab confirms normal results, a doctor the others; only the lab, nurses and doctors read results; other clinics are refused", async () => {
     const c = await clinic("LabValidation-Roles");
     const o = await c.order([c.tests.ge]);
     let d = await collect(c.lab.user, c.org, await detail(c.lab.user, c.org, o.id));
     d = await enter(c.lab.user, c.org, d.items[0]!, { result: "Positif" });
-    for (const who of [c.doctor.user, c.owner]) await expect(validate(who, c.org, d.items[0]!)).rejects.toThrow("PERMISSION_DENIED");
-    await validate(c.lab.user, c.org, d.items[0]!);
+    expect(d.items[0]!.result_flag).toBe("abnormal");
+    for (const who of [c.owner, c.nurse.user, c.reception.user]) await expect(validate(who, c.org, d.items[0]!)).rejects.toThrow("PERMISSION_DENIED");
+    await expect(validate(c.lab.user, c.org, d.items[0]!)).rejects.toThrow("DOCTOR_CONFIRMS");
+    // The doctor opens the request (audited) and confirms it.
+    expect((await detail(c.doctor.user, c.org, o.id)).items[0]!.status).toBe("resulted");
+    await validate(c.doctor.user, c.org, d.items[0]!);
+    const by = await asSuperuser<{ summary: { by: string } }>(
+      "select summary from audit_events where organization_id = $1 and action = 'patient.lab_validate'", [c.org]);
+    expect(by.rows.map((x) => x.summary.by)).toEqual(["doctor"]);
     for (const who of [c.reception.user, c.cashier.user, c.owner]) {
       await expect(report(who, c.org, o.id)).rejects.toThrow("PERMISSION_DENIED");
       await expect(patientResults(who, c.org, c.patient)).rejects.toThrow("PERMISSION_DENIED");

@@ -114,7 +114,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `get_health_report_form` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `get_health_reporting` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `get_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
-| `get_lab_order` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
+| `get_lab_order` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |
 | `get_lab_report` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `get_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `get_message_sender` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: whose name the patient messages carry (no ids or keys). `message-consent.test.ts`. |
@@ -157,6 +157,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_lab_history` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
+| `list_lab_to_confirm` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `list_lab_worklist` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `list_message_log` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `list_messages_to_send` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -334,4 +335,4 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `update_service` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `update_specialty` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `update_visit_assignment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
-| `validate_lab_result` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
+| `validate_lab_result` |  |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |

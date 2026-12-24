@@ -56,4 +56,66 @@ describe("jobs in the database", () => {
       client.release();
     }
   });
+
+  // TD-277: what the daily error check reads. Counts, times and secret names only.
+  const health = (client: { query: typeof pool.query }) =>
+    client.query<{ r: Record<string, unknown> }>("select public.job_health() as r").then((r) => r.rows[0]!.r);
+
+  it("job health: says Cron is missing here, and that both secrets are missing", async () => {
+    expect(await asServiceRole<{ r: unknown }>("select public.job_health() as r").then((r) => r.rows[0]!.r)).toEqual({
+      cron_available: false, jobs: [], secrets_missing: ["qlinicpal_project_url", "qlinicpal_service_role_key"], reminder_calls: null });
+  });
+
+  it("job health: only the service key reads it", async () => {
+    const c = await createClinic("JobHealth");
+    await expect(asUser(c.owner, "select public.job_health()")).rejects.toThrow(/permission denied/);
+    await expect(asUser(null, "select public.job_health()")).rejects.toThrow(/permission denied/);
+  });
+
+  it("job health: failed and late runs, a missing job, an empty secret, failed reminder calls", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query(`create schema cron; create schema vault; create schema net;
+        create table cron.job (jobid bigint primary key, jobname text, active boolean);
+        create table cron.job_run_details (runid bigserial primary key, jobid bigint, status text, start_time timestamptz,
+                                           end_time timestamptz, return_message text);
+        create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+        create table net._http_response (id bigint primary key, status_code integer, error_msg text, timed_out boolean,
+                                         created timestamptz);`);
+      // Only close-old-visits is scheduled: one success 20 minutes ago, one failure, one run from two days ago.
+      await client.query(`insert into cron.job values (1, 'close-old-visits', true);
+        insert into cron.job_run_details (jobid, status, start_time, end_time, return_message) values
+          (1, 'succeeded', now() - interval '20 minutes', now() - interval '19 minutes', 'ok'),
+          (1, 'failed', now() - interval '50 minutes', now() - interval '50 minutes', 'ERROR: not a patient message'),
+          (1, 'succeeded', now() - interval '2 days', now() - interval '2 days', 'ok');
+        insert into vault.decrypted_secrets values ('qlinicpal_project_url', 'https://example.test'),
+                                                   ('qlinicpal_service_role_key', '');
+        insert into net._http_response values (1, 200, null, false, now() - interval '1 hour'),
+          (2, 500, null, false, now() - interval '30 minutes'), (3, null, 'timeout', true, now() - interval '10 minutes'),
+          (4, 500, null, false, now() - interval '3 days');`);
+      const r = await health(client);
+      expect(r).toMatchObject({
+        cron_available: true, secrets_missing: ["qlinicpal_service_role_key"], reminder_calls: { total: 3, failed: 2 },
+        jobs: [
+          { name: "close-old-visits", scheduled: true, active: true, runs: 2, failed: 1, late: false },
+          { name: "send-reminders", scheduled: false, active: false, runs: 0, failed: 0, last_success_at: null, late: true },
+        ] });
+      // No job message leaves the database.
+      expect(JSON.stringify(r)).not.toContain("message");
+      expect(JSON.stringify(r)).not.toContain("example.test");
+
+      // Late: close-old-visits has not succeeded for 3 hours; a paused job is late too.
+      await client.query(`update cron.job_run_details set end_time = now() - interval '3 hours' where status = 'succeeded';
+        insert into cron.job values (2, 'send-reminders', false);
+        insert into cron.job_run_details (jobid, status, start_time, end_time) values
+          (2, 'succeeded', now() - interval '5 minutes', now() - interval '5 minutes');
+        update vault.decrypted_secrets set decrypted_secret = 'test-key-not-real';`);
+      expect(await health(client)).toMatchObject({ secrets_missing: [],
+        jobs: [{ name: "close-old-visits", late: true }, { name: "send-reminders", scheduled: true, active: false, late: true }] });
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
+  });
 });

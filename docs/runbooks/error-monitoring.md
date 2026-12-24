@@ -25,8 +25,25 @@ production, see `production-deploy.md`):
 | Variable | `SUPABASE_PROJECT_REF` | The project's ID |
 | Secret | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → **Project Settings → API keys** → the secret (service-role) key |
 
-The key is used only to call `public.error_summary()`, which returns three counts. A project without these settings is
-skipped with a warning. Run it once by hand (**Run workflow**) to check both lines are green.
+The key is used only to call `public.error_summary()`, which returns three counts, and `public.job_health()` (below).
+A project without these settings is skipped with a warning. Run it once by hand (**Run workflow**) to check both lines
+are green.
+
+### The database jobs (TD-277)
+The same run reads `public.job_health()`: how the Supabase Cron jobs `close-old-visits` and `send-reminders` went.
+When one needs attention it opens a second issue, "Database jobs need attention on <date> (<project>)". It says:
+
+| The issue says | What to do |
+|---|---|
+| Supabase Cron is not turned on | Database → Extensions: turn on `pg_cron` and `pg_net`, then apply `20270310000001_jobs_in_database.sql` again (`production-deploy.md`) |
+| `<job>` is not scheduled, or is paused | Integrations → Cron → Jobs: re-run the migration's `cron.schedule` lines, or turn the job back on |
+| `<job>` failed n time(s) | Open the job's **History** and read the failed run's message (in Supabase only) |
+| `<job>` has not succeeded since … | Same: History. For `close-old-visits`, old visits stay open until it runs again |
+| Vault secret(s) missing or empty | Project Settings → Vault: add `qlinicpal_project_url` and `qlinicpal_service_role_key` (`production-deploy.md`) |
+| Calls to the send-reminders server function failed | Edge Functions → `send-reminders` → Logs. The job asked, but the function answered with an error |
+
+A job is late when it has not succeeded for 2 hours (`close-old-visits`, runs twice an hour) or 1 hour
+(`send-reminders`, every 10 minutes). Close the issue once the next runs are green.
 
 ## 3. Reading the details
 In Supabase: **SQL Editor**, then:

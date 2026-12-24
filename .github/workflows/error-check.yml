@@ -7,6 +7,9 @@ name: Daily error check
 # `production-jobs` (main only, no approval, so the daily run does not wait for anyone): the project's service key and
 # its ID, nothing else (docs/runbooks/production-deploy.md). The count is read with `public.error_summary()`, so no
 # Supabase account token is needed.
+# TD-277: it also reads `public.job_health()` (the Supabase Cron jobs close-old-visits and send-reminders: failed or late
+# runs, a missing Vault secret, failed reminder calls) and opens a separate issue when a job needs attention. Counts,
+# times and secret names only.
 on:
   schedule:
     - cron: "17 6 * * *" # 07:17 in Douala
@@ -69,4 +72,19 @@ jobs:
             gh issue create --repo "$GITHUB_REPOSITORY" --title "App errors on $DAY ($PROJECT)" --body-file "$RUNNER_TEMP/issue.md"
           else
             echo "No error recorded in the last 24 hours ($PROJECT)."
+          fi
+      - name: Check the database jobs
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sS --fail-with-body -X POST "https://$SUPABASE_PROJECT_REF.supabase.co/rest/v1/rpc/job_health" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/json" -d '{}' > "$RUNNER_TEMP/jobs.json"
+          DAY=$(date -u +%F)
+          node scripts/job-health.mjs "$RUNNER_TEMP/jobs.json" "$DAY" "$PROJECT" > "$RUNNER_TEMP/jobs.md"
+          if [ -s "$RUNNER_TEMP/jobs.md" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Database jobs need attention on $DAY ($PROJECT)" --body-file "$RUNNER_TEMP/jobs.md"
+          else
+            echo "The database jobs ran as expected ($PROJECT)."
           fi

@@ -75,6 +75,12 @@ UAT-41) can be tested on production once steps 6 and 7 are done. The run applied
    hours, so both jobs now run in the database (`production-deploy.md` §"Jobs run by the database"). Add the two Vault
    secrets to QlinicPal-Prod (and to development), then check **Integrations → Cron → Jobs**: `close-old-visits` and
    `send-reminders` show runs that *succeeded*. Until then, keep automatic reminders off for the pilot clinic.
+   ✅ Done 23 December 2026 (both projects).
+7c. **Alerts for the jobs (TD-277).** After `20270312000001_job_health.sql` is merged, run **Apply database
+   migrations** for development, then production (as in step 5). Then **Actions → Daily error check → Run workflow**:
+   both lines green. Each project then gets a "Database jobs need attention" issue only when a job fails, is late, or
+   lacks a Vault secret (`error-monitoring.md` §"The database jobs"). With no messaging provider yet, a run of
+   `send-reminders` that sends nothing is fine and raises no issue.
 8. **Check production** (as the owner, without changing records): Queue loads with the four columns; Today shows
    "Waiting now" and "To pay"; **Finance → Unpaid** loads; **Lab** shows the tab "Waiting for payment". Then tell the
    testers that batch 1 can be tested.

@@ -42,6 +42,13 @@ Migration `20270310000001_jobs_in_database.sql`: extensions `pg_cron` and `pg_ne
 (`*/10 * * * *`). No table, RLS, audit or permission change. Where the extensions are missing (the test database),
 nothing is scheduled.
 
+## Alerts (TD-277)
+The daily error check (`.github/workflows/error-check.yml`) calls `public.job_health()` with the service key and opens
+an issue "Database jobs need attention" when a job failed, is late (no success for 2 hours for `close-old-visits`, 1
+hour for `send-reminders`), is missing or paused, when a Vault secret is missing or empty, or when calls to the
+send-reminders function failed (pg_net answers). Counts, times and secret names only; no job message, address or key
+(migration `20270312000001_job_health.sql`, `scripts/job-health.mjs`, `docs/runbooks/error-monitoring.md`).
+
 ## UI states
 None. The run history is in Supabase: **Integrations → Cron → Jobs → (job) → History**.
 

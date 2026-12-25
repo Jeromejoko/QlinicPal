@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
+import { MoreMenu } from "@/components/ui/MoreMenu";
+import { RecordSection } from "@/components/ui/RecordSection";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { PatientLabResults } from "@/features/lab/PatientLabResults";
@@ -18,15 +20,13 @@ import {
 import { patientAge, patientName } from "./format";
 import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
-import { ConsentSummary, MessageConsentEditor } from "./MessageConsent";
-import { NewsConsentPanel } from "./NewsConsent";
-import { PatientReminders } from "./PatientReminders";
+import { PatientMessagesSection } from "./PatientMessagesSection";
 import { RegistrationForm } from "./RegisterPatientPage";
 import { CheckInForm } from "@/features/visits/CheckInForm";
 import { bookUrl, canSeeAppointments } from "@/features/appointments/api";
 import { PatientAppointments } from "@/features/appointments/PatientAppointments";
 import { VisitHistory } from "@/features/visits/VisitHistory";
-import { canReadClinical } from "@/features/clinical/api";
+import { canReadClinical, getPatientClinical, type Clinical } from "@/features/clinical/api";
 import { ClinicalCard } from "@/features/clinical/ClinicalCard";
 import { ageInYears } from "@/lib/age";
 import { canViewBilling, newBillPath } from "@/features/billing/billing-api";
@@ -47,21 +47,10 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <Card className="flex flex-col gap-4 p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </Card>
-  );
-}
-
 type Editing = null | "details" | "contacts" | "insurance" | "messages" | "checkin";
-/** UX restructure PR 7: the parts of the patient file. */
-const TABS = ["overview", "visits", "lab", "prescriptions", "billing"] as const;
+/** UX restructure PR 7: the parts of the patient file. UAT-37: Overview is medical information and appointments; Details
+ * is everything else about the person. */
+const TABS = ["overview", "details", "visits", "lab", "prescriptions", "billing"] as const;
 type Tab = (typeof TABS)[number];
 
 /** A patient's record (02.05), with editing (02.06), emergency contacts (02.07) and insurance (02.08). */
@@ -82,6 +71,11 @@ export function PatientProfilePage() {
   const [params, setParams] = useSearchParams();
   const [record, setRecord] = useState<PatientRecord | null>(null);
   const [access, setAccess] = useState<AccessEntry[] | null>(null);
+  // UAT-36: the access history opens from the ⋯ menu, not at the bottom of the page.
+  const [showAccess, setShowAccess] = useState(false);
+  // UAT-35: the medical information, loaded once for the allergies shown on every tab.
+  const [clinical, setClinical] = useState<{ id: string; clinical: Clinical | null; error: TranslationKey | null } | null>(null);
+  const navigate = useNavigate();
   const [error, setError] = useState<TranslationKey | null>(null);
   // "?checkin=1" (from the registration confirmation) opens the check-in form straight away.
   // "?edit=details" (reception flow A: "Complete the record") opens the details form.
@@ -97,7 +91,11 @@ export function PatientProfilePage() {
     const r = await openPatientRecord(organizationId, id);
     if (opened.current !== id) return; // another patient was opened meanwhile
     setRecord(r);
-    if (canSeeAccess) setAccess(await listPatientAccess(organizationId, id));
+    // UAT-35: the medical information once (an audited opening), for the allergies on every tab and the Overview.
+    if (canReadClinical(clinic?.permissions)) {
+      getPatientClinical(organizationId, id).then((c) => { if (opened.current === id) setClinical({ id, clinical: c, error: null }); },
+        (caught: unknown) => { if (opened.current === id) setClinical({ id, clinical: null, error: errorMessageKey(caught) }); });
+    }
   }
 
   useEffect(() => {
@@ -105,7 +103,8 @@ export function PatientProfilePage() {
     opened.current = patientId;
     load(patientId).catch((caught: unknown) => setError(errorMessageKey(caught)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load is recreated each render; the ids are what matter
-  }, [organizationId, canRead, canSeeAccess, patientId]);
+  }, [organizationId, canRead, patientId]);
+
 
   // The details form needs the clinic's registration settings (allowed documents, birth date rule).
   useEffect(() => {
@@ -127,7 +126,7 @@ export function PatientProfilePage() {
     setRecord(r);
     setEditing(null);
     setNotice("edit.saved");
-    if (canSeeAccess && organizationId) void listPatientAccess(organizationId, r.id).then(setAccess, () => undefined);
+    if (showAccess && organizationId) void listPatientAccess(organizationId, r.id).then(setAccess, () => undefined);
   }
 
   // Someone else saved first: show their version and say so. Nothing of ours was saved.
@@ -138,16 +137,20 @@ export function PatientProfilePage() {
   }
 
   const refreshAccess = () => {
-    if (canSeeAccess && organizationId) void listPatientAccess(organizationId, patientId).then(setAccess, () => undefined);
+    if (showAccess && organizationId) void listPatientAccess(organizationId, patientId).then(setAccess, () => undefined);
   };
+  function openAccess() {
+    setShowAccess(true);
+    if (organizationId) listPatientAccess(organizationId, patientId).then(setAccess, (caught: unknown) => setError(errorMessageKey(caught)));
+  }
 
   const p = clinic?.permissions;
-  const tabs = TABS.filter((x) => x === "overview" || x === "visits"
+  const tabs = TABS.filter((x) => x === "overview" || x === "visits" || (x === "details" && !!opsText)
     || (x === "lab" && !!p?.has("lab.result.read") && canReadClinical(p))
     || (x === "prescriptions" && canReadClinical(p))
     || (x === "billing" && canViewBilling(p)));
   const asked = params.get("tab") as Tab | null;
-  const tab: Tab = asked && tabs.includes(asked) ? asked : "overview";
+  const tab: Tab = editing === "details" && tabs.includes("details") ? "details" : asked && tabs.includes(asked) ? asked : "overview";
   const visit = record?.activeVisit ?? null;
   // Decision 4: lab test, prescription and bill belong to a visit; without an open one, the button asks for a check-in.
   // Backlog task 9: "New bill" goes on the open visit; without one it starts a bill for the patient (certificate, copy...).
@@ -170,6 +173,18 @@ export function PatientProfilePage() {
         {t("edit.edit")}
       </Button>
     ) : null;
+  // UAT-35: allergies on file, in red at the top of every tab, for nurses and doctors.
+  const allergies = clinical?.id === patientId ? (clinical.clinical?.items ?? []).filter((i) => i.kind === "allergy") : [];
+  // UAT-36: the rarer actions, in ⋯.
+  const menu = record && opsText ? [
+    ...(record.status !== "merged" && canExportRecord(clinic?.permissions)
+      ? [{ key: "print", label: t("rp.button"), onClick: () => navigate(`/patients/${record.id}/print`) }] : []),
+    ...(record.status !== "merged" && canExportFhir(clinic?.permissions)
+      ? [{ key: "fhir", label: t("fhir.link"), onClick: () => navigate(`/patients/${record.id}/fhir`) }] : []),
+    ...(canSeeAccess ? [{ key: "access", label: t("profile.access"), onClick: openAccess }] : []),
+    ...(canMerge && record.status !== "merged"
+      ? [{ key: "merge", label: t("merge.fromProfile"), onClick: () => navigate(`/patients/merge?a=${record.id}`) }] : []),
+  ] : [];
 
   const fieldLabel = (field: string) => {
     const key = `edit.field.${field}`;
@@ -241,23 +256,13 @@ export function PatientProfilePage() {
               {opsText && record.status === "active" && !record.addressText?.trim() && (
                 <span title={t("incomplete.why")}><Badge tone="warning" data-testid="profile-incomplete">{t("incomplete.badge")}</Badge></span>
               )}
+              <span className="ml-auto"><MoreMenu label={t("rec.more")} title={t("rec.more")} items={menu} /></span>
             </div>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
               <span className="font-mono text-[15px] font-semibold text-ink" data-testid="profile-number">{record.patientNumber}</span>
               <span>{t(`patients.sex.${record.sex}`)}</span>
               <span>{patientAge(t, record)}</span>
               {record.phone && <span>{formatPhone(record.phone)}</span>}
-              {record.status !== "merged" && canExportRecord(clinic?.permissions) && (
-                <Link to={`/patients/${record.id}/print`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
-                  {t("rp.button")}
-                </Link>
-              )}
-              {record.status !== "merged" && canExportFhir(clinic?.permissions) && (
-                <Link to={`/patients/${record.id}/fhir`} data-testid="fhir-export-link"
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
-                  {t("fhir.link")}
-                </Link>
-              )}
             </p>
             {/* UX restructure PR 7: the actions on this patient. Lab test, Prescribe and Bill open the current visit. */}
             {record.status === "active" && actions.length > 0 && (
@@ -270,6 +275,24 @@ export function PatientProfilePage() {
               </div>
             )}
           </div>
+
+          {showAccess && (
+            <RecordSection title={t("profile.access")} data-testid="access-history"
+              action={<Button variant="secondary" size="sm" onClick={() => setShowAccess(false)}>{t("imp.preview.close")}</Button>}>
+              <p className="text-sm text-muted">{t("profile.accessHint")}</p>
+              {!access && <p className="text-muted">{t("common.loading")}</p>}
+              {access && (
+                <ul className="flex flex-col divide-y divide-line-soft">
+                  {access.map((a, i) => (
+                    <li key={i} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                      <span><span className="font-semibold">{a.actorName}</span> · {describe(a)}</span>
+                      <span className="text-muted">{dateTime.format(new Date(a.occurredAt))}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </RecordSection>
+          )}
 
           {notice && (
             <div role="status" className={`rounded-lg px-4 py-3 text-[15px] ${notice === "edit.conflict" || notice === "file.needVisit" ? "bg-danger-soft text-danger" : "bg-success-soft text-success"}`}>
@@ -309,6 +332,14 @@ export function PatientProfilePage() {
             <Alert>{t("profile.mergedInto", { number: record.mergedIntoNumber })}</Alert>
           )}
 
+          {/* UAT-35: just above the tabs, so it heads every tab. */}
+          {opsText && allergies.length > 0 && (
+            <p role="note" className="rounded-lg border-2 border-danger bg-danger-soft px-4 py-2.5 text-[15px] font-semibold text-danger"
+              data-testid="allergy-banner">
+              {t("rec.allergies", { list: allergies.map((a) => a.severity === "severe" ? `${a.label} (${t("severity.severe")})` : a.label).join(", ") })}
+            </p>
+          )}
+
           {tabs.length > 1 && editing === null && (
             <nav aria-label={t("file.tabs")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">
               {tabs.map((x) => (
@@ -316,7 +347,7 @@ export function PatientProfilePage() {
                   aria-current={x === tab ? "page" : undefined}
                   className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${
                     x === tab ? "border-brand font-semibold text-brand-hover" : "border-transparent text-muted hover:text-ink"}`}>
-                  {t(`file.tab.${x}`)}
+                  {x === "details" ? t("rec.tabDetails") : t(`file.tab.${x}`)}
                 </Link>
               ))}
             </nav>
@@ -333,7 +364,9 @@ export function PatientProfilePage() {
                 canRecordVitals={clinic?.permissions.has("triage.record") ?? false}
                 canManageChronic={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)
                   && (clinic?.permissions.has("visit.close_clinical") ?? false)}
-                startOnVitals={location.hash === "#vitals"} />
+                startOnVitals={location.hash === "#vitals"}
+                loaded={clinical?.id === record.id ? clinical : { clinical: null, error: null }}
+                onLoaded={(c) => setClinical({ id: record.id, clinical: c, error: null })} />
             )}
 
             {record.status !== "merged" && organizationId && canSeeAppointments(clinic?.permissions) && editing === null && (
@@ -341,7 +374,11 @@ export function PatientProfilePage() {
                 patient={{ id: record.id, name: patientName(record), patientNumber: record.patientNumber,
                   familyName: record.familyName, givenNames: record.givenNames, phone: record.phone ?? null }} />
             )}
+            </>
+          )}
 
+          {tab === "details" && (
+            <>
             {editing === "details" ? (
               <Card className="flex flex-col gap-4 p-5">
                 <h2 className="text-lg font-bold">{t("edit.title")}</h2>
@@ -354,7 +391,7 @@ export function PatientProfilePage() {
               </Card>
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
-                <Section title={t("profile.identity")} action={editButton("details")}>
+                <RecordSection title={t("profile.identity")} action={editButton("details")}>
                   <dl className="grid gap-4 sm:grid-cols-2">
                     <Detail label={t("register.familyName")}>{record.familyName}</Detail>
                     <Detail label={t("register.givenNames")}>{record.givenNames}</Detail>
@@ -371,9 +408,9 @@ export function PatientProfilePage() {
                       {record.preferredLanguage ? t(record.preferredLanguage === "fr" ? "profile.langFr" : "profile.langEn") : null}
                     </Detail>
                   </dl>
-                </Section>
+                </RecordSection>
 
-                <Section title={t("profile.contact")} action={editButton("details")}>
+                <RecordSection title={t("profile.contact")} action={editButton("details")}>
                   <dl className="grid gap-4 sm:grid-cols-2">
                     <Detail label={t("register.phonePrimary")}>
                       {record.phone && <a className="underline" href={`tel:${record.phone}`}>{formatPhone(record.phone)}</a>}
@@ -384,21 +421,20 @@ export function PatientProfilePage() {
                     <Detail label={t("settings.address")}>{record.addressText}</Detail>
                     <Detail label={t("register.city")}>{record.city}</Detail>
                   </dl>
-                </Section>
+                </RecordSection>
 
-                <Section title={t("profile.documents")} action={editButton("details")}>
-                  {record.identifiers.length === 0 ? (
-                    <p className="text-muted">{t("profile.noDocuments")}</p>
-                  ) : (
+                <RecordSection title={t("profile.documents")} action={editButton("details")}
+                  status={record.identifiers.length === 0 ? <span className="text-muted">{t("profile.noDocuments")}</span> : null}>
+                  {record.identifiers.length === 0 ? null : (
                     <dl className="grid gap-4 sm:grid-cols-2">
                       {record.identifiers.map((d) => (
                         <Detail key={d.id} label={t(`identifier.${d.type}`)}><span className="font-mono">{d.value}</span></Detail>
                       ))}
                     </dl>
                   )}
-                </Section>
+                </RecordSection>
 
-                <Section title={t("profile.registration")}>
+                <RecordSection title={t("profile.registration")}>
                   <dl className="grid gap-4 sm:grid-cols-2">
                     <Detail label={t("profile.registeredOn")}>{dateTime.format(new Date(record.createdAt))}</Detail>
                     <Detail label={t("profile.registeredAt")}>{record.registeredSite?.name}</Detail>
@@ -409,17 +445,16 @@ export function PatientProfilePage() {
                       </Detail>
                     )}
                   </dl>
-                </Section>
+                </RecordSection>
               </div>
             )}
 
-            <Section title={t("contacts.title")} action={editButton("contacts")}>
+            <RecordSection title={t("contacts.title")} action={editButton("contacts")}
+              status={record.emergencyContacts.length === 0 && editing !== "contacts" ? <span className="text-muted">{t("contacts.none")}</span> : null}>
               {editing === "contacts" && organizationId ? (
                 <EmergencyContactsEditor organizationId={organizationId} record={record} onSaved={saved}
                   onConflict={conflict} onCancel={() => setEditing(null)} />
-              ) : record.emergencyContacts.length === 0 ? (
-                <p className="text-muted">{t("contacts.none")}</p>
-              ) : (
+              ) : record.emergencyContacts.length === 0 ? null : (
                 <ol className="flex flex-col divide-y divide-line-soft">
                   {record.emergencyContacts.map((c) => (
                     <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
@@ -429,34 +464,19 @@ export function PatientProfilePage() {
                   ))}
                 </ol>
               )}
-            </Section>
+            </RecordSection>
 
-            <Section title={t("msg.title")} action={editButton("messages")}>
-              {editing === "messages" && organizationId ? (
-                <MessageConsentEditor organizationId={organizationId} record={record} onSaved={saved} onConflict={conflict}
-                  onCancel={() => setEditing(null)} fallbackLanguage={clinic?.defaultLocale === "en-CM" ? "en" : "fr"} />
-              ) : (
-                <div className="flex flex-col gap-4">
-                  <RemindersHeading />
-                  <ConsentSummary consent={record.messages} timeZone={timeZone} />
-                  {organizationId && canRead && (
-                    <PatientReminders organizationId={organizationId} patientId={patientId} version={record.rowVersion} />
-                  )}
-                  {organizationId && (
-                    <NewsConsentPanel organizationId={organizationId} record={record} canUpdate={canUpdate} timeZone={timeZone}
-                      onSaved={saved} onConflict={conflict} />
-                  )}
-                </div>
-              )}
-            </Section>
+            {organizationId && (
+              <PatientMessagesSection organizationId={organizationId} record={record} canUpdate={canUpdate} timeZone={timeZone}
+                onSaved={saved} onConflict={conflict} />
+            )}
 
-            <Section title={t("insurance.title")} action={editButton("insurance")}>
+            <RecordSection title={t("insurance.title")} action={editButton("insurance")}
+              status={record.insurance.length === 0 && editing !== "insurance" ? <span className="text-muted">{t("insurance.none")}</span> : null}>
               {editing === "insurance" && organizationId ? (
                 <InsuranceEditor organizationId={organizationId} record={record} onSaved={saved}
                   onConflict={conflict} onCancel={() => setEditing(null)} />
-              ) : record.insurance.length === 0 ? (
-                <p className="text-muted">{t("insurance.none")}</p>
-              ) : (
+              ) : record.insurance.length === 0 ? null : (
                 <ul className="flex flex-col gap-3">
                   {record.insurance.map((n, index) => {
                     const expired = n.validUntil !== null && n.validUntil < today;
@@ -480,7 +500,7 @@ export function PatientProfilePage() {
                   })}
                 </ul>
               )}
-            </Section>
+            </RecordSection>
 
             {organizationId && (canRead || canUploadFiles) && (
               <Suspense fallback={null}>
@@ -492,12 +512,6 @@ export function PatientProfilePage() {
             {organizationId && (
               <Attachments organizationId={organizationId} patientId={record.id} canRead={canReadFiles} canUpload={canUploadFiles}
                 closed={record.status === "merged"} dateTime={dateTime} onChange={refreshAccess} />
-            )}
-
-            {canMerge && record.status !== "merged" && (
-              <Link to={`/patients/merge?a=${record.id}`} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">
-                {t("merge.fromProfile")}
-              </Link>
             )}
             </>
           )}
@@ -515,29 +529,8 @@ export function PatientProfilePage() {
           {tab === "billing" && organizationId && editing === null && (
             <PatientBillingPanel organizationId={organizationId} patientId={record.id} onOpened={refreshAccess} />
           )}
-
-          {access && tab === "overview" && (
-            <Section title={t("profile.access")}>
-              <p className="text-sm text-muted">{t("profile.accessHint")}</p>
-              <ul className="flex flex-col divide-y divide-line-soft">
-                {access.map((a, i) => (
-                  <li key={i} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                    <span><span className="font-semibold">{a.actorName}</span> · {describe(a)}</span>
-                    <span className="text-muted">{dateTime.format(new Date(a.occurredAt))}</span>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
         </>
       )}
     </div>
   );
-}
-
-/** Backlog task 20: the reminders consent is named, now that news has its own. */
-function RemindersHeading() {
-  const { t } = useI18n();
-  const opsReady = useI18nArea("ops");
-  return opsReady ? <h3 className="text-[15px] font-bold">{t("news.remindersTitle")}</h3> : null;
 }

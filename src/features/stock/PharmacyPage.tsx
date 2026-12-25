@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
+import { NoMatch, SearchField } from "@/components/ui/Search";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -147,7 +148,7 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="w-72"><TextField label={t("stock.search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <SearchField className="w-72" label={t("stock.search")} value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
         {canSetUp && canPrice && !adding && (
           <Button onClick={() => { setAdding(true); setDone(null); }}>{t("medicine.add")}</Button>
         )}
@@ -160,7 +161,7 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
       {error && <Alert>{t(error)}</Alert>}
       {done && <Alert tone="info">{done}</Alert>}
       {unpriced > 0 && <Alert tone="info"><span data-testid="unpriced">{t("medicine.unpriced", { count: unpriced })}</span></Alert>}
-      {rows && shown.length === 0 && <p className="text-muted">{t("pharmacy.empty")}</p>}
+      {rows && shown.length === 0 && (term ? <NoMatch>{t("stock.noMatch")}</NoMatch> : <p className="text-muted">{t("pharmacy.empty")}</p>)}
       {shown.length > 0 && (
         <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
           <table className="w-full text-left text-[15px]" data-testid="pharmacy-stock">

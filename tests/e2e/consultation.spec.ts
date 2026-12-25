@@ -64,7 +64,7 @@ test("the doctor opens the consultation from the waiting room, writes, saves and
   await form.getByRole("button", { name: "Signer la note" }).click();
   await expect(form.getByRole("alert")).toHaveText("Ajoutez au moins un diagnostic avant de signer.");
   await form.getByLabel("Chercher un diagnostic").fill("angine");
-  await form.getByRole("button", { name: /J03\.9/ }).click();
+  await form.getByRole("option", { name: /J03\.9/ }).click();
   await form.getByRole("button", { name: "Signer", exact: true }).click();
   await form.getByRole("button", { name: "Signer la note" }).click();
   const note = page.getByTestId("signed-note");

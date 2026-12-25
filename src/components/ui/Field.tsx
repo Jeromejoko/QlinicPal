@@ -10,20 +10,36 @@ interface FieldProps {
   error?: string | null;
 }
 
-export function TextField({ label, hint, error, ...props }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
+/**
+ * UAT-11: buttons that go with one field (Save, Confirm…) sit on the field's own line, never level with its hint or
+ * error, which go under the whole line. On a phone the buttons fold under the field.
+ */
+function WithAction({ action, children }: { action?: ReactNode; children: ReactNode }) {
+  if (!action) return children;
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="field-row">
+      <div className="min-w-48 flex-1">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{action}</div>
+    </div>
+  );
+}
+
+export function TextField({ label, hint, error, action, ...props }: FieldProps & { action?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold text-ink">
         {label}
       </label>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={hint || error ? `${id}-help` : undefined}
-        className={`${control} ${error ? "border-danger" : "border-line-strong"}`}
-        {...props}
-      />
+      <WithAction action={action}>
+        <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hint || error ? `${id}-help` : undefined}
+          className={`${control} ${error ? "border-danger" : "border-line-strong"}`}
+          {...props}
+        />
+      </WithAction>
       {(error || hint) && (
         <p id={`${id}-help`} className={`text-[13px] ${error ? "text-danger" : "text-muted"}`}>
           {error ?? hint}

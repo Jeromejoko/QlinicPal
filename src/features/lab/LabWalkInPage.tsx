@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
+import { NoMatch, SearchField, type SearchOption } from "@/components/ui/Search";
 import { loadRegistrationSetup } from "@/features/patients/api";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
@@ -158,14 +159,15 @@ export function LabWalkInPage() {
           </div>
         ) : (
           <>
-            <TextField label={t("labx.findPatient")} type="search" value={query} maxLength={100} autoComplete="off"
-              onChange={(e) => { setQuery(e.target.value); setMatches(null); }} />
-            {searching && <p className="text-sm text-muted" aria-live="polite">{t("labx.searching")}</p>}
-            {matches && matches.length === 0 && !searching && <p className="text-sm text-muted">{t("labx.noMatch")}</p>}
-            {matches && matches.length > 0 && (
-              <ul className="flex flex-col">
-                {matches.map((m) => (
-                  <li key={m.patientId} className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft py-2 first:border-t-0">
+            <SearchField label={t("labx.findPatient")} value={query} maxLength={100}
+              onChange={(e) => { setQuery(e.target.value); setMatches(null); }} listLabel={t("book.results")} listTestId="walkin-patients"
+              status={searching ? <p className="text-sm text-muted">{t("labx.searching")}</p>
+                : matches && matches.length === 0 ? <NoMatch>{t("labx.noMatch")}</NoMatch> : null}
+              options={(matches ?? []).map((m): SearchOption => ({
+                key: m.patientId, label: `${t("labx.pick")} ${patientName(m)}`,
+                onPick: () => { setPatient(m); setAdding(false); setDuplicate(false); setError(null); },
+                content: (
+                  <span className="flex w-full flex-wrap items-center justify-between gap-2">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{patientName(m)}</span>
                       <span className="text-sm text-muted">
@@ -174,12 +176,10 @@ export function LabWalkInPage() {
                       </span>
                       {m.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
                     </span>
-                    <Button size="sm" variant="secondary" aria-label={`${t("labx.pick")} ${patientName(m)}`}
-                      onClick={() => { setPatient(m); setAdding(false); setDuplicate(false); setError(null); }}>{t("labx.pick")}</Button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                    <span className="text-sm font-semibold text-brand-hover">{t("labx.pick")}</span>
+                  </span>
+                ),
+              }))} />
             {!adding && <div><Button variant="secondary" onClick={startNew}>{t("labx.newPatient")}</Button></div>}
             {adding && (
               <fieldset className="flex flex-col gap-3 rounded-lg bg-canvas p-4">

@@ -18,6 +18,7 @@ export const stockEn = {
   "stock.allLocations": "All locations",
   "stock.allItems": "All items",
   "stock.search": "Search an item",
+  "stock.noMatch": "No item matches this search.",
   "stock.emptyCatalogue": "No items yet.",
   "stock.goSetup": "Add items in the catalogue",
   "stock.category": "Category",

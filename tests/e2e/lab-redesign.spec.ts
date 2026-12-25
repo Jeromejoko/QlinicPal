@@ -60,10 +60,10 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
   // UAT-51: pick by typing; each pick clears the field and joins the Selected list.
   const search = form.getByLabel("Tapez le nom ou le code d'un examen");
   await search.fill("nfs");
-  await form.getByTestId("walkin-options").getByRole("button", { name: /NFS/ }).click();
+  await form.getByTestId("walkin-options").getByRole("option", { name: /NFS/ }).click();
   await expect(search).toHaveValue("");
   await search.fill("goutte");
-  await form.getByTestId("walkin-options").getByRole("button", { name: /Goutte épaisse/ }).click();
+  await form.getByTestId("walkin-options").getByRole("option", { name: /Goutte épaisse/ }).click();
   await expect(form.getByTestId("walkin-selected").getByRole("listitem")).toHaveCount(2);
   await expect(form.getByTestId("walkin-total")).toContainText("5 000 FCFA");
   await form.getByRole("button", { name: "Créer la demande (2 examen(s))" }).click();
@@ -163,8 +163,8 @@ test("a walk-in for a known patient: search by phone, possible duplicate, cancel
   await form.getByLabel("Âge (ans)").fill("46");
   // UAT-50: a test with no price cannot be picked, unless the request is urgent.
   await form.getByLabel("Tapez le nom ou le code d'un examen").fill("glyc");
-  const glycemie = form.getByTestId("walkin-options").getByRole("button", { name: /Glycémie/ });
-  await expect(glycemie).toBeDisabled();
+  const glycemie = form.getByTestId("walkin-options").getByRole("option", { name: /Glycémie/ });
+  await expect(glycemie).toHaveAttribute("aria-disabled", "true");
   await form.getByLabel("Urgent (prélèvement avant paiement)").check();
   await glycemie.click();
   await expect(form.getByTestId("walkin-selected")).toContainText("Pas encore de prix");
@@ -174,7 +174,7 @@ test("a walk-in for a known patient: search by phone, possible duplicate, cancel
 
   // Rather pick the known patient, found by phone.
   await form.getByLabel("Patient : téléphone, nom ou numéro").fill("699000001");
-  await form.getByRole("button", { name: "Choisir NGO TESTA Hélène" }).click();
+  await form.getByRole("option", { name: "Choisir NGO TESTA Hélène" }).click();
   await expect(form.getByTestId("walkin-chosen")).toContainText("ESP-000001");
   await form.getByLabel("Médecin demandeur (extérieur, facultatif)").fill("Dr Kamga, CMA Fictif");
   await form.getByRole("button", { name: "Créer la demande (1 examen(s))" }).click();

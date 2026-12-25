@@ -163,8 +163,7 @@ test("a merge can start from a record; a record with a visit under way cannot be
   await page.goto("/patients/p-1");
   await page.getByRole("link", { name: "Fusionner avec un autre dossier de la même personne" }).click();
   await page.getByLabel("Rechercher un patient").fill("Mballa");
-  await page.getByRole("button", { name: "Rechercher" }).click();
-  await page.getByRole("button", { name: "Choisir" }).click();
+  await page.getByTestId("merge-results").getByRole("option", { name: /^Choisir/ }).click();
   // ESP-000003 is the newer record, so it would be closed, but it has a visit under way.
   await expect(page.getByRole("alert")).toContainText("Le dossier à fermer a une visite en cours.");
   await page.getByTestId("keep-b").check();

@@ -93,8 +93,7 @@ test.describe("phone list", () => {
     const form = page.getByRole("form", { name: "Prendre rendez-vous" });
     await expect(form).toContainText("09:30 avec Dr Daniel");
     await form.getByLabel("Trouver le patient").fill("Mballa");
-    await form.getByRole("button", { name: "Rechercher" }).click();
-    await form.getByRole("button", { name: /MBALLA Paul/ }).click();
+    await form.getByRole("option", { name: /MBALLA Paul/ }).click();
     await form.getByLabel("Motif de venue").selectOption("follow_up");
     await form.getByLabel("Note pour l'accueil (facultatif)").fill("Résultats à rapporter");
     await form.getByRole("button", { name: "Réserver" }).click();
@@ -232,8 +231,7 @@ test("UX plan PR 1: 'Prendre rendez-vous' is one click away on the dashboard, in
   await expect(page).toHaveURL(/\/appointments\/book$/);
   const form = page.getByRole("form", { name: "Prendre rendez-vous" });
   await form.getByLabel("Trouver le patient").fill("Mballa");
-  await form.getByRole("button", { name: "Rechercher" }).click();
-  await form.getByRole("button", { name: /MBALLA Paul/ }).click();
+  await form.getByRole("option", { name: /MBALLA Paul/ }).click();
   await form.getByLabel("Jour").fill(day(3));
   await form.getByRole("button", { name: "11:00" }).click();
   await form.getByRole("button", { name: "Réserver" }).click();

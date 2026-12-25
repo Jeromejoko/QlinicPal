@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
-import { SelectField, TextField } from "@/components/ui/Field";
+import { SelectField } from "@/components/ui/Field";
+import { SearchField } from "@/components/ui/Search";
 import { canImportBulk } from "@/features/imports/access";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -172,8 +173,9 @@ export function PatientsPage() {
         <>
           <Card className="flex flex-col gap-4 p-5">
             <form role="search" onSubmit={(e) => { e.preventDefault(); setParam("q", typed.trim() || null); }}>
-              <TextField type="search" label={t("patients.search")} hint={t("patients.searchHint")} value={typed}
-                autoComplete="off" spellCheck={false} maxLength={100} onChange={(e) => setTyped(e.target.value)} />
+              <SearchField label={t("patients.search")} hint={t("patients.searchHint")} value={typed}
+                maxLength={100} onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setParam("q", typed.trim() || null); } }} />
             </form>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <SelectField label={t("patients.filterSex")} value={filters.sex ?? ""} onChange={(e) => setParam("sex", e.target.value || null)}>

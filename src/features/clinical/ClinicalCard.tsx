@@ -198,13 +198,12 @@ function ItemRow({ organizationId, item, canWrite, onChange }: {
           onSubmit={(f, idem) => updateBackgroundItem(organizationId, item, f, idem).then(onChange)} />
       )}
       {mode === "remove" && (
-        <form onSubmit={(e) => void remove(e)} aria-label={t("clinical.remove")} className="flex flex-wrap items-end gap-2 rounded-lg bg-canvas p-3">
-          <div className="min-w-60 flex-1">
-            <TextField label={t("clinical.removeReason")} hint={t("clinical.removeHint")} value={reason} maxLength={200} required
-              onChange={(e) => setReason(e.target.value)} />
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => setMode(null)}>{t("common.cancel")}</Button>
-          <Button type="submit" variant="danger" size="sm" disabled={busy}>{t("clinical.confirmRemove")}</Button>
+        <form onSubmit={(e) => void remove(e)} aria-label={t("clinical.remove")} className="rounded-lg bg-canvas p-3">
+          <TextField label={t("clinical.removeReason")} hint={t("clinical.removeHint")} value={reason} maxLength={200} required
+            onChange={(e) => setReason(e.target.value)} action={<>
+              <Button variant="secondary" size="sm" onClick={() => setMode(null)}>{t("common.cancel")}</Button>
+              <Button type="submit" variant="danger" size="sm" disabled={busy}>{t("clinical.confirmRemove")}</Button>
+            </>} />
         </form>
       )}
     </li>

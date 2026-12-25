@@ -14,6 +14,7 @@ export const stockFr: Record<StockKey, string> = {
   "stock.allLocations": "Tous les emplacements",
   "stock.allItems": "Tous les articles",
   "stock.search": "Chercher un article",
+  "stock.noMatch": "Aucun article ne correspond à la recherche.",
   "stock.emptyCatalogue": "Aucun article pour l'instant.",
   "stock.goSetup": "Ajouter des articles au catalogue",
   "stock.category": "Catégorie",

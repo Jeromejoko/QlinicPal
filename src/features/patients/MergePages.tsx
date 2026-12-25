@@ -6,13 +6,15 @@ import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
+import { NoMatch, SearchField, type SearchOption } from "@/components/ui/Search";
+import { useLiveSearch } from "@/components/ui/use-live-search";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { formatPhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { openPatientRecord, searchPatients, type PatientListItem, type PatientRecord } from "./api";
+import { openPatientRecord, searchPatients, type PatientRecord } from "./api";
 import { patientAge, patientName } from "./format";
 import {
   dismissPossibleDuplicate, listPossibleDuplicates, mergePatients,
@@ -109,47 +111,33 @@ export function DuplicatesPage() {
   );
 }
 
-/** Pick the second record when the merge was started from a patient's profile. */
+/** Pick the second record when the merge was started from a patient's profile. UAT-52: results while typing. */
 function PickOther({ organizationId, exclude, onPick }: { organizationId: string; exclude: string; onPick: (id: string) => void }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<PatientListItem[] | null>(null);
-  const [error, setError] = useState<TranslationKey | null>(null);
-
-  async function search(event: FormEvent) {
-    event.preventDefault();
-    if (query.trim().length < 2) return;
-    setError(null);
-    try {
-      const page = await searchPatients(organizationId, { query, sex: null, facilityId: null, ageGroup: null, sort: "name" });
-      setFound(page.patients.filter((p) => p.id !== exclude));
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-    }
-  }
+  const search = useLiveSearch(query, (text) =>
+    searchPatients(organizationId, { query: text, sex: null, facilityId: null, ageGroup: null, sort: "name" })
+      .then((page) => page.patients.filter((p) => p.id !== exclude)));
+  const found = search.results;
 
   return (
     <Card className="flex flex-col gap-4 p-5">
       <h2 className="text-base font-semibold">{t("merge.pickOther")}</h2>
-      <form role="search" onSubmit={(e) => void search(e)} className="flex flex-wrap items-end gap-3">
-        <div className="min-w-64 flex-1">
-          <TextField type="search" label={t("patients.search")} hint={t("patients.searchHint")} value={query}
-            autoComplete="off" maxLength={100} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <Button type="submit" variant="secondary">{t("merge.searchButton")}</Button>
-      </form>
-      {error && <Alert>{t(error)}</Alert>}
-      {found?.length === 0 && <p className="text-muted">{t("patients.noMatch")}</p>}
-      {found && found.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line-soft">
-          {found.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-              <Summary p={p} />
-              <Button size="sm" variant="secondary" onClick={() => onPick(p.id)}>{t("merge.choose")}</Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div role="search">
+        <SearchField label={t("patients.search")} hint={t("patients.searchHint")} value={query} maxLength={100}
+          onChange={(e) => setQuery(e.target.value)} onEnter={search.now} listTestId="merge-results" listLabel={t("book.results")}
+          options={(found ?? []).map((p): SearchOption => ({
+            key: p.id, label: `${t("merge.choose")} ${patientName(p)}, ${p.patientNumber}`, onPick: () => onPick(p.id),
+            content: (
+              <span className="flex w-full flex-wrap items-center justify-between gap-3">
+                <Summary p={p} />
+                <span className="text-sm font-semibold text-brand-hover">{t("merge.choose")}</span>
+              </span>
+            ),
+          }))} />
+      </div>
+      {search.error !== null && <Alert>{t(errorMessageKey(search.error))}</Alert>}
+      {found?.length === 0 && <NoMatch>{t("patients.noMatch")}</NoMatch>}
     </Card>
   );
 }

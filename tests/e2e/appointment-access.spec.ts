@@ -53,8 +53,8 @@ test("search from the top bar shows each patient's next appointment as a second 
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.getByRole("searchbox", { name: "Recherche rapide de patient" }).fill("Achu");
-  await page.getByRole("searchbox", { name: "Recherche rapide de patient" }).press("Enter");
+  await page.getByRole("combobox", { name: "Recherche rapide de patient" }).fill("Achu");
+  await page.getByRole("combobox", { name: "Recherche rapide de patient" }).press("Enter");
   const kevin = page.getByRole("row").filter({ hasText: "ACHU Kevin" });
   await expect(kevin.getByTestId("next-appointment")).toContainText("Prochain rendez-vous :");
   await expect(kevin.getByTestId("next-appointment")).toContainText("10:00 · Dr Daniel");

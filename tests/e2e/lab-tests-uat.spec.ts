@@ -92,13 +92,13 @@ test("UAT-51: the walk-in picker shows the most ordered tests, adds with one cli
   const form = page.getByRole("form", { name: "Nouvelle demande" });
   const options = form.getByTestId("walkin-options");
   await expect(form.getByText("Les plus demandés")).toBeVisible();
-  await options.getByRole("button", { name: /Goutte épaisse/ }).click();
-  await expect(options.getByRole("button", { name: /Goutte épaisse/ })).toHaveCount(0);
-  await options.getByRole("button", { name: /TDR paludisme/ }).click();
+  await options.getByRole("option", { name: /Goutte épaisse/ }).click();
+  await expect(options.getByRole("option", { name: /Goutte épaisse/ })).toHaveCount(0);
+  await options.getByRole("option", { name: /TDR paludisme/ }).click();
   await expect(form.getByTestId("walkin-selected")).toContainText("Gratuit");
   await expect(form.getByTestId("walkin-total")).toContainText("2 000 FCFA");
   await form.getByRole("button", { name: "Retirer Goutte épaisse" }).click();
   await expect(form.getByTestId("walkin-total")).toContainText("0 FCFA");
-  await expect(options.getByRole("button", { name: /Glycémie/ })).toBeDisabled();
-  await expect(options.getByRole("button", { name: /Glycémie/ })).toContainText("Pas encore de prix");
+  await expect(options.getByRole("option", { name: /Glycémie/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(options.getByRole("option", { name: /Glycémie/ })).toContainText("Pas encore de prix");
 });

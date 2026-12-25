@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
+import { NoMatch, SearchField } from "@/components/ui/Search";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -121,7 +122,7 @@ function LabCatalogue({ base }: { base: string }) {
       {tests && tests.length > 0 && (
         <>
           <div className="max-w-sm">
-            <TextField label={t("lab.tests.search")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <SearchField label={t("lab.tests.search")} value={filter} maxLength={80} onChange={(e) => setFilter(e.target.value)} />
           </div>
           {SECTIONS.map((section) => {
             const rows = active.filter((x) => x.section === section);
@@ -163,7 +164,7 @@ function LabCatalogue({ base }: { base: string }) {
               </section>
             );
           })}
-          {query && active.length === 0 && <p className="text-muted">{t("lab.tests.noMatch")}</p>}
+          {query && active.length === 0 && <NoMatch>{t("lab.tests.noMatch")}</NoMatch>}
           {archived.length > 0 && (
             showArchived ? (
               <section aria-labelledby="archived-tests" className="flex flex-col gap-2">

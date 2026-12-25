@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
+import { NoMatch, SearchField, type SearchOption } from "@/components/ui/Search";
 import type { LabTest } from "@/features/lab/api";
 import { rankLabTests, useLabPrice } from "@/features/lab/lab-picker";
 import { useI18n } from "@/lib/i18n/context";
@@ -50,26 +51,18 @@ export function DiagnosesEditor({ value, onChange }: { value: Diagnosis[]; onCha
       )}
       {value.length < MAX_DIAGNOSES && (
         <div className="flex flex-col gap-2">
-          <TextField label={t("notes.dx.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} hint={t("notes.dx.searchHint")} />
-          {query.trim().length >= 2 && (
-            <ul className="flex flex-col rounded-lg border border-line" aria-label={t("notes.dx.results")}>
-              {hits.map((h) => (
-                <li key={h.code} className="border-t border-line-soft first:border-t-0">
-                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-canvas"
-                    onClick={() => add({ code: h.code, label: locale === "fr" ? h.fr : h.en, certainty: "provisional" })}>
-                    <span className="font-mono text-sm">{h.code}</span> · {locale === "fr" ? h.fr : h.en}
-                  </button>
-                </li>
-              ))}
-              <li className="border-t border-line-soft first:border-t-0">
-                <button type="button" className="w-full px-3 py-2 text-left font-semibold text-brand-hover hover:bg-canvas"
-                  onClick={() => add({ code: null, label: query.trim(), certainty: "provisional" })}>
-                  {t("notes.dx.addTyped", { label: query.trim() })}
-                </button>
-              </li>
-            </ul>
-          )}
+          {/* UAT-52: the shared search; the arrows then Enter, or a click, add a diagnosis. */}
+          <SearchField label={t("notes.dx.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
+            hint={t("notes.dx.searchHint")} listLabel={t("notes.dx.results")}
+            status={query.trim().length >= 2 && hits.length === 0 ? <NoMatch>{t("notes.dx.noMatch")}</NoMatch> : null}
+            options={query.trim().length < 2 ? [] : [
+              ...hits.map((h): SearchOption => ({
+                key: h.code, onPick: () => add({ code: h.code, label: locale === "fr" ? h.fr : h.en, certainty: "provisional" }),
+                content: <span><span className="font-mono text-sm">{h.code}</span> · {locale === "fr" ? h.fr : h.en}</span>,
+              })),
+              { key: "typed", onPick: () => add({ code: null, label: query.trim(), certainty: "provisional" }),
+                content: <span className="font-semibold text-brand-hover">{t("notes.dx.addTyped", { label: query.trim() })}</span> },
+            ]} />
         </div>
       )}
     </section>
@@ -303,56 +296,39 @@ export function RequestsEditor({ value, onChange, labTests = [] }: {
       )}
       {value.length < 20 && (
         <div className="flex flex-col gap-2">
-          <TextField label={t("notes.exam.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-          {popular.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <h4 className="text-sm font-semibold text-muted">{t("picker.popular")}</h4>
-              <ul className="flex flex-wrap gap-2" data-testid="exam-popular">
-                {popular.map((x) => (
-                  <li key={x.id}>
-                    <button type="button" disabled={!x.orderable} title={x.orderable ? undefined : t("picker.needsPrice")}
-                      onClick={() => add("lab", x.name, x.id)}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-line-strong bg-surface px-3 text-sm hover:border-brand disabled:cursor-not-allowed disabled:opacity-60">
-                      <span className="font-semibold">{x.name}</span>
-                      <span className="text-muted tabular-nums">{x.orderable ? price(x) : t("picker.noPrice")}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {typed.length >= 2 && (
-            <ul className="flex flex-col rounded-lg border border-line" aria-label={t("notes.exam.results")}>
-              {ours.map((x) => (
-                <li key={x.id} className="border-t border-line-soft first:border-t-0">
-                  {/* UAT-50: a test with no price is not offered from our lab; it can still be asked for by name below. */}
-                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={!x.orderable} title={x.orderable ? undefined : t("picker.needsPrice")} onClick={() => add("lab", x.name, x.id)}>
+          {/* UAT-51 / UAT-52: the clinic's most ordered tests before typing, matches while typing, in the shared search. */}
+          <SearchField label={t("notes.exam.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
+            listLabel={t(typed ? "notes.exam.results" : "picker.popular")} listTestId={typed ? "exam-results" : "exam-popular"}
+            status={!typed && popular.length > 0 ? <h4 className="text-sm font-semibold text-muted">{t("picker.popular")}</h4> : null}
+            options={!typed ? popular.map((x): SearchOption => ({
+              key: x.id, disabled: !x.orderable, title: x.orderable ? undefined : t("picker.needsPrice"), onPick: () => add("lab", x.name, x.id),
+              content: (
+                <span className="flex w-full flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold">{x.name}</span>
+                  <span className="text-muted tabular-nums">{x.orderable ? price(x) : t("picker.noPrice")}</span>
+                </span>
+              ),
+            })) : typed.length < 2 ? [] : [
+              // UAT-50: a test with no price is not offered from our lab; it can still be asked for by name below.
+              ...ours.map((x): SearchOption => ({
+                key: x.id, disabled: !x.orderable, title: x.orderable ? undefined : t("picker.needsPrice"), onPick: () => add("lab", x.name, x.id),
+                content: (
+                  <span>
                     <span className="text-sm font-semibold text-brand-hover">{t("notes.exam.ourLab")}</span> · {x.name}
                     <span className="text-sm text-muted"> · {x.orderable ? price(x) : t("picker.needsPrice")}</span>
-                  </button>
-                </li>
-              ))}
-              {hits.map((h) => {
+                  </span>
+                ),
+              })),
+              ...hits.map((h): SearchOption => {
                 const label = locale === "fr" ? h.fr : h.en;
-                return (
-                  <li key={h.en} className="border-t border-line-soft first:border-t-0">
-                    <button type="button" className="w-full px-3 py-2 text-left hover:bg-canvas" onClick={() => add(h.category, label)}>
-                      <span className="text-sm text-muted">{t(`notes.exam.${h.category}`)}</span> · {label}
-                    </button>
-                  </li>
-                );
-              })}
-              {(["lab", "imaging"] as const).map((c) => (
-                <li key={c} className="border-t border-line-soft first:border-t-0">
-                  <button type="button" className="w-full px-3 py-2 text-left font-semibold text-brand-hover hover:bg-canvas" onClick={() => add(c, typed)}>
-                    {t(c === "lab" ? "notes.exam.addLab" : "notes.exam.addImaging", { label: typed })}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                return { key: `starter-${h.en}`, onPick: () => add(h.category, label),
+                  content: <span><span className="text-sm text-muted">{t(`notes.exam.${h.category}`)}</span> · {label}</span> };
+              }),
+              ...(["lab", "imaging"] as const).map((c): SearchOption => ({
+                key: `typed-${c}`, onPick: () => add(c, typed),
+                content: <span className="font-semibold text-brand-hover">{t(c === "lab" ? "notes.exam.addLab" : "notes.exam.addImaging", { label: typed })}</span>,
+              })),
+            ]} />
         </div>
       )}
     </section>

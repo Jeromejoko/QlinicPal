@@ -146,13 +146,11 @@ function OrgUnit({ organizationId, site }: { organizationId: string; site: Site 
     }
   }
   return (
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }} data-testid={`org-unit-${site.code}`}>
-      <div className="min-w-64 flex-1">
-        <TextField label={t("dhis2.units.label", { site: `${site.name} (${site.code})` })} value={value} maxLength={11}
-          autoComplete="off" spellCheck={false} error={error ? t(error) : null}
-          onChange={(e) => { setValue(e.target.value); setDone(false); }} />
-      </div>
-      <Button type="submit" size="sm" variant="secondary" disabled={busy || value.trim() === saved}>{t("common.save")}</Button>
+    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); void save(); }} data-testid={`org-unit-${site.code}`}>
+      <TextField label={t("dhis2.units.label", { site: `${site.name} (${site.code})` })} value={value} maxLength={11}
+        autoComplete="off" spellCheck={false} error={error ? t(error) : null}
+        onChange={(e) => { setValue(e.target.value); setDone(false); }}
+        action={<Button type="submit" size="sm" variant="secondary" disabled={busy || value.trim() === saved}>{t("common.save")}</Button>} />
       {done && <p role="status" className="text-sm text-success">{t("dhis2.units.saved")}</p>}
     </form>
   );

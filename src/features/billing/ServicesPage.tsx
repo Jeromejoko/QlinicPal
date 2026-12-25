@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
+import { NoMatch, SearchField } from "@/components/ui/Search";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
@@ -76,12 +77,13 @@ export function ServicesPage() {
             <h2 className="text-lg font-bold">{t("services.listTitle", { count: services.filter((s) => !s.archived).length })}</h2>
             {services.some((s) => !s.archived) && (
               <div className="w-full sm:w-72">
-                <TextField type="search" label={t("services.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+                <SearchField label={t("services.filter")} value={filter} maxLength={80} onChange={(e) => setFilter(e.target.value)} />
               </div>
             )}
           </div>
           {active.length === 0 ? (
-            <p className="text-muted">{t(services.some((s) => !s.archived) ? "services.noMatch" : "services.empty")}</p>
+            services.some((s) => !s.archived) ? <NoMatch>{t("services.noMatch")}</NoMatch>
+              : <p className="text-muted">{t("services.empty")}</p>
           ) : (
             SERVICE_CATEGORIES.filter((c) => active.some((s) => s.category === c)).map((category) => (
               <section key={category} className="flex flex-col">
@@ -267,13 +269,12 @@ function ServiceRow({ service: s, organizationId, currency, canManage, canPrice,
       </div>
       {error && <Alert>{t(error)}</Alert>}
       {mode === "price" && (
-        <form onSubmit={(e) => void savePrice(e)} noValidate className="flex flex-wrap items-end gap-3 rounded-lg bg-canvas p-4">
-          <div className="min-w-0 flex-[1_1_12rem]">
-            <TextField label={t("services.newPrice", { currency })} hint={t("services.newPriceHint", { price: price(s) })}
-              value={amount} inputMode="decimal" autoFocus onChange={(e) => setAmount(e.target.value)} />
-          </div>
-          <Button type="submit" size="sm" disabled={busy}>{t("common.save")}</Button>
-          <Button variant="secondary" size="sm" onClick={() => setMode(null)}>{t("common.cancel")}</Button>
+        <form onSubmit={(e) => void savePrice(e)} noValidate className="rounded-lg bg-canvas p-4">
+          <TextField label={t("services.newPrice", { currency })} hint={t("services.newPriceHint", { price: price(s) })}
+            value={amount} inputMode="decimal" autoFocus onChange={(e) => setAmount(e.target.value)} action={<>
+              <Button type="submit" size="sm" disabled={busy}>{t("common.save")}</Button>
+              <Button variant="secondary" size="sm" onClick={() => setMode(null)}>{t("common.cancel")}</Button>
+            </>} />
         </form>
       )}
       {mode === "edit" && (

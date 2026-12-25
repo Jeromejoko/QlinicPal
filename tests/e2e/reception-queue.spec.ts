@@ -164,8 +164,7 @@ test("a walk-in from Today's Check a patient in is Expected; Invoice to the insu
   await expect(page).toHaveURL(/\/visits$/);
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Trouver le patient").fill("Bello");
-  await dialog.getByRole("button", { name: "Rechercher" }).click();
-  await dialog.getByRole("button", { name: /BELLO Fictif/ }).click();
+  await dialog.getByRole("option", { name: /BELLO Fictif/ }).click();
   await expect(dialog).toHaveCount(0);
   await expect(toast(page)).toContainText("Fictif est dans");
   const walkIn = expected(page).filter({ hasText: "Bello" });
@@ -196,7 +195,6 @@ test("a new walk-in is quick-registered; vitals taken before Check in are saved 
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Trouver le patient").fill("Ewane Fictive");
-  await dialog.getByRole("button", { name: "Rechercher" }).click();
   await dialog.getByTestId("quick-register").click();
   await dialog.getByLabel("Téléphone").fill("677000111");
   await dialog.getByRole("button", { name: "Enregistrer et choisir" }).click();

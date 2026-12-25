@@ -6,10 +6,12 @@ import {
   findSimilarPatients, loadRegistrationSetup, registerPatient, searchPatients, SEXES, type NewPatient, type PatientListItem, type Sex,
   type SimilarPatient,
 } from "@/features/patients/api";
-import { patientName } from "@/features/patients/format";
+import { patientAge, patientName } from "@/features/patients/format";
+import { NoMatch, SearchField, type SearchOption } from "@/components/ui/Search";
+import { useLiveSearch } from "@/components/ui/use-live-search";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
-import { normalizePhone } from "@/lib/phone";
+import { formatPhone, normalizePhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
 import type { TranslationKey } from "@/lib/i18n";
 import { addDays, listFreeSlots, siteTime, siteToday, type ClinicianSchedule } from "./api";
@@ -24,11 +26,15 @@ export interface ChosenPatient { id: string; name: string; patientNumber: string
 /**
  * Find a patient by name, number, phone or document (02.03 search). Reception flow A: when nobody is found and the
  * person may register patients (`registerAt` is the site), offer to register the caller here.
+ * UAT-01 to UAT-05, UAT-10 (uat-batch4-search-checkin.md): one full-width field, results while typing (each with
+ * sex, age, phone and number), "+ New patient" a quiet last row, and when nobody is found one main button to
+ * register what was typed. The arrows move through the rows and Enter picks one.
  */
-export function PatientPicker({ organizationId, registerAt, startRegistering = null, onChoose }: {
+export function PatientPicker({ organizationId, registerAt, startRegistering = null, autoFocus = false, onChoose }: {
   organizationId: string; registerAt?: string | null;
   /** Open the quick-register form at once, filled from this text (the appointment search's "+ New patient"). */
   startRegistering?: string | null;
+  autoFocus?: boolean;
   onChoose: (p: ChosenPatient) => void;
 }) {
   const { t } = useI18n();
@@ -36,49 +42,52 @@ export function PatientPicker({ organizationId, registerAt, startRegistering = n
   const [registering, setRegistering] = useState<string | null>(registerAt ? startRegistering : null);
   const [importing, setImporting] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<PatientListItem[] | null>(null);
-  const [error, setError] = useState<TranslationKey | null>(null);
-  const [busy, setBusy] = useState(false);
+  const search = useLiveSearch(query, (text) =>
+    searchPatients(organizationId, { query: text, sex: null, facilityId: null, ageGroup: null, sort: "name" }).then((r) => r.patients));
+  const results = search.results;
+  const canRegister = Boolean(registerAt && opsText) && registering === null && importing === null;
+  const typed = query.trim();
 
-  // Not a <form>: this picker sits inside the booking form, and forms cannot be nested.
-  async function search() {
-    if (query.trim().length < 2) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await searchPatients(organizationId, { query, sex: null, facilityId: null, ageGroup: null, sort: "name" });
-      setResults(r.patients);
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-    }
-    setBusy(false);
-  }
+  const newRow: SearchOption = {
+    key: "new-patient", testId: "new-patient", onPick: () => setRegistering(typed),
+    content: <span className="font-semibold text-brand-hover">{t("quick.newPatient")}</span>,
+  };
+  const options: SearchOption[] = [
+    ...(results ?? []).map((p): SearchOption => ({
+      key: p.id, testId: "patient-match", label: `${patientName(p)}, ${p.patientNumber}`,
+      onPick: () => onChoose({ id: p.id, name: patientName(p), patientNumber: p.patientNumber }),
+      content: <PatientMatch p={p} />,
+    })),
+    // Before any search, and under the matches: never above them, so it does not invite duplicates.
+    ...(canRegister && (results === null || results.length > 0) ? [newRow] : []),
+  ];
+  const none = results !== null && results.length === 0;
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="search" className="flex flex-wrap items-end gap-3">
-        <div className="min-w-56 flex-1">
-          <TextField label={t("book.findPatient")} hint={t("book.findPatientHint")} value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(); } }} />
-        </div>
-        <Button variant="secondary" disabled={busy || query.trim().length < 2} onClick={() => void search()}>{t("book.search")}</Button>
-        {/* Part D: register a new patient without searching first. */}
-        {registerAt && opsText && registering === null && (
-          <Button variant="secondary" onClick={() => setRegistering(query.trim())} data-testid="new-patient">{t("quick.newPatient")}</Button>
-        )}
+      <div role="search">
+        <SearchField label={t("book.findPatient")} hint={t("book.findPatientHint")} value={query} maxLength={100} autoFocus={autoFocus}
+          onChange={(e) => setQuery(e.target.value)} onEnter={search.now} options={options} listLabel={t("book.results")}
+          listTestId="patient-results"
+          status={search.busy && !results ? <p className="text-sm text-muted">{t("book.searching")}</p> : null} />
       </div>
-      {error && <Alert>{t(error)}</Alert>}
-      {results && results.length === 0 && registering === null && importing === null && (registerAt && opsText ? (
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setRegistering(query.trim())} data-testid="quick-register">
-            {t("quick.register", { query: query.trim() })}
-          </Button>
-          <Button variant="secondary" onClick={() => setImporting(query.trim())} data-testid="import-from-register">
-            {t("imp.notFound")}
-          </Button>
+      {search.error !== null && <Alert>{t(errorMessageKey(search.error))}</Alert>}
+      {none && (
+        <div className="flex flex-col gap-2" data-testid="no-patient">
+          <NoMatch testId="no-patient-message">{registerAt ? t("book.noMatch") : t("book.noPatient")}</NoMatch>
+          {canRegister && (
+            <>
+              <Button onClick={() => setRegistering(typed)} data-testid="quick-register" className="w-full">
+                {t("quick.register", { query: typed })}
+              </Button>
+              <button type="button" onClick={() => setImporting(typed)} data-testid="import-from-register"
+                className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">
+                {t("imp.notFound")}
+              </button>
+            </>
+          )}
         </div>
-      ) : <p className="text-muted">{t("book.noPatient")}</p>)}
+      )}
       {importing !== null && registerAt && (
         <Suspense fallback={<p className="text-muted">{t("common.loading")}</p>}>
           <RegisterImportForm organizationId={organizationId} facilityId={registerAt}
@@ -91,20 +100,22 @@ export function PatientPicker({ organizationId, registerAt, startRegistering = n
         <QuickRegister organizationId={organizationId} facilityId={registerAt} query={registering}
           onChoose={onChoose} onCancel={() => setRegistering(null)} />
       )}
-      {results && results.length > 0 && (
-        <ul className="flex flex-col rounded-lg border border-line">
-          {results.map((p) => (
-            <li key={p.id} className="border-t border-line-soft first:border-t-0">
-              <button type="button" className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 px-3 py-2 text-left hover:bg-canvas"
-                onClick={() => onChoose({ id: p.id, name: patientName(p), patientNumber: p.patientNumber })}>
-                <span className="font-semibold">{patientName(p)}</span>
-                <span className="font-mono text-sm text-muted">{p.patientNumber}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
+  );
+}
+
+/** One search match: name, then sex · age · phone · number (UAT-02). */
+function PatientMatch({ p }: { p: PatientListItem }) {
+  const { t } = useI18n();
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="font-semibold">{patientName(p)}</span>
+      <span className="text-sm text-muted">
+        {t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}
+        {p.phone && <> · <span className="tabular-nums">{formatPhone(p.phone)}</span></>}
+        {" · "}<span className="font-mono">{p.patientNumber}</span>
+      </span>
+    </span>
   );
 }
 

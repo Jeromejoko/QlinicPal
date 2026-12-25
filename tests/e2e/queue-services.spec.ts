@@ -32,8 +32,7 @@ async function checkIn(page: Page, search: string, choose: RegExp, service: stri
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByTestId(`service-${service}`).check({ force: true });
   await dialog.getByLabel("Trouver le patient").fill(search);
-  await dialog.getByRole("button", { name: "Rechercher" }).click();
-  await dialog.getByRole("button", { name: choose }).click();
+  await dialog.getByRole("option", { name: choose }).click();
   await expect(dialog).toHaveCount(0);
 }
 
@@ -95,8 +94,7 @@ test("a consultation walk-in still goes to Checked in; a turned-off service is n
   const dialog = page.getByTestId("walk-in-dialog");
   await expect(dialog.getByTestId("service-imaging")).toHaveCount(0);
   await dialog.getByLabel("Trouver le patient").fill("Essomba");
-  await dialog.getByRole("button", { name: "Rechercher" }).click();
-  await dialog.getByRole("button", { name: /ESSOMBA Fictif/ }).click();
+  await dialog.getByRole("option", { name: /ESSOMBA Fictif/ }).click();
   // Not arrived yet: on the Expected list under Checked in, without a ticket.
   const expected = page.getByTestId("board-col-expected").getByTestId("expected");
   await expect(expected.getByTestId("booked-card")).toContainText("Essomba Fictif");

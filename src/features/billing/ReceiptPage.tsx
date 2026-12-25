@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
+import { Letterhead } from "@/features/print/Letterhead";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { billPath, getReceipt, type Receipt } from "./billing-api";
@@ -62,12 +63,7 @@ function Receipt() {
       )}
       <article className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-6 text-[15px] print:max-w-[80mm] print:border-0 print:p-0 print:text-[12px]"
         data-testid="receipt">
-        <header className="text-center">
-          <p className="text-xl font-bold print:text-base">{receipt.clinic.name}</p>
-          <p>{receipt.site.name}</p>
-          {receipt.site.address && <p className="text-muted print:text-ink">{receipt.site.address}</p>}
-          {receipt.site.phone && <p className="text-muted print:text-ink">{t("receipt.phone", { phone: receipt.site.phone })}</p>}
-        </header>
+        <Letterhead clinicName={receipt.clinic.name} site={receipt.site} centered compact />
         {receipt.reversedAt && (
           <p className="rounded-lg border-2 border-danger px-3 py-2 text-center font-bold uppercase text-danger" data-testid="receipt-reversed">
             {t("receipt.reversedOn", { date: dateTime.format(new Date(receipt.reversedAt)) })}

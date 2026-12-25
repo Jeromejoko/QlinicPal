@@ -139,6 +139,15 @@ describe("validation, report and results for readers (06.11-06.13)", () => {
       "patient.lab_report", "patient.lab_report", "patient.lab_results_open", "patient.lab_result", "patient.lab_validate"]);
     expect(audit.rows[2]!.summary).toMatchObject({ correction: true, version: 2 });
     expect(JSON.stringify(audit.rows)).not.toMatch(/Hémoglobine|Goutte|Mauvais|6\.5|12\.5/);
+
+    // UAT-53: the report is printed in the patient's language (else the clinic's), and a choice result shows its
+    // normal answers.
+    const printed = await report(c.lab.user, c.org, o.id) as unknown as { language: string; choice_normals: Record<string, Record<string, string[]>> };
+    expect(printed.language).toBe("fr");
+    expect(printed.choice_normals[byName(d, "Goutte épaisse").id]).toEqual({ result: ["Négatif"] });
+    expect(Object.keys(printed.choice_normals)).toHaveLength(1);
+    await asSuperuser("update patients set preferred_language = 'en' where id = $1", [c.patient]);
+    expect((await report(c.lab.user, c.org, o.id) as unknown as { language: string }).language).toBe("en");
   });
 
   it("with the second-person setting, the one who entered a result cannot validate it", async () => {

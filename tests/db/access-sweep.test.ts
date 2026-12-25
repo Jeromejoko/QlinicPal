@@ -423,7 +423,10 @@ describe("each role of the clinic (10.02)", () => {
       "list_patient_lab_results", "record_vital_signs"]);
     only(["doctor"], ["sign_note", "start_amendment", "save_note_draft", "export_patient_record"]);
     // Lab work: lab technicians only.
-    only(["lab_technician"], ["collect_lab_samples", "enter_lab_result", "validate_lab_result", "list_lab_worklist"]);
+    only(["lab_technician"], ["collect_lab_samples", "enter_lab_result", "list_lab_worklist"]);
+    // UAT-46: the lab confirms normal results, a doctor the others (DOCTOR_CONFIRMS is checked in lab-flow-uat.test.ts).
+    only(["doctor", "lab_technician"], ["validate_lab_result"]);
+    only(["doctor"], ["list_lab_to_confirm"]);
     // Taking money: cashiers, and the owner, who does all non-clinical work (ADR 0006); approving and checking it:
     // the owner (and the approver roles for billing). An owner still cannot approve their own request (SELF_APPROVAL).
     only(["owner", "cashier"], ["record_payment", "open_cash_session", "issue_invoice", "start_invoice"]);

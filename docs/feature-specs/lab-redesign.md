@@ -14,6 +14,9 @@ to be independent"), and two add-on roles like Discount approver (Lab payments, 
 Delivered in two pull requests: **A** (this spec, database, server commands, database tests, docs/04) and **B**
 (screens, translations, mock, browser tests, screenshots).
 
+> **Changed by UAT batch 2** (`uat-batch2-lab-flow.md`, December 2026): only a doctor confirms results that are not
+> normal; printing is logged but "Given to patient" is the handover; no SMS or WhatsApp; History lists given requests.
+
 ## Scope
 In scope:
 - Laboratory tabs: **Worklist** (To sample, In progress, To validate, Done, with counts; "Walk-in" or "Ordered by

@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
-import { MoreHorizontal } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { MoreMenu } from "@/components/ui/MoreMenu";
 import { Card } from "@/components/ui/Card";
 import { SelectField } from "@/components/ui/Field";
 import { recordVitalSigns } from "@/features/clinical/api";
@@ -988,59 +988,11 @@ function ChoiceDialog({ title, legend, choices, testId, onPick, onClose }: {
 
 interface MenuItem { key: string; label: TranslationKey; show: boolean; onClick: () => void }
 
-/** The card's "…" menu. Closes on Escape or a click outside. */
+/** The card's "…" menu (the shared MoreMenu). */
 function CardMenu({ name, items }: { name: string; items: MenuItem[] }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; maxHeight: number }>({ top: 0, right: 0, maxHeight: 0 });
-  const box = useRef<HTMLDivElement>(null);
-
-  // The menu opens over the page: under the button, or above it when there is more room there (a card low on a phone
-  // screen); it scrolls when even that is too short.
-  function toggle() {
-    const r = box.current?.getBoundingClientRect();
-    if (r) {
-      const below = window.innerHeight - r.bottom - 12;
-      const above = r.top - 12;
-      const right = Math.max(8, window.innerWidth - r.right);
-      setPlace(below >= Math.min(above, 360)
-        ? { top: r.bottom + 4, right, maxHeight: below }
-        : { bottom: window.innerHeight - r.top + 4, right, maxHeight: above });
-    }
-    setOpen(!open);
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
-  }, [open]);
-
-  const itemClass = "flex min-h-11 w-full items-center rounded-[10px] px-3 text-left text-[15px] text-ink hover:bg-canvas";
-  return (
-    <div ref={box} className="relative shrink-0">
-      <button type="button" aria-expanded={open} aria-haspopup="true" aria-label={t("queue.more", { name })} title={t("queue.moreShort")}
-        onClick={toggle} data-testid="card-menu"
-        className="flex size-11 items-center justify-center rounded-[10px] text-muted hover:bg-canvas hover:text-ink">
-        <MoreHorizontal aria-hidden className="size-5" />
-      </button>
-      {open && (
-        <ul role="menu" style={{ top: place.top, bottom: place.bottom, right: place.right, maxHeight: place.maxHeight }}
-          className="fixed z-30 flex min-w-60 flex-col overflow-y-auto rounded-card border-2 border-ink bg-surface p-1.5 shadow-lg">
-          {items.map((item) => (
-            <li key={item.key}>
-              <button type="button" role="menuitem" className={itemClass} data-testid={`menu-${item.key}`}
-                onClick={() => { setOpen(false); item.onClick(); }}>{t(item.label)}</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+  return <MoreMenu label={t("queue.more", { name })} title={t("queue.moreShort")}
+    items={items.map((m) => ({ key: m.key, label: t(m.label), onClick: m.onClick }))} />;
 }
 
 function AssignForm({ card, organizationId, siteId, onDone, onCancel }: {

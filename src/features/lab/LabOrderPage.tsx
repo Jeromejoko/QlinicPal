@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { MoreMenu } from "@/components/ui/MoreMenu";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
@@ -13,9 +14,8 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { ExtraUse } from "./ExtraUse";
 import { FlagBadge } from "./FlagBadge";
 import { ValuesTable } from "./ResultValues";
-import { PatientLine } from "./LabWorklistPage";
 import { CancelPanel, DeliverPanel, Lifecycle, PayPanel } from "./LabOrderPanels";
-import { requesterLabel } from "./lab-helpers";
+import { needsDoctor, requesterLabel } from "./lab-helpers";
 import {
   collectLabSamples, enterLabResult, getLabOrder, rejectLabSample, validateLabResult,
   type ItemResult, type LabOrderDetail, type LabOrderItem, type Specimen,
@@ -32,8 +32,12 @@ export function LabOrderPage() {
   const organizationId = clinic?.organizationId;
   const canCollect = clinic?.permissions.has("lab.specimen.manage") ?? false;
   const canEnter = clinic?.permissions.has("lab.result.enter") ?? false;
-  const canValidate = clinic?.permissions.has("lab.result.validate") ?? false;
+  // UAT-46: the lab confirms normal results; a doctor (lab.result.confirm_abnormal) confirms any result.
+  const isDoctor = clinic?.permissions.has("lab.result.confirm_abnormal") ?? false;
+  const canValidate = (clinic?.permissions.has("lab.result.validate") ?? false) || isDoctor;
+  const seesWorklist = clinic?.permissions.has("lab.worklist.read") ?? false;
   const [order, setOrder] = useState<LabOrderDetail | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
 
   useEffect(() => {
@@ -52,20 +56,34 @@ export function LabOrderPage() {
   const sampled = order.items.filter((i) => ["collected", "resulted", "validated"].includes(i.status));
   const live = order.specimens.filter((s) => !s.rejectedAt);
   const critical = order.items.some((i) => i.status !== "cancelled" && i.resultFlag === "critical");
+  const canCancel = order.stage === "to_sample" && (canCollect || order.requestedByMe);
 
   return (
     <>
       <div className="flex flex-col gap-5 print:hidden">
-        <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.tabWorklist")}</Link>
+        {seesWorklist || !isDoctor
+          ? <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.tabWorklist")}</Link>
+          : <Link to="/lab/confirm" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.backToConfirm")}</Link>}
         <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-mono text-2xl font-bold">{order.orderNumber}</h1>
-            {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
+          {/* UAT-45: the patient is the headline; the request number is small. Cancel is in ⋯ (UAT-42). */}
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold" data-testid="lab-order-patient">{patientName(order)}</h1>
+              {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
+              {order.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
+            </div>
+            {canCancel && (
+              <MoreMenu label={t("labx.moreActions", { number: order.orderNumber })} title={t("labx.moreShort")}
+                items={[{ key: "cancel", label: t("labx.cancelRequest"), danger: true, onClick: () => setCancelling(true) }]} />
+            )}
           </div>
-          <p className="text-sm text-muted">
-            {requesterLabel(t, order)} · {when(order.createdAt)}
+          <p className="flex flex-wrap gap-x-2 text-sm text-muted">
+            <span className="font-mono">{order.patientNumber}</span>
+            <span>· {t(`patients.sex.${order.sex}` as TranslationKey)} · {patientAge(t, order)}</span>
+            <span>· <span className="font-mono" data-testid="lab-order-number">{order.orderNumber}</span></span>
+            <span>· {requesterLabel(t, order)}</span>
+            <span>· {when(order.createdAt)}</span>
           </p>
-          <PatientLine patient={order} />
           {order.clinicalInfo && <p className="text-sm"><span className="text-muted">{t("labOrder.clinicalInfo")} : </span>{order.clinicalInfo}</p>}
         </div>
         <Lifecycle order={order} />
@@ -109,15 +127,16 @@ export function LabOrderPage() {
             </div>
             {sampled.map((i) => (
               <ResultBlock key={`${i.id}-${i.rowVersion}`} organizationId={organizationId} item={i} result={resultOf(i)}
-                canEnter={canEnter && i.status !== "cancelled"} canValidate={canValidate} secondValidation={order.secondValidation}
+                canEnter={canEnter && i.status !== "cancelled"} canValidate={canValidate} isDoctor={isDoctor} secondValidation={order.secondValidation}
                 when={when} onSaved={setOrder}
                 extra={canEnter && i.status !== "cancelled" ? <ExtraUse organizationId={organizationId} item={i} /> : null} />
             ))}
           </section>
         )}
         {order.stage === "done" && <DeliverPanel organizationId={organizationId} order={order} when={when} onDelivered={setOrder} />}
-        {order.stage === "to_sample" && (canCollect || order.requestedByMe) && (
-          <CancelPanel organizationId={organizationId} order={order} onCancelled={setOrder} />
+        {canCancel && cancelling && (
+          <CancelPanel organizationId={organizationId} order={order} onCancelled={(o) => { setCancelling(false); setOrder(o); }}
+            onClose={() => setCancelling(false)} />
         )}
       </div>
       <Labels order={order} when={when} />
@@ -228,8 +247,8 @@ function SpecimenRow({ organizationId, order, specimen, when, canReject, onChang
   );
 }
 
-function ResultBlock({ organizationId, item, result, canEnter, canValidate, secondValidation, when, onSaved, extra }: {
-  organizationId: string; item: LabOrderItem; result: ItemResult | undefined; canEnter: boolean; canValidate: boolean;
+function ResultBlock({ organizationId, item, result, canEnter, canValidate, isDoctor, secondValidation, when, onSaved, extra }: {
+  organizationId: string; item: LabOrderItem; result: ItemResult | undefined; canEnter: boolean; canValidate: boolean; isDoctor: boolean;
   extra?: ReactNode;
   secondValidation: boolean; when: (iso: string) => string; onSaved: (o: LabOrderDetail) => void;
 }) {
@@ -242,6 +261,8 @@ function ResultBlock({ organizationId, item, result, canEnter, canValidate, seco
   const validated = item.status === "validated";
   const waitingValidation = item.status === "resulted";
   const blockedBySelf = secondValidation && (result?.enteredByMe ?? false);
+  // UAT-46: a result that is not normal waits for a doctor.
+  const forDoctor = needsDoctor(item.resultFlag) && !isDoctor;
 
   async function validate() {
     setBusy(true);
@@ -287,10 +308,13 @@ function ResultBlock({ organizationId, item, result, canEnter, canValidate, seco
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {waitingValidation && canValidate && !blockedBySelf && (
+            {waitingValidation && canValidate && !blockedBySelf && !forDoctor && (
               <Button size="sm" disabled={busy} onClick={() => void validate()}>{t("labResult.validate")}</Button>
             )}
-            {waitingValidation && canValidate && blockedBySelf && <p className="text-sm text-muted">{t("labResult.otherValidates")}</p>}
+            {waitingValidation && canValidate && forDoctor && (
+              <p className="text-sm font-semibold text-warning" data-testid="lab-waiting-doctor">{t("labx.waitingDoctor")}</p>
+            )}
+            {waitingValidation && canValidate && blockedBySelf && !forDoctor && <p className="text-sm text-muted">{t("labResult.otherValidates")}</p>}
             {canEnter && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>{t("labResult.correct")}</Button>}
           </div>
         </>

@@ -20,7 +20,6 @@ export function LabReportPage() {
   const organizationId = clinic?.organizationId;
   const [report, setReport] = useState<LabReport | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const canDeliver = clinic?.permissions.has("lab.specimen.manage") ?? false;
 
   useEffect(() => {
     if (!organizationId) return;
@@ -30,10 +29,11 @@ export function LabReportPage() {
   if (error) return <Alert>{t(error)}</Alert>;
   if (!report) return <p className="text-muted">{t("common.loading")}</p>;
 
-  // Printing by the lab counts as giving the results (lab redesign). A report that is not complete yet is still printed:
-  // the server refuses the record (NOT_VALIDATED) and nothing is shown.
+  // UAT-56: every print is logged (who, when), by the lab, a nurse or a doctor. It is not a handover: the lab marks the
+  // result "Given to patient" (UAT-43). The report only ever shows confirmed results; one that is not complete yet is
+  // still printed, but the server does not log it (NOT_VALIDATED) and nothing is shown.
   async function print() {
-    if (canDeliver && organizationId) await recordLabDelivery(organizationId, orderId, "print", newIdempotencyKey()).catch(() => undefined);
+    if (organizationId) await recordLabDelivery(organizationId, orderId, "print", newIdempotencyKey()).catch(() => undefined);
     window.print();
   }
 

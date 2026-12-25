@@ -78,7 +78,8 @@ Legend:
 | `lab.request`, `referral.create`, `certificate.issue` | | | | | | ✓ | | |
 | **Laboratory** | | | | | | | | |
 | `lab.worklist.read`, `lab.specimen.manage`, `lab.result.enter` | | | | | | | ✓ | |
-| `lab.result.validate` | | | | | | | ✓ | |
+| `lab.result.validate` (confirm normal results) | | | | | | | ✓ | |
+| `lab.result.confirm_abnormal` (confirm any result, open a request, "Lab results to confirm"; UAT-46) | | | | | | ✓ | | |
 | `lab.result.read` | | | | | ✓ | ✓ | ✓ | |
 | `lab.catalog.manage` | ✓ | ✓ | | | | | ✓ | |
 | `lab.walk_in` (find or add a patient at the lab, walk-in request) | | | | | | | ✓ | |
@@ -279,7 +280,11 @@ status and flag (abnormal, critical) on the consultation page, not the values: t
 number and counts, never test names or values. Saved results are never changed; a correction is a new version.
 
 ### 5k. Validation, report, results and revenue (06.11-06.14)
-Validating needs `lab.result.validate`. With setting D9 on (Settings → Laboratory, `clinic.settings.manage`), the
+Confirming ("validating") a normal result needs `lab.result.validate` (the lab) or `lab.result.confirm_abnormal`
+(doctors). A result that is not normal (abnormal, critical, or not compared: a text result or no normal range) needs
+`lab.result.confirm_abnormal`: the lab gets `DOCTOR_CONFIRMS` (UAT-46, `uat-batch2-lab-flow.md`). Doctors open a request
+(`get_lab_order`) and list what waits for a doctor (`list_lab_to_confirm`, the site; audit `lab.to_confirm_open`, counts
+only), but take no sample and enter no result. With setting D9 on (Settings → Laboratory, `clinic.settings.manage`), the
 person who entered a result cannot validate it. Correcting a validated result needs `lab.result.enter` and a reason;
 it must then be validated again, and readers keep the last validated version meanwhile. Validated values, the report
 (`get_lab_report`) and a visit's results are for the lab and for nurses and doctors (`lab.result.read`,
@@ -302,10 +307,15 @@ The Laboratory section works without the Patients list, so a clinic can run its 
   and audit as `record_payment`: `invoice.issue`, `payment.record`). The receipt joins the person's own open register.
 - **Cancel a whole request** (`cancel_lab_order`): before any sample, with a reason; the lab or the doctor who asked.
   Audit `patient.lab_cancel`.
-- **Delivery** (`record_lab_delivery`, `lab.specimen.manage`): once every test is validated or cancelled; printed, or
-  sent by SMS or WhatsApp (recorded as queued; nothing is sent yet, TD-217). Audit `patient.lab_deliver` (method
-  only). A walk-in's own visit closes when its requests are delivered or cancelled (`visit.closed`, source lab).
-- **History** (`list_lab_history`, `lab.worklist.read`, the site): finished requests, by patient, test, number or date.
+- **Delivery** (`record_lab_delivery`): once every test is confirmed or cancelled. `print` is logged for anyone who reads
+  results (`lab.worklist.read`, or a nurse or doctor with `lab.result.read`); it is not a handover. `given` ("Given to
+  patient", `lab.specimen.manage`) hands it over: the request leaves the worklist. SMS and WhatsApp are refused
+  (`NOT_AVAILABLE`) until sending works (TD-217). Audit `patient.lab_deliver` (method only). A walk-in's own visit
+  closes when its requests are confirmed and paid, or cancelled (`visit.closed`, source lab).
+- **History** (`list_lab_history`, `lab.worklist.read`, the site): requests given to the patient, by patient, test,
+  number or date.
+- **Doctor's bell** (`list_my_notices`): requests the doctor asked for with results confirmed today (number, time,
+  abnormal or critical, patient name with `patient.read`; never test names or values), and how many wait for a doctor.
 - **Lab prices** (`set_lab_test_price`): `lab.price.manage` (*Lab prices* add-on, owner) or `price.manage`. A test
   without a billing service gets one named after it. Audit `lab.test_price`.
 - The lab still cannot open the clinical file, the Patients list or the patient record (`patient.read`), or register

@@ -9,44 +9,43 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money, type CurrencyCode } from "@/lib/money";
-import { formatPhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
+import { LAB_STEPS, labStepOf } from "./lab-helpers";
 import {
-  cancelLabOrder, recordLabDelivery, takeLabPayment, type LabDelivery, type LabOrderDetail, type PaymentPart,
+  cancelLabOrder, recordLabDelivery, takeLabPayment, type LabOrderDetail, type PaymentPart,
 } from "./orders-api";
 
-const STEPS = ["requested", "paid", "sampled", "resulted", "validated", "delivered"] as const;
-type Step = (typeof STEPS)[number];
-
-/** Which steps of Requested → Paid → Sample taken → Result entered → Validated → Delivered are reached. */
-function reached(order: LabOrderDetail): Record<Step, boolean> {
-  const live = order.items.filter((i) => i.status !== "cancelled");
-  const all = (ok: (s: string) => boolean) => live.length > 0 && live.every((i) => ok(i.status));
-  const priced = live.filter((i) => i.priceMinor !== null && i.billing !== "removed");
-  return {
-    requested: true,
-    paid: priced.length === 0 ? !order.payFirst : priced.every((i) => i.billing === "paid"),
-    sampled: all((s) => s !== "requested"),
-    resulted: all((s) => s === "resulted" || s === "validated"),
-    validated: all((s) => s === "validated"),
-    delivered: order.deliveredAt !== null,
-  };
-}
-
+/**
+ * UAT-40: the same steps as the worklist (Waiting for payment, Take sample, Enter result, Check result, Give result),
+ * then "Given to patient" once handed over (UAT-43).
+ */
 export function Lifecycle({ order }: { order: LabOrderDetail }) {
   const { t } = useI18n();
-  if (order.stage === "cancelled") return <Badge tone="danger">{t("labx.stage.cancelled")}</Badge>;
-  const done = reached(order);
+  const step = labStepOf(order);
+  if (step === "cancelled") return <Badge tone="danger">{t("labx.stage.cancelled")}</Badge>;
+  const given = order.deliveredAt !== null;
+  const at = LAB_STEPS.indexOf(step);
+  const pill = (done: boolean, current: boolean) => done
+    ? "rounded-full bg-success-soft px-2.5 py-1 font-semibold text-success"
+    : current ? "rounded-full border-2 border-ink px-2.5 py-1 font-semibold text-ink" : "rounded-full border border-line px-2.5 py-1 text-muted";
   return (
     <ol aria-label={t("labx.lifecycle")} className="flex flex-wrap gap-x-1 gap-y-2 text-sm" data-testid="lab-lifecycle">
-      {STEPS.map((s, n) => (
-        <li key={s} className="flex items-center gap-1" aria-current={done[s] && !done[STEPS[n + 1] ?? s] ? "step" : undefined}>
-          {n > 0 && <span aria-hidden className="text-muted">→</span>}
-          <span className={done[s] ? "rounded-full bg-success-soft px-2.5 py-1 font-semibold text-success" : "rounded-full border border-line px-2.5 py-1 text-muted"}>
-            {done[s] && <span aria-hidden>✓ </span>}{t(`labx.step.${s}`)}
-          </span>
+      {LAB_STEPS.map((s, n) => {
+        const done = given || n < at;
+        const current = !given && n === at;
+        return (
+          <li key={s} className="flex items-center gap-1">
+            {n > 0 && <span aria-hidden className="text-muted">→</span>}
+            <span className={pill(done, current)} aria-current={current ? "step" : undefined}>{done && <span aria-hidden>✓ </span>}{t(`labx.stage.${s}`)}</span>
+          </li>
+        );
+      })}
+      {given && (
+        <li className="flex items-center gap-1">
+          <span aria-hidden className="text-muted">→</span>
+          <span className={pill(true, false)} aria-current="step"><span aria-hidden>✓ </span>{t("labx.given")}</span>
         </li>
-      ))}
+      )}
     </ol>
   );
 }
@@ -137,12 +136,11 @@ export function PayPanel({ organizationId, order, onPaid }: {
   );
 }
 
-/** Cancel the whole request before any sample, with a confirmation and a reason. */
-export function CancelPanel({ organizationId, order, onCancelled }: {
-  organizationId: string; order: LabOrderDetail; onCancelled: (o: LabOrderDetail) => void;
+/** Cancel the whole request before any sample, with a confirmation and a reason. Opened from the ⋯ menu (UAT-42). */
+export function CancelPanel({ organizationId, order, onCancelled, onClose }: {
+  organizationId: string; order: LabOrderDetail; onCancelled: (o: LabOrderDetail) => void; onClose: () => void;
 }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -162,9 +160,6 @@ export function CancelPanel({ organizationId, order, onCancelled }: {
     }
   }
 
-  if (!open) {
-    return <div><Button variant="secondary" size="sm" onClick={() => setOpen(true)}>{t("labx.cancelRequest")}</Button></div>;
-  }
   return (
     <form onSubmit={(e) => void submit(e)} aria-label={t("labx.cancelTitle", { number: order.orderNumber })}
       className="flex flex-col gap-3 rounded-card border-2 border-danger bg-surface p-4">
@@ -173,54 +168,54 @@ export function CancelPanel({ organizationId, order, onCancelled }: {
       <TextField label={t("labx.cancelReason")} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
       {error && <p className="text-[13px] text-danger" role="alert">{t(error)}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>{t("labx.keep")}</Button>
+        <Button variant="secondary" size="sm" onClick={onClose}>{t("labx.keep")}</Button>
         <Button type="submit" variant="danger" size="sm" disabled={busy}>{t("labx.confirmCancel")}</Button>
       </div>
     </form>
   );
 }
 
-/** Give the results: print the report, or record an SMS / WhatsApp send (not sent yet, TD-217). */
+/**
+ * Give the results (UAT-43, UAT-49): print the report, then "Given to patient", which moves the request to History.
+ * No SMS or WhatsApp until sending really works (TD-217): nothing is shown as sent unless it was. Every print and
+ * handover is listed with who and when (UAT-56).
+ */
 export function DeliverPanel({ organizationId, order, when, onDelivered }: {
   organizationId: string; order: LabOrderDetail; when: (iso: string) => string; onDelivered: (o: LabOrderDetail) => void;
 }) {
   const { t } = useI18n();
   const { clinic } = useClinic();
-  const canDeliver = clinic?.permissions.has("lab.specimen.manage") ?? false;
+  const canGive = clinic?.permissions.has("lab.specimen.manage") ?? false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const phone = order.phonePrimary;
+  const given = order.deliveredAt !== null;
 
-  async function send(method: LabDelivery["method"]) {
+  async function give() {
     setBusy(true);
     setError(null);
     try {
-      onDelivered(await recordLabDelivery(organizationId, order.id, method, newIdempotencyKey()));
+      onDelivered(await recordLabDelivery(organizationId, order.id, "given", newIdempotencyKey()));
     } catch (caught) {
       setError(errorMessageKey(caught));
     }
     setBusy(false);
   }
 
+  // One main button: "Given to patient" for the lab while it is not handed over; otherwise printing is the main one.
+  const giveIsMain = canGive && !given;
   return (
     <section aria-labelledby="deliver-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
       <h2 id="deliver-title" className="text-lg font-bold">{t("labx.deliverTitle")}</h2>
-      <p className="text-sm text-muted">{t("labx.deliverHint")}</p>
+      {!given && <p className="text-sm text-muted">{t("labx.deliverHint")}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={`/lab/orders/${order.id}/report`} className={buttonClass("primary", "md")}>
+        <Link to={`/lab/orders/${order.id}/report`} className={buttonClass(giveIsMain ? "secondary" : "primary", "md")}>
           {t("labx.print")}
         </Link>
-        {canDeliver && (
-          <>
-            <Button variant="secondary" disabled={busy || !phone} onClick={() => void send("sms")}>{t("labx.sendSms")}</Button>
-            <Button variant="secondary" disabled={busy || !phone} onClick={() => void send("whatsapp")}>{t("labx.sendWhatsapp")}</Button>
-          </>
-        )}
-        {phone ? <span className="text-sm text-muted">{formatPhone(phone)}</span> : <span className="text-sm text-muted">{t("labx.noPhone")}</span>}
+        {giveIsMain && <Button disabled={busy} onClick={() => void give()} data-testid="lab-given">{t("labx.markGiven")}</Button>}
       </div>
       {error && <p className="text-[13px] text-danger" role="alert">{t(error)}</p>}
       {order.deliveries.length > 0 && (
-        <ul className="flex flex-col text-sm" aria-label={t("labx.delivered")}>
+        <ul className="flex flex-col text-sm" aria-label={t("labx.delivered")} data-testid="lab-deliveries">
           {order.deliveries.map((d, n) => (
             <li key={n} className="border-t border-line-soft py-1.5 first:border-t-0">
               {t("labx.deliveredBy", { what: t(`labx.delivery.${d.method}`), name: d.deliveredByName, date: when(d.deliveredAt) })}

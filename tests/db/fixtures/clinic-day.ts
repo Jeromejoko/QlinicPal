@@ -120,7 +120,8 @@ export async function runClinicDay(label = "Clinic-Day") {
   // 10.05: before validation the doctor sees no values.
   const [beforeValidation] = await call<(J & { results: unknown[] })[]>(doctor.user, "select public.list_visit_lab_orders($1, $2) as r", [org, visitId]);
   expect(beforeValidation!.results).toEqual([]);
-  await call(lab.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [org, detail.items[0]!.id, detail.items[0]!.row_version, key()]);
+  // UAT-46: a positive smear is abnormal, so the doctor confirms it, not the lab.
+  await call(doctor.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [org, detail.items[0]!.id, detail.items[0]!.row_version, key()]);
   const [afterValidation] = await call<(J & { results: { flag: string }[] })[]>(doctor.user,
     "select public.list_visit_lab_orders($1, $2) as r", [org, visitId]);
   expect(afterValidation!.results).toMatchObject([{ flag: "abnormal" }]);

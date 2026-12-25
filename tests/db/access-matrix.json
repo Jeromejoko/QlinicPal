@@ -478,6 +478,7 @@
   "register_import"
  ],
  "get_lab_order": [
+  "doctor",
   "lab_technician"
  ],
  "get_lab_report": [
@@ -722,6 +723,9 @@
   "discount_approver",
   "refund_approver",
   "register_import"
+ ],
+ "list_lab_to_confirm": [
+  "doctor"
  ],
  "list_lab_worklist": [
   "lab_technician"
@@ -1652,6 +1656,7 @@
   "doctor"
  ],
  "validate_lab_result": [
+  "doctor",
   "lab_technician"
  ]
 }

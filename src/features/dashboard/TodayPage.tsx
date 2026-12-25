@@ -7,7 +7,7 @@ import { SelectField } from "@/components/ui/Field";
 import { buttonClass, cardClass } from "@/components/ui/styles";
 import { bookUrl } from "@/features/appointments/api";
 import { useMoney } from "@/features/billing/format";
-import { listLabWorklist } from "@/features/lab/orders-api";
+import { listLabToConfirm, listLabWorklist } from "@/features/lab/orders-api";
 import { patientName } from "@/features/patients/format";
 import { useLogoUrl } from "@/features/settings/api";
 import { loadSites, type Site } from "@/features/visits/api";
@@ -69,6 +69,8 @@ export function TodayPage() {
   const facility = site?.id ?? "";
   const zone = board?.site.timezone ?? site?.timezone ?? "Africa/Douala";
   const canLab = has("lab.worklist.read");
+  const confirmsLab = has("lab.result.confirm_abnormal");
+  const [labToConfirm, setLabToConfirm] = useState(0);
 
   useEffect(() => {
     // The same site as the Queue and Finance: the one this device works at.
@@ -98,13 +100,15 @@ export function TodayPage() {
       loadTodayBoard(organizationId, facility).then((b) => { if (live) { setBoard(b); setError(null); } },
         (caught: unknown) => live && setError(errorMessageKey(caught)));
       if (canLab) listLabWorklist(organizationId, facility).then((w) => live && setLab(labRequests(w.orders)), () => undefined);
+      // UAT-46: lab results that wait for a doctor.
+      if (confirmsLab) listLabToConfirm(organizationId, facility).then((o) => live && setLabToConfirm(o.length), () => undefined);
     };
     read();
     const id = window.setInterval(read, REFRESH_MS);
     const onFocus = () => { if (document.visibilityState === "visible") read(); };
     document.addEventListener("visibilitychange", onFocus);
     return () => { live = false; window.clearInterval(id); document.removeEventListener("visibilitychange", onFocus); };
-  }, [organizationId, facility, canLab, reload]);
+  }, [organizationId, facility, canLab, confirmsLab, reload]);
 
   const intl = locale === "fr" ? "fr-CM" : "en-GB";
   const time = new Intl.DateTimeFormat(intl, { hour: "2-digit", minute: "2-digit", timeZone: zone });
@@ -117,7 +121,7 @@ export function TodayPage() {
 
   const tiles = board ? boardTiles(board, t, money, has) : [];
   const rows = board?.list ? sortRows(board.list, isDoctor) : null;
-  const actions = needsAction(board, summary, t);
+  const actions = needsAction(board, summary, t, labToConfirm);
   const scheduleTo = has("appointment.manage") || has("appointment.read") ? "/appointments" : "/visits";
 
   return (
@@ -317,8 +321,9 @@ function boardTiles(b: TodayBoard, t: T, money: ReturnType<typeof useMoney>, has
 }
 
 /** What waits for this person, with counts; only what is above zero. */
-function needsAction(b: TodayBoard | null, d: DashboardSummary | null, t: T): ActionItem[] {
+function needsAction(b: TodayBoard | null, d: DashboardSummary | null, t: T, labToConfirm: number): ActionItem[] {
   const out: ActionItem[] = [];
+  out.push({ key: "labConfirm", label: t("today.needs.labConfirm"), count: labToConfirm, to: "/lab/confirm" });
   for (const k of APPROVAL_KINDS) out.push({ key: k, label: t(`today.approval.${k}`), count: d?.approvals[k] ?? 0, to: APPROVAL_LINKS[k] });
   out.push({ key: "labReview", label: t("today.needs.labReview"), count: d?.clinical?.myLabReady ?? 0, to: "/visits" });
   out.push({ key: "myToClose", label: t("today.needs.myToClose"), count: b?.myToClose ?? 0, to: "/visits?earlier=mine" });

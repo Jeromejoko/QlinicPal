@@ -131,14 +131,20 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
     w = await worklist(c.lab.user, c);
     expect(w.counts.done).toBe(1);
 
-    // Printed: delivered, and the walk-in's own visit closes.
+    // UAT-43: printing is logged but is not a handover; the request stays in "Give result".
     d = await deliver(c.lab.user, c, d, "print");
-    expect(d.delivered_at).not.toBeNull();
+    expect(d.delivered_at).toBeNull();
     expect(d.deliveries).toMatchObject([{ method: "print", status: "done" }]);
+    expect((await history(c.lab.user, c, d.order_number)).total).toBe(0);
+    // UAT-49: SMS and WhatsApp are not sent yet, so they cannot be recorded as sent.
+    await expect(deliver(c.lab.user, c, d, "whatsapp")).rejects.toThrow("NOT_AVAILABLE");
+    await expect(deliver(c.lab.user, c, d, "sms")).rejects.toThrow("NOT_AVAILABLE");
+    // Given to the patient: handed over (who and when), off the worklist, and the walk-in's own visit closes.
+    d = await deliver(c.lab.user, c, d, "given");
+    expect(d.delivered_at).not.toBeNull();
+    expect(d.deliveries.map((x) => x.method)).toEqual(["print", "given"]);
     expect(await visit(d.visit_id)).toMatchObject({ status: "clinically_closed", outcome: "home" });
-    // Sent by WhatsApp later: recorded as queued (sending is a stub).
-    d = await deliver(c.lab.user, c, d, "whatsapp");
-    expect(d.deliveries.map((x) => x.status)).toEqual(["done", "queued"]);
+    expect((await worklist(c.lab.user, c)).orders.map((o) => o.id)).not.toContain(d.id);
 
     // History: found by patient name, by test, and by number.
     expect((await history(c.lab.user, c, "echo")).orders.map((o) => o.id)).toEqual([d.id]);

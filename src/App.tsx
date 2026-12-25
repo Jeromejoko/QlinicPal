@@ -46,6 +46,7 @@ const PharmacyPage = lazy(() => import("@/features/stock/PharmacyPage").then((m)
 const LabTestsRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.LabTestsRedirect })));
 const LabCatalogPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabCatalogPage })));
 const LabHistoryPage = lazy(() => import("@/features/lab/LabHistoryPage").then((m) => ({ default: m.LabHistoryPage })));
+const LabConfirmPage = lazy(() => import("@/features/lab/LabConfirmPage").then((m) => ({ default: m.LabConfirmPage })));
 const LabWalkInPage = lazy(() => import("@/features/lab/LabWalkInPage").then((m) => ({ default: m.LabWalkInPage })));
 const LabTestsPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabTestsPage })));
 const ChronicDuePage = lazy(() => import("@/features/clinical/ChronicDuePage").then((m) => ({ default: m.ChronicDuePage })));
@@ -135,6 +136,7 @@ export default function App() {
                   <Route path="/lab/catalog/new" element={<LabTestPage />} />
                   <Route path="/lab/catalog/:testId" element={<LabTestPage />} />
                   <Route path="/lab/history" element={<LabHistoryPage />} />
+                  <Route path="/lab/confirm" element={<LabConfirmPage />} />
                   <Route path="/lab/orders/:orderId" element={<LabOrderPage />} />
                   <Route path="/lab/orders/:orderId/report" element={<LabReportPage />} />
                   <Route path="/lab/revenue" element={<Navigate to="/finance/lab-revenue" replace />} />

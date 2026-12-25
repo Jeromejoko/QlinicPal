@@ -474,7 +474,7 @@ export const opsFr: Record<OpsKey, string> = {
   "apptset.slot.label": "Durée d'un rendez-vous",
   "apptset.slot.save": "Enregistrer la durée",
   "apptset.slot.outside": "Enregistré. {count} rendez-vous pris ne tombent plus sur un créneau ; ils gardent leur heure.",
-  "quick.register": "+ Enregistrer « {query} » comme nouveau patient",
+  "quick.register": "Enregistrer « {query} » comme nouveau patient",
   "quick.newPatient": "+ Nouveau patient",
   "quick.born": "Âge ou date de naissance",
   "quick.bornHint": "34, 1985 ou 12/05/1985",

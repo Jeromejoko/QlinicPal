@@ -268,15 +268,12 @@ export function DuplicateChoice({ organizationId, row, onChange }: { organizatio
         </p>
       )}
       {duplicate && (
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-64 flex-1">
-            <TextField label={t("imp.match.reason")} hint={t("imp.match.reasonHint")} value={reason} maxLength={300}
-              onChange={(e) => setReason(e.target.value)} />
-          </div>
-          <Button size="sm" disabled={busy || reason.trim().length < 3} onClick={() => void decide({ kind: "create", reason: reason.trim() })}>
-            {t("imp.match.createAnyway")}
-          </Button>
-        </div>
+        <TextField label={t("imp.match.reason")} hint={t("imp.match.reasonHint")} value={reason} maxLength={300}
+          onChange={(e) => setReason(e.target.value)} action={(
+            <Button size="sm" disabled={busy || reason.trim().length < 3} onClick={() => void decide({ kind: "create", reason: reason.trim() })}>
+              {t("imp.match.createAnyway")}
+            </Button>
+          )} />
       )}
       {error && <Alert>{t(error)}</Alert>}
       <div>

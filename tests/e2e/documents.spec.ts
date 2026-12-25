@@ -41,18 +41,18 @@ test("the doctor requests exams, refers, issues a certificate, signs and prints 
   await form.getByLabel("Motif de la visite").fill("Fièvre depuis 4 jours");
   await form.getByLabel("Examen", { exact: true }).fill("Rate palpable");
   await form.getByLabel("Chercher un diagnostic").fill("palu");
-  await form.getByRole("button", { name: /B54 · Paludisme/ }).click();
+  await form.getByRole("option", { name: /B54 · Paludisme/ }).click();
 
   // Exams: one from the list (urgent, with a note), one from the list in imaging, one typed.
   await form.getByLabel("Chercher un examen").fill("goutte");
-  await form.getByRole("button", { name: "Laboratoire · Goutte épaisse (paludisme)" }).click();
+  await form.getByRole("option", { name: "Laboratoire · Goutte épaisse (paludisme)" }).click();
   const exams = form.getByTestId("exam-item");
   await exams.first().getByLabel("Urgent").check();
   await exams.first().getByLabel("Note pour le laboratoire sur Goutte épaisse (paludisme)").fill("Avant tout traitement");
   await form.getByLabel("Chercher un examen").fill("thorax");
-  await form.getByRole("button", { name: "Imagerie · Radiographie du thorax" }).click();
+  await form.getByRole("option", { name: "Imagerie · Radiographie du thorax" }).click();
   await form.getByLabel("Chercher un examen").fill("Ferritine");
-  await form.getByRole("button", { name: "Ajouter « Ferritine » comme examen de laboratoire" }).click();
+  await form.getByRole("option", { name: "Ajouter « Ferritine » comme examen de laboratoire" }).click();
   await expect(exams).toHaveCount(3);
 
   await form.getByRole("button", { name: "Référer le patient" }).click();

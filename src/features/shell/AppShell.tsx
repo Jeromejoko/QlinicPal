@@ -1,5 +1,5 @@
-import { Suspense, useState, type FormEvent } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { lazy, Suspense, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import {
   CalendarDays, ChartColumn, ChevronDown, FlaskConical, LayoutDashboard, Package, Pill, Search, Settings, ShieldCheck,
   Stethoscope, UserCog, Users, Wallet, type LucideIcon,
@@ -61,24 +61,20 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-ink text-white" : "text-ink/85 hover:bg-brand-soft"
   }`;
 
-/** Search patients from any screen; opens the patient list with the search filled in. Not shown on that list itself. */
-function PatientSearch() {
+/** UAT-52: the top bar's patient search (TopBarSearch.tsx), downloaded just after the page; meanwhile its empty box. */
+const TopBarSearch = lazy(() => import("./TopBarSearch"));
+function PatientSearch({ organizationId }: { organizationId: string }) {
   const { t } = useI18n();
-  const navigate = useNavigate();
-  const [text, setText] = useState("");
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const q = text.trim();
-    void navigate(q ? `/patients?q=${encodeURIComponent(q)}` : "/patients");
-    setText("");
-  };
   return (
-    <form role="search" onSubmit={submit} className="relative hidden w-full max-w-sm md:block">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
-      <input type="search" value={text} onChange={(e) => setText(e.target.value)} aria-label={t("shell.patientSearch")}
-        placeholder={t("shell.patientSearchPlaceholder")}
-        className="min-h-10 w-full rounded-full border-2 border-line bg-canvas pr-4 pl-10 text-sm text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand" />
-    </form>
+    <Suspense fallback={(
+      <div className="relative hidden w-full max-w-sm md:block">
+        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
+        <input type="search" disabled aria-label={t("shell.patientSearch")} placeholder={t("shell.patientSearchPlaceholder")}
+          className="min-h-10 w-full rounded-full border-2 border-line bg-canvas pr-4 pl-10 text-sm" />
+      </div>
+    )}>
+      <TopBarSearch organizationId={organizationId} />
+    </Suspense>
   );
 }
 
@@ -141,7 +137,7 @@ export function AppShell() {
       </nav>
       <div className="min-w-0 flex-[999_1_560px]">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-surface px-4 py-3 md:px-8 print:hidden">
-          <div className="flex min-w-0 flex-1 items-center">{canSearch && <PatientSearch />}</div>
+          <div className="flex min-w-0 flex-1 items-center">{canSearch && clinic && <PatientSearch organizationId={clinic.organizationId} />}</div>
           <div className="flex flex-wrap items-center gap-3">
             <NoticeBell />
             <LanguageSelect />

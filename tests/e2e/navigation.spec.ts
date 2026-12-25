@@ -69,7 +69,7 @@ test("each role sees only its items", async ({ page }) => {
 
 test("the header search opens the patient list with the search filled in, and is not repeated on that list", async ({ page }) => {
   await signIn(page, as(["patient.read", "patient.create", "queue.manage"]));
-  const quick = page.getByRole("searchbox", { name: "Recherche rapide de patient" });
+  const quick = page.getByRole("combobox", { name: "Recherche rapide de patient" });
   await quick.fill("ebode");
   await quick.press("Enter");
   await expect(page).toHaveURL(/\/patients\?q=ebode$/);
@@ -77,7 +77,29 @@ test("the header search opens the patient list with the search filled in, and is
   await expect(quick).toHaveCount(0);
 });
 
+test("UAT-52: the header search shows matches while typing; nothing opens by itself; a click opens the record", async ({ page }) => {
+  const state = as(["patient.read", "patient.create", "queue.manage"]);
+  state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "EBODE", given_names: "Fictif", sex: "male",
+    date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(),
+    status: "active", ids: [] }];
+  await signIn(page, state);
+  const quick = page.getByRole("combobox", { name: "Recherche rapide de patient" });
+  await quick.fill("ebo");
+  const results = page.getByTestId("quick-results");
+  await expect(results.getByRole("option").first()).toBeVisible();
+  // Still on the same page: a match is never opened without a click or Enter on it.
+  await expect(page).not.toHaveURL(/\/patients/);
+  await quick.press("ArrowDown");
+  await expect(results.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+  await quick.press("Enter");
+  await expect(page).toHaveURL(/\/patients\/p-1$/);
+  // Nothing found: says so.
+  await page.goto("/today");
+  await page.getByRole("combobox", { name: "Recherche rapide de patient" }).fill("zzqx");
+  await expect(page.getByTestId("quick-no-match")).toContainText("Aucun patient ne correspond.");
+});
+
 test("people who may not read patients have no header search", async ({ page }) => {
   await signIn(page, as(["lab.worklist.read"]));
-  await expect(page.getByRole("searchbox", { name: "Recherche rapide de patient" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Recherche rapide de patient" })).toHaveCount(0);
 });

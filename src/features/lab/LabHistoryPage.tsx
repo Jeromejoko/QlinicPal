@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import { SearchField } from "@/components/ui/Search";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -58,7 +59,7 @@ export function LabHistoryPage() {
       <LabTabs />
       <SitePicker sites={sites} siteId={siteId} choose={choose} />
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-        <TextField label={t("labx.historySearch")} type="search" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
+        <SearchField label={t("labx.historySearch")} value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
         <TextField label={t("labx.from")} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <TextField label={t("labx.to")} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>

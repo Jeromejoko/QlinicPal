@@ -256,6 +256,8 @@ export interface MockState {
   trends?: Record<string, { today: number; yesterday: number }>;
   /** list_patient_prescriptions rows (raw server shape), per patient id. */
   patientPrescriptions?: Record<string, unknown[]>;
+  /** UAT-52: search texts answered after this many ms. */
+  slowSearches?: Record<string, number>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
@@ -707,6 +709,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "search_patients") {
         // A simplified search: name words, patient number, phone digits and sex. Enough for browser tests.
         state.searches.push(body);
+        // UAT-52: a slow answer, to check an older answer never replaces a newer one.
+        const slow = state.slowSearches?.[String(body.p_query ?? "").trim()];
+        if (slow) await new Promise((done) => setTimeout(done, slow));
         const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const q = fold(String(body.p_query ?? "").trim());
         const digits = q.replace(/\D/g, "");

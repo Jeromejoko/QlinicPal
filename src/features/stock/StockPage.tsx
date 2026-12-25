@@ -3,7 +3,8 @@ import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { SelectField, TextField } from "@/components/ui/Field";
+import { SelectField } from "@/components/ui/Field";
+import { NoMatch, SearchField } from "@/components/ui/Search";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
@@ -55,7 +56,7 @@ export function StockPage() {
             {locations.filter((l) => !l.archived).map((l) => <option key={l.id} value={l.id}>{l.name} · {l.siteName}</option>)}
           </SelectField>
         </div>
-        <div className="w-72"><TextField label={t("stock.search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <SearchField className="w-72" label={t("stock.search")} value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {error && <Alert>{t(error)}</Alert>}
       {rows && rows.length === 0 && (
@@ -65,6 +66,7 @@ export function StockPage() {
             <Link to="/stock/setup" className="font-semibold text-brand-hover underline">{t("stock.goSetup")}</Link>}
         </p>
       )}
+      {rows && rows.length > 0 && shown.length === 0 && <NoMatch>{t("stock.noMatch")}</NoMatch>}
       {shown.length > 0 && (
         <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
           <table className="w-full text-left text-[15px]" data-testid="on-hand">

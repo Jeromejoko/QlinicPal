@@ -39,9 +39,9 @@ test("the doctor records diagnoses, prescribes with an allergy warning, signs an
 
   // Diagnoses: from the starter list by a French word, and one typed without a code; the second is made main.
   await form.getByLabel("Chercher un diagnostic").fill("palu");
-  await form.getByRole("button", { name: /B54 · Paludisme/ }).click();
+  await form.getByRole("option", { name: /B54 · Paludisme/ }).click();
   await form.getByLabel("Chercher un diagnostic").fill("Céphalée de tension");
-  await form.getByRole("button", { name: "Ajouter « Céphalée de tension » sans code" }).click();
+  await form.getByRole("option", { name: "Ajouter « Céphalée de tension » sans code" }).click();
   await form.getByRole("button", { name: "Mettre en principal" }).click();
   const dx = form.getByTestId("dx-item");
   await expect(dx.first()).toContainText("Principal");

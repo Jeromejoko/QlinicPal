@@ -481,7 +481,7 @@ export const opsEn = {
   "apptset.slot.label": "Length of one appointment",
   "apptset.slot.save": "Save length",
   "apptset.slot.outside": "Saved. {count} booked appointment(s) no longer match a time slot; they keep their time.",
-  "quick.register": "+ Register '{query}' as new patient",
+  "quick.register": "Register '{query}' as new patient",
   "quick.newPatient": "+ New patient",
   "quick.born": "Age or date of birth",
   "quick.bornHint": "34, 1985 or 12/05/1985",

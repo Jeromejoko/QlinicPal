@@ -30,18 +30,26 @@ interface FlowProps {
 }
 
 /** A modal box (native dialog: focus stays inside, Escape closes). */
-export function FlowDialog({ title, onClose, children, testId }: {
+export function FlowDialog({ title, onClose, children, testId, footer, wide = false }: {
   title: string; onClose: () => void; children: ReactNode; testId?: string;
+  /** UAT-06: the dialog's closing buttons (Cancel), bottom right under a line, in the same place in every state. */
+  footer?: ReactNode;
+  wide?: boolean;
 }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { box.current?.showModal(); }, []);
   return (
     <dialog ref={box} onClose={onClose} aria-label={title} data-testid={testId}
-      className="m-auto max-h-[92vh] w-[min(94vw,32rem)] overflow-y-auto rounded-card border-2 border-ink bg-surface p-0 text-ink backdrop:bg-ink/40">
+      className={`m-auto max-h-[92vh] ${wide ? "w-[min(94vw,40rem)]" : "w-[min(94vw,32rem)]"} overflow-y-auto rounded-card border-2 border-ink bg-surface p-0 text-ink backdrop:bg-ink/40`}>
       <div className="flex flex-col gap-4 p-5">
         <h2 className="text-xl font-bold">{title}</h2>
         {children}
       </div>
+      {footer && (
+        <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-line bg-surface px-5 py-3" data-testid="dialog-footer">
+          {footer}
+        </div>
+      )}
     </dialog>
   );
 }

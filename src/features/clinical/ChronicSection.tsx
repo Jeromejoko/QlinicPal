@@ -189,14 +189,13 @@ function EndForm({ organizationId, followup, onCancel, onChange }: {
     }
   }
   return (
-    <form onSubmit={(e) => void submit(e)} aria-label={t("chronic.end")} className="flex flex-wrap items-end gap-2 rounded-lg bg-canvas p-3">
+    <form onSubmit={(e) => void submit(e)} aria-label={t("chronic.end")} className="flex flex-col gap-2 rounded-lg bg-canvas p-3">
       {error && <p className="w-full text-[13px] text-danger" role="alert">{t(error)}</p>}
-      <div className="min-w-60 flex-1">
-        <TextField label={t("chronic.endReason")} hint={t("chronic.endHint")} value={reason} maxLength={200} required
-          onChange={(e) => setReason(e.target.value)} />
-      </div>
-      <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>
-      <Button type="submit" variant="danger" size="sm" disabled={busy}>{t("chronic.confirmEnd")}</Button>
+      <TextField label={t("chronic.endReason")} hint={t("chronic.endHint")} value={reason} maxLength={200} required
+        onChange={(e) => setReason(e.target.value)} action={<>
+          <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>
+          <Button type="submit" variant="danger" size="sm" disabled={busy}>{t("chronic.confirmEnd")}</Button>
+        </>} />
     </form>
   );
 }

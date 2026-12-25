@@ -146,7 +146,6 @@ test("check-in: not found, add from register, and the patient is chosen", async 
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Trouver le patient").fill("Ewane Fictive");
-  await dialog.getByRole("button", { name: "Rechercher" }).click();
   await dialog.getByTestId("import-from-register").click();
   const form = dialog.getByTestId("imp-form");
   await expect(form.getByLabel("Nom de famille")).toHaveValue("Ewane");

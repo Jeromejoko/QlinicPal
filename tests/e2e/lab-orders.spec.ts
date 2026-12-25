@@ -47,12 +47,12 @@ test("the doctor picks a test of the clinic's lab, signs, sees it sent and cance
   const form = page.getByRole("form", { name: "Consultation" });
   await form.getByLabel("Motif de la visite").fill("Fièvre depuis 2 jours");
   await form.getByLabel("Chercher un diagnostic").fill("paludisme");
-  await form.getByRole("button", { name: /B54/ }).click();
+  await form.getByRole("option", { name: /B54/ }).click();
 
   // The catalogue test comes first, with its price; the typed one stays a free-text request.
   await form.getByLabel("Chercher un examen").fill("goutte");
-  await expect(form.getByRole("button", { name: /Notre labo · Goutte épaisse/ })).toContainText("2 000");
-  await form.getByRole("button", { name: /Notre labo · Goutte épaisse/ }).click();
+  await expect(form.getByRole("option", { name: /Notre labo · Goutte épaisse/ })).toContainText("2 000");
+  await form.getByRole("option", { name: /Notre labo · Goutte épaisse/ }).click();
   await expect(form.getByTestId("exam-item")).toContainText("Notre labo");
   await form.getByRole("button", { name: "Signer", exact: true }).click();
   await form.getByRole("button", { name: "Signer la note" }).click();
@@ -93,11 +93,11 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   // UAT-51: typing narrows the tests; one click adds it to the Selected list.
   await request.getByLabel("Tapez le nom ou le code d'un examen").fill("gross");
   const options = request.locator("[data-testid$='-options']");
-  await expect(options.getByRole("button")).toHaveCount(1);
+  await expect(options.getByRole("option")).toHaveCount(1);
   // UAT-50: it has no price, so it can be asked for only on an urgent request.
-  await expect(options.getByRole("button", { name: /Test de grossesse/ })).toBeDisabled();
+  await expect(options.getByRole("option", { name: /Test de grossesse/ })).toHaveAttribute("aria-disabled", "true");
   await request.getByLabel("Urgent").check();
-  await options.getByRole("button", { name: /Test de grossesse/ }).click();
+  await options.getByRole("option", { name: /Test de grossesse/ }).click();
   await request.getByRole("button", { name: "Enregistrer la demande (1 examen(s))" }).click();
   // The browser asks for the prescriber first; then the server is called.
   expect(state.rpcCalls.some((c) => c.name === "create_lab_order")).toBe(false);

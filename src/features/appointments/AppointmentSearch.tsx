@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Link } from "react-router";
+import { SearchField } from "@/components/ui/Search";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -116,13 +117,12 @@ export function AppointmentSearch({ organizationId, canManage }: { organizationI
       {shown && (
         <section ref={searchPanel} role="dialog" aria-label={t("find.label")} data-testid="appointment-search"
           className="absolute inset-x-0 z-30 mt-2 ml-auto flex max-h-[75vh] max-w-xl flex-col gap-3 overflow-y-auto rounded-card border border-line bg-surface p-3 shadow-lg">
-          <div role="search" className="flex items-center gap-2 rounded-[10px] border border-line px-3">
-            <Search aria-hidden="true" className="size-4 shrink-0 text-muted" />
-            <input type="search" aria-label={t("find.label")} placeholder={t("find.hint")} value={query} maxLength={100}
-              onChange={(e) => type(e.target.value)} className="min-h-10 w-full text-[15px]" />
+          <div role="search" className="flex items-center gap-2">
+            <SearchField className="min-w-0 flex-1" label={t("find.label")} hideLabel placeholder={t("find.hint")} value={query} maxLength={100}
+              onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (query.trim().length >= 2) void run(query.trim()); } }} />
             {busy && <span aria-live="polite" className="shrink-0 text-[13px] text-muted">{t("common.loading")}</span>}
             <button type="button" onClick={closeSearch} aria-label={t("cal.searchClose")}
-              className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line-soft hover:text-ink">
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line-soft hover:text-ink">
               <X aria-hidden="true" className="size-4" />
             </button>
           </div>

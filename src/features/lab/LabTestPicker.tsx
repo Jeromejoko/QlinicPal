@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TextField } from "@/components/ui/Field";
+import { SearchField, type SearchOption } from "@/components/ui/Search";
 import { useI18n } from "@/lib/i18n/context";
 import { format, money, type CurrencyCode } from "@/lib/money";
 import type { LabTest } from "./api";
@@ -23,31 +23,28 @@ export function LabTestPicker({ tests, selected, onChange, currency, allowUnpric
   const add = (id: string) => { onChange([...selected, id]); setQuery(""); };
   return (
     <div className="flex flex-col gap-3">
-      <TextField label={t("picker.search")} value={query} maxLength={80} autoComplete="off" onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          const first = offered.find((x) => x.orderable || allowUnpriced);
-          if (query.trim() && first) add(first.id);
-        }} />
-      <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-semibold text-muted">{t(query.trim() ? "picker.matches" : "picker.popular")}</h3>
-        {offered.length === 0 && <p className="text-sm text-muted">{t("picker.none")}</p>}
-        <ul className="flex flex-wrap gap-2" data-testid={`${testIdPrefix}-options`}>
-          {offered.map((x) => {
-            const blocked = !x.orderable && !allowUnpriced;
-            return (
-              <li key={x.id}>
-                <button type="button" disabled={blocked} onClick={() => add(x.id)} title={blocked ? t("picker.needsPrice") : undefined}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-line-strong bg-surface px-3 text-left text-sm hover:border-brand disabled:cursor-not-allowed disabled:opacity-60">
-                  <span className="font-semibold">{x.name}</span>
-                  <span className="text-muted tabular-nums">{price(x)}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {/* UAT-52: Enter never adds a test by itself: click it, or the arrows then Enter. */}
+      <SearchField label={t("picker.search")} value={query} maxLength={80} onChange={(e) => setQuery(e.target.value)}
+        listLabel={t(query.trim() ? "picker.matches" : "picker.popular")} listTestId={`${testIdPrefix}-options`}
+        status={(
+          <>
+            <h3 className="text-sm font-semibold text-muted">{t(query.trim() ? "picker.matches" : "picker.popular")}</h3>
+            {offered.length === 0 && <p className="text-sm text-muted" data-testid="no-match">{t("picker.none")}</p>}
+          </>
+        )}
+        options={offered.map((x): SearchOption => {
+          const blocked = !x.orderable && !allowUnpriced;
+          return {
+            key: x.id, label: `${x.name} ${price(x)}`, disabled: blocked, title: blocked ? t("picker.needsPrice") : undefined,
+            onPick: () => add(x.id),
+            content: (
+              <span className="flex w-full flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-semibold">{x.name}</span>
+                <span className="text-muted tabular-nums">{price(x)}</span>
+              </span>
+            ),
+          };
+        })} />
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-semibold">{t("picker.selected", { count: chosen.length })}</h3>
         {chosen.length === 0 ? <p className="text-sm text-muted">{t("picker.nothing")}</p> : (

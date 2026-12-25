@@ -75,19 +75,23 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
   }
 
   return (
-    <FlowDialog title={ops ? t("arrive.title") : ""} onClose={onClose} testId="walk-in-dialog">
+    <FlowDialog title={ops ? t("arrive.title") : ""} onClose={onClose} testId="walk-in-dialog" wide
+      footer={<Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>}>
       {!ops ? <p className="text-muted">{t("common.loading")}</p> : (
         <>
           {choices.length > 1 && (
             <fieldset className="flex flex-col gap-2" data-testid="service-choice">
               <legend className="mb-1 font-semibold">{t("svc.which")}</legend>
-              <div className="flex flex-wrap gap-2">
+              {/* UAT-07: the services in equal widths, on one row (2 × 2 on a phone). */}
+              <div className={`grid grid-cols-2 gap-2 ${choices.length >= 4 ? "sm:grid-cols-4" : choices.length === 3 ? "sm:grid-cols-3" : ""}`}
+                data-testid="service-grid">
                 {choices.map((s) => (
-                  <label key={s.service} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-[15px] ${
-                    service === s.service ? "border-brand bg-brand-soft font-semibold" : "border-line"}`}>
+                  <label key={s.service} className={`flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center rounded-lg border-2 px-2 py-1 text-center text-[15px] leading-tight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${
+                    service === s.service ? "border-brand bg-brand-soft font-semibold" : "border-line hover:border-ink"}`}>
                     <input type="radio" name="walk-in-service" className="sr-only" value={s.service} checked={service === s.service}
                       onChange={() => setService(s.service)} data-testid={`service-${s.service}`} />
-                    {t(`svc.name.${s.service}`)} <span className="font-mono text-sm text-muted">{s.prefix}</span>
+                    <span className="max-w-full">{t(`svc.name.${s.service}`)}</span>
+                    <span className="font-mono text-sm text-muted">{s.prefix}</span>
                   </label>
                 ))}
               </div>
@@ -103,9 +107,9 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
           <p className="text-sm text-muted">{t("arrive.find")}</p>
           {error && <Alert>{t(error)}</Alert>}
           {busy ? <p className="text-muted">{t("common.loading")}</p> : (
-            <PatientPicker organizationId={organizationId} registerAt={has("patient.create") ? siteId : null} onChoose={(p) => void add(p)} />
+            <PatientPicker organizationId={organizationId} registerAt={has("patient.create") ? siteId : null} autoFocus
+              onChoose={(p) => void add(p)} />
           )}
-          <div><Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button></div>
         </>
       )}
     </FlowDialog>

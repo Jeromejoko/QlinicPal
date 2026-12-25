@@ -32,7 +32,6 @@ async function signIn(page: Page, state: MockState) {
 async function search(page: Page, query: string) {
   const form = page.getByRole("form", { name: "Prendre rendez-vous" });
   await form.getByLabel("Trouver le patient").fill(query);
-  await form.getByRole("button", { name: "Rechercher" }).click();
   return form;
 }
 
@@ -66,7 +65,7 @@ test("patient not found: register them from the booking form, then they are chos
   await page.goto("/appointments/book");
   const form = await search(page, "Fouda");
   await expect(form).not.toContainText("Enregistrez-le d'abord");
-  await form.getByRole("button", { name: "+ Enregistrer « Fouda » comme nouveau patient" }).click();
+  await form.getByRole("button", { name: "Enregistrer « Fouda » comme nouveau patient" }).click();
   const quick = form.getByRole("region", { name: "Nouveau patient" });
   await expect(quick.getByLabel("Nom complet")).toHaveValue("Fouda");
   // One word is not enough; the phone is required.
@@ -102,7 +101,7 @@ test("the same phone: the existing patient is offered instead of a second record
   await signIn(page, state);
   await page.goto("/appointments/book");
   const form = await search(page, "Kamga");
-  await form.getByRole("button", { name: "+ Enregistrer « Kamga » comme nouveau patient" }).click();
+  await form.getByRole("button", { name: "Enregistrer « Kamga » comme nouveau patient" }).click();
   const quick = form.getByRole("region", { name: "Nouveau patient" });
   await quick.getByLabel("Nom complet").fill("KAMGA Jean");
   await quick.getByLabel("Téléphone").fill("670 00 00 01");
@@ -118,7 +117,7 @@ test("a phone number typed in the search fills the phone field; Cancel closes th
   await signIn(page, seed(RECEPTION));
   await page.goto("/appointments/book");
   const form = await search(page, "699 55 44 33");
-  await form.getByRole("button", { name: "+ Enregistrer « 699 55 44 33 » comme nouveau patient" }).click();
+  await form.getByRole("button", { name: "Enregistrer « 699 55 44 33 » comme nouveau patient" }).click();
   const quick = form.getByRole("region", { name: "Nouveau patient" });
   await expect(quick.getByLabel("Téléphone")).toHaveValue("699 55 44 33");
   await expect(quick.getByLabel("Nom complet")).toHaveValue("");
@@ -144,7 +143,6 @@ test("in English: the register button and the form", async ({ page }) => {
   await page.getByTestId("today-actions").getByRole("link", { name: "Book appointment" }).click();
   const form = page.getByRole("form", { name: "Book an appointment" });
   await form.getByLabel("Find the patient").fill("Fouda");
-  await form.getByRole("button", { name: "Search" }).click();
-  await form.getByRole("button", { name: "+ Register 'Fouda' as new patient" }).click();
+  await form.getByRole("button", { name: "Register 'Fouda' as new patient" }).click();
   await expect(form.getByRole("region", { name: "New patient" })).toContainText("Age or date of birth");
 });

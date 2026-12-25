@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -214,12 +215,8 @@ export function PatientsPage() {
     <div className="flex flex-col gap-5">
       {/* UAT-24: one main button. Bulk import is in Admin → Settings, Add from register in Register a patient,
           duplicates are a tag on the name, follow-up and segments are filters. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-bold">{t("patients.title")}</h1>
-        {canCreate && (
-          <Link to="/patients/new" className={buttonClass("primary", "md")}>{t("patients.register")}</Link>
-        )}
-      </div>
+      <PageHeader title={t("patients.title")}
+        action={canCreate ? <Link to="/patients/new" className={buttonClass("primary", "md")}>{t("patients.register")}</Link> : null} />
       {!canRead && canCreate && <p className="text-muted">{t("patients.registerOnly")}</p>}
       {canRead && (
         <>

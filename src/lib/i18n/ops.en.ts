@@ -870,6 +870,9 @@ export const opsEn = {
   "rec.mstate.failed": "Failed",
   "rec.mstate.undelivered": "Not delivered",
   "rec.none": "None recorded",
+  // UAT-39
+  "cal.notBookableCount": "{n} not bookable",
+  "cal.notBookableWhy": "No working hours set yet, so they cannot be booked. Open a name to set the hours.",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

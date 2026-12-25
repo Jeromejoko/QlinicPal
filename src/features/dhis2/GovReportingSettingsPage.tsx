@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -65,8 +66,7 @@ export function GovReportingSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold">{t("settings.title")}</h1>
-      <SettingsTabs />
+      <PageHeader title={t("settings.title")}><SettingsTabs /></PageHeader>
       <div>
         <h2 className="text-xl font-bold">{t("dhis2.title")}</h2>
         <p className="mt-1 max-w-3xl text-muted">{t("dhis2.intro")}</p>

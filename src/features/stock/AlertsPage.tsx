@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -34,8 +35,7 @@ export function AlertsPage() {
   if (clinic && !allowed) return <Navigate to="/today" replace />;
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>
-      <StockTabs />
+      <PageHeader title={t("nav.stock")}><StockTabs /></PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       <section className="flex flex-col gap-2" aria-label={t("alerts.low")}>
         <h2 className="text-lg font-bold">{t("alerts.low")}</h2>

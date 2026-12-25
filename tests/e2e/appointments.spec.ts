@@ -398,7 +398,10 @@ test.describe("appointments v2", () => {
     // Nadia has no hours: offered greyed out, with a link to her Staff page.
     await expect(picker.locator("option[value='m-nurse']")).toBeDisabled();
     await expect(picker.locator("option[value='m-nurse']")).toHaveText("Nadia Nurse (Pas réservable : définir les heures)");
-    await expect(page.getByTestId("not-bookable").getByRole("link", { name: "Nadia Nurse" })).toHaveAttribute("href", "/staff/m-nurse");
+    // UAT-39: one tag; a click lists who and why, each name opening their Staff page.
+    await page.getByTestId("not-bookable-tag").click();
+    await expect(page.getByTestId("not-bookable").getByRole("link", { name: /Nadia Nurse/ })).toHaveAttribute("href", "/staff/m-nurse");
+    await page.keyboard.press("Escape");
 
     // Day, all doctors: one column each, the walk-in at its check-in time.
     const grid = page.getByTestId("calendar-grid");
@@ -589,7 +592,7 @@ test.describe("compact calendar header", () => {
     await expect(page).toHaveURL(/\/appointments\/book$/);
   });
 
-  test("free slots show + Réserver on hover; people without hours are small badges", async ({ page }) => {
+  test("free slots show + Réserver on hover; people without hours are one tag that lists them", async ({ page }) => {
     const state = freshState();
     seed(state, RECEPTION);
     withHours(state);
@@ -599,6 +602,8 @@ test.describe("compact calendar header", () => {
     await slot.hover();
     await expect(slot).toContainText("＋ Réserver");
     await shot(page, "hover");
+    await expect(page.getByTestId("not-bookable-tag")).toHaveText("⚠Non réservables : 1");
+    await page.getByTestId("not-bookable-tag").click();
     const badge = page.getByTestId("not-bookable").getByRole("link", { name: "Nadia Nurse : pas réservable, définir les heures" });
     await expect(badge).toHaveAttribute("href", "/staff/m-nurse");
     await expect(page.getByLabel("Médecin ou infirmier")).toHaveValue("all");

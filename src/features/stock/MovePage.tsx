@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -45,8 +46,7 @@ export function MovePage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>
-      <StockTabs />
+      <PageHeader title={t("nav.stock")}><StockTabs /></PageHeader>
       <div className="flex gap-2" role="group" aria-label={t("stock.tabMove")}>
         {canBringIn && (
           <Button size="sm" variant={mode === "in" ? "primary" : "secondary"} aria-pressed={mode === "in"} onClick={() => choose("in")}>

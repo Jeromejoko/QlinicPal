@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -30,8 +31,7 @@ export function LabTestsPage() {
   if (clinic && !canSeeLab(clinic.permissions) && !canSetLabPrices(clinic.permissions)) return <Navigate to="/today" replace />;
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
-      <SettingsTabs />
+      <PageHeader title={t("settings.title")}><SettingsTabs /></PageHeader>
       <LabCatalogue base="/settings/lab-tests" />
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -54,8 +55,7 @@ export function CountsPage() {
   const busyLocations = new Set(active.map((c) => c.locationId));
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>
-      <StockTabs />
+      <PageHeader title={t("nav.stock")}><StockTabs /></PageHeader>
       <p className="text-muted">{t("stockCount.intro")}</p>
       {canCount && setup && organizationId && (
         <StartForm organizationId={organizationId} setup={setup} busyLocations={busyLocations} onDone={() => void refresh()} />

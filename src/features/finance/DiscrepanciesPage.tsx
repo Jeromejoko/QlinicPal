@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -54,8 +55,7 @@ export function DiscrepanciesPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.finance")}</h1>
-      <FinanceTabs />
+      <PageHeader title={t("nav.finance")}><FinanceTabs /></PageHeader>
       <p className="text-muted">{t("cash.discrepanciesIntro")}</p>
       <PeriodForm period={period} busy={busy} onSubmit={(e) => void load(e)} />
       {error && <Alert>{t(error)}</Alert>}

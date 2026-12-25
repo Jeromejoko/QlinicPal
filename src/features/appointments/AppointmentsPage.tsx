@@ -19,6 +19,8 @@ import {
 } from "./api";
 import { MonthGrid, PeopleLegend, TimeGrid } from "./CalendarGrid";
 import { MonthPicker, PopoverPanel } from "./Popover";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { buttonClass } from "@/components/ui/styles";
 import { usePopover } from "./use-popover";
 import { closedOn, openingOn, spanRange, walkInLook, weekColumns, type GridColumn, type Span } from "./grid";
 import { ALL, pickWho, storedWho, storeWho } from "./who";
@@ -69,6 +71,7 @@ export function AppointmentsPage() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<{ key: TranslationKey; queue?: boolean } | null>(null);
   const { open: dateOpen, setOpen: setDateOpen, button: dateButton, panel: datePanel, close: closeDate } = usePopover();
+  const { open: offOpen, setOpen: setOffOpen, button: offButton, panel: offPanel } = usePopover();
 
   useEffect(() => {
     if (!organizationId || !canSee) return;
@@ -205,16 +208,16 @@ export function AppointmentsPage() {
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="sr-only">{t("calendar.title")}</h1>
-      <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="calendar-header">
-        {showDay && date ? (
-          <div className="relative">
+      {/* UAT-38, 39: line 1 the date, search and + New (never on a line of its own on a laptop); line 2 the arrows,
+          Day / Week / Month, whose calendar, the site and one "not bookable" tag. */}
+      <PageHeader title={t("calendar.title")} className="relative" heading={showDay && date ? (
+          <div className="relative min-w-0" data-testid="calendar-header">
             <button ref={dateButton} type="button" aria-haspopup="dialog" aria-expanded={dateOpen}
               title={opsText ? t("cal.pickDate") : undefined} onClick={() => setDateOpen(!dateOpen)}
-              className="flex min-h-10 items-center gap-1 rounded-[10px] px-1 text-left text-[22px] font-bold leading-tight hover:bg-line-soft"
+              className="flex min-h-10 max-w-full items-center gap-1 rounded-[10px] px-1 text-left text-[22px] font-bold leading-tight hover:bg-line-soft"
               data-testid="date-title">
-              <span className="hidden first-letter:uppercase md:block" data-testid="calendar-heading">{heading}</span>
-              <span className="first-letter:uppercase md:hidden" data-testid="calendar-day">{longDay.format(new Date(`${date}T00:00:00Z`))}</span>
+              <span className="hidden truncate first-letter:uppercase md:block" data-testid="calendar-heading">{heading}</span>
+              <span className="truncate first-letter:uppercase md:hidden" data-testid="calendar-day">{longDay.format(new Date(`${date}T00:00:00Z`))}</span>
               <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-muted" />
             </button>
             {dateOpen && (
@@ -225,67 +228,78 @@ export function AppointmentsPage() {
               </PopoverPanel>
             )}
           </div>
-        ) : <p aria-hidden="true" className="px-1 text-[22px] font-bold">{t("calendar.title")}</p>}
-        {showDay && (
-          <div className="flex items-center overflow-hidden rounded-full border border-line bg-surface">
-            <button type="button" className={arrowButton} onClick={() => go({ date: step(-1) })} aria-label={arrow(-1)} title={arrow(-1)}>‹</button>
-            <button type="button" className={quiet} onClick={() => go({ date: today })}>{t("calendar.today")}</button>
-            <button type="button" className={arrowButton} onClick={() => go({ date: step(1) })} aria-label={arrow(1)} title={arrow(1)}>›</button>
-          </div>
+        ) : <p aria-hidden="true" className="px-1 text-[22px] font-bold" data-testid="calendar-header">{t("calendar.title")}</p>}
+        action={(organizationId && opsText) || canManage ? (
+          <>
+            {organizationId && opsText && <AppointmentSearch organizationId={organizationId} canManage={canManage} />}
+            {canManage && (
+              <Link to={bookUrl()} aria-label={opsText ? t("cal.newLabel") : t("book.button")} className={`${buttonClass("primary", "md")} gap-1`}>
+                <span aria-hidden="true">＋</span>{opsText ? t("cal.new") : t("book.button")}
+              </Link>
+            )}
+          </>
+        ) : null}>
+        {(showDay || (sites && sites.length > 1)) && (
+          <>
+            {showDay && (
+              <div className="flex items-center overflow-hidden rounded-full border border-line bg-surface">
+                <button type="button" className={arrowButton} onClick={() => go({ date: step(-1) })} aria-label={arrow(-1)} title={arrow(-1)}>‹</button>
+                <button type="button" className={quiet} onClick={() => go({ date: today })}>{t("calendar.today")}</button>
+                <button type="button" className={arrowButton} onClick={() => go({ date: step(1) })} aria-label={arrow(1)} title={arrow(1)}>›</button>
+              </div>
+            )}
+            {showDay && opsText && people.length > 0 && (
+              <div className="hidden rounded-full bg-line-soft p-1 md:flex" role="group" aria-label={t("cal.span")}>
+                {(["day", "week", "month"] as const).map((sp) => (
+                  <button key={sp} type="button" aria-pressed={span === sp} onClick={() => go({ span: sp })}
+                    className={`min-h-8 rounded-full px-3.5 text-[14px] font-semibold ${span === sp ? "bg-brand text-white" : "text-muted hover:text-ink"}`}>
+                    {t(`cal.${sp}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {showDay && opsText && people.length > 0 && (
+              <select aria-label={t("cal.who")} value={who} onChange={(e) => choose(e.target.value)} data-testid="who-picker" className={`${bare} max-w-56 truncate`}>
+                <option value={ALL}>{t("cal.allDoctors")}</option>
+                {people.map((p) => {
+                  const off = (p.schedule?.blocks.length ?? 0) === 0;
+                  return <option key={p.membershipId} value={p.membershipId} disabled={off}>
+                    {off ? `${p.name} (${t("cal.notBookable")})` : p.name}</option>;
+                })}
+              </select>
+            )}
+            {sites && sites.length > 1 && (
+              <select aria-label={t("checkin.site")} value={siteId} className={bare}
+                onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); go({}); }}>
+                {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            )}
+            {showDay && opsText && notBookable.length > 0 && (
+              // UAT-39: one tag for everyone who cannot be booked; a click lists who and why.
+              <div className="relative">
+                <button ref={offButton} type="button" aria-haspopup="dialog" aria-expanded={offOpen} onClick={() => setOffOpen(!offOpen)}
+                  data-testid="not-bookable-tag"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full bg-warning-soft px-3 text-[13px] font-semibold text-warning hover:underline">
+                  <span aria-hidden="true">⚠</span>{t("cal.notBookableCount", { n: notBookable.length })}
+                </button>
+                {offOpen && (
+                  <PopoverPanel panel={offPanel} label={t("cal.notBookableCount", { n: notBookable.length })} className="left-0 w-72 max-w-[85vw] sm:right-0 sm:left-auto">
+                    <p className="text-[14px] text-muted">{t("cal.notBookableWhy")}</p>
+                    <ul className="mt-2 flex flex-col" data-testid="not-bookable">
+                      {notBookable.map((p) => (
+                        <li key={p.membershipId}>
+                          <Link to={`/staff/${p.membershipId}`} aria-label={t("cal.notBookableOne", { name: p.name })}
+                            className="flex min-h-10 items-center font-semibold text-ink underline-offset-2 hover:underline">{p.name}</Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </PopoverPanel>
+                )}
+              </div>
+            )}
+          </>
         )}
-        {showDay && opsText && people.length > 0 && (
-          <div className="hidden rounded-full bg-line-soft p-1 md:flex" role="group" aria-label={t("cal.span")}>
-            {(["day", "week", "month"] as const).map((sp) => (
-              <button key={sp} type="button" aria-pressed={span === sp} onClick={() => go({ span: sp })}
-                className={`min-h-8 rounded-full px-3.5 text-[14px] font-semibold ${span === sp ? "bg-brand text-white" : "text-muted hover:text-ink"}`}>
-                {t(`cal.${sp}`)}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {organizationId && opsText && <AppointmentSearch organizationId={organizationId} canManage={canManage} />}
-          {canManage && (
-            <Link to={bookUrl()} aria-label={opsText ? t("cal.newLabel") : t("book.button")}
-              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-brand px-4 text-[14px] font-semibold text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
-              <span aria-hidden="true">＋</span>{opsText ? t("cal.new") : t("book.button")}
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {/* Under the title: whose calendar, which site, who cannot be booked yet. */}
-      {((showDay && opsText && people.length > 0) || (sites && sites.length > 1)) && (
-        <div className="-mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-          {showDay && opsText && people.length > 0 && (
-            <select aria-label={t("cal.who")} value={who} onChange={(e) => choose(e.target.value)} data-testid="who-picker" className={bare}>
-              <option value={ALL}>{t("cal.allDoctors")}</option>
-              {people.map((p) => {
-                const off = (p.schedule?.blocks.length ?? 0) === 0;
-                return <option key={p.membershipId} value={p.membershipId} disabled={off}>
-                  {off ? `${p.name} (${t("cal.notBookable")})` : p.name}</option>;
-              })}
-            </select>
-          )}
-          {sites && sites.length > 1 && (
-            <select aria-label={t("checkin.site")} value={siteId} className={bare}
-              onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); go({}); }}>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          )}
-          {showDay && opsText && notBookable.length > 0 && (
-            <span className="flex flex-wrap gap-1" data-testid="not-bookable">
-              {notBookable.map((p) => (
-                <Link key={p.membershipId} to={`/staff/${p.membershipId}`} title={t("cal.notBookable")}
-                  aria-label={t("cal.notBookableOne", { name: p.name })}
-                  className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-1 text-[12px] font-semibold text-warning hover:underline">
-                  <span aria-hidden="true">⚠</span>{p.name}
-                </Link>
-              ))}
-            </span>
-          )}
-        </div>
-      )}
+      </PageHeader>
 
       <div className="flex">
         <div className="flex flex-wrap rounded-full bg-line-soft p-1" data-testid="calendar-tabs">

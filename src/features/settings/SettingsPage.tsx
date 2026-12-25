@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -68,8 +69,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
-      <SettingsTabs />
+      <PageHeader title={t("settings.title")}><SettingsTabs /></PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       {saved && <Alert tone="info">{t("settings.saved")}</Alert>}
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
@@ -145,8 +145,7 @@ export function AppointmentSettingsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
-      <SettingsTabs />
+      <PageHeader title={t("settings.title")}><SettingsTabs /></PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       {notice && <Alert tone="info">{notice}</Alert>}
       {(!data || !opsText) && !error && <p className="text-muted">{t("common.loading")}</p>}

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -115,22 +116,20 @@ export function ReportsPage() {
         <p>{periodText} · {siteName}</p>
         <p className="text-sm text-muted">{t("reports.printedAt", { when: new Date().toLocaleString(locale === "fr" ? "fr-CM" : "en-GB") })}</p>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-[26px] font-bold">{t("nav.reports")}</h1>
-          <p className="text-muted">{t("reports.intro")}</p>
-          {/* 11.12: the Ministry's monthly reports (owner and clinic admin). */}
-          {canManageGovReports(clinic?.permissions) && (
-            <Link to="/reports/government" className="text-brand-hover underline" data-testid="gov-reports-link">{t("gov.reportsLink")}</Link>
-          )}
-        </div>
-        {canExport && (
+      {/* UAT-38: no main button here; the export is on the title's line, the intro under it. */}
+      <PageHeader className="print:hidden" title={t("nav.reports")}
+        action={canExport ? (
           <div className="flex gap-2" role="group" aria-label={t("reports.export")}>
             <Button size="sm" variant="secondary" disabled={!shown || exporting} onClick={() => void exportAs("xlsx")}>{t("reports.excel")}</Button>
             <Button size="sm" variant="secondary" disabled={!shown || exporting} onClick={() => void exportAs("pdf")}>{t("reports.pdf")}</Button>
           </div>
+        ) : null}>
+        <p className="w-full text-muted">{t("reports.intro")}</p>
+        {/* 11.12: the Ministry's monthly reports (owner and clinic admin). */}
+        {canManageGovReports(clinic?.permissions) && (
+          <Link to="/reports/government" className="text-brand-hover underline" data-testid="gov-reports-link">{t("gov.reportsLink")}</Link>
         )}
-      </div>
+      </PageHeader>
       {groups.length > 1 && (
         <nav className="flex gap-1 overflow-x-auto border-b border-line print:hidden" aria-label={t("rg.groups")}>
           {groups.map((g) => (

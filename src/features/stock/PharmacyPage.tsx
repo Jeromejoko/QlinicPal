@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -60,8 +61,7 @@ export function PharmacyPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.pharmacy")}</h1>
-      <p className="text-muted">{t("pharmacy.intro")}</p>
+      <PageHeader title={t("nav.pharmacy")}><p className="w-full text-muted">{t("pharmacy.intro")}</p></PageHeader>
       {locations && locations.length === 0 && (
         <Alert tone="info">
           {t("pharmacy.noLocation")}{" "}

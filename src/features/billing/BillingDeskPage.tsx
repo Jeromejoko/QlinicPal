@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useRefresh } from "@/lib/use-refresh";
 import { buttonClass } from "@/components/ui/styles";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -87,8 +88,7 @@ export function BillingDeskPage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("nav.finance")}</h1>
-      <FinanceTabs />
+      <PageHeader title={t("nav.finance")}><FinanceTabs /></PageHeader>
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("desk.views")}>
         <button type="button" className={tabClass(view === "day")} aria-pressed={view === "day"} onClick={() => setParam("view", "")}>
           {t("desk.viewDay")}

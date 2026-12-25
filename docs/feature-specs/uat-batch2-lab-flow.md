@@ -69,7 +69,7 @@ Check result → (Confirm result: the lab if normal, else a doctor) → Give res
    opened the bell (`staff_notice_settings.lab_seen_at`).
 
 ## Data
-Migration `20270311000001_lab_flow_uat.sql`: permission `lab.result.confirm_abnormal` (granted to the system role
+Migration `20270313000001_lab_flow_uat.sql`: permission `lab.result.confirm_abnormal` (granted to the system role
 doctor), delivery method `given`, `staff_notice_settings.lab_seen_at`, `private.lab_needs_doctor`, new RPC
 `list_lab_to_confirm`, and new versions of `validate_lab_result`, `get_lab_order`, `record_lab_delivery`,
 `list_lab_worklist`, `list_lab_history`, `list_my_notices`, `mark_notices_seen`.

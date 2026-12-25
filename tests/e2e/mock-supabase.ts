@@ -11,7 +11,7 @@ export const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
 function fakeJwt(aal: "aal1" | "aal2"): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(nowMs() / 1000);
   return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: USER.id, role: "authenticated", aud: "authenticated", exp: now + 3600, iat: now, email: USER.email, aal })}.signature`;
 }
 
@@ -310,7 +310,26 @@ async function applyProductionHeaders(page: Page): Promise<void> {
   });
 }
 
+/**
+ * TD-297: the mock server's clock. Real time, unless the test fixes it with `state.clockNow` (and the browser's with
+ * page.clock.setFixedTime), so that "today" is the same day for the browser and the mock whatever time the tests run.
+ * freshState() puts it back to real time for the next test.
+ */
+let frozenNow: number | null = null;
+function nowMs() { return frozenNow ?? Date.now(); }
+
+/** TD-297: a fixed clinic morning, 10:00 in Douala (UTC+1), on a Friday. */
+export const CLINIC_MORNING = "2026-12-11T09:00:00Z";
+export const CLINIC_MORNING_MS = Date.parse(CLINIC_MORNING);
+
+/** TD-297: freeze the browser's clock and the mock's at the same instant. Call before mockSupabase (signIn). */
+export async function fixClinicClock(page: Page, state: MockState, at = CLINIC_MORNING) {
+  state.clockNow = at;
+  await page.clock.setFixedTime(Date.parse(at));
+}
+
 export async function mockSupabase(page: Page, state: MockState): Promise<void> {
+  frozenNow = state.clockNow ? Date.parse(state.clockNow) : null;
   await applyProductionHeaders(page);
   const json = (route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) =>
     route.fulfill({ status, contentType: "application/json", headers, body: JSON.stringify(body) });
@@ -322,7 +341,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" })),
   });
   const tokenResponse = (aal: "aal1" | "aal2") => {
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(nowMs() / 1000);
     return { access_token: fakeJwt(aal), token_type: "bearer", expires_in: 3600, expires_at: now + 3600,
       refresh_token: "refresh-token", user: userJson() };
   };
@@ -359,7 +378,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!state.factors.some((f) => f.status === "verified")) state.aal = "aal1";
         return json(route, { id });
       }
-      if (step === "challenge") return json(route, { id: `challenge-${id}`, type: "totp", expires_at: Math.floor(Date.now() / 1000) + 300 });
+      if (step === "challenge") return json(route, { id: `challenge-${id}`, type: "totp", expires_at: Math.floor(nowMs() / 1000) + 300 });
       if ((request.postDataJSON() as { code: string }).code !== TOTP_CODE) {
         return json(route, { code: 422, error_code: "mfa_verification_failed", msg: "Invalid TOTP code entered" }, 422);
       }
@@ -465,7 +484,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const error = over ? "BUDGET_EXCEEDED" : failed ? "FAKE_FAILED" : null;
       if (status === "sent") m.spent_minor += cost;
       const id = `msg-${m.log.length + 1}`;
-      m.log.unshift({ id, created_at: new Date().toISOString(), channel: body.channel, template: "test",
+      m.log.unshift({ id, created_at: new Date(nowMs()).toISOString(), channel: body.channel, template: "test",
         to: `${phone.slice(0, 5)}${"*".repeat(Math.max(phone.length - 7, 0))}${phone.slice(-2)}`, status, error_code: error,
         cost_minor: status === "sent" ? cost : 0, provider: "fake", patient_id: null, patient_number: null, patient_name: null,
         sent_by: "Aline Mbarga" });
@@ -583,7 +602,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.setup ??= {};
         if (name === "dismiss_setup_checklist") {
           state.rpcCalls.push({ name, body });
-          state.setup.dismissed_at ??= new Date().toISOString();
+          state.setup.dismissed_at ??= new Date(nowMs()).toISOString();
           return json(route, { dismissed_at: state.setup.dismissed_at });
         }
         const marked = state.setup.done ?? [];
@@ -650,7 +669,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (e.budget_left_minor !== null && e.cost_minor > e.budget_left_minor) {
             return json(route, { code: "P0001", message: "BUDGET_EXCEEDED", details: null, hint: null }, 400);
           }
-          const sent = { id: `news-${(state.newsSends ?? []).length + 1}`, body: body.p_body, created_at: new Date().toISOString(),
+          const sent = { id: `news-${(state.newsSends ?? []).length + 1}`, body: body.p_body, created_at: new Date(nowMs()).toISOString(),
             recipients: e.recipients, estimated_cost_minor: e.cost_minor, currency: "XAF",
             segment_name: (state.segments ?? []).find((x) => x.id === body.p_segment_id)?.name ?? null, by: "Aline Mbarga",
             pending: e.recipients, skipped: 0, delivered: 0, failed: 0 };
@@ -681,7 +700,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "list_queue") {
         // Queue v2: waiting, in care, or after the doctor; earlier days flagged.
         const order = (v: MockState["visits"][number]) => (v.priority === "urgent" ? 0 : 1);
-        const today = localDate(new Date().toISOString());
+        const today = localDate(new Date(nowMs()).toISOString());
         const active = state.visits.filter((v) => ["waiting_nurse", "waiting_doctor", "being_seen", "after_doctor"]
           .includes(visitFlow(state, v).journey))
           .sort((a, b) => order(a) - order(b) || a.checked_in_at.localeCompare(b.checked_in_at) || a.ticket_number - b.ticket_number);
@@ -715,7 +734,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (v.status !== "clinically_closed" || v.left_queue_at) {
           return json(route, { code: "P0001", message: "INVALID_TRANSITION", details: null, hint: null }, 400);
         }
-        Object.assign(v, { left_queue_at: new Date().toISOString(), left_reason: "finished", next_stop: null, row_version: v.row_version + 1 });
+        Object.assign(v, { left_queue_at: new Date(nowMs()).toISOString(), left_reason: "finished", next_stop: null, row_version: v.row_version + 1 });
         return json(route, { ...visitJson(state, v), left_queue_at: v.left_queue_at });
       }
       if (name === "search_patients") {
@@ -813,9 +832,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.patients.push({
           id: `p-${state.patients.length + 1}`, patient_number: number, family_name: String(body.p_family_name).trim(),
           given_names: String(body.p_given_names).trim(), sex: String(body.p_sex),
-          date_of_birth: (body.p_date_of_birth as string | null) ?? (age !== null ? `${new Date().getFullYear() - age}-01-01` : null),
+          date_of_birth: (body.p_date_of_birth as string | null) ?? (age !== null ? `${new Date(nowMs()).getFullYear() - age}-01-01` : null),
           dob_is_estimated: age !== null, phone_primary: (body.p_phone_primary as string | null) ?? null,
-          created_at: new Date().toISOString(), status: "active", ids,
+          created_at: new Date(nowMs()).toISOString(), status: "active", ids,
         });
         state.details[`p-${state.patients.length}`] = { address_text: (body.p_address_text as string | null) ?? null };
         return json(route, { patient_id: `p-${state.patients.length}`, patient_number: number });
@@ -841,7 +860,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "open_patient_record") {
         const p = state.patients.find((x) => x.id === body.p_patient_id);
         if (!p) return json(route, { code: "P0001", message: "NOT_FOUND", details: null, hint: null }, 400);
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.open", section: null, fields: [] });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.open", section: null, fields: [] });
         const active = state.visits.find((v) => v.patient_id === p.id && ["checked_in", "in_care"].includes(v.status));
         return json(route, { ...recordJson(state, p), active_visit: active ? { ...visitJson(state, active), facility_name: state.facility.name } : null });
       }
@@ -873,7 +892,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           d.insurance = (body.p_policies as Record<string, unknown>[]).map((n, i) => ({ id: `n-${i}`, ...n }));
         }
         d.row_version = version + 1;
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section, fields });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section, fields });
         return json(route, { row_version: d.row_version, changed_fields: fields, record: recordJson(state, p) });
       }
       if (name === "list_patient_messages") return json(route, state.patientMessages?.[String(body.p_patient_id)] ?? []);
@@ -890,11 +909,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         d.messages = { consent: body.p_consent, channel, whatsapp_phone: phone,
           language: body.p_language ?? (d.messages?.language as string | undefined) ?? null,
-          recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", text_version: "v2" };
+          recorded_at: new Date(nowMs()).toISOString(), recorded_by: "Aline Mbarga", text_version: "v2" };
         // UAT-33: one answer for reminders and clinic messages.
-        d.news = { consent: body.p_consent, recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", source: "staff" };
+        d.news = { consent: body.p_consent, recorded_at: new Date(nowMs()).toISOString(), recorded_by: "Aline Mbarga", source: "staff" };
         d.row_version = version + 1;
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update",
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.update",
           section: "messages", fields: ["message_consent"] });
         return json(route, { row_version: d.row_version, changed_fields: ["message_consent"], record: recordJson(state, p) });
       }
@@ -913,7 +932,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         size_bytes: d.size_bytes, uploaded_at: d.uploaded_at, uploaded_by: d.uploaded_by,
         register_book: d.register_book ?? null, register_page: d.register_page ?? null });
       const logAccess = (action: string, section: string | null) =>
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action, section, fields: [] });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action, section, fields: [] });
       const serviceJson = (x: MockState["services"][number]) => ({ id: x.id, name: x.name, code: x.code, category: x.category,
         archived: x.archived, row_version: x.row_version, amount_minor: x.prices[0]?.amount_minor ?? null, currency: state.org.default_currency,
         price_since: x.prices[0]?.valid_from ?? null, price_set_by: x.prices[0]?.set_by ?? null });
@@ -935,7 +954,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const svc = state.services.find((v) => v.id === x.service_id);
         const amount = svc && !svc.archived ? svc.prices[0]?.amount_minor ?? null : null;
         return { ...x, service_name: svc?.name ?? null, amount_minor: svc?.prices[0]?.amount_minor ?? null,
-          currency: svc ? state.org.default_currency : null, updated_at: new Date().toISOString(), updated_by_name: "Aline Mbarga",
+          currency: svc ? state.org.default_currency : null, updated_at: new Date(nowMs()).toISOString(), updated_by_name: "Aline Mbarga",
           // UAT-50/51: a price (0 = free) makes it orderable; the picker shows the most ordered first.
           orderable: !x.archived && amount !== null,
           recent_orders: state.labOrders.reduce((n, o) => n + o.items.filter((i) => i.test_id === x.id && i.status !== "cancelled").length, 0) };
@@ -1013,7 +1032,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const addLabOrder = (visitId: string, source: string, tests: { id: string; note: string | null }[], extra: {
         urgent: boolean; clinical_info: string | null; prescriber: string | null }) => {
         const o = { id: `lo-${state.labOrders.length + 1}`, order_number: `KIN-LAB-2026-${String(state.labOrders.length + 1).padStart(6, "0")}`,
-          visit_id: visitId, source, ...extra, requested_by_me: source === "consultation", created_at: new Date().toISOString(), row_version: 1,
+          visit_id: visitId, source, ...extra, requested_by_me: source === "consultation", created_at: new Date(nowMs()).toISOString(), row_version: 1,
           items: tests.map((x, i) => {
             const t = state.labTests.find((v) => v.id === x.id)!;
             const price = state.services.find((v) => v.id === t.service_id)?.prices[0]?.amount_minor ?? null;
@@ -1066,7 +1085,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         Object.assign(item, { status: "cancelled", cancel_reason: reason, billing: item.billing === "draft" ? "removed" : item.billing,
           row_version: item.row_version + 1 });
         o.row_version += 1;
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_cancel",
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_cancel",
           section: "lab", fields: [] });
         return json(route, o);
       }
@@ -1089,7 +1108,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!(state.permissions ?? []).some((k) => k === "lab.worklist.read" || k === "lab.result.confirm_abnormal")) return fail("PERMISSION_DENIED");
         const o = state.labOrders.find((x) => x.id === body.p_order_id);
         if (!o) return fail("NOT_FOUND");
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_open", section: "lab", fields: [] });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_open", section: "lab", fields: [] });
         return json(route, labDetail(o));
       }
       if (name === "record_lab_extra_use") {
@@ -1117,7 +1136,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           const mine = items.filter((i) => state.labTests.find((t) => t.id === i.test_id)!.sample_type === type);
           const sp = { id: `sp-${state.labSpecimens.length + 1}`, order_id: o.id,
             specimen_number: `KIN-S-2026-${String(state.labSpecimens.length + 1).padStart(6, "0")}`, sample_type: type,
-            item_ids: mine.map((i) => i.id), collected_at: new Date().toISOString(), collected_by_name: "Aline Mbarga", rejected_at: null,
+            item_ids: mine.map((i) => i.id), collected_at: new Date(nowMs()).toISOString(), collected_by_name: "Aline Mbarga", rejected_at: null,
             reject_reason: null, row_version: 1 };
           state.labSpecimens.push(sp);
           for (const i of mine) Object.assign(i, { status: "collected", specimen_id: sp.id, specimen_number: sp.specimen_number, row_version: i.row_version + 1 });
@@ -1133,7 +1152,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (sp.rejected_at || items.some((i) => i.status !== "collected")) return fail("INVALID_TRANSITION");
         const reason = String(body.p_reason ?? "").trim();
         if (!reason) return fail("REASON_REQUIRED");
-        Object.assign(sp, { rejected_at: new Date().toISOString(), reject_reason: reason, row_version: sp.row_version + 1 });
+        Object.assign(sp, { rejected_at: new Date(nowMs()).toISOString(), reject_reason: reason, row_version: sp.row_version + 1 });
         for (const i of items) Object.assign(i, { status: "requested", specimen_id: null, specimen_number: null, row_version: i.row_version + 1 });
         o.row_version += 1;
         return json(route, labDetail(o));
@@ -1175,7 +1194,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const flag = [null, "normal", "abnormal", "critical"][worst + 1] ?? null;
         const list = (state.labResults[item.id] ??= []);
         list.push({ version: list.length + 1, values, flag, comment: (body.p_comment as string | null) ?? null,
-          entered_at: new Date().toISOString(), entered_by_name: "Aline Mbarga", correction_reason: reason || null });
+          entered_at: new Date(nowMs()).toISOString(), entered_by_name: "Aline Mbarga", correction_reason: reason || null });
         Object.assign(item, { status: "resulted", result_flag: flag, result_version: list.length, row_version: item.row_version + 1 });
         return json(route, labDetail(o));
       }
@@ -1191,16 +1210,16 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (item.result_flag !== "normal" && !doctor) return fail("DOCTOR_CONFIRMS");
         const last = state.labResults[item.id]!.at(-1)!;
         if (state.org.lab_second_validation && last.entered_by_name === "Aline Mbarga") return fail("SAME_VALIDATOR");
-        Object.assign(item, { status: "validated", validated_version: last.version, validated_at: new Date().toISOString(),
+        Object.assign(item, { status: "validated", validated_version: last.version, validated_at: new Date(nowMs()).toISOString(),
           validated_by_name: "Aline Mbarga", row_version: item.row_version + 1 });
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_validate", section: "lab", fields: [] });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_validate", section: "lab", fields: [] });
         return json(route, labDetail(o));
       }
       if (name === "get_lab_report") {
         const o = state.labOrders.find((x) => x.id === body.p_order_id);
         if (!o) return fail("NOT_FOUND");
         const v = state.visits.find((x) => x.id === o.visit_id)!;
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_report", section: "lab", fields: [] });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_report", section: "lab", fields: [] });
         return json(route, { ...o, ...labPatient(v.patient_id), results: validatedOf(o), clinic: { name: state.org.name },
           site: { name: state.facility.name, address: null, phone: null, timezone: state.facility.timezone },
           pending: o.items.filter((i) => !(i.validated_version ?? 0) && i.status !== "cancelled").map((i) => i.test_name),
@@ -1245,15 +1264,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           const number = `${state.facility.code}-${String(state.patients.length + 1).padStart(6, "0")}`;
           patientId = `p-${state.patients.length + 1}`;
           state.patients.push({ id: patientId, patient_number: number, family_name: family, given_names: given, sex: String(n.sex),
-            date_of_birth: (n.date_of_birth as string | null) ?? (age !== null && age !== undefined ? `${new Date().getFullYear() - age}-01-01` : null),
+            date_of_birth: (n.date_of_birth as string | null) ?? (age !== null && age !== undefined ? `${new Date(nowMs()).getFullYear() - age}-01-01` : null),
             dob_is_estimated: !n.date_of_birth && age !== null && age !== undefined, phone_primary: (n.phone as string | null) ?? null,
-            created_at: new Date().toISOString(), status: "active", ids: [], registered_at_lab: true });
+            created_at: new Date(nowMs()).toISOString(), status: "active", ids: [], registered_at_lab: true });
           created = true;
         }
         let visit = state.visits.find((v) => v.patient_id === patientId && ["checked_in", "in_care"].includes(v.status));
         if (!visit) {
           visit = { id: `v-lab-${state.visits.length + 1}`, patient_id: patientId, ticket_number: state.visits.length + 1, visit_type: "lab_only",
-            priority: body.p_urgent ? "urgent" : "normal", status: "checked_in", waiting_for: "lab", checked_in_at: new Date().toISOString(),
+            priority: body.p_urgent ? "urgent" : "normal", status: "checked_in", waiting_for: "lab", checked_in_at: new Date(nowMs()).toISOString(),
             called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null };
           state.visits.push(visit);
         }
@@ -1261,7 +1280,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const o = addLabOrder(visit.id, prescriber ? "external" : "walk_in", ids.map((id) => ({ id, note: null })),
           { urgent: Boolean(body.p_urgent), clinical_info: null, prescriber });
         o.requested_by_me = true;
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_walk_in", section: "lab", fields: [] });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_walk_in", section: "lab", fields: [] });
         return json(route, { ...labDetail(o), patient_created: created, visit_id: visit.id });
       }
       if (name === "cancel_lab_order") {
@@ -1274,8 +1293,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         for (const i of o.items.filter((x) => x.status === "requested")) {
           Object.assign(i, { status: "cancelled", cancel_reason: reason, billing: i.billing === "draft" ? "removed" : i.billing, row_version: i.row_version + 1 });
         }
-        Object.assign(o, { cancelled_at: new Date().toISOString(), row_version: o.row_version + 1 });
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_cancel", section: "lab", fields: [] });
+        Object.assign(o, { cancelled_at: new Date(nowMs()).toISOString(), row_version: o.row_version + 1 });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_cancel", section: "lab", fields: [] });
         return json(route, labDetail(o));
       }
       if (name === "record_lab_delivery") {
@@ -1289,7 +1308,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const o = state.labOrders.find((x) => x.id === body.p_order_id);
         if (!o) return fail("NOT_FOUND");
         if (labStage(o) !== "done") return fail("NOT_VALIDATED");
-        const at = new Date().toISOString();
+        const at = new Date(nowMs()).toISOString();
         (o.deliveries ??= []).push({ method, status: "done", delivered_at: at, delivered_by_name: "Aline Mbarga" });
         if (method === "print") return json(route, labDetail(o));
         o.delivered_at ??= at;
@@ -1346,11 +1365,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           state.services.push(svc);
           test.service_id = svc.id;
         }
-        svc.prices.unshift({ amount_minor: price, valid_from: new Date().toISOString(), set_by: "Aline Mbarga" });
+        svc.prices.unshift({ amount_minor: price, valid_from: new Date(nowMs()).toISOString(), set_by: "Aline Mbarga" });
         return json(route, labJson(test));
       }
       if (name === "list_patient_lab_results") {
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_results_open", section: "lab", fields: [] });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_results_open", section: "lab", fields: [] });
         return json(route, state.labOrders
           .filter((o) => state.visits.find((v) => v.id === o.visit_id)?.patient_id === body.p_patient_id && validatedOf(o).length > 0)
           .map((o) => ({ ...o, results: validatedOf(o), timezone: state.facility.timezone, facility_name: state.facility.name })));
@@ -1361,9 +1380,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!["data.export", "patient.record.export", "clinical.read", "clinical.write"].every((k) => perms.includes(k))) return fail("PERMISSION_DENIED");
         const p = state.patients.find((x) => x.id === body.p_patient_id);
         if (!p) return fail("NOT_FOUND");
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.fhir_export",
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.fhir_export",
           section: String(body.p_reason), fields: [] });
-        const at = new Date().toISOString();
+        const at = new Date(nowMs()).toISOString();
         const fac = { id: state.facility.id, name: state.facility.name, code: state.facility.code, address: null, phone: null, timezone: state.facility.timezone };
         const visits = state.visits.filter((v) => v.patient_id === p.id);
         return json(route, {
@@ -1389,7 +1408,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.fhirApi ??= { enabled: false, enabled_at: null, enabled_by: null };
         if (name === "set_fhir_api") {
           if ((state.roleKey ?? "owner") !== "owner") return fail("PERMISSION_DENIED");
-          state.fhirApi = body.p_enabled ? { enabled: true, enabled_at: new Date().toISOString(), enabled_by: USER.fullName }
+          state.fhirApi = body.p_enabled ? { enabled: true, enabled_at: new Date(nowMs()).toISOString(), enabled_by: USER.fullName }
             : { enabled: false, enabled_at: null, enabled_by: null };
         }
         return json(route, state.fhirApi);
@@ -1401,12 +1420,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!["patient.record.export", "clinical.read", "clinical.write"].every((k) => perms.includes(k))) return fail("PERMISSION_DENIED");
         const p = state.patients.find((x) => x.id === body.p_patient_id);
         if (!p) return fail("NOT_FOUND");
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.record_export",
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.record_export",
           section: String(body.p_reason), fields: [] });
         const visits = state.visits.filter((v) => v.patient_id === p.id).sort((a, b) => a.checked_in_at.localeCompare(b.checked_in_at));
         return json(route, {
           clinic: { name: state.org.name }, site: { name: state.facility.name, address: null, phone: null, timezone: state.facility.timezone },
-          sites: [state.facility.name], printed_at: new Date().toISOString(), printed_by: USER.fullName, reason: body.p_reason,
+          sites: [state.facility.name], printed_at: new Date(nowMs()).toISOString(), printed_by: USER.fullName, reason: body.p_reason,
           patient: recordJson(state, p), clinical: clinicalJson(state, p.id),
           visits: visits.map((v) => ({ ...visitJson(state, v), ticket_date: v.ticket_date ?? v.checked_in_at.slice(0, 10),
             outcome: v.outcome ?? null, closed_at: v.closed_at ?? null, facility_name: state.facility.name, timezone: state.facility.timezone,
@@ -1493,7 +1512,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           const label = `${setting.prefix}-${String(n).padStart(3, "0")}`;
           const v: MockState["visits"][number] = { id: `v-${service}-${state.visits.length + 1}`, patient_id: String(body.p_patient_id),
             ticket_number: state.visits.length + 1, visit_type: `${service}_only`, priority: body.p_urgent ? "urgent" : "normal",
-            status: "checked_in", waiting_for: service, checked_in_at: new Date().toISOString(), called_at: null, row_version: 1,
+            status: "checked_in", waiting_for: service, checked_in_at: new Date(nowMs()).toISOString(), called_at: null, row_version: 1,
             with_name: null, department_id: null, assigned_membership_id: null, service, service_label: label };
           state.visits.push(v);
           return json(route, { id: v.id, ticket_number: v.ticket_number, status: v.status, service, service_label: label });
@@ -1522,7 +1541,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         v.left_reason = "finished";
         v.status = "clinically_closed";
         v.outcome = "home";
-        v.closed_at = new Date().toISOString();
+        v.closed_at = new Date(nowMs()).toISOString();
         v.left_queue_at = v.closed_at;
         v.row_version += 1;
         return json(route, { id: v.id, status: v.status, row_version: v.row_version });
@@ -1545,7 +1564,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!body.p_archived && code && others.some((v) => v.code === code)) return fail("SERVICE_CODE_TAKEN");
         if (name === "create_service") {
           const x = { id: `svc-${state.services.length + 1}`, name: nameValue, code, category: String(body.p_category), archived: false,
-            row_version: 1, prices: [{ amount_minor: Number(body.p_amount_minor), valid_from: new Date().toISOString(), set_by: "Aline Mbarga" }] };
+            row_version: 1, prices: [{ amount_minor: Number(body.p_amount_minor), valid_from: new Date(nowMs()).toISOString(), set_by: "Aline Mbarga" }] };
           state.services.push(x);
           return json(route, serviceJson(x));
         }
@@ -1558,7 +1577,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "set_service_price") {
         const x = state.services.find((v) => v.id === body.p_service_id)!;
         if (x.row_version !== body.p_row_version) return fail("CONFLICT");
-        x.prices.unshift({ amount_minor: Number(body.p_amount_minor), valid_from: new Date().toISOString(), set_by: "Aline Mbarga" });
+        x.prices.unshift({ amount_minor: Number(body.p_amount_minor), valid_from: new Date(nowMs()).toISOString(), set_by: "Aline Mbarga" });
         x.row_version += 1;
         return json(route, serviceJson(x));
       }
@@ -1617,11 +1636,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             const age = (record.estimated_age_years as number | null) ?? null;
             patient = { id: `p-${state.patients.length + 1}`, patient_number: `${state.facility.code}-${String(state.patients.length + 1).padStart(6, "0")}`,
               family_name: String(record.family_name), given_names: String(record.given_names), sex: String(record.sex),
-              date_of_birth: (record.date_of_birth as string | null) ?? (age !== null ? `${new Date().getFullYear() - age}-01-01` : null),
-              dob_is_estimated: age !== null, phone_primary: (record.phone as string | null) ?? null, created_at: new Date().toISOString(),
+              date_of_birth: (record.date_of_birth as string | null) ?? (age !== null ? `${new Date(nowMs()).getFullYear() - age}-01-01` : null),
+              dob_is_estimated: age !== null, phone_primary: (record.phone as string | null) ?? null, created_at: new Date(nowMs()).toISOString(),
               status: "active", ids: [], legacy_register_number: (record.legacy_register_number as string | null) ?? null,
               register_book: (record.register_book as string | null) ?? null, register_page: (record.register_page as string | null) ?? null,
-              source: "register", imported_at: new Date().toISOString() };
+              source: "register", imported_at: new Date(nowMs()).toISOString() };
             state.patients.push(patient);
           }
           const imp = { id: `imp-${imports.length + 1}`, patient_id: patient.id, decision,
@@ -1630,7 +1649,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             first_visit_approximate: record.first_visit_approximate === true, history_summary: (record.history_summary as string | null) ?? null,
             key_diagnoses: (record.key_diagnoses as string[] | undefined) ?? [],
             other_conditions: (record.other_conditions as string[] | undefined) ?? [], override_reason: decision === "created_anyway" ? String(body.p_reason) : null,
-            imported_at: new Date().toISOString(), row_version: 1 };
+            imported_at: new Date(nowMs()).toISOString(), row_version: 1 };
           imports.push(imp);
           logAccess("patient.import", null);
           return json(route, { patient_id: patient.id, patient_number: patient.patient_number, import_id: imp.id, decision });
@@ -1646,7 +1665,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           const page = (body.p_page as string | null) ?? null;
           const d = { id: String(body.p_document_id), patient_id: String(body.p_patient_id), category: "register_page",
             title: ["Register", book, page].filter(Boolean).join(" · "), mime_type: "image/jpeg", size_bytes: 245_760,
-            uploaded_at: new Date().toISOString(), uploaded_by: "Aline Mbarga", register_book: book, register_page: page };
+            uploaded_at: new Date(nowMs()).toISOString(), uploaded_by: "Aline Mbarga", register_book: book, register_page: page };
           state.documents.push(d);
           logAccess("patient.document_add", "register_page");
           return json(route, docJson(d));
@@ -1702,7 +1721,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (existing) return json(route, docJson(existing));
         const d = { id: String(body.p_document_id), patient_id: String(body.p_patient_id), category: String(body.p_category),
           title: String(body.p_title).trim(), mime_type: upload.endsWith(".pdf") ? "application/pdf" : "image/jpeg", size_bytes: 245_760,
-          uploaded_at: new Date().toISOString(), uploaded_by: "Aline Mbarga" };
+          uploaded_at: new Date(nowMs()).toISOString(), uploaded_by: "Aline Mbarga" };
         state.documents.push(d);
         logAccess("patient.document_add", d.category);
         return json(route, docJson(d));
@@ -1845,7 +1864,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "get_patient_billing") {
         const p = state.patients.find((x) => x.id === body.p_patient_id);
         if (!p) return fail("NOT_FOUND");
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.billing_open" });
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.billing_open" });
         const visits = state.visits.filter((v) => v.patient_id === p.id);
         const invoices = state.invoices.filter((i) => visits.some((v) => v.id === i.visit_id) || i.patient_id === p.id && i.kind === "patient")
           .sort((a, b) => String(b.issued_at ?? b.created_at).localeCompare(String(a.issued_at ?? a.created_at)));
@@ -1869,7 +1888,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const draft = state.invoices.find((i) => i.kind === "patient" && i.patient_id === patient.id && i.status === "draft");
         if (draft) return json(route, invoiceJson(state, draft));
         const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: null, kind: "patient" as const, patient_id: patient.id,
-          invoice_number: null, status: "draft", total_minor: 0, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null,
+          invoice_number: null, status: "draft", total_minor: 0, paid_minor: 0, created_at: new Date(nowMs()).toISOString(), issued_at: null,
           row_version: 1, items: [] };
         state.invoices.push(inv);
         return json(route, invoiceJson(state, inv));
@@ -1889,7 +1908,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const draft = state.invoices.find((i) => i.visit_id === body.p_visit_id && i.status === "draft");
         if (draft) return json(route, invoiceJson(state, draft));
         const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: String(body.p_visit_id), invoice_number: null, status: "draft",
-          total_minor: 0, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null, row_version: 1, items: [] };
+          total_minor: 0, paid_minor: 0, created_at: new Date(nowMs()).toISOString(), issued_at: null, row_version: 1, items: [] };
         state.invoices.push(inv);
         return json(route, invoiceJson(state, inv));
       }
@@ -1906,7 +1925,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           inv.items = inv.items.filter((it) => it.id !== body.p_item_id);
         } else if (name === "issue_invoice") {
           inv.invoice_number = `${state.facility.code}-INV-2026-${String(state.invoices.filter((i) => i.invoice_number).length + 1).padStart(6, "0")}`;
-          inv.issued_at = new Date().toISOString();
+          inv.issued_at = new Date(nowMs()).toISOString();
           inv.status = inv.total_minor === 0 ? "paid" : "issued";
         } else {
           const parts = body.p_parts as { method: string; amount_minor: number; provider?: string; reference?: string }[];
@@ -1918,7 +1937,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           inv.row_version += 1;
           const receipt = { id: `r-${state.receipts.length + 1}`,
             receipt_number: `${state.facility.code}-REC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`,
-            invoice_id: inv.id, total_minor: total, received_at: new Date().toISOString(),
+            invoice_id: inv.id, total_minor: total, received_at: new Date(nowMs()).toISOString(),
             parts: parts.map((x) => ({ method: x.method, provider: x.provider ?? null, reference: x.reference ?? null, amount_minor: x.amount_minor })),
             invoice_after: invoiceJson(state, inv) };
           state.receipts.push(receipt);
@@ -1968,7 +1987,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           amount_minor: (body.p_amount_minor as number | null) ?? null, reason: String(body.p_reason), method: (body.p_method as string | null) ?? null,
           provider: (body.p_provider as string | null) ?? null, reference: (body.p_reference as string | null) ?? null,
           receipt_id: (body.p_receipt_id as string | null) ?? null, requested_by: USER.id, requested_by_name: USER.fullName,
-          requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
+          requested_at: new Date(nowMs()).toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
         state.adjustments.push(a);
         return json(route, adjustmentJson(state, a));
       }
@@ -1982,13 +2001,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           amount_minor: credit.refund_due_minor, reason: `Cancelled test: ${credit.description}`, method: String(body.p_method),
           provider: (body.p_provider as string | null) ?? null, reference: (body.p_reference as string | null) ?? null,
           receipt_id: null, requested_by: USER.id, requested_by_name: USER.fullName, credit_id: credit.id,
-          requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
+          requested_at: new Date(nowMs()).toISOString(), decided_by_name: null, decided_at: null, decision_note: null };
         state.adjustments.push(a);
         return json(route, adjustmentJson(state, a));
       }
       if (name === "cancel_adjustment") {
         const a = state.adjustments.find((x) => x.id === body.p_adjustment_id)!;
-        Object.assign(a, { status: "cancelled", decided_at: new Date().toISOString() });
+        Object.assign(a, { status: "cancelled", decided_at: new Date(nowMs()).toISOString() });
         return json(route, adjustmentJson(state, a));
       }
       if (name === "decide_adjustment") {
@@ -2000,19 +2019,19 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             const subtotal = inv.total_minor + (inv.discount_minor ?? 0);
             Object.assign(inv, { discount_minor: a.amount_minor, total_minor: subtotal - a.amount_minor!, discount_reason: a.reason });
           } else if (a.kind === "void") {
-            Object.assign(inv, { status: "void", voided_at: new Date().toISOString(), void_reason: a.reason });
+            Object.assign(inv, { status: "void", voided_at: new Date(nowMs()).toISOString(), void_reason: a.reason });
           } else if (a.kind === "refund") {
             inv.refunded_minor = (inv.refunded_minor ?? 0) + a.amount_minor!;
           } else {
             const r = state.receipts.find((x) => x.id === a.receipt_id)!;
-            r.reversed_at = new Date().toISOString();
+            r.reversed_at = new Date(nowMs()).toISOString();
             inv.paid_minor -= r.total_minor;
             inv.status = inv.paid_minor === 0 ? "issued" : "partially_paid";
           }
           inv.row_version += 1;
         }
         Object.assign(a, { status: body.p_approve ? "approved" : "rejected", decided_by_name: "Owner Synthia",
-          decided_at: new Date().toISOString(), decision_note: (body.p_note as string | null) ?? null });
+          decided_at: new Date(nowMs()).toISOString(), decision_note: (body.p_note as string | null) ?? null });
         return json(route, { ...adjustmentJson(state, a), invoice: invoiceJson(state, inv) });
       }
       if (name === "list_pending_waivers") {
@@ -2209,7 +2228,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (body.p_reason === "other" && !String(body.p_note ?? "").trim()) return fail("REASON_REQUIRED");
           state.rpcCalls.push({ name, body });
         }
-        if (name === "mark_no_show" && new Date(a.starts_at).getTime() > Date.now()) return fail("TOO_EARLY");
+        if (name === "mark_no_show" && new Date(a.starts_at).getTime() > nowMs()) return fail("TOO_EARLY");
         if (name === "cancel_appointment" && a.money === "held") {
           if (body.p_money !== "refund" && body.p_money !== "credit") return fail("MONEY_CHOICE_REQUIRED");
           a.money = body.p_money === "refund" ? "refund_requested" : "credit";
@@ -2221,7 +2240,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (state.visits.some((v) => v.patient_id === a.patient_id && ["checked_in", "in_care"].includes(v.status))) return fail("ALREADY_CHECKED_IN");
           const v = { id: `v-${state.visits.length + 1}`, patient_id: a.patient_id, ticket_number: state.visits.length + 1,
             visit_type: a.appointment_type, priority: String(body.p_priority), status: "checked_in", waiting_for: String(body.p_waiting_for),
-            checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+            checked_in_at: new Date(nowMs()).toISOString(), called_at: null, row_version: 1, with_name: null,
             department_id: (body.p_department_id as string | null) ?? null, assigned_membership_id: a.membership_id };
           state.visits.push(v);
           Object.assign(a, { status: "checked_in", visit_id: v.id });
@@ -2234,7 +2253,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           .sort((x, y) => x.starts_at.localeCompare(y.starts_at))
           .map((a) => ({ ...appointmentJson(state, a), facility_name: state.facility.name, timezone: state.facility.timezone,
             clinician_name: state.clinicians.find((c) => c.membership_id === a.membership_id)?.full_name ?? "",
-            upcoming: a.status === "booked" && localDate(a.starts_at) >= localDate(new Date().toISOString()) })));
+            upcoming: a.status === "booked" && localDate(a.starts_at) >= localDate(new Date(nowMs()).toISOString()) })));
       }
       // Part D (new-patient-search.md): confirm an appointment; find the appointments to come by phone, name or number.
       if (name === "confirm_appointment") {
@@ -2242,9 +2261,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (perms && !perms.includes("appointment.manage")) return fail("PERMISSION_DENIED");
         const a = state.appointments.find((x) => x.id === body.p_appointment_id)!;
         if (a.row_version !== body.p_row_version) return fail("CONFLICT");
-        if (a.status !== "booked" || localDate(a.starts_at) < localDate(new Date().toISOString())) return fail("APPOINTMENT_CLOSED");
+        if (a.status !== "booked" || localDate(a.starts_at) < localDate(new Date(nowMs()).toISOString())) return fail("APPOINTMENT_CLOSED");
         if (a.confirmed_starts_at !== a.starts_at) {
-          Object.assign(a, { confirmed_at: new Date().toISOString(), confirmed_starts_at: a.starts_at, row_version: a.row_version + 1 });
+          Object.assign(a, { confirmed_at: new Date(nowMs()).toISOString(), confirmed_starts_at: a.starts_at, row_version: a.row_version + 1 });
         }
         return json(route, appointmentJson(state, a));
       }
@@ -2255,7 +2274,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const q = fold(String(body.p_query ?? "").trim());
         if (q.length < 2) return fail("INVALID_REQUEST");
         const digits = q.replace(/\D/g, "");
-        const today = localDate(new Date().toISOString());
+        const today = localDate(new Date(nowMs()).toISOString());
         const found = [...state.patients].reverse().filter((p) => p.patient_number.toLowerCase() === q
           || (digits.length >= 6 && digits.length === q.replace(/[\s+().-]/g, "").length && !!p.phone_primary?.includes(digits))
           || q.split(/\s+/).every((w) => fold(`${p.family_name} ${p.given_names}`).includes(w))).slice(0, 10)
@@ -2272,7 +2291,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const perms = state.permissions;
         if (perms && !perms.includes("appointment.manage") && !perms.includes("visit.assign")) return json(route, []);
         const ids = body.p_patient_ids as string[];
-        const today = localDate(new Date().toISOString());
+        const today = localDate(new Date(nowMs()).toISOString());
         const rows = ids.map((id) => state.appointments
           .filter((a) => a.patient_id === id && a.status === "booked" && localDate(a.starts_at) >= today)
           .sort((x, y) => x.starts_at.localeCompare(y.starts_at))[0]).filter((a) => !!a)
@@ -2300,7 +2319,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (action === "call" && v.waiting_for === "doctor" && paymentRequired(state, v)) {
             return json(route, { code: "P0001", message: "PAYMENT_REQUIRED", details: null, hint: null }, 400);
           }
-          if (action === "call") Object.assign(v, { status: "in_care", called_at: new Date().toISOString(), with_name: "Aline Mbarga" });
+          if (action === "call") Object.assign(v, { status: "in_care", called_at: new Date(nowMs()).toISOString(), with_name: "Aline Mbarga" });
           if (action === "send_to_doctor") Object.assign(v, { status: "checked_in", waiting_for: "doctor", with_name: null });
           if (action === "return") Object.assign(v, { status: "checked_in", with_name: null });
           if (action === "close") return fail("OUTCOME_REQUIRED");
@@ -2318,7 +2337,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           ?? Object.keys(state.clinical).find((k) => state.clinical[k]!.items.some((i) => i.id === body.p_item_id)
             || state.clinical[k]!.vitals.some((v) => v.id === body.p_vital_signs_id)));
         const c = (state.clinical[patientId] ??= { vitals: [], items: [], no_known_allergies: null });
-        const now = new Date().toISOString();
+        const now = new Date(nowMs()).toISOString();
         if (name === "get_patient_clinical") {
           state.access.unshift({ occurred_at: now, actor_name: "Aline Mbarga", action: "patient.clinical_open", section: "clinical", fields: [] });
         }
@@ -2370,7 +2389,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if ((targets.systolic_max === undefined) !== (targets.diastolic_max === undefined)) return fail("INVALID_TARGET");
           if (every < 7 || every > 365) return fail("INVALID_INTERVAL");
         }
-        const now = new Date().toISOString();
+        const now = new Date(nowMs()).toISOString();
         const fields = { systolic_max: targets.systolic_max ?? null, diastolic_max: targets.diastolic_max ?? null,
           glucose_max: targets.glucose_max ?? null, review_every_days: every };
         state.access.unshift({ occurred_at: now, actor_name: "Aline Mbarga", action: `patient.chronic_${name.split("_")[0]}`,
@@ -2379,7 +2398,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           if (list.some((e) => !e.ended_at && e.programme === body.p_programme && e.other_name === (body.p_other_name ?? null))) {
             return fail("ALREADY_FOLLOWED");
           }
-          list.push({ id: `ce-${Date.now()}`, programme: String(body.p_programme), other_name: (body.p_other_name as string) ?? null,
+          list.push({ id: `ce-${nowMs()}`, programme: String(body.p_programme), other_name: (body.p_other_name as string) ?? null,
             ...fields, enrolled_at: now, ended_at: null, end_reason: null, row_version: 1 });
         } else {
           const e = list.find((x) => x.id === body.p_enrolment_id)!;
@@ -2395,7 +2414,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       if (name === "list_chronic_due") {
         const within = Number(body.p_within_days);
-        const limit = localDate(new Date(Date.now() + within * 86_400_000).toISOString());
+        const limit = localDate(new Date(nowMs() + within * 86_400_000).toISOString());
         const rows = state.patients.filter((p) => p.status === "active").flatMap((p) => (state.clinical[p.id]?.chronic ?? [])
           .filter((e) => !e.ended_at).map((e) => ({ ...chronicJson(state, p.id, e), patient_id: p.id, patient_number: p.patient_number,
             family_name: p.family_name, given_names: p.given_names, sex: p.sex, date_of_birth: p.date_of_birth,
@@ -2427,7 +2446,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const b = bodies[d]!;
         if (((d === "lab" || d === "imaging") && (b.requests as unknown[]).length === 0) || (d === "referral" && !b.referral)
           || (d === "certificate" && !b.certificate)) return fail("NO_DOCUMENT");
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.document_print",
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.document_print",
           section: "consultation", fields: [] });
         return json(route, { document: d, note_id: n.id, visit_id: n.visit_id, version: v.version, signed_at: v.signed_at,
           clinic: { name: state.org.name }, site: { name: state.facility.name, address: "Rue de la Joie, Akwa", phone: "+237 6 99 00 00 00",
@@ -2445,7 +2464,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (rx.length === 0) return fail("NO_PRESCRIPTION");
         const visit = state.visits.find((x) => x.id === n.visit_id)!;
         const p = state.patients.find((x) => x.id === visit.patient_id)!;
-        state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.prescription_print",
+        state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.prescription_print",
           section: "consultation", fields: [] });
         return json(route, { note_id: n.id, visit_id: n.visit_id, version: v.version, latest_version: n.current_version, signed_at: v.signed_at,
           clinic: { name: state.org.name }, site: { name: state.facility.name, address: "Rue de la Joie, Akwa", phone: "+237 6 99 00 00 00",
@@ -2456,7 +2475,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           prescriptions: rx, advice: v.content.advice ?? null, review_in_days: v.content.review_in_days ?? null });
       }
       if (["open_visit_notes", "start_note", "save_note_draft", "sign_note", "start_amendment", "cancel_amendment"].includes(name)) {
-        const now = new Date().toISOString();
+        const now = new Date(nowMs()).toISOString();
         const perms = state.permissions ?? [];
         const noteJson = (n: MockState["notes"][number]) => ({ ...n, is_mine: n.mine, draft: n.mine ? n.draft : null,
           amend_reason: n.mine ? n.amend_reason : null });
@@ -2536,11 +2555,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const v = state.visits.find((x) => x.id === body.p_visit_id)!;
         if (body.p_row_version !== v.row_version) return fail("CONFLICT");
         if (body.p_outcome === "left_open") {
-          if (localDate(v.checked_in_at) >= localDate(new Date().toISOString())) return fail("NOT_LEFT_OPEN");
+          if (localDate(v.checked_in_at) >= localDate(new Date(nowMs()).toISOString())) return fail("NOT_LEFT_OPEN");
         } else if (v.status !== "in_care") return fail("INVALID_TRANSITION");
-        Object.assign(v, { status: "clinically_closed", with_name: null, outcome: body.p_outcome, closed_at: new Date().toISOString(),
+        Object.assign(v, { status: "clinically_closed", with_name: null, outcome: body.p_outcome, closed_at: new Date(nowMs()).toISOString(),
           closed_by_me: true, row_version: v.row_version + 1,
-          left_queue_at: body.p_outcome === "left_open" ? new Date().toISOString() : (v.left_queue_at ?? null) });
+          left_queue_at: body.p_outcome === "left_open" ? new Date(nowMs()).toISOString() : (v.left_queue_at ?? null) });
         let followUp = null;
         if (body.p_follow_up_on) {
           const f = { id: `fu-${state.followUps.length + 1}`, visit_id: v.id, patient_id: v.patient_id,
@@ -2620,7 +2639,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const item = list.find((d) => d.id === (body.p_department_id ?? body.p_specialty_id))!;
         if (item.row_version !== body.p_row_version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
         item.name = String(body.p_name);
-        item.archived_at = body.p_archived ? (item.archived_at ?? new Date().toISOString()) : null;
+        item.archived_at = body.p_archived ? (item.archived_at ?? new Date(nowMs()).toISOString()) : null;
         item.row_version += 1;
         return json(route, { row_version: item.row_version });
       }
@@ -2649,7 +2668,7 @@ function chronicJson(state: MockState, patientId: string, e: Followup) {
   base.setUTCDate(base.getUTCDate() + e.review_every_days);
   const due = base.toISOString().slice(0, 10);
   return { ...e, facility_name: state.facility.name, enrolled_by_name: "Dr Paul Essomba", last_visit_on: last,
-    next_due_on: e.ended_at ? null : due, overdue: !e.ended_at && due < localDate(new Date().toISOString()) };
+    next_due_on: e.ended_at ? null : due, overdue: !e.ended_at && due < localDate(new Date(nowMs()).toISOString()) };
 }
 
 /** The clinical card as get_patient_clinical returns it, with chronic follow-ups and past diagnoses (05.15). */
@@ -2668,6 +2687,7 @@ function clinicalJson(state: MockState, patientId: string) {
 }
 
 export function freshState(): MockState {
+  frozenNow = null;
   return {
     hasClinic: false,
     rpcCalls: [],
@@ -2719,7 +2739,7 @@ function recordJson(state: MockState, p: MockState["patients"][number]) {
   return {
     ...p, phone_secondary: d.phone_secondary ?? null, address_text: "address_text" in d ? d.address_text ?? null : "Akwa, près de la pharmacie",
     city: d.city ?? "Douala", preferred_language: "fr", occupation: d.occupation ?? null, merged_into_number: p.merged_into_number ?? null,
-    row_version: d.row_version ?? 1, updated_at: new Date().toISOString(),
+    row_version: d.row_version ?? 1, updated_at: new Date(nowMs()).toISOString(),
     registered_site: { id: state.facility.id, name: state.facility.name, code: state.facility.code, timezone: state.facility.timezone },
     registered_by: "Aline Mbarga", updated_by: d.row_version ? "Aline Mbarga" : null,
     identifiers: p.ids.map((x, i) => ({ id: `d-${i}`, ...x })),
@@ -2751,7 +2771,7 @@ function freeSlots(state: MockState, membershipId: string, date: string): string
       const end = new Date(start.getTime() + sc.slot_minutes * 60_000);
       const taken = state.appointments.some((a) => a.membership_id === membershipId && ["booked", "checked_in"].includes(a.status)
         && new Date(a.starts_at) < end && new Date(a.ends_at) > start);
-      if (start.getTime() >= Date.now() && !taken) out.push(start.toISOString());
+      if (start.getTime() >= nowMs() && !taken) out.push(start.toISOString());
     }
   }
   return out;
@@ -2823,7 +2843,7 @@ function visitFlow(state: MockState, v: MockState["visits"][number]) {
   const rx = v.rx_note_id ?? null;
   const pay = visitPayment(state, v);
   const open = v.status === "checked_in" || v.status === "in_care";
-  const sameDay = (v.ticket_date ?? localDate(v.checked_in_at)) >= localDate(new Date().toISOString());
+  const sameDay = (v.ticket_date ?? localDate(v.checked_in_at)) >= localDate(new Date(nowMs()).toISOString());
   const journey = v.status === "cancelled" ? "cancelled"
     : v.waiting_for === "lab" && open ? "after_doctor"
     : v.status === "checked_in" ? (v.waiting_for === "doctor" ? "waiting_doctor" : "waiting_nurse")
@@ -2861,7 +2881,7 @@ function queueFlowRpc(route: Route, state: MockState, name: string, body: Record
   };
   if (name === "advance_visit" || name === "step_back_visit") {
     if (body.p_row_version !== v.row_version) return fail("CONFLICT");
-    const now = new Date().toISOString();
+    const now = new Date(nowMs()).toISOString();
     if (name === "advance_visit") {
       if (journey === "waiting_nurse") {
         if (!may("queue.manage")) return fail("PERMISSION_DENIED");
@@ -2910,7 +2930,7 @@ function settleVisit(state: MockState, v: MockState["visits"][number], name: str
   const issue = (i: MockState["invoices"][number]) => {
     if (i.status !== "draft") return;
     i.invoice_number = `${state.facility.code}-INV-2026-${String(state.invoices.filter((x) => x.invoice_number).length + 1).padStart(6, "0")}`;
-    i.issued_at = new Date().toISOString();
+    i.issued_at = new Date(nowMs()).toISOString();
     i.status = "issued";
   };
   if (name === "take_visit_payment") {
@@ -2922,7 +2942,7 @@ function settleVisit(state: MockState, v: MockState["visits"][number], name: str
       Object.assign(i, { paid_minor: i.total_minor, status: "paid", row_version: i.row_version + 1 });
       const receipt = { id: `r-${state.receipts.length + 1}`,
         receipt_number: `${state.facility.code}-REC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`,
-        invoice_id: i.id, total_minor: amount, received_at: new Date().toISOString(),
+        invoice_id: i.id, total_minor: amount, received_at: new Date(nowMs()).toISOString(),
         parts: [{ method: String(body.p_method), provider: (body.p_provider as string | null) ?? null,
           reference: (body.p_reference as string | null) ?? null, amount_minor: amount }], invoice_after: invoiceJson(state, i) };
       state.receipts.push(receipt);
@@ -2935,7 +2955,7 @@ function settleVisit(state: MockState, v: MockState["visits"][number], name: str
   if (body.p_payer_kind !== "patient" && String(body.p_payer_name ?? "").trim().length < 2) return { error: "PAYER_NAME_REQUIRED" };
   for (const i of payable) {
     issue(i);
-    Object.assign(i, { billed_later_at: new Date().toISOString(), payer_kind: body.p_payer_kind, payer_name: body.p_payer_name ?? null,
+    Object.assign(i, { billed_later_at: new Date(nowMs()).toISOString(), payer_kind: body.p_payer_kind, payer_name: body.p_payer_name ?? null,
       due_on: body.p_due_on ?? null, row_version: i.row_version + 1 });
   }
   return { data: { bills: payable.length, flow: flow() } };
@@ -2948,7 +2968,7 @@ function mockOpenVisit(state: MockState, patientId: string, visitType: string, p
   while (state.visits.some((x) => x.id === `v-${n}`)) n += 1;
   const v: MockState["visits"][number] = { id: `v-${n}`, patient_id: patientId, ticket_number: state.visits.length + 1,
     visit_type: visitType, priority, status: "checked_in", waiting_for: waitingFor,
-    checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+    checked_in_at: new Date(nowMs()).toISOString(), called_at: null, row_version: 1, with_name: null,
     department_id: departmentId, assigned_membership_id: assigned };
   state.visits.push(v);
   // Backlog task 8: the visit's draft bill opens with the service chosen for its type, when it has a price.
@@ -2956,13 +2976,13 @@ function mockOpenVisit(state: MockState, patientId: string, visitType: string, p
   if (billed) {
     const price = billed.prices[0]!.amount_minor;
     state.invoices.push({ id: `inv-${state.invoices.length + 1}`, visit_id: v.id, invoice_number: null, status: "draft",
-      total_minor: price, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null, row_version: 1,
+      total_minor: price, paid_minor: 0, created_at: new Date(nowMs()).toISOString(), issued_at: null, row_version: 1,
       items: [{ id: `it-ci-${v.id}`, service_id: billed.id, description: billed.name, unit_price_minor: price, quantity: 1,
         line_total_minor: price }] });
   } else if (billingInUse(state) && v.visit_type !== "lab_only") {
     // Queue flow: the bill always opens at arrival; without a fee it is empty ("Set consultation fee").
     state.invoices.push({ id: `inv-${state.invoices.length + 1}`, visit_id: v.id, invoice_number: null, status: "draft",
-      total_minor: 0, paid_minor: 0, created_at: new Date().toISOString(), issued_at: null, row_version: 1, items: [] });
+      total_minor: 0, paid_minor: 0, created_at: new Date(nowMs()).toISOString(), issued_at: null, row_version: 1, items: [] });
   }
   return v;
 }
@@ -2996,7 +3016,7 @@ const mockLabel = (v: MockState["visits"][number]) => v.service_label ?? `C-${St
 function mockMoved(state: MockState, v: MockState["visits"][number], from: string, via: string) {
   const to = mockColumn(v);
   if (from === to) return;
-  (state.visitMoves ??= []).push({ visit_id: v.id, at: new Date().toISOString(), from, to, via, by: USER.fullName });
+  (state.visitMoves ??= []).push({ visit_id: v.id, at: new Date(nowMs()).toISOString(), from, to, via, by: USER.fullName });
 }
 /** The board column (private.board_visit_json). */
 function mockColumn(v: MockState["visits"][number]): string {
@@ -3018,9 +3038,9 @@ function mockAutoFinish(state: MockState) {
     if (!(v.status === "clinically_closed" && v.outcome !== "left_open") && !labWalkIn) continue;
     const f = visitFlow(state, v);
     if (f.lab_order_id || (v.rx_note_id && !v.rx_given) || !mockSettled(state, v)) continue;
-    Object.assign(v, { status: "clinically_closed", outcome: v.outcome ?? "home", closed_at: v.closed_at ?? new Date().toISOString(),
-      after_lab: false, after_pharmacy: false, left_queue_at: new Date().toISOString(), left_reason: "finished", row_version: v.row_version + 1 });
-    (state.visitMoves ??= []).push({ visit_id: v.id, at: new Date().toISOString(), from: "after", to: "done", via: "system", by: null });
+    Object.assign(v, { status: "clinically_closed", outcome: v.outcome ?? "home", closed_at: v.closed_at ?? new Date(nowMs()).toISOString(),
+      after_lab: false, after_pharmacy: false, left_queue_at: new Date(nowMs()).toISOString(), left_reason: "finished", row_version: v.row_version + 1 });
+    (state.visitMoves ??= []).push({ visit_id: v.id, at: new Date(nowMs()).toISOString(), from: "after", to: "done", via: "system", by: null });
   }
 }
 /** Where the patient goes next, After consultation (private.board_visit_json). */
@@ -3045,7 +3065,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
   const fail = (code: string) => json({ code: "P0001", message: code, details: null, hint: null }, 400);
   const perms = state.permissions;
   const may = (...keys: string[]) => !perms || keys.some((k) => perms.includes(k));
-  const today = localDate(new Date().toISOString());
+  const today = localDate(new Date(nowMs()).toISOString());
   const person = (id: string) => {
     const p = state.patients.find((x) => x.id === id)!;
     return { patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
@@ -3155,7 +3175,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     const patientId = String(body.p_patient_id);
     if (isOpen(patientId)) return fail("ALREADY_CHECKED_IN");
     const open = walkIns.find((c) => c.patient_id === patientId && !c.visit_id && !c.removed);
-    const card = open ?? { id: `wi-${walkIns.length + 1}`, patient_id: patientId, created_at: new Date().toISOString(), visit_id: null,
+    const card = open ?? { id: `wi-${walkIns.length + 1}`, patient_id: patientId, created_at: new Date(nowMs()).toISOString(), visit_id: null,
       removed: false };
     if (!open) walkIns.push(card);
     return json({ walk_in_id: card.id, row_version: 1 });
@@ -3261,7 +3281,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (!before) mockIssue(state, v);
     Object.assign(v, before ? { status: "cancelled", left_reason: "left_before_seen" }
       : { status: "clinically_closed", outcome: v.outcome ?? "left_open", left_reason: "finished", with_membership_id: null },
-      { left_queue_at: new Date().toISOString(), row_version: v.row_version + 1 });
+      { left_queue_at: new Date(nowMs()).toISOString(), row_version: v.row_version + 1 });
     return json({ ...visitJson(state, v), column: "done" });
   }
   if (name === "move_visit_to") {
@@ -3288,7 +3308,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     Object.assign(v, { status: to === "with_doctor" ? "in_care" : "checked_in", waiting_for: to === "checked_in" ? "triage" : "doctor",
       with_membership_id: target, with_name: target ? memberName(state, target) : null,
       assigned_membership_id: v.assigned_membership_id ?? v.with_membership_id ?? null,
-      called_at: to === "with_doctor" ? new Date().toISOString() : v.called_at, closed_at: null, outcome: null,
+      called_at: to === "with_doctor" ? new Date(nowMs()).toISOString() : v.called_at, closed_at: null, outcome: null,
       next_stop: from === "after" ? null : v.next_stop, row_version: v.row_version + 1 });
     mockMoved(state, v, from, String(body.p_via));
     return json({ ...visitJson(state, v), column: to, flow: visitFlow(state, v) });
@@ -3307,7 +3327,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
       return fail("DOCTOR_BUSY");
     }
     const fromColumn = mockColumn(v);
-    Object.assign(v, { status: "in_care", waiting_for: "doctor", called_at: new Date().toISOString(), with_membership_id: target,
+    Object.assign(v, { status: "in_care", waiting_for: "doctor", called_at: new Date(nowMs()).toISOString(), with_membership_id: target,
       with_name: memberName(state, target), row_version: v.row_version + 1 });
     mockMoved(state, v, fromColumn, "button");
     return json({ ...visitJson(state, v), flow: visitFlow(state, v) });
@@ -3328,7 +3348,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     const pharmacy = sendOn ? stop === "pharmacy" : body.p_pharmacy === true;
     if (sendOn && lab && !state.labOrders.some((o) => o.visit_id === v.id && !o.cancelled_at)) return fail("NO_LAB_ORDER");
     if (sendOn && pharmacy && !v.rx_note_id) return fail("NO_PRESCRIPTION");
-    const now = new Date().toISOString();
+    const now = new Date(nowMs()).toISOString();
     const next = (letter: string) => `${letter}-${String(state.visits.filter((x) => [x.service_label, x.after_lab_label,
       x.after_pharmacy_label].some((l) => l?.startsWith(`${letter}-`))).length + 1).padStart(3, "0")}`;
     Object.assign(v, { status: "clinically_closed", with_name: null, with_membership_id: null, outcome: body.p_outcome, closed_at: now,
@@ -3372,7 +3392,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     const f = visitFlow(state, v);
     if ((v.after_lab && !f.lab_done) || (v.after_pharmacy && !f.meds_done)) return fail("NOT_COMPLETE");
     if (!mockSettled(state, v)) return fail("NOT_SETTLED");
-    Object.assign(v, { after_lab: false, after_pharmacy: false, next_stop: null, left_queue_at: new Date().toISOString(),
+    Object.assign(v, { after_lab: false, after_pharmacy: false, next_stop: null, left_queue_at: new Date(nowMs()).toISOString(),
       left_reason: "finished", row_version: v.row_version + 1 });
     return json({ ...visitJson(state, v), after_lab: false, after_pharmacy: false, left_queue_at: v.left_queue_at });
   }
@@ -3392,7 +3412,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     const reason = String(body.p_reason ?? "");
     if (!["left_before_seen", "finished", "referred"].includes(reason)) return fail("INVALID_REQUEST");
     if (body.p_row_version !== v.row_version) return fail("CONFLICT");
-    const now = new Date().toISOString();
+    const now = new Date(nowMs()).toISOString();
     if (reason === "left_before_seen") {
       if (v.status !== "checked_in") return fail("INVALID_TRANSITION");
       // A cancelled visit keeps no left_queue_at (the Done column reads left_reason).
@@ -3412,7 +3432,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (v.status !== "in_care") return fail("INVALID_TRANSITION");
     const lab = body.p_lab === true;
     const pharmacy = body.p_pharmacy === true;
-    const now = new Date().toISOString();
+    const now = new Date(nowMs()).toISOString();
     Object.assign(v, { status: "clinically_closed", with_name: null, outcome: body.p_outcome, closed_at: now, closed_by_me: true,
       after_lab: lab, after_pharmacy: pharmacy, left_queue_at: lab || pharmacy ? null : now, row_version: v.row_version + 2 });
     let followUp = null;
@@ -3435,7 +3455,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (tag === "lab") v.after_lab = false; else v.after_pharmacy = false;
     if (!v.after_lab && !v.after_pharmacy) {
       // The last tag cleared: the patient leaves once settled, else goes on to the cashier (private.visits_queue_rules).
-      if (mockSettled(state, v)) Object.assign(v, { left_queue_at: new Date().toISOString(), left_reason: "finished", next_stop: null });
+      if (mockSettled(state, v)) Object.assign(v, { left_queue_at: new Date(nowMs()).toISOString(), left_reason: "finished", next_stop: null });
       else v.next_stop = "cashier";
     }
     v.row_version += 1;
@@ -3450,8 +3470,8 @@ function mockWaive(state: MockState, v: MockState["visits"][number]): number {
     && i.total_minor > i.paid_minor);
   for (const i of open) {
     if (i.status === "draft") Object.assign(i, { discount_minor: i.total_minor, discount_reason: "Free visit", total_minor: 0, status: "paid",
-      issued_at: new Date().toISOString() });
-    else Object.assign(i, { status: "void", voided_at: new Date().toISOString(), void_reason: "Free visit" });
+      issued_at: new Date(nowMs()).toISOString() });
+    else Object.assign(i, { status: "void", voided_at: new Date(nowMs()).toISOString(), void_reason: "Free visit" });
     i.row_version += 1;
   }
   return open.length;
@@ -3461,7 +3481,7 @@ function mockWaive(state: MockState, v: MockState["visits"][number]): number {
 function mockIssue(state: MockState, v: MockState["visits"][number]) {
   for (const i of state.invoices.filter((x) => x.visit_id === v.id && x.status === "draft" && x.total_minor > 0)) {
     i.invoice_number = `${state.facility.code}-INV-2026-${String(state.invoices.filter((x) => x.invoice_number).length + 1).padStart(6, "0")}`;
-    Object.assign(i, { status: "issued", issued_at: new Date().toISOString(), row_version: i.row_version + 1 });
+    Object.assign(i, { status: "issued", issued_at: new Date(nowMs()).toISOString(), row_version: i.row_version + 1 });
   }
 }
 
@@ -3512,7 +3532,7 @@ function cashSessionRpc(route: Route, state: MockState, name: string, body: Reco
   if (name === "open_cash_session") {
     if (sessions.some((x) => x.mine && x.status === "open")) return fail("SESSION_ALREADY_OPEN");
     const s: MockCashSession = { id: `cs-${sessions.length + 1}`, cashier_name: "Aline Mbarga", mine: true, status: "open",
-      opening_float_minor: Number(body.p_opening_float_minor), opened_at: new Date().toISOString(), open_note: (body.p_note as string) ?? null,
+      opening_float_minor: Number(body.p_opening_float_minor), opened_at: new Date(nowMs()).toISOString(), open_note: (body.p_note as string) ?? null,
       row_version: 1, receipts: 0, cash_in_minor: 0, cash_out_minor: 0, live_expected_minor: Number(body.p_opening_float_minor) };
     sessions.unshift(s);
     return json(route, view(s, false));
@@ -3530,7 +3550,7 @@ function cashSessionRpc(route: Route, state: MockState, name: string, body: Reco
     const note = typeof body.p_note === "string" ? body.p_note.trim() : "";
     if (counted !== s.live_expected_minor && note.length < 3) return fail("REASON_REQUIRED");
     s.cash_out_minor = s.opening_float_minor + s.cash_in_minor - s.live_expected_minor;
-    Object.assign(s, { status: "closed", closed_at: new Date().toISOString(), counted_minor: counted, close_note: note || null,
+    Object.assign(s, { status: "closed", closed_at: new Date(nowMs()).toISOString(), counted_minor: counted, close_note: note || null,
       row_version: s.row_version + 1 });
     return json(route, view(s, true));
   }
@@ -3549,7 +3569,7 @@ function cashSessionRpc(route: Route, state: MockState, name: string, body: Reco
     if (s.status !== "closed") return fail("INVALID_TRANSITION");
     const note = typeof body.p_note === "string" ? body.p_note.trim() : "";
     if (view(s, true).difference_minor !== 0 && note.length < 3) return fail("REASON_REQUIRED");
-    Object.assign(s, { status: "reconciled", reconciled_at: new Date().toISOString(), reconciled_by_name: "Aline Mbarga",
+    Object.assign(s, { status: "reconciled", reconciled_at: new Date(nowMs()).toISOString(), reconciled_by_name: "Aline Mbarga",
       reconcile_note: note || null, row_version: s.row_version + 1 });
     return json(route, detail(s));
   }
@@ -3566,7 +3586,7 @@ function cashSessionRpc(route: Route, state: MockState, name: string, body: Reco
         to_check: mine.filter((x) => x.status === "closed").length };
     }),
     differences: closed.filter((x) => x.difference_minor !== 0),
-    left_open: sessions.filter((x) => x.status === "open" && Date.now() - Date.parse(x.opened_at) > 24 * 3600_000).map((x) => view(x, true)),
+    left_open: sessions.filter((x) => x.status === "open" && nowMs() - Date.parse(x.opened_at) > 24 * 3600_000).map((x) => view(x, true)),
     outside: state.cashOutside ?? [] });
 }
 
@@ -3583,7 +3603,7 @@ function expenseRpc(route: Route, state: MockState, name: string, body: Record<s
     can_pay: e.status === "approved" && perms.includes("expense.create"),
     can_cancel: e.status === "pending" && e.mine });
   const find = () => list.find((e) => e.id === body.p_expense_id);
-  const now = new Date().toISOString();
+  const now = new Date(nowMs()).toISOString();
   if (name === "list_expense_categories") return json(route, cats);
   if (name === "save_expense_category") {
     const n = String(body.p_name).trim();
@@ -3643,7 +3663,7 @@ function payablesRpc(route: Route, state: MockState, name: string, body: Record<
     can_pay: (b.status === "approved" || b.status === "partially_paid") && perms.includes("expense.create"),
     can_cancel: b.status === "pending" && b.mine });
   const find = () => bills.find((b) => b.id === body.p_bill_id);
-  const now = new Date().toISOString();
+  const now = new Date(nowMs()).toISOString();
   if (name === "list_suppliers") return json(route, suppliers);
   if (name === "save_supplier") {
     const n = String(body.p_name).trim();
@@ -3720,7 +3740,7 @@ function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<
   const lots = (state.stockLots ??= []);
   const all = (state.pharmacyRx ??= []);
   const given = (state.dispensations ??= []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(nowMs()).toISOString().slice(0, 10);
   type Line = { index: number; medicine: string; state: string; given: Record<string, unknown>[] };
   const rxState = (rx: Record<string, unknown>) => {
     const lines = rx.lines as Line[];
@@ -3787,7 +3807,7 @@ function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<
       if (line.state === "done" || line.state === "closed") return fail("ALREADY_DISPENSED");
       const entry: Record<string, unknown> = { line_id: `dl-${given.length + 1}-${d.index}`, outcome: d.outcome, item_id: null, item_name: null,
         unit: null, quantity: null, returned: 0, unit_price_minor: null, currency: null, invoice_status: null,
-        dispensed_at: new Date().toISOString(), dispensed_by_name: "Aline Mbarga", batches: [] };
+        dispensed_at: new Date(nowMs()).toISOString(), dispensed_by_name: "Aline Mbarga", batches: [] };
       if (d.outcome === "full" || d.outcome === "partial") {
         const it = setup.items.find((i) => i.id === d.item_id) as Record<string, unknown>;
         const price = it.price_minor as number | null | undefined;
@@ -3813,7 +3833,7 @@ function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<
       line.state = d.outcome === "full" ? "done" : d.outcome === "partial" ? "partial" : "closed";
       record.push({ ...entry, index: d.index, medicine: line.medicine });
     }
-    given.unshift({ dispensation_id: `disp-${given.length + 1}`, note_id: rx.note_id, dispensed_at: new Date().toISOString(),
+    given.unshift({ dispensation_id: `disp-${given.length + 1}`, note_id: rx.note_id, dispensed_at: new Date(nowMs()).toISOString(),
       timezone: state.facility.timezone, dispensed_by_name: "Aline Mbarga", location_name: "Pharmacie", patient: rx.patient, note: null,
       lines: record });
     return json(route, rxState(rx));
@@ -3845,7 +3865,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
   const setup = (state.stockSetup ??= { categories: [], items: [], locations: [], departments: [], suppliers: [] });
   const lots = (state.stockLots ??= []);
   const moves = (state.stockMovements ??= []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(nowMs()).toISOString().slice(0, 10);
   const item = (id: unknown) => setup.items.find((i) => i.id === id)!;
   const location = (id: unknown) => setup.locations.find((l) => l.id === id)!;
   const lotView = (l: (typeof lots)[number]) => ({ lot_id: l.lot_id, batch_number: l.batch_number, expiry_date: l.expiry_date,
@@ -3856,7 +3876,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
     location: location(body.p_location_id), moved, lots: here(body.p_location_id, body.p_item_id).map(lotView),
     on_hand: here(body.p_location_id, body.p_item_id).reduce((a, l) => a + l.quantity, 0) });
   const record = (kind: string, quantity: number, lot: (typeof lots)[number], extra: Record<string, unknown>) => moves.unshift({
-    id: `mv-${moves.length + 1}`, group_id: "g", occurred_at: new Date().toISOString(), timezone: state.facility.timezone,
+    id: `mv-${moves.length + 1}`, group_id: "g", occurred_at: new Date(nowMs()).toISOString(), timezone: state.facility.timezone,
     site_name: state.facility.name, kind, quantity, item_id: lot.item_id, item_name: item(lot.item_id).name, unit: item(lot.item_id).unit,
     location_name: location(lot.location_id).name, batch_number: lot.batch_number, expiry_date: lot.expiry_date, department_name: null,
     supplier_name: null, unit_cost_minor: null, currency: null, reference: null, note: null, by_name: "Aline Mbarga", ...extra });
@@ -3987,7 +4007,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
     can_decide: a.status === "pending" && !a.mine && perms.includes("stock.adjust.approve"),
     can_cancel: a.status === "pending" && !!a.mine });
   const decided = (x: Record<string, unknown>, status: string) => Object.assign(x, { status, decided_by_name: "Aline Mbarga",
-    decided_at: new Date().toISOString(), decision_note: body.p_note ?? null, row_version: Number(x.row_version) + 1 });
+    decided_at: new Date(nowMs()).toISOString(), decision_note: body.p_note ?? null, row_version: Number(x.row_version) + 1 });
   if (name === "list_stock_adjustments") return json(route, { adjustments: adjustments.map(adjustmentView) });
   if (name === "request_stock_adjustment") {
     if (!perms.includes("stock.adjust.request")) return fail("PERMISSION_DENIED");
@@ -3997,7 +4017,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
       timezone: state.facility.timezone, location_id: lot.location_id, location_name: location(lot.location_id).name, lot_id: lot.lot_id,
       batch_number: lot.batch_number, expiry_date: lot.expiry_date, item_id: lot.item_id, item_name: item(lot.item_id).name,
       unit: item(lot.item_id).unit, quantity: Number(body.p_quantity), reason: body.p_reason, note: body.p_note, status: "pending",
-      mine: true, requested_by_name: "Aline Mbarga", requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null,
+      mine: true, requested_by_name: "Aline Mbarga", requested_at: new Date(nowMs()).toISOString(), decided_by_name: null, decided_at: null,
       decision_note: null, row_version: 1 };
     adjustments.unshift(a);
     return json(route, adjustmentView(a));
@@ -4028,7 +4048,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
     }
     const c = { id: `count-${counts.length + 1}`, facility_id: state.facility.id, site_name: state.facility.name,
       timezone: state.facility.timezone, location_id: body.p_location_id, location_name: location(body.p_location_id).name,
-      status: "open", note: null, mine: true, started_by_name: "Aline Mbarga", started_at: new Date().toISOString(),
+      status: "open", note: null, mine: true, started_by_name: "Aline Mbarga", started_at: new Date(nowMs()).toISOString(),
       submitted_by_name: null, submitted_at: null, decided_by_name: null, decided_at: null, decision_note: null, row_version: 1,
       lines: lots.filter((l) => l.location_id === body.p_location_id && l.quantity !== 0).map((l, i) => ({ id: `line-${i + 1}`,
         lot_id: l.lot_id, item_id: l.item_id, item_name: item(l.item_id).name, unit: item(l.item_id).unit,
@@ -4046,7 +4066,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
       }
       if (body.p_submit && lines.some((l) => l.counted === null)) return fail("COUNT_INCOMPLETE");
       Object.assign(c, { row_version: Number(c.row_version) + 1 }, body.p_submit
-        ? { status: "submitted", submitted_by_name: "Aline Mbarga", submitted_at: new Date().toISOString() } : {});
+        ? { status: "submitted", submitted_by_name: "Aline Mbarga", submitted_at: new Date(nowMs()).toISOString() } : {});
       return json(route, countView(c));
     }
     if (c.mine) return fail("SELF_APPROVAL");
@@ -4099,7 +4119,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
     if (body.p_order_id) return json(route, orderView(bump(findOrder(), fields)));
     const o = { id: `po-${orders.length + 1}`, order_number: `ESP-PO-2026-${String(orders.length + 1).padStart(6, "0")}`,
       facility_id: state.facility.id, site_name: state.facility.name, timezone: state.facility.timezone, status: "draft",
-      currency: state.org.default_currency, created_by_name: "Aline Mbarga", created_at: new Date().toISOString(),
+      currency: state.org.default_currency, created_by_name: "Aline Mbarga", created_at: new Date(nowMs()).toISOString(),
       ordered_by_name: null, ordered_at: null, ended_by_name: null, ended_at: null, end_note: null, row_version: 1, receipts: [],
       ...fields };
     orders.unshift(o);
@@ -4107,13 +4127,13 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
   }
   if (name === "place_purchase_order") {
     return json(route, orderView(bump(findOrder(), { status: "ordered", ordered_by_name: "Aline Mbarga",
-      ordered_at: new Date().toISOString() })));
+      ordered_at: new Date(nowMs()).toISOString() })));
   }
   if (name === "end_purchase_order") {
     const o = findOrder();
     if (o.status !== "draft" && String(body.p_note ?? "").trim().length < 3) return fail("REASON_REQUIRED");
     return json(route, orderView(bump(o, { status: o.status === "partially_received" ? "closed" : "cancelled", end_note: body.p_note,
-      ended_by_name: "Aline Mbarga", ended_at: new Date().toISOString() })));
+      ended_by_name: "Aline Mbarga", ended_at: new Date(nowMs()).toISOString() })));
   }
   if (name === "receive_purchase_order") {
     const o = findOrder();
@@ -4135,7 +4155,7 @@ function stockRpc(route: Route, state: MockState, name: string, body: Record<str
     }
     receipts.push({ id: `grn-${receipts.length + 1}`, receipt_number: `ESP-GRN-2026-00000${receipts.length + 1}`,
       location_name: location(body.p_location_id).name, reference: body.p_reference, note: null, value_minor: value,
-      received_by_name: "Aline Mbarga", received_at: new Date().toISOString() });
+      received_by_name: "Aline Mbarga", received_at: new Date(nowMs()).toISOString() });
     const done = orderLines(o).every((l) => Number(l.received_quantity) >= Number(l.quantity));
     return json(route, orderView(bump(o, { status: done ? "received" : "partially_received" })));
   }
@@ -4172,22 +4192,22 @@ function todayBoard(state: MockState) {
   const extra = state.board ?? {};
   const zone = state.facility.timezone;
   const dayOf = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(iso));
-  const nowMs = state.clockNow ? Date.parse(state.clockNow) : Date.now();
-  const today = dayOf(new Date(nowMs).toISOString());
+  const boardNow = nowMs();
+  const today = dayOf(new Date(boardNow).toISOString());
   const person = (id: string) => state.patients.find((x) => x.id === id);
   const names = (id: string) => ({ family_name: person(id)?.family_name ?? "", given_names: person(id)?.given_names ?? "" });
   const visits = state.visits.filter((v) => (v.ticket_date ?? dayOf(v.checked_in_at)) === today && v.status !== "cancelled");
   const front = has("visit.checkin", "queue.manage", "appointment.manage", "visit.assign");
   const clinician = has("clinical.write");
   const out: Record<string, unknown> = { site: { id: state.facility.id, name: state.facility.name, timezone: zone }, today,
-    now: new Date(nowMs).toISOString() };
+    now: new Date(boardNow).toISOString() };
   const appts = state.appointments.filter((a) => dayOf(a.starts_at) === today);
   if (front || clinician) {
     // UAT-23: Waiting now is the board's Checked in column.
     const waiting = visits.filter((v) => ["checked_in", "waiting"].includes(mockColumn(v)));
     out.patients = { seen: visits.filter((v) => v.status !== "checked_in").length, booked: appts.filter((a) => a.status !== "cancelled").length };
     out.waiting = { count: waiting.length, longest_minutes: waiting.length
-      ? Math.floor((nowMs - Math.min(...waiting.map((v) => Date.parse(v.checked_in_at)))) / 60000) : 0 };
+      ? Math.floor((boardNow - Math.min(...waiting.map((v) => Date.parse(v.checked_in_at)))) / 60000) : 0 };
     out.list = [
       ...visits.map((v) => ({ kind: "visit", id: v.id, visit_id: v.id, patient_id: v.patient_id, ...names(v.patient_id),
         ticket: v.ticket_number, appointment_at: state.appointments.find((a) => a.visit_id === v.id)?.starts_at ?? null,
@@ -4290,7 +4310,7 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
   const setup = (state.stockSetup ??= { categories: [], items: [], locations: [], departments: [], suppliers: [] });
   const lots = (state.stockLots ??= []);
   const sales = (state.counterSales ??= []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date(nowMs()).toISOString().slice(0, 10);
   const stateOf = (sale: (typeof sales)[number]) => {
     const inv = state.invoices.find((i) => i.id === sale.invoice_id)!;
     return inv.status === "void" ? "cancelled" : sale.handed_over_at ? "handed_over" : inv.status === "paid" ? "paid" : "to_pay";
@@ -4344,12 +4364,12 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
     const total = lines.reduce((a, l) => a + l.unit_price_minor * l.quantity, 0);
     const inv = { id: `inv-${state.invoices.length + 1}`, visit_id: null, kind: "counter" as const, buyer_name: (body.p_buyer_name as string | null) ?? null,
       invoice_number: `${state.facility.code}-INV-2026-${String(state.invoices.filter((i) => i.invoice_number).length + 1).padStart(6, "0")}`,
-      status: "issued", total_minor: total, paid_minor: 0, created_at: new Date().toISOString(), issued_at: new Date().toISOString(),
+      status: "issued", total_minor: total, paid_minor: 0, created_at: new Date(nowMs()).toISOString(), issued_at: new Date(nowMs()).toISOString(),
       row_version: 1, items: lines.map((l) => ({ id: `it-${l.line_id}`, service_id: `svc-${l.item_id}`, description: l.item_name,
         unit_price_minor: l.unit_price_minor, quantity: l.quantity, line_total_minor: l.unit_price_minor * l.quantity })) };
     state.invoices.push(inv);
     const sale = { sale_id: `sale-${sales.length + 1}`, invoice_id: inv.id, location_id: String(body.p_location_id),
-      created_at: new Date().toISOString(), handed_over_at: null, lines };
+      created_at: new Date(nowMs()).toISOString(), handed_over_at: null, lines };
     sales.push(sale);
     return json(route, saleJson(sale));
   }
@@ -4370,13 +4390,13 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
         if (left === 0) break;
       }
     }
-    sale.handed_over_at = new Date().toISOString();
+    sale.handed_over_at = new Date(nowMs()).toISOString();
     return json(route, saleJson(sale));
   }
   // cancel_counter_sale
   const inv = state.invoices.find((i) => i.id === sale.invoice_id)!;
   if (inv.status !== "issued" || inv.paid_minor > 0) return fail("NOT_CANCELLABLE");
-  Object.assign(inv, { status: "void", voided_at: new Date().toISOString(), void_reason: String(body.p_reason) });
+  Object.assign(inv, { status: "void", voided_at: new Date(nowMs()).toISOString(), void_reason: String(body.p_reason) });
   return json(route, saleJson(sale));
 }
 

@@ -241,11 +241,16 @@ export const validateLabResult = (organizationId: string, item: LabOrderItem, id
 /** 06.12: the printable report. Opening it is written to the patient's access list. */
 export interface LabReport extends LabOrder, LabPatient {
   clinic: { name: string }; site: { name: string; address: string | null; phone: string | null; timezone: string }; pending: string[];
+  /** UAT-53: the language the report is printed in (the patient's, else the clinic's). */
+  language: "fr" | "en";
+  /** UAT-53: per test (item id), the normal answers of each choice result. */
+  choiceNormals: Record<string, Record<string, string[]>>;
 }
 export const getLabReport = (organizationId: string, orderId: string) =>
-  call<OrderJson & PatientJson & Pick<LabReport, "clinic" | "site" | "pending">>("get_lab_report",
-    { p_organization_id: organizationId, p_order_id: orderId })
-    .then((r): LabReport => ({ ...toOrder(r), ...toPatient(r), clinic: r.clinic, site: r.site, pending: r.pending }));
+  call<OrderJson & PatientJson & Pick<LabReport, "clinic" | "site" | "pending"> & { language?: string | null;
+    choice_normals?: Record<string, Record<string, string[]>> }>("get_lab_report", { p_organization_id: organizationId, p_order_id: orderId })
+    .then((r): LabReport => ({ ...toOrder(r), ...toPatient(r), clinic: r.clinic, site: r.site, pending: r.pending,
+      language: r.language === "en" ? "en" : "fr", choiceNormals: r.choice_normals ?? {} }));
 
 /** 06.13: every order of the patient with validated results, newest first. */
 export const listPatientLabResults = (organizationId: string, patientId: string) =>

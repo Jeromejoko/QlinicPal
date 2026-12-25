@@ -1183,7 +1183,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_report", section: "lab", fields: [] });
         return json(route, { ...o, ...labPatient(v.patient_id), results: validatedOf(o), clinic: { name: state.org.name },
           site: { name: state.facility.name, address: null, phone: null, timezone: state.facility.timezone },
-          pending: o.items.filter((i) => !(i.validated_version ?? 0) && i.status !== "cancelled").map((i) => i.test_name) });
+          pending: o.items.filter((i) => !(i.validated_version ?? 0) && i.status !== "cancelled").map((i) => i.test_name),
+          // UAT-53: the patient's language, else the clinic's; the normal answers of choice results.
+          language: (state.patients.find((x) => x.id === v.patient_id) as { preferred_language?: string | null } | undefined)?.preferred_language
+            ?? state.org.default_locale.slice(0, 2),
+          choice_normals: Object.fromEntries(o.items.filter((i) => (i.validated_version ?? 0) > 0 && i.status !== "cancelled").map((i) => {
+            const params = (state.labTests.find((t) => t.id === i.test_id)?.parameters ?? []) as { key: string; kind: string; choices?: string[]; abnormal?: string[] }[];
+            return [i.id, Object.fromEntries(params.filter((x) => x.kind === "choice")
+              .map((x) => [x.key, (x.choices ?? []).filter((c) => !(x.abnormal ?? []).includes(c))]))];
+          })) });
       }
       // Lab redesign: the lab on its own.
       if (name === "search_lab_patients") {

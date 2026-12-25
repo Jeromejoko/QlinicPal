@@ -201,12 +201,26 @@ export function MergePage() {
     );
   }
 
-  const back = aId ? `/patients/${aId}` : "/patients/duplicates";
+  // UAT-26: opened from the "Possible duplicate" tag of the patient list, it goes back there.
+  const back = params.get("from") === "list" ? "/patients" : aId ? `/patients/${aId}` : "/patients/duplicates";
   const kept = records ? records[keep] : null;
   const other = records ? records[keep === "a" ? "b" : "a"] : null;
   const blocked: TranslationKey | null = !records ? null
     : records.a.status === "merged" || records.b.status === "merged" ? "error.PATIENT_MERGED"
     : other?.activeVisit ? "error.PATIENT_IN_VISIT" : null;
+
+  /** UAT-26: two different people (a family sharing a phone): the tag and the pair go away. */
+  async function notSame() {
+    if (!organizationId) return;
+    setBusy(true);
+    try {
+      await dismissPossibleDuplicate(organizationId, aId, bId);
+      void navigate(back);
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -318,8 +332,11 @@ export function MergePage() {
                   {t("merge.understand")}
                 </label>
                 {error && <Alert>{t(error)}</Alert>}
-                <div className="flex justify-end gap-3">
+                <div className="flex flex-wrap justify-end gap-3">
                   <Button variant="secondary" onClick={() => void navigate(back)}>{t("common.cancel")}</Button>
+                  <Button variant="secondary" disabled={busy} data-testid="not-same" onClick={() => void notSame()}>
+                    {t("duplicates.notSame")}
+                  </Button>
                   <Button type="submit" variant="danger" disabled={busy}>
                     {busy ? t("common.loading") : t("merge.submit", { other: other.patientNumber, kept: kept.patientNumber })}
                   </Button>

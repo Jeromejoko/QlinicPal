@@ -75,7 +75,8 @@ test("a possible duplicate is shown before registering; the person decides", asy
   await expect(warning).toContainText("Même nom et même année de naissance");
   expect(state.rpcCalls.some((c) => c.name === "register_patient")).toBe(false);
 
-  await warning.getByRole("button", { name: "C'est une autre personne : enregistrer" }).click();
+  await expect(warning.getByRole("button", { name: "Utiliser ce patient" })).toBeVisible();
+  await warning.getByRole("button", { name: "Enregistrer quand même" }).click();
   await expect(page.getByTestId("patient-number")).toHaveText("ESP-000002");
 });
 

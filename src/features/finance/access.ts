@@ -1,3 +1,4 @@
+import { canImportBulk } from "@/features/imports/access";
 // Who may open which part of Finance, the price list and the lab test catalogue. No imports: the menu uses these on every screen.
 
 /** The billing view (cashier, owner; the clinic admin read-only, task 23). Reception's invoice.read only shows "paid / not paid" in the queue. */
@@ -29,5 +30,7 @@ export function settingsHome(p: Set<string> | undefined): string | null {
   if (p?.has("clinic.settings.manage")) return "/settings";
   if (canSeePrices(p)) return "/settings/services";
   if (canSeeLabTests(p)) return "/settings/lab-tests";
+  // UAT-28: bulk import lives in Settings (the Register import role).
+  if (canImportBulk(p)) return "/settings/import";
   return null;
 }

@@ -110,15 +110,18 @@ test("a doctor reviews possible duplicates, marks one pair as different people a
     size_bytes: 1000, uploaded_at: "2026-12-01T09:30:00Z", uploaded_by: "Aline Reception" }];
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
-  await page.getByRole("link", { name: "Doublons possibles" }).click();
-  await expect(page.getByTestId("duplicate-pair")).toHaveCount(2);
-
-  const mballa = page.getByTestId("duplicate-pair").filter({ hasText: "Pauline" });
-  await mballa.getByRole("button", { name: "Pas la même personne" }).click();
-  await expect(page.getByTestId("duplicate-pair")).toHaveCount(1);
+  // UAT-26: no Possible duplicates button; each name carries a tag that opens the two records side by side.
+  await expect(page.getByRole("link", { name: "Doublons possibles" })).toHaveCount(0);
+  const tags = page.getByRole("table").getByTestId("duplicate-tag");
+  await expect(tags).toHaveCount(4);
+  await page.getByRole("table").getByRole("link", { name: "Comparer MBALLA Pauline avec l'autre dossier" }).click();
+  await expect(page.getByRole("heading", { name: "Fusionner deux dossiers" })).toBeVisible();
+  await page.getByTestId("not-same").click();
+  await expect(page).toHaveURL(/\/patients$/);
   expect(state.dismissed).toEqual(["p-3:p-4"]);
+  await expect(tags).toHaveCount(2);
 
-  await page.getByRole("link", { name: "Comparer" }).click();
+  await page.getByRole("table").getByRole("link", { name: "Comparer NGO TESTA Hélène avec l'autre dossier" }).click();
   await expect(page.getByRole("heading", { name: "Fusionner deux dossiers" })).toBeVisible();
   // The older record is kept by default.
   await expect(page.getByTestId("keep-a")).toBeChecked();

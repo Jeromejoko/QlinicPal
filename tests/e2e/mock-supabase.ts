@@ -258,6 +258,8 @@ export interface MockState {
   patientPrescriptions?: Record<string, unknown[]>;
   /** UAT-52: search texts answered after this many ms. */
   slowSearches?: Record<string, number>;
+  /** UAT-31: town and last visit of a patient, for the segment filters of the patient list. */
+  patientInfo?: Record<string, { city?: string; last_visit?: string }>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
@@ -715,7 +717,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const fold = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         const q = fold(String(body.p_query ?? "").trim());
         const digits = q.replace(/\D/g, "");
-        let rows = [...state.patients].reverse().filter((p) => (!body.p_sex || p.sex === body.p_sex)).map((p) => {
+        // UAT-31: the segment filters (town and last visit here), for the owner and clinic admin.
+        const seg = (body.p_segment ?? null) as Record<string, string> | null;
+        if (seg && !["reports.operational.read", "clinic.settings.manage"].every((k) => (state.permissions ?? []).includes(k))) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        const info = (id: string) => state.patientInfo?.[id] ?? {};
+        let rows = [...state.patients].reverse().filter((p) => (!body.p_sex || p.sex === body.p_sex))
+          .filter((p) => !seg || ((!seg.town || (info(p.id).city ?? "").toLowerCase() === seg.town.toLowerCase())
+            && (!seg.last_visit_from || (info(p.id).last_visit ?? "") >= seg.last_visit_from))).map((p) => {
           let match: string | null = null;
           if (q) {
             if (p.patient_number.toLowerCase() === q || (/^\d{1,6}$/.test(q) && p.patient_number.endsWith(`-${q.padStart(6, "0")}`))) match = "number";
@@ -728,7 +738,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (body.p_sort === "name") rows = rows.sort((a, b) => a.family_name.localeCompare(b.family_name));
         const offset = Number(body.p_offset ?? 0);
         return json(route, rows.slice(offset, offset + Number(body.p_limit ?? 25)).map(({ ids, id, ...p }) => ({
-          ...p, patient_id: id, identifier_count: ids.length, city: null, registered_facility_id: state.facility.id, total_count: rows.length,
+          ...p, patient_id: id, identifier_count: ids.length, city: info(id).city ?? null, registered_facility_id: state.facility.id,
+          last_visit: seg ? info(id).last_visit ?? null : null, total_count: rows.length,
         })));
       }
       state.rpcCalls.push({ name, body });
@@ -1720,6 +1731,19 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
               [`${k}_date_of_birth`]: x.date_of_birth, [`${k}_dob_is_estimated`]: x.dob_is_estimated, [`${k}_phone`]: x.phone_primary });
             rows.push({ ...side(a, "a"), ...side(b, "b"), reason: sameName ? "name" : "phone" });
           }
+        }
+        return json(route, rows);
+      }
+      if (name === "possible_duplicate_patients") {
+        if (!(state.permissions ?? []).includes("patient.merge")) return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        const active = state.patients.filter((p) => p.status !== "merged");
+        const rows = [];
+        for (const id of body.p_patient_ids as string[]) {
+          const a = active.find((p) => p.id === id);
+          if (!a) continue;
+          const b = active.find((x) => x.id !== a.id && !state.dismissed.includes([a.id, x.id].sort().join(":"))
+            && (x.family_name.toLowerCase() === a.family_name.toLowerCase() || (a.phone_primary !== null && a.phone_primary === x.phone_primary)));
+          if (b) rows.push({ patient_id: a.id, other_id: b.id, reason: a.phone_primary === b.phone_primary ? "phone" : "name" });
         }
         return json(route, rows);
       }

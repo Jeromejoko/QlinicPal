@@ -5,9 +5,11 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
 import { Card } from "@/components/ui/Card";
-import { SelectField } from "@/components/ui/Field";
 import { SearchField } from "@/components/ui/Search";
-import { canImportBulk } from "@/features/imports/access";
+import { canReadClinical } from "@/features/clinical/api";
+import { FOLLOWUP_WINDOWS } from "@/features/clinical/chronic-format";
+import { FollowupDueList } from "@/features/clinical/FollowupDue";
+import { ageInYears } from "@/lib/age";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -19,12 +21,21 @@ import {
   AGE_GROUPS, SEXES, searchPatients, type AgeGroup, type PatientFilters, type PatientListItem, type Sex,
 } from "./api";
 import { patientAge, patientName } from "./format";
-import { PatientsTabs } from "./PatientsTabs";
+import { possibleDuplicatePatients } from "./merge-api";
+import { MoreFilters } from "./MoreFilters";
+import { canUseSegments, filterFromParams, filterToParams, MORE_KEYS, moreFilters, type SegmentFilter } from "./segments-api";
+
+const groupMin = (g: AgeGroup | null) => (g ? AGE_GROUPS[g].min ?? undefined : undefined);
+const groupMax = (g: AgeGroup | null) => (g ? AGE_GROUPS[g].max ?? undefined : undefined);
 
 const pick = <T extends string>(value: string | null, allowed: readonly T[]): T | null =>
   allowed.includes(value as T) ? (value as T) : null;
 
-/** Patient directory: search by name, number, phone or document, with filters (02.03, 02.04). */
+/**
+ * Patient directory: search by name, number, phone or document, with filters (02.03, 02.04). UAT batch 5: one list.
+ * One main button; small filters on the search's line; Follow-up due (clinicians, UAT-30) and More filters (the
+ * segments of the owner and clinic admin, UAT-31) are filters of the same list; possible duplicates carry a tag (UAT-26).
+ */
 export function PatientsPage() {
   const { t, locale } = useI18n();
   const ops = useI18nArea("ops");
@@ -34,18 +45,31 @@ export function PatientsPage() {
   const canRead = clinic?.permissions.has("patient.read") ?? false;
   const canCreate = clinic?.permissions.has("patient.create") ?? false;
   const canMerge = clinic?.permissions.has("patient.merge") ?? false;
+  const canFollowup = canReadClinical(clinic?.permissions);
+  const canSegments = !!ops && canUseSegments(clinic?.permissions);
 
   // Filters live in the address, so "back" and a refresh keep the search.
   const [params, setParams] = useSearchParams();
   const { search: currentSearch } = useLocation();
   const [typed, setTyped] = useState(params.get("q") ?? "");
+  const segment = filterFromParams(params);
+  const more = canSegments ? moreFilters(segment) : {};
+  const moreCount = MORE_KEYS.filter((k) => more[k] !== undefined && k !== "from" && k !== "to").length;
+  const segmentId = params.get("segment");
+  const followup = canFollowup ? FOLLOWUP_WINDOWS.find((w) => String(w) === params.get("followup")) ?? null : null;
   const filters: PatientFilters = {
     query: params.get("q") ?? "",
     sex: pick(params.get("sex"), SEXES),
     facilityId: params.get("site"),
-    ageGroup: pick(params.get("age"), Object.keys(AGE_GROUPS) as AgeGroup[]),
+    ageGroup: segment.age_min !== undefined || segment.age_max !== undefined
+      ? null : pick(params.get("age"), Object.keys(AGE_GROUPS) as AgeGroup[]),
     sort: params.get("sort") === "name" ? "name" : "recent",
+    ageMin: segment.age_min ?? null,
+    ageMax: segment.age_max ?? null,
+    segment: Object.keys(more).length > 0 ? (more as Record<string, string | number>) : null,
   };
+  const exactAge = filters.ageMin !== null || filters.ageMax !== null;
+  const segmentOn = filters.segment !== null;
   const filterKey = JSON.stringify(filters);
   // The router's own "current" value can be out of date inside the typing timer, so keep the latest here.
   const latestParams = useRef(params);
@@ -66,6 +90,17 @@ export function PatientsPage() {
   }, [typed]);
 
   const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
+  const [moreOpen, setMoreOpen] = useState(moreCount > 0);
+  // A saved filter or a report link: the whole segment filter in the address, the list's other choices kept.
+  const applySegment = (f: SegmentFilter, id: string | null) => {
+    const next = new URLSearchParams(latestParams.current);
+    for (const [name, value] of Object.entries(filterToParams(f))) if (value) next.set(name, value); else next.delete(name);
+    if (f.age_min !== undefined || f.age_max !== undefined) next.delete("age");
+    if (id) next.set("segment", id); else next.delete("segment");
+    next.delete("followup");
+    latestParams.current = next;
+    setParams(next, { replace: true });
+  };
   useEffect(() => {
     if (!organizationId || !canRead) return;
     void getSupabase().from("facilities").select("id, name").eq("organization_id", organizationId)
@@ -79,7 +114,7 @@ export function PatientsPage() {
   const latest = useRef(0);
 
   useEffect(() => {
-    if (!organizationId || !canRead) return;
+    if (!organizationId || !canRead || followup !== null) return;
     const request = ++latest.current;
     searchPatients(organizationId, JSON.parse(filterKey) as PatientFilters)
       .then((page) => {
@@ -90,7 +125,10 @@ export function PatientsPage() {
       .catch((caught: unknown) => {
         if (request === latest.current) setError(errorMessageKey(caught));
       });
-  }, [organizationId, canRead, filterKey]);
+  }, [organizationId, canRead, filterKey, followup]);
+
+  // UAT-26: which of the shown patients may be the same person as another record (staff who may merge).
+  const [dupes, setDupes] = useState<Map<string, string>>(new Map());
 
   // Appointment-access: each patient's next appointment, as a second line under the name.
   const [next, setNext] = useState<Map<string, NextAppointment>>(new Map());
@@ -102,6 +140,24 @@ export function PatientsPage() {
       .then((m) => { if (live) setNext(m); }, () => undefined);
     return () => { live = false; };
   }, [organizationId, seeAppointments, shownIds]);
+  useEffect(() => {
+    if (!organizationId || !canMerge || !shownIds) return;
+    let live = true;
+    possibleDuplicatePatients(organizationId, shownIds.split(",").slice(0, 100))
+      .then((m) => { if (live) setDupes(m); }, () => undefined);
+    return () => { live = false; };
+  }, [organizationId, canMerge, shownIds]);
+  const dupeTag = (p: PatientListItem) => {
+    const other = dupes.get(p.id);
+    if (!other || !ops) return null;
+    return (
+      <Link to={`/patients/merge?a=${p.id}&b=${other}&from=list`} data-testid="duplicate-tag"
+        aria-label={t("plist.duplicateHint", { name: patientName(p) })}
+        className="relative z-10 inline-flex min-h-6 items-center rounded-full bg-warning-soft px-2 text-[13px] font-semibold text-ink underline-offset-2 hover:underline">
+        {t("plist.duplicate")}
+      </Link>
+    );
+  };
   const nextLine = (patientId: string) => {
     const n = next.get(patientId);
     if (!n || !ops) return null;
@@ -138,69 +194,106 @@ export function PatientsPage() {
       ? <Badge tone="neutral">{t(`patients.foundBy.${p.match}`)}</Badge>
       : p.match === "register" && ops ? <Badge tone="neutral" data-testid="found-by-register">{t("imp.foundBy")}</Badge> : null;
 
+  const followupSite = filters.facilityId ?? sites[0]?.id ?? "";
+  const words = filters.query.toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean);
+  const digits = filters.query.replace(/\D/g, "");
+  const group = filters.ageGroup ? AGE_GROUPS[filters.ageGroup] : null;
+  /** The follow-up list is short: the search text, Sex and Age narrow it here. */
+  const keepDue = (r: { familyName: string; givenNames: string; patientNumber: string; phonePrimary: string | null; sex: string;
+    dateOfBirth: string | null }) => {
+    const name = `${r.familyName} ${r.givenNames} ${r.patientNumber}`.toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const age = r.dateOfBirth ? ageInYears(r.dateOfBirth) : null;
+    return (words.every((w) => name.includes(w)) || (digits.length >= 6 && (r.phonePrimary ?? "").includes(digits)))
+      && (!filters.sex || r.sex === filters.sex)
+      && (!group || (age !== null && (group.min === null || age >= group.min) && (group.max === null || age <= group.max)));
+  };
+  // Small filters: a fixed width each, whatever the length of their longest choice (French included).
+  const small = "h-11 max-w-full truncate rounded-lg border border-line bg-surface px-3 text-[15px] text-ink";
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
+      {/* UAT-24: one main button. Bulk import is in Admin → Settings, Add from register in Register a patient,
+          duplicates are a tag on the name, follow-up and segments are filters. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-bold">{t("patients.title")}</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          {canMerge && (
-            <Link to="/patients/duplicates"
-              className={buttonClass("secondary", "md")}>
-              {t("duplicates.link")}
-            </Link>
-          )}
-          {ops && canImportBulk(clinic?.permissions) && (
-            <Link to="/settings/import" className={buttonClass("secondary", "md")} data-testid="import-bulk">
-              {t("imp.bulkLink")}
-            </Link>
-          )}
-          {canCreate && canRead && ops && (
-            <Link to="/patients/from-register" className={buttonClass("secondary", "md")} data-testid="add-from-register">
-              {t("imp.link")}
-            </Link>
-          )}
-          {canCreate && (
-            <Link to="/patients/new"
-              className={buttonClass("primary", "md")}>
-              {t("patients.register")}
-            </Link>
-          )}
-        </div>
+        {canCreate && (
+          <Link to="/patients/new" className={buttonClass("primary", "md")}>{t("patients.register")}</Link>
+        )}
       </div>
-      <PatientsTabs />
       {!canRead && canCreate && <p className="text-muted">{t("patients.registerOnly")}</p>}
       {canRead && (
         <>
-          <Card className="flex flex-col gap-4 p-5">
-            <form role="search" onSubmit={(e) => { e.preventDefault(); setParam("q", typed.trim() || null); }}>
-              <SearchField label={t("patients.search")} hint={t("patients.searchHint")} value={typed}
+          {/* UAT-25: the search, then small filters on the same line, no box; on a phone they fold under it. */}
+          <div role="search" className="flex flex-wrap items-center gap-2" data-testid="patient-filters">
+            <div className="w-full sm:w-auto sm:min-w-52 sm:flex-1">
+              <SearchField label={t("patients.search")} hideLabel placeholder={t("patients.searchHint")} value={typed}
                 maxLength={100} onChange={(e) => setTyped(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setParam("q", typed.trim() || null); } }} />
-            </form>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <SelectField label={t("patients.filterSex")} value={filters.sex ?? ""} onChange={(e) => setParam("sex", e.target.value || null)}>
-                <option value="">{t("patients.filterAll")}</option>
-                {SEXES.map((s: Sex) => <option key={s} value={s}>{t(`patients.sex.${s}`)}</option>)}
-              </SelectField>
-              <SelectField label={t("patients.filterAge")} value={filters.ageGroup ?? ""} onChange={(e) => setParam("age", e.target.value || null)}>
-                <option value="">{t("patients.filterAll")}</option>
-                <option value="child">{t("patients.ageGroup.child")}</option>
-                <option value="adult">{t("patients.ageGroup.adult")}</option>
-                <option value="senior">{t("patients.ageGroup.senior")}</option>
-              </SelectField>
-              {sites.length > 1 && (
-                <SelectField label={t("patients.filterSite")} value={filters.facilityId ?? ""} onChange={(e) => setParam("site", e.target.value || null)}>
-                  <option value="">{t("patients.filterAll")}</option>
-                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </SelectField>
-              )}
-              <SelectField label={t("patients.sort")} value={filters.sort} onChange={(e) => setParam("sort", e.target.value === "name" ? "name" : null)}>
+            </div>
+            <select aria-label={t("patients.filterSex")} className={`${small} w-24`} value={filters.sex ?? ""} data-testid="filter-sex"
+              onChange={(e) => setParam("sex", e.target.value || null)}>
+              <option value="">{t("patients.filterSex")}</option>
+              {SEXES.map((x: Sex) => <option key={x} value={x}>{t(`patients.sex.${x}`)}</option>)}
+            </select>
+            <select aria-label={t("patients.filterAge")} className={`${small} w-28`} data-testid="filter-age"
+              value={exactAge ? "exact" : filters.ageGroup ?? ""}
+              onChange={(e) => {
+                const next = new URLSearchParams(latestParams.current);
+                next.delete("amin"); next.delete("amax"); next.delete("segment");
+                if (e.target.value) next.set("age", e.target.value); else next.delete("age");
+                latestParams.current = next;
+                setParams(next, { replace: true });
+              }}>
+              <option value="">{t("patients.filterAge")}</option>
+              {exactAge && <option value="exact">{`${filters.ageMin ?? 0}–${filters.ageMax ?? "…"}`}</option>}
+              <option value="child">{t("patients.ageGroup.child")}</option>
+              <option value="adult">{t("patients.ageGroup.adult")}</option>
+              <option value="senior">{t("patients.ageGroup.senior")}</option>
+            </select>
+            {sites.length > 1 && (
+              <select aria-label={t("patients.filterSite")} className={`${small} w-40`} value={filters.facilityId ?? ""}
+                onChange={(e) => setParam("site", e.target.value || null)}>
+                {followup === null && <option value="">{t("patients.filterSite")}</option>}
+                {sites.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            )}
+            {canFollowup && ops && (
+              <select aria-label={t("plist.followup")} className={`${small} w-40`} data-testid="filter-followup" value={followup ?? ""}
+                onChange={(e) => setParam("followup", e.target.value || null)}>
+                <option value="">{t("plist.followup")}</option>
+                {FOLLOWUP_WINDOWS.map((w) => (
+                  <option key={w} value={w}>{w === 0 ? t("chronicDue.overdueOnly") : t("chronicDue.within", { days: w })}</option>
+                ))}
+              </select>
+            )}
+            {followup === null && (
+              <select aria-label={t("patients.sort")} className={`${small} w-40`} value={filters.sort} data-testid="filter-sort"
+                onChange={(e) => setParam("sort", e.target.value === "name" ? "name" : null)}>
                 <option value="recent">{t("patients.sortRecent")}</option>
                 <option value="name">{t("patients.sortName")}</option>
-              </SelectField>
-            </div>
-          </Card>
+              </select>
+            )}
+            {canSegments && followup === null && (
+              <Button variant="secondary" aria-expanded={moreOpen || moreCount > 0} data-testid="more-filters-toggle"
+                onClick={() => setMoreOpen((v) => !v)}>
+                {moreCount > 0 ? t("plist.moreCount", { n: moreCount }) : t("plist.moreFilters")}
+              </Button>
+            )}
+          </div>
+          {canSegments && followup === null && organizationId && (moreOpen || moreCount > 0) && (
+            <MoreFilters organizationId={organizationId} segmentId={segmentId}
+              filter={{ ...more, sex: filters.sex ?? undefined, age_min: filters.ageMin ?? groupMin(filters.ageGroup),
+                age_max: filters.ageMax ?? groupMax(filters.ageGroup) }}
+              onChange={applySegment} />
+          )}
 
+          {followup !== null && organizationId && followupSite && (
+            <FollowupDueList organizationId={organizationId} siteId={followupSite} within={followup} keep={keepDue} />
+          )}
+        </>
+      )}
+      {canRead && followup === null && (
+        <>
           {error && <Alert>{t(error)}</Alert>}
 
           <section aria-labelledby="patients-results" aria-busy={!patients || stale} className="flex flex-col gap-3">
@@ -229,6 +322,7 @@ export function PatientsPage() {
                             className="font-semibold after:absolute after:inset-0">{patientName(p)}</Link>
                           <span className="font-mono text-[13px] text-muted">{p.patientNumber}</span>
                         </div>
+                        {dupeTag(p) && <div>{dupeTag(p)}</div>}
                         <div className="text-sm text-muted">
                           {t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}{p.phone ? ` · ${formatPhone(p.phone)}` : ""}
                         </div>
@@ -248,7 +342,10 @@ export function PatientsPage() {
                         <th scope="col" className="border-b border-line px-5 py-3 font-semibold">{t("patients.colName")}</th>
                         <th scope="col" className="border-b border-line px-5 py-3 font-semibold">{t("patients.colSexAge")}</th>
                         <th scope="col" className="border-b border-line px-5 py-3 font-semibold">{t("patients.colPhone")}</th>
-                        <th scope="col" className="border-b border-line px-5 py-3 font-semibold">{t("patients.colRegistered")}</th>
+                        {segmentOn && <th scope="col" className="border-b border-line px-5 py-3 font-semibold">{t("seg.colTown")}</th>}
+                        <th scope="col" className="border-b border-line px-5 py-3 font-semibold">
+                          {segmentOn ? t("seg.colLast") : t("patients.colRegistered")}
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -257,13 +354,15 @@ export function PatientsPage() {
                           <td className="border-b border-line-soft px-5 py-3 font-mono text-[13px]">{p.patientNumber}</td>
                           <td className="border-b border-line-soft px-5 py-3">
                             <Link to={`/patients/${p.id}`} state={{ search: currentSearch }}
-                              className="font-semibold text-brand-hover underline-offset-2 hover:underline">{patientName(p)}</Link> {matchBadge(p)}
+                              className="font-semibold text-brand-hover underline-offset-2 hover:underline">{patientName(p)}</Link> {matchBadge(p)} {dupeTag(p)}
                             {nextLine(p.id)}
                           </td>
                           <td className="border-b border-line-soft px-5 py-3">{t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}</td>
                           <td className="border-b border-line-soft px-5 py-3">{formatPhone(p.phone)}</td>
+                          {segmentOn && <td className="border-b border-line-soft px-5 py-3">{p.city ?? "—"}</td>}
                           <td className="border-b border-line-soft px-5 py-3 text-muted">
-                            {dateFormat.format(new Date(p.createdAt))}
+                            {segmentOn ? (p.lastVisit ? dateFormat.format(new Date(`${p.lastVisit.slice(0, 10)}T12:00:00Z`)) : "—")
+                              : dateFormat.format(new Date(p.createdAt))}
                             {sites.length > 1 && <span className="block text-[13px]">{siteName(p.facilityId)}</span>}
                           </td>
                         </tr>

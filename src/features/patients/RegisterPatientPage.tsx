@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { ageInYears } from "@/lib/age";
 import { formatPhone, normalizePhone } from "@/lib/phone";
@@ -16,7 +16,8 @@ import {
   findSimilarPatients, loadRegistrationSetup, registerPatient, setMessageConsent, SEXES, updatePatient,
   type IdentifierType, type NewPatient, type PatientRecord, type RegistrationSetup, type Sex, type SimilarPatient,
 } from "./api";
-import { patientAge, patientName } from "./format";
+import RegisterImportForm from "./RegisterImportForm";
+import { SamePatientWarning } from "./SamePatientWarning";
 import { ConsentFields } from "./MessageConsent";
 import { emptyDraft, readDraft, useMessageSender, type ConsentDraft } from "./consent-draft";
 
@@ -25,10 +26,19 @@ type Registered = { number: string; name: string; id: string; messagesFailed?: b
 
 type Field = "familyName" | "givenNames" | "sex" | "birth" | "phonePrimary" | "phoneSecondary" | "identifiers";
 
-/** 02.01 / 02.02: register a patient; the database gives the number. */
+/**
+ * 02.01 / 02.02: register a patient; the database gives the number. UAT-29: "From the paper register" (02.12) is an
+ * option of the same page, for staff who may also read patients.
+ */
 export function RegisterPatientPage() {
   const { t } = useI18n();
+  const ops = useI18nArea("ops");
   const { clinic } = useClinic();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const canImport = ops && (clinic?.permissions.has("patient.read") ?? false);
+  const fromRegister = canImport && params.get("from") === "register";
+  const [importSite, setImportSite] = useState("");
   const [setup, setSetup] = useState<RegistrationSetup | null>(null);
   const [loadError, setLoadError] = useState<TranslationKey | null>(null);
   const [done, setDone] = useState<Registered | null>(null);
@@ -78,11 +88,39 @@ export function RegisterPatientPage() {
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
         <Link to="/patients" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover">← {t("patients.title")}</Link>
-        <h1 className="mt-2 text-[26px] font-bold">{t("register.title")}</h1>
+        <h1 className="mt-2 text-[26px] font-bold">{t(fromRegister ? "imp.pageTitle" : "register.title")}</h1>
       </div>
+      {canImport && (
+        <div role="radiogroup" aria-label={t("reg.modeLabel")} className="flex flex-wrap gap-2" data-testid="register-mode">
+          {([false, true] as const).map((register) => (
+            <button key={String(register)} type="button" role="radio" aria-checked={fromRegister === register}
+              onClick={() => setParams(register ? { from: "register" } : {}, { replace: true })}
+              className={`min-h-11 rounded-full border-2 px-4 text-[15px] font-semibold ${fromRegister === register
+                ? "border-brand bg-brand-soft text-brand-hover" : "border-line bg-surface text-muted hover:text-ink"}`}>
+              {t(register ? "reg.modeRegister" : "reg.modeNew")}
+            </button>
+          ))}
+        </div>
+      )}
       {loadError && <Alert>{t(loadError)}</Alert>}
       {!setup && !loadError && <p className="text-muted">{t("common.loading")}</p>}
-      {setup && organizationId && (
+      {fromRegister && setup && organizationId && (
+        <>
+          {setup.sites.length > 1 && (
+            <div className="max-w-sm">
+              <SelectField label={t("register.site")} hint={t("register.siteHint")} value={importSite || setup.sites[0]!.id}
+                onChange={(e) => setImportSite(e.target.value)}>
+                {setup.sites.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
+              </SelectField>
+            </div>
+          )}
+          <RegisterImportForm key={importSite || setup.sites[0]?.id} organizationId={organizationId}
+            facilityId={importSite || setup.sites[0]?.id || ""} knownCountry={setup.countryCode}
+            onDone={(p) => navigate(`/patients/${p.id}`, { state: { imported: p.patientNumber } })}
+            onCancel={() => navigate("/patients")} />
+        </>
+      )}
+      {!fromRegister && setup && organizationId && (
         <RegistrationForm key={formKey} organizationId={organizationId} setup={setup}
           canSearch={clinic?.permissions.has("patient.read") ?? false} onDone={setDone} />
       )}
@@ -105,6 +143,7 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
 }) {
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
+  const navigate = useNavigate();
   const init = editing;
   // 11.03: asked at registration only; on an existing record it has its own section.
   const sender = useMessageSender();
@@ -177,8 +216,8 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
     };
   }
 
-  async function submit(event: FormEvent, confirmedNew = false) {
-    event.preventDefault();
+  async function submit(event: FormEvent | null, confirmedNew = false) {
+    event?.preventDefault();
     const patient = collect();
     if (!patient) {
       setFormError("register.fixErrors");
@@ -350,26 +389,9 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
       )}
 
       {similar && (
-        <div ref={warningRef} role="alertdialog" aria-labelledby="similar-title" className="rounded-card border-2 border-danger bg-danger-soft p-5">
-          <h2 id="similar-title" className="text-lg font-bold">{t("register.similarTitle")}</h2>
-          <p className="mt-1 text-sm">{t("register.similarIntro")}</p>
-          <ul className="mt-3 flex flex-col gap-2">
-            {similar.map((p) => (
-              <li key={p.id} className="rounded-lg border border-line bg-surface px-4 py-3 text-[15px]">
-                <span className="font-mono text-[13px]">{p.patientNumber}</span> · <span className="font-semibold">{patientName(p)}</span>
-                {" · "}{t(`patients.sex.${p.sex}`)} · {patientAge(t, p)}{p.phone ? ` · ${formatPhone(p.phone)}` : ""}
-                <span className="block text-[13px] text-muted">{t(`register.reason.${p.reason}`)}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link to="/patients" className={buttonClass("primary", "md")}>
-              {t("register.useExisting")}
-            </Link>
-            <Button variant="secondary" disabled={busy} onClick={(e) => void submit(e as unknown as FormEvent, true)}>
-              {t("register.registerAnyway")}
-            </Button>
-          </div>
+        <div ref={warningRef}>
+          <SamePatientWarning matches={similar} busy={busy} onUse={(p) => navigate(`/patients/${p.id}`)}
+            onRegisterAnyway={() => void submit(null, true)} />
         </div>
       )}
 

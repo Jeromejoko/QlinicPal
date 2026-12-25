@@ -40,9 +40,17 @@ export function filterToParams(f: SegmentFilter): Record<string, string> {
   return out;
 }
 
-/** The address of the segments page for a filter (report links). */
-export const segmentLink = (f: SegmentFilter) =>
-  `/patients/segments?${new URLSearchParams(Object.entries(filterToParams(f)).filter(([, v]) => v)).toString()}`;
+const query = (f: SegmentFilter) => new URLSearchParams(Object.entries(filterToParams(f)).filter(([, v]) => v)).toString();
+/** UAT-31: the patient list with this filter (report links). */
+export const segmentLink = (f: SegmentFilter) => `/patients?${query(f)}`;
+/** The News page for the patients of this filter. */
+export const newsLink = (f: SegmentFilter, segmentId?: string | null) =>
+  `/patients/news?${query(f)}${segmentId ? `&segment=${encodeURIComponent(segmentId)}` : ""}`;
+
+/** The keys the patient list sends as segment filters; sex and age are its own filters. */
+export const MORE_KEYS = ["visit", "from", "to", "town", "service_id", "last_visit_from", "last_visit_to"] as const;
+export const moreFilters = (f: SegmentFilter): SegmentFilter =>
+  Object.fromEntries(MORE_KEYS.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) as SegmentFilter;
 
 export interface SegmentPatient {
   id: string; patientNumber: string; givenNames: string; familyName: string; sex: string; dateOfBirth: string | null;

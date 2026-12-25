@@ -155,6 +155,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_health_reports` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `list_import_batches` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `list_lab_history` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
+| `list_lab_services_without_test` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list flags priced lab services with no test (UAT-48). |
 | `list_lab_test_reagents` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |
 | `list_lab_tests` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Every member: the test list is shown wherever a test is requested. |
 | `list_lab_to_confirm` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
@@ -209,6 +210,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `place_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `possible_duplicate_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `prepare_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `preview_news` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `receive_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |

@@ -42,10 +42,13 @@ test("the owner sees the items in the order of a patient's day, then Reports and
   await menu.getByRole("link", { name: "Patients", exact: true }).click();
   await expect(admin).toHaveAttribute("aria-expanded", "false");
 
-  // Chronic follow-up is a tab of Patients; the old address still works.
-  await expect(page.getByRole("navigation", { name: "Patients" }).getByRole("link")).toHaveText(["Tous les patients", "Suivi chronique", "Segments"]);
+  // UAT-24, 30, 31: no tabs on Patients; follow-up and segments are filters; the old addresses still work.
+  await expect(page.getByRole("navigation", { name: "Patients" })).toHaveCount(0);
+  await expect(page.getByLabel("Suivi à faire")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plus de filtres" })).toBeVisible();
   await page.goto("/chronic");
-  await expect(page).toHaveURL(/\/patients\/chronic$/);
+  await expect(page).toHaveURL(/\/patients\?followup=14$/);
+  await expect(page.getByLabel("Suivi à faire")).toHaveValue("14");
 
   await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
   await expect(menu.getByRole("link", { name: "Queue" })).toBeVisible();

@@ -840,6 +840,20 @@ export const opsEn = {
   "role.lab_payments.hint": "Added to their job: takes payment at the lab for “lab only” visits, with their own cash register. Only owners give it.",
   "role.lab_prices.hint": "Added to their job: sets the price of lab tests, nothing else. Only owners give it.",
   "role.register_import.hint": "Added to their job: imports paper registers and checks the photo rows. No patient files or notes. Only owners give it.",
+  // UAT batch 5: one patient list (uat-batch5-patients-list.md).
+  "plist.followup": "Follow-up due",
+  "plist.moreFilters": "More filters",
+  "plist.moreCount": "More filters ({n})",
+  "plist.duplicate": "Possible duplicate",
+  "plist.duplicateHint": "Compare {name} with the other record",
+  "plist.saved": "Saved filters",
+  "plist.pickSaved": "Open a saved filter",
+  "plist.saveAs": "Save this filter",
+  "plist.news": "Send a News message to these patients",
+  "plist.newsTitle": "News message",
+  "reg.modeLabel": "How do you add this patient?",
+  "reg.modeNew": "New patient",
+  "reg.modeRegister": "From the paper register",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

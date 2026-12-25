@@ -831,4 +831,18 @@ export const opsFr: Record<OpsKey, string> = {
   "role.lab_payments.hint": "En plus de son poste : encaisse au labo les visites « labo seulement », avec sa propre caisse. Seul le propriétaire l'attribue.",
   "role.lab_prices.hint": "En plus de son poste : fixe le prix des examens de labo, rien d'autre. Seul le propriétaire l'attribue.",
   "role.register_import.hint": "En plus de son poste : importe les registres papier et vérifie les lignes des photos. Ni dossiers ni notes des patients. Seul le propriétaire l'attribue.",
+  // UAT batch 5 : une seule liste de patients (uat-batch5-patients-list.md).
+  "plist.followup": "Suivi à faire",
+  "plist.moreFilters": "Plus de filtres",
+  "plist.moreCount": "Plus de filtres ({n})",
+  "plist.duplicate": "Doublon possible",
+  "plist.duplicateHint": "Comparer {name} avec l'autre dossier",
+  "plist.saved": "Filtres enregistrés",
+  "plist.pickSaved": "Ouvrir un filtre enregistré",
+  "plist.saveAs": "Enregistrer ce filtre",
+  "plist.news": "Envoyer un message Actualités à ces patients",
+  "plist.newsTitle": "Message Actualités",
+  "reg.modeLabel": "Comment ajoutez-vous ce patient ?",
+  "reg.modeNew": "Nouveau patient",
+  "reg.modeRegister": "Depuis le registre papier",
 };

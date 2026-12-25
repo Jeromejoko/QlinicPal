@@ -33,8 +33,12 @@ async function signIn(page: Page, state: MockState) {
 test("reception adds a patient from the register with a page photo; required fields are checked first", async ({ page }) => {
   const state = seed(RECEPTION);
   await signIn(page, state);
+  // UAT-29: "From the paper register" is an option of Register a patient.
   await page.goto("/patients");
-  await page.getByTestId("add-from-register").click();
+  await expect(page.getByTestId("add-from-register")).toHaveCount(0);
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await page.getByRole("radio", { name: "Depuis le registre papier" }).click();
+  await expect(page).toHaveURL(/\/patients\/new\?from=register$/);
   const form = page.getByTestId("imp-form");
   await expect(form.getByLabel("Nom de famille")).toBeFocused();
 
@@ -221,7 +225,8 @@ test("in English", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
   await page.goto("/patients");
-  await page.getByRole("link", { name: "Add from register" }).click();
+  await page.getByRole("link", { name: "Register a patient" }).click();
+  await page.getByRole("radio", { name: "From the paper register" }).click();
   await expect(page.getByRole("heading", { name: "Add a patient from the paper register" })).toBeVisible();
   const form = page.getByTestId("imp-form");
   await form.getByTestId("imp-save").click();

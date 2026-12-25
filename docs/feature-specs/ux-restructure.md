@@ -89,6 +89,8 @@ tests; old addresses redirect; every string is in English and French; each PR ha
 - **Chronic follow-up** becomes a tab of Patients: **All patients · Chronic follow-up** (`/patients/chronic`, clinicians
   with `clinical.read` and `clinical.write`, as the page already required). `/chronic` redirects. The doctors' number on
   Today comes with PR 6 (decision 2).
+  *Since UAT batch 5 (`uat-batch5-patients-list.md`): no tabs; Follow-up due is a filter of the patient list
+  (`/patients?followup=14`), and both old addresses lead there.*
 - **Not changed:** no database change; every page keeps its own check.
 - **Acceptance:** `navigation.spec.ts` (the eight items and their order, Admin closed then open and kept open on its
   pages, the Patients tabs, `/chronic`, a receptionist's menu), `chronic.spec.ts` (the list from the Patients tab).

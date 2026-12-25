@@ -169,12 +169,14 @@ test("a walk-in for a known patient: search by phone, possible duplicate, cancel
   await glycemie.click();
   await expect(form.getByTestId("walkin-selected")).toContainText("Pas encore de prix");
   await form.getByRole("button", { name: "Créer la demande (1 examen(s))" }).click();
-  await expect(form.getByRole("alert")).toContainText("existe déjà");
-  await expect(form.getByRole("button", { name: "Créer quand même un nouveau patient" })).toBeVisible();
-
-  // Rather pick the known patient, found by phone.
-  await form.getByLabel("Patient : téléphone, nom ou numéro").fill("699000001");
-  await form.getByRole("option", { name: "Choisir NGO TESTA Hélène" }).click();
+  // UAT-27: nothing is saved; the patient on file is shown, to use, or to register anyway.
+  const same = page.getByTestId("same-patient");
+  await expect(same).toContainText("Ce patient est peut-être déjà enregistré");
+  await expect(same.getByTestId("same-patient-row")).toContainText("NGO TESTA Hélène");
+  await expect(same.getByTestId("same-patient-row")).toContainText("ESP-000001");
+  await expect(same.getByRole("button", { name: "Enregistrer quand même" })).toBeVisible();
+  await same.getByRole("button", { name: "Utiliser ce patient" }).click();
+  await expect(same).toHaveCount(0);
   await expect(form.getByTestId("walkin-chosen")).toContainText("ESP-000001");
   await form.getByLabel("Médecin demandeur (extérieur, facultatif)").fill("Dr Kamga, CMA Fictif");
   await form.getByRole("button", { name: "Créer la demande (1 examen(s))" }).click();

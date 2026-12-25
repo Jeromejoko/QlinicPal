@@ -121,11 +121,11 @@ test("a nurse sees the follow-up but cannot change it, and calls back overdue pa
   await expect(chronic.getByRole("button", { name: "Modifier" })).toHaveCount(0);
   await expect(page.getByTestId("trends")).toContainText("Aucune tension, glycémie ou poids enregistré");
 
-  // Chronic follow-up is a tab of Patients (UX restructure PR 5).
+  // UAT-30: Follow-up due is a filter of the patient list (no tab).
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
-  await page.getByRole("navigation", { name: "Patients" }).getByRole("link", { name: "Suivi chronique" }).click();
-  await expect(page).toHaveURL(/\/patients\/chronic$/);
-  await expect(page.getByRole("heading", { name: "Suivi des maladies chroniques" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Patients" })).toHaveCount(0);
+  await page.getByLabel("Suivi à faire").selectOption({ label: "Attendus dans les 14 jours" });
+  await expect(page).toHaveURL(/followup=14/);
   const list = page.getByTestId("chronic-due");
   await expect(list.getByRole("row")).toHaveCount(2);
   const jean = list.getByRole("row").nth(1);
@@ -136,7 +136,7 @@ test("a nurse sees the follow-up but cannot change it, and calls back overdue pa
   // Today asked first for the count due today (0 days); the list asks for 14.
   expect(state.rpcCalls.filter((c) => c.name === "list_chronic_due").at(-1)!.body).toMatchObject({ p_within_days: 14 });
 
-  await page.getByLabel("Afficher").selectOption({ label: "En retard et attendus aujourd'hui" });
+  await page.getByLabel("Suivi à faire").selectOption({ label: "En retard et attendus aujourd'hui" });
   await expect(list.getByRole("row")).toHaveCount(2);
   await jean.getByRole("link", { name: "FOTSO Jean" }).click();
   await expect(page.getByRole("heading", { name: "FOTSO Jean" })).toBeVisible();
@@ -147,6 +147,10 @@ test("roles without clinical access do not see the chronic follow-up list", asyn
   seed(state, ["patient.read", "patient.create", "queue.manage"]);
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Suivi chronique", exact: true })).toHaveCount(0);
+  // An old link opens the plain patient list: no Follow-up due filter, no follow-up list.
   await page.goto("/chronic");
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/patients\?followup=14$/);
+  await expect(page.getByRole("heading", { name: "Patients", level: 1 })).toBeVisible();
+  await expect(page.getByLabel("Suivi à faire")).toHaveCount(0);
+  await expect(page.getByTestId("chronic-due")).toHaveCount(0);
 });

@@ -1065,6 +1065,10 @@
   "owner",
   "inventory_officer"
  ],
+ "possible_duplicate_patients": [
+  "owner",
+  "doctor"
+ ],
  "prepare_health_report": [],
  "preview_news": [
   "owner",

@@ -17,6 +17,11 @@ function ownerState(): MockState {
     p("3", "Essomba", "Claire", "female", "douala", "no", false),
     p("4", "Fotso", "Jean", "male", "Yaoundé", null, false),
   ];
+  // The same people on the patient list (UAT-31), with their town and last visit.
+  state.patients = state.segmentPatients.map((x, i) => ({ id: x.id, patient_number: x.patient_number, family_name: x.family_name,
+    given_names: x.given_names, sex: x.sex, date_of_birth: x.date_of_birth, dob_is_estimated: false, phone_primary: null,
+    created_at: new Date(2026, 0, i + 1).toISOString(), status: "active", ids: [] }));
+  state.patientInfo = Object.fromEntries(state.segmentPatients.map((x) => [x.id, { city: x.city ?? undefined, last_visit: x.last_visit ?? undefined }]));
   return state;
 }
 
@@ -29,29 +34,47 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("the owner filters patients, saves a segment and sends a News message after seeing the count and cost", async ({ page }) => {
+test("the owner filters the patient list by town, saves the filter and sends a News message to those patients", async ({ page }) => {
   const state = ownerState();
   await signIn(page, state);
   await page.goto("/patients");
-  await page.getByRole("navigation", { name: "Patients" }).getByRole("link", { name: "Segments" }).click();
-  await expect(page.getByRole("heading", { name: "Segments de patients" })).toBeVisible();
-  await expect(page.getByTestId("segment-count")).toHaveText("4 patients · 2 acceptent les actualités");
+  // UAT-31: no Segments tab; the segment filters are More filters of the same list.
+  await expect(page.getByRole("navigation", { name: "Patients" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Plus de filtres" }).click();
+  const more = page.getByTestId("more-filters");
 
   // Town, as typed (case does not matter), applied on Enter.
-  await page.getByLabel("Ville").fill("DOUALA");
-  await page.getByLabel("Ville").press("Enter");
-  await expect(page.getByTestId("segment-count")).toHaveText("3 patients · 2 acceptent les actualités");
+  await more.getByLabel("Ville").fill("DOUALA");
+  await more.getByLabel("Ville").press("Enter");
   await expect(page).toHaveURL(/town=DOUALA/);
-  await expect(page.getByTestId("segment-patients")).toContainText("NGO TESTA Hélène");
-  await expect(page.getByTestId("segment-patients")).toContainText("Pas d'actualités");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row")).toHaveCount(4);
+  await expect(table).toContainText("NGO TESTA Hélène");
+  await expect(table.getByRole("columnheader", { name: "Dernière visite" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plus de filtres (1)" })).toBeVisible();
+  expect(state.searches.at(-1)).toMatchObject({ p_segment: { town: "DOUALA" } });
+  // The search text and the segment filters work together.
+  await page.getByRole("searchbox", { name: "Rechercher un patient" }).fill("mbarga");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await page.getByRole("searchbox", { name: "Rechercher un patient" }).fill("");
+  await expect(table.getByRole("row")).toHaveCount(4);
 
-  await page.getByLabel("Nom du segment").fill("Douala");
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(page.getByText("Segment enregistré.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Douala", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // Save this filter, and find it again next time.
+  await more.getByLabel("Enregistrer ce filtre").fill("Douala");
+  await more.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(more.getByText("Segment enregistré.")).toBeVisible();
   expect(state.rpcCalls.find((c) => c.name === "save_patient_segment")?.body).toMatchObject({ p_name: "Douala", p_filter: { town: "DOUALA" } });
+  await expect(more.getByLabel("Filtres enregistrés")).toHaveValue("seg-1");
+  await page.goto("/patients");
+  await page.getByRole("button", { name: "Plus de filtres" }).click();
+  await page.getByLabel("Filtres enregistrés").selectOption({ label: "Douala" });
+  await expect(page).toHaveURL(/town=DOUALA.*segment=seg-1/);
+  await expect(table.getByRole("row")).toHaveCount(4);
 
-  // The count and the cost come first; only then the send button.
+  // News: the count and the cost come first; only then the send button.
+  await page.getByTestId("news-link").click();
+  await expect(page.getByRole("heading", { name: "Message Actualités" })).toBeVisible();
+  await expect(page.getByTestId("segment-count")).toHaveText("3 patients · 2 acceptent les actualités");
   await page.getByLabel("Message", { exact: true }).fill("Journée de dépistage gratuit samedi.");
   await expect(page.getByRole("button", { name: /Envoyer à/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Voir les destinataires et le coût" }).click();
@@ -65,13 +88,15 @@ test("the owner filters patients, saves a segment and sends a News message after
     p_body: "Journée de dépistage gratuit samedi.", p_filter: { town: "DOUALA" } });
   await expect(page.getByTestId("news-history")).toContainText("Journée de dépistage gratuit samedi.");
   await expect(page.getByTestId("news-history")).toContainText("En attente 2");
+  await page.getByRole("link", { name: "← Patients" }).click();
+  await expect(page).toHaveURL(/\/patients\?.*town=DOUALA/);
 });
 
 test("a send over the month's budget is refused before sending", async ({ page }) => {
   const state = ownerState();
   state.messageBudgetLeft = 50;
   await signIn(page, state);
-  await page.goto("/patients/segments");
+  await page.goto("/patients/news");
   await page.getByLabel("Message", { exact: true }).fill("Nouveaux horaires à partir de lundi.");
   await page.getByRole("button", { name: "Voir les destinataires et le coût" }).click();
   await expect(page.getByTestId("news-estimate")).toContainText("Reste du budget du mois : 50 FCFA");
@@ -87,19 +112,23 @@ test("the Patients report links each count to the matching patients", async ({ p
   await page.goto("/reports?report=patients");
   await expect(page.getByTestId("patients-view-links")).toContainText("Voir les patients");
   await page.getByRole("link", { name: "Voir les patients: Douala" }).click();
-  await expect(page).toHaveURL(/\/patients\/segments\?visit=seen&from=.*&to=.*&town=Douala/);
-  await expect(page.getByLabel("Visites")).toHaveValue("seen");
-  await expect(page.getByTestId("segment-count")).toHaveText("3 patients · 2 acceptent les actualités");
-  expect(state.rpcCalls.filter((c) => c.name === "find_segment_patients").at(-1)?.body.p_filter)
-    .toMatchObject({ visit: "seen", town: "Douala", to: expect.any(String) });
+  // UAT-31: the patient list itself, with the filter open.
+  await expect(page).toHaveURL(/\/patients\?visit=seen&from=.*&to=.*&town=Douala/);
+  await expect(page.getByTestId("more-filters").getByLabel("Visites")).toHaveValue("seen");
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(4);
+  expect(state.searches.at(-1)?.p_segment).toMatchObject({ visit: "seen", town: "Douala", to: expect.any(String) });
 });
 
 test("people other than the owner and clinic admin have no Segments", async ({ page }) => {
   const state = ownerState();
   state.permissions = ["patient.read", "patient.create", "visit.checkin"];
   await signIn(page, state);
-  await page.goto("/patients/segments");
+  await page.goto("/patients/segments?town=Douala");
+  await expect(page).toHaveURL(/\/patients\?town=Douala$/);
+  await expect(page.getByRole("button", { name: /Plus de filtres/ })).toHaveCount(0);
+  await expect(page.getByTestId("more-filters")).toHaveCount(0);
+  await page.goto("/patients/news");
   await expect(page).toHaveURL(/\/patients$/);
-  await expect(page.getByRole("link", { name: "Segments" })).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name === "find_segment_patients")).toBe(false);
+  expect(state.searches.every((b) => !b.p_segment)).toBe(true);
 });

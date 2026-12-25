@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { AreaTexts } from "@/components/AreaTexts";
 import { Card } from "@/components/ui/Card";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
@@ -49,7 +49,6 @@ const LabHistoryPage = lazy(() => import("@/features/lab/LabHistoryPage").then((
 const LabConfirmPage = lazy(() => import("@/features/lab/LabConfirmPage").then((m) => ({ default: m.LabConfirmPage })));
 const LabWalkInPage = lazy(() => import("@/features/lab/LabWalkInPage").then((m) => ({ default: m.LabWalkInPage })));
 const LabTestsPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabTestsPage })));
-const ChronicDuePage = lazy(() => import("@/features/clinical/ChronicDuePage").then((m) => ({ default: m.ChronicDuePage })));
 const AppointmentsPage = lazy(() => import("@/features/appointments/AppointmentsPage").then((m) => ({ default: m.AppointmentsPage })));
 const BookPage = lazy(() => import("@/features/appointments/AppointmentsPage").then((m) => ({ default: m.BookPage })));
 const ForgotPasswordPage = lazy(() => import("@/features/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage })));
@@ -81,7 +80,6 @@ const SegmentsPage = lazy(() => import("@/features/patients/SegmentsPage").then(
 const PatientsPage = lazy(() => import("@/features/patients/PatientsPage").then((m) => ({ default: m.PatientsPage })));
 const ImportsPage = lazy(() => import("@/features/imports/ImportsPage").then((m) => ({ default: m.ImportsPage })));
 const ImportBatchPage = lazy(() => import("@/features/imports/BatchPage").then((m) => ({ default: m.BatchPage })));
-const RegisterImportPage = lazy(() => import("@/features/patients/RegisterImportPage").then((m) => ({ default: m.RegisterImportPage })));
 const RegisterPatientPage = lazy(() => import("@/features/patients/RegisterPatientPage").then((m) => ({ default: m.RegisterPatientPage })));
 const AccountPage = lazy(() => import("@/features/account/AccountPage").then((m) => ({ default: m.AccountPage })));
 const MessagingPage = lazy(() => import("@/features/messages/MessagingPage").then((m) => ({ default: m.MessagingPage })));
@@ -120,16 +118,18 @@ export default function App() {
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
                   <Route path="/patients/new" element={<RegisterPatientPage />} />
-                  <Route path="/patients/from-register" element={<RegisterImportPage />} />
-                  <Route path="/patients/chronic" element={<ChronicDuePage />} />
-                  <Route path="/patients/segments" element={<SegmentsPage />} />
+                  <Route path="/patients/from-register" element={<Navigate to="/patients/new?from=register" replace />} />
+                  {/* UAT-30, UAT-31: follow-up and segments are filters of the patient list; News keeps its own page. */}
+                  <Route path="/patients/chronic" element={<Navigate to="/patients?followup=14" replace />} />
+                  <Route path="/patients/news" element={<SegmentsPage />} />
+                  <Route path="/patients/segments" element={<KeepSearch to="/patients" />} />
                   <Route path="/patients/duplicates" element={<DuplicatesPage />} />
                   <Route path="/patients/merge" element={<MergePage />} />
                   <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                   <Route path="/patients/:patientId/print" element={<RecordPrintPage />} />
                   <Route path="/patients/:patientId/fhir" element={<AreaTexts areas="fhir"><FhirExportPage /></AreaTexts>} />
                   <Route path="/visits" element={<QueuePage />} />
-                  <Route path="/chronic" element={<Navigate to="/patients/chronic" replace />} />
+                  <Route path="/chronic" element={<Navigate to="/patients?followup=14" replace />} />
                   <Route path="/lab" element={<LabWorklistPage />} />
                   <Route path="/lab/new" element={<LabWalkInPage />} />
                   <Route path="/lab/catalog" element={<LabCatalogPage />} />
@@ -202,6 +202,12 @@ export default function App() {
       </ClinicProvider>
     </AuthProvider>
   );
+}
+
+/** An old address that moved: same filters, new place (a report link to the old Segments page). */
+function KeepSearch({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
 }
 
 function SignedOutOnly() {

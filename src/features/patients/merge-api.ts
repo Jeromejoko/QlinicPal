@@ -33,6 +33,16 @@ export async function dismissPossibleDuplicate(organizationId: string, a: string
   if (error) throw error;
 }
 
+/** UAT-26: which of these patients (at most 100) have a possible duplicate, and with whom. Staff who may merge. */
+export async function possibleDuplicatePatients(organizationId: string, patientIds: string[]): Promise<Map<string, string>> {
+  if (patientIds.length === 0) return new Map();
+  const { data, error } = await getSupabase().rpc("possible_duplicate_patients", {
+    p_organization_id: organizationId, p_patient_ids: patientIds.slice(0, 100),
+  });
+  if (error) throw error;
+  return new Map(((data ?? []) as { patient_id: string; other_id: string }[]).map((r) => [r.patient_id, r.other_id]));
+}
+
 export interface MergeResult { visits: string[]; documents: string[]; identifiers: string[]; fieldsFilled: string[] }
 
 export async function mergePatients(

@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { NoMatch, SearchField, type SearchOption } from "@/components/ui/Search";
-import { loadRegistrationSetup } from "@/features/patients/api";
+import { findSimilarPatients, loadRegistrationSetup, type SimilarPatient } from "@/features/patients/api";
+import { SamePatientWarning } from "@/features/patients/SamePatientWarning";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -56,7 +57,8 @@ export function LabWalkInPage() {
   const [urgent, setUrgent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [duplicate, setDuplicate] = useState(false);
+  // UAT-27: the patients on file who may be the same person, shown before anything is saved.
+  const [similar, setSimilar] = useState<SimilarPatient[] | null>(null);
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
   const latest = useRef(0);
 
@@ -98,8 +100,8 @@ export function LabWalkInPage() {
     setPatient(null);
   }
 
-  async function submit(event: FormEvent, confirmNew = false) {
-    event.preventDefault();
+  async function submit(event: FormEvent | null, confirmNew = false) {
+    event?.preventDefault();
     if (!organizationId || !siteId) return;
     if (!patient && !adding) { setError("labx.pickPatient"); return; }
     if (picked.length === 0) { setError("labx.pickTests"); return; }
@@ -126,8 +128,14 @@ export function LabWalkInPage() {
       void navigate(`/lab/orders/${order.id}`);
     } catch (caught) {
       const key = errorMessageKey(caught);
-      setDuplicate(key === "error.POSSIBLE_DUPLICATE");
-      setError(key === "error.POSSIBLE_DUPLICATE" ? "labx.duplicate" : key);
+      if (key === "error.POSSIBLE_DUPLICATE" && newPatient) {
+        const found = await findSimilarPatients(organizationId, { facilityId: siteId, familyName: newPatient.familyName,
+          givenNames: newPatient.givenNames, sex: "unknown", dateOfBirth: newPatient.dateOfBirth, estimatedAgeYears: null,
+          phonePrimary: newPatient.phone, phoneSecondary: null, addressText: null, city: null, preferredLanguage: null,
+          occupation: null, identifiers: [] }).catch(() => []);
+        setSimilar(found);
+        setError(found.length ? null : "labx.duplicate");
+      } else setError(key);
       setRequestKey(newIdempotencyKey());
       setBusy(false);
     }
@@ -155,7 +163,7 @@ export function LabWalkInPage() {
               </span>
               {patient.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
             </span>
-            <Button variant="secondary" size="sm" onClick={() => { setPatient(null); setDuplicate(false); }}>{t("labx.change")}</Button>
+            <Button variant="secondary" size="sm" onClick={() => { setPatient(null); setSimilar(null); }}>{t("labx.change")}</Button>
           </div>
         ) : (
           <>
@@ -165,7 +173,7 @@ export function LabWalkInPage() {
                 : matches && matches.length === 0 ? <NoMatch>{t("labx.noMatch")}</NoMatch> : null}
               options={(matches ?? []).map((m): SearchOption => ({
                 key: m.patientId, label: `${t("labx.pick")} ${patientName(m)}`,
-                onPick: () => { setPatient(m); setAdding(false); setDuplicate(false); setError(null); },
+                onPick: () => { setPatient(m); setAdding(false); setSimilar(null); setError(null); },
                 content: (
                   <span className="flex w-full flex-wrap items-center justify-between gap-2">
                     <span className="flex flex-wrap items-center gap-2">
@@ -237,10 +245,20 @@ export function LabWalkInPage() {
       </section>
 
       {error && <Alert>{t(error)}</Alert>}
+      {similar && similar.length > 0 && !patient && (
+        <SamePatientWarning matches={similar} busy={busy}
+          onUse={(m) => {
+            setPatient({ patientId: m.id, patientNumber: m.patientNumber, familyName: m.familyName, givenNames: m.givenNames,
+              sex: m.sex, dateOfBirth: m.dateOfBirth, dobIsEstimated: m.dobIsEstimated, phonePrimary: m.phone, registeredAtLab: false,
+              match: "name" });
+            setAdding(false); setSimilar(null); setError(null);
+          }}
+          onRegisterAnyway={() => void submit(null, true)} />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy || !siteId}>{t("labx.submit", { count: picked.length })}</Button>
-        {duplicate && !patient && (
-          <Button variant="secondary" disabled={busy} onClick={(e) => void submit(e as unknown as FormEvent, true)}>
+        {similar?.length === 0 && !patient && (
+          <Button variant="secondary" disabled={busy} onClick={() => void submit(null, true)}>
             {t("labx.createAnyway")}
           </Button>
         )}

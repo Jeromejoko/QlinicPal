@@ -6,6 +6,7 @@ import {
   findSimilarPatients, loadRegistrationSetup, registerPatient, searchPatients, SEXES, type NewPatient, type PatientListItem, type Sex,
   type SimilarPatient,
 } from "@/features/patients/api";
+import { SamePatientWarning } from "@/features/patients/SamePatientWarning";
 import { patientAge, patientName } from "@/features/patients/format";
 import { NoMatch, SearchField, type SearchOption } from "@/components/ui/Search";
 import { useLiveSearch } from "@/components/ui/use-live-search";
@@ -203,7 +204,7 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
   const [needYear, setNeedYear] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<"name" | "phone" | "born", string>>>({});
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [same, setSame] = useState<SimilarPatient | null>(null);
+  const [same, setSame] = useState<SimilarPatient[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [requestKey] = useState(newIdempotencyKey);
 
@@ -257,9 +258,10 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
     setError(null);
     try {
       if (!skipPhoneCheck) {
-        const match = (await findSimilarPatients(organizationId, p)).find((x) => x.reason === "phone");
-        if (match) {
-          setSame(match);
+        // UAT-27: the same phone: show who before saving (families share phones, so "Register anyway" stays).
+        const matches = (await findSimilarPatients(organizationId, p)).filter((x) => x.reason === "phone");
+        if (matches.length > 0) {
+          setSame(matches);
           setBusy(false);
           return;
         }
@@ -277,12 +279,10 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
       <h3 className="font-bold">{t("quick.title")}</h3>
       {error && <Alert>{t(error)}</Alert>}
       {same ? (
-        <div className="flex flex-col gap-3" data-testid="quick-same">
-          <Alert tone="info">{t("quick.samePhone", { name: patientName(same) })}</Alert>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => onChoose({ id: same.id, name: patientName(same), patientNumber: same.patientNumber })}>{t("quick.useThem")}</Button>
-            <Button variant="secondary" disabled={busy} onClick={() => { setSame(null); void save(true); }}>{t("quick.registerAnyway")}</Button>
-          </div>
+        <div data-testid="quick-same">
+          <SamePatientWarning matches={same} busy={busy}
+            onUse={(m) => onChoose({ id: m.id, name: patientName(m), patientNumber: m.patientNumber })}
+            onRegisterAnyway={() => { setSame(null); void save(true); }} />
         </div>
       ) : (
         <>

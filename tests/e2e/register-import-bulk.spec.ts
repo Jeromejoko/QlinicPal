@@ -41,8 +41,12 @@ async function download(page: Page, click: () => Promise<void>) {
 test("a spreadsheet is previewed, duplicates are settled, ready lines imported, the rest reported, and the import undone", async ({ page }) => {
   const state = seed(ADMIN);
   await signIn(page, state);
+  // UAT-28: bulk import is in Admin → Settings, not on the Patients page.
   await page.goto("/patients");
-  await page.getByTestId("import-bulk").click();
+  await expect(page.getByTestId("import-bulk")).toHaveCount(0);
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("button", { name: "Administration" }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres" }).click();
+  await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Importer des patients" }).click();
   await expect(page).toHaveURL(/\/settings\/import$/);
   await expect(page.getByRole("link", { name: "Importer des patients" })).toBeVisible();
 
@@ -225,8 +229,9 @@ test("an importer without the Register import role cannot start a photo import",
 
 test("a person with only the Register import role finds the import and may start a photo import", async ({ page }) => {
   await signIn(page, seed(CLERK, "register_import"));
-  await page.goto("/patients");
-  await page.getByTestId("import-bulk").click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("button", { name: "Administration" }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres" }).click();
+  await expect(page).toHaveURL(/\/settings\/import$/);
   await expect(page.getByTestId("start-photos")).toBeEnabled();
   await expect(page.getByTestId("photos-need-access")).toHaveCount(0);
 });

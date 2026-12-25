@@ -17,3 +17,6 @@ export function programmeName(t: (k: TranslationKey) => string, f: Pick<ChronicF
   return f.programme === "other" && f.otherName ? f.otherName : t(`chronic.programme.${f.programme}`);
 }
 
+
+/** Follow-up due (05.15, UAT-30): "Overdue only", then due within 7, 14, 30 or 60 days. */
+export const FOLLOWUP_WINDOWS = [0, 7, 14, 30, 60] as const;

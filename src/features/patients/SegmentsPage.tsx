@@ -15,7 +15,6 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { patientName } from "./format";
-import { PatientsTabs } from "./PatientsTabs";
 import {
   archiveSegment, canUseSegments, filterFromParams, filterToParams, findSegmentPatients, listNewsSends, listSegments, previewNews,
   saveSegment, sendNews, VISIT_FILTERS, type NewsEstimate, type NewsSend, type Segment, type SegmentFilter, type SegmentPatient,
@@ -24,7 +23,10 @@ import {
 const SEXES = ["female", "male", "other", "unknown"] as const;
 const PAGE = 50;
 
-/** Backlog task 22: find patients, save the filter as a segment, and send a News message to those who agreed. */
+/**
+ * Backlog task 22: send a News message to the patients of a filter. UAT-31: the filters live on the patient list, which
+ * opens this page with them; it keeps its own form to check who gets the message.
+ */
 export function SegmentsPage() {
   const { t } = useI18n();
   const ready = useI18nArea("ops");
@@ -81,9 +83,11 @@ export function SegmentsPage() {
   const selected = segments.find((s) => s.id === segmentId) ?? null;
   return (
     <div className="flex flex-col gap-5">
-      <PatientsTabs />
       <div>
-        <h1 className="text-[26px] font-bold">{t("seg.title")}</h1>
+        <Link to={`/patients?${params.toString()}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover">
+          ← {t("patients.title")}
+        </Link>
+        <h1 className="text-[26px] font-bold">{t("plist.newsTitle")}</h1>
         <p className="text-muted">{t("seg.intro")}</p>
       </div>
       {notice && <Alert tone="info">{t(notice)}</Alert>}

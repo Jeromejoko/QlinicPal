@@ -106,8 +106,13 @@ test("the same phone: the existing patient is offered instead of a second record
   await quick.getByLabel("Nom complet").fill("KAMGA Jean");
   await quick.getByLabel("Téléphone").fill("670 00 00 01");
   await quick.getByRole("button", { name: "Enregistrer et choisir" }).click();
-  await expect(quick.getByTestId("quick-same")).toContainText("Un patient avec ce numéro existe déjà : NGO TESTA Hélène. L'utiliser ?");
-  await quick.getByRole("button", { name: "Utiliser ce patient" }).click();
+  // UAT-27: who it is (name, number, phone) before saving; families share phones, so Register anyway stays.
+  const same = quick.getByTestId("same-patient");
+  await expect(same).toContainText("Ce patient est peut-être déjà enregistré");
+  await expect(same.getByTestId("same-patient-row")).toContainText("NGO TESTA Hélène");
+  await expect(same.getByTestId("same-patient-row")).toContainText("ESP-000001");
+  await expect(same.getByRole("button", { name: "Enregistrer quand même" })).toBeVisible();
+  await same.getByRole("button", { name: "Utiliser ce patient" }).click();
   await expect(form).toContainText("NGO TESTA Hélène");
   await expect(form.getByTestId("patient-incomplete")).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "register_patient")).toHaveLength(0);

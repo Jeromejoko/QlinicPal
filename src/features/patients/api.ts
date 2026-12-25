@@ -52,6 +52,11 @@ export interface PatientFilters {
   facilityId: string | null;
   ageGroup: AgeGroup | null;
   sort: "recent" | "name";
+  /** An exact age range (a saved filter or a report link); replaces the age group. */
+  ageMin?: number | null;
+  ageMax?: number | null;
+  /** UAT-31: the segment filters (owner and clinic admin; checked on the server). */
+  segment?: Record<string, string | number> | null;
 }
 
 export interface PatientListItem extends PatientSummary {
@@ -59,6 +64,8 @@ export interface PatientListItem extends PatientSummary {
   facilityId: string;
   /** How a search found this patient (null when not searching). */
   match: "number" | "document" | "phone" | "name" | "register" | null;
+  /** Given only when segment filters are used. */
+  lastVisit: string | null;
 }
 
 /** One page of the patient directory, filtered and searched on the server (02.03, 02.04). */
@@ -69,19 +76,21 @@ export async function searchPatients(organizationId: string, f: PatientFilters, 
     p_query: f.query.trim() || null,
     p_sex: f.sex,
     p_facility_id: f.facilityId,
-    p_age_min: age?.min ?? null,
-    p_age_max: age?.max ?? null,
+    p_age_min: f.ageMin ?? age?.min ?? null,
+    p_age_max: f.ageMax ?? age?.max ?? null,
     p_sort: f.sort,
     p_limit: PAGE_SIZE,
     p_offset: offset,
+    p_segment: f.segment && Object.keys(f.segment).length > 0 ? f.segment : null,
   });
   if (error) throw error;
   const rows = (data ?? []) as (Omit<PatientRow, "id"> & { patient_id: string; city: string | null;
-    registered_facility_id: string; match: PatientListItem["match"]; total_count: number })[];
+    registered_facility_id: string; match: PatientListItem["match"]; last_visit?: string | null; total_count: number })[];
   return {
     total: rows.length ? Number(rows[0]!.total_count) : 0,
     patients: rows.map((r): PatientListItem => ({
       ...toSummary({ ...r, id: r.patient_id }), city: r.city, facilityId: r.registered_facility_id, match: r.match,
+      lastVisit: r.last_visit ?? null,
     })),
   };
 }

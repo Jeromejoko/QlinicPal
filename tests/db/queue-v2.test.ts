@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asServiceRole, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asServiceRole, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -89,6 +89,7 @@ describe("one visit status for Today and the queue", () => {
     const test = await call<{ id: string }>(c.lab.user, "select public.create_lab_test($1, $2, $3) as r",
       [c.org, JSON.stringify({ name: "Test A", section: "other", sample_type: "urine", parameters: [{ key: "x", name: "X", kind: "text" }] }),
         key()]);
+    await makeLabTestFree(test.id);
     // A walk-in opened at the lab waits for the lab (lab redesign).
     const labOnly = await checkIn(c.reception.user, c.org, c.facility, await reg("Foxtrot"), { kind: "lab_only", waiting: "triage" });
     await asSuperuser("update visits set waiting_for = 'lab' where id = $1", [labOnly]);

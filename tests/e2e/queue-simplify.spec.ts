@@ -54,6 +54,9 @@ function seed(state: MockState, { priced = true } = {}) {
     clinical_info: null, prescriber: null, requested_by_me: false, created_at: ago(30), row_version: 1,
     items: [{ id: "li-5", test_id: "lt-nfs", test_name: "NFS", note: null, status: "requested", price_minor: 8000, billing: "paid",
       cancel_reason: null, row_version: 1 }] }] as MockState["labOrders"];
+  // The request's test exists, so opening the request (the Lab tag) never trips the mock.
+  state.labTests = [{ id: "lt-nfs", name: "NFS", code: null, section: "haematology", sample_type: "blood", turnaround_hours: 2,
+    service_id: null, archived: false, row_version: 1, parameters: [{ key: "hb", name: "Hémoglobine", kind: "text" }] }];
   (state.clinical["p-4"] ??= { vitals: [], items: [], no_known_allergies: null } as unknown as MockState["clinical"][string]).vitals.push({
     id: "vs-4", visit_id: "v-4", recorded_at: ago(10), struck_at: null } as never);
   // ACHU, already with the doctor, also has an appointment today: one card only.

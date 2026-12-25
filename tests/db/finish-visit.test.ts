@@ -52,7 +52,8 @@ async function clinic(label: string) {
     return v.id;
   };
   const order = (visit: string) => call<{ id: string }>(doctor.user,
-    "select public.create_lab_order($1, $2, 'walk_in', null, null, false, $3, $4) as r", [c.org, visit, [hb.id], key()]);
+    // UAT-50: the test has no price, so the request is urgent (never held up by billing).
+    "select public.create_lab_order($1, $2, 'walk_in', null, null, true, $3, $4) as r", [c.org, visit, [hb.id], key()]);
   const prescribe = async (visit: string) => {
     const n = await call<{ id: string; row_version: number }>(doctor.user, "select public.start_note($1, $2, 'consultation', $3) as r",
       [c.org, visit, key()]);

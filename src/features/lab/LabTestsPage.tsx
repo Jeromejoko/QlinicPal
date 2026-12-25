@@ -12,7 +12,10 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { canSeeLab, canSetLabPrices, createLabTest, listLabTests, SECTIONS, setLabTestPrice, type LabTest } from "./api";
+import {
+  canSeeLab, canSetLabPrices, createLabTest, listLabServicesWithoutTest, listLabTests, SECTIONS, setLabTestPrice, type LabTest,
+  type UnlinkedLabService,
+} from "./api";
 import { LabTabs } from "./LabTabs";
 import { SettingsTabs } from "@/features/settings/SettingsTabs";
 import { LAB_STARTER, starterDefinition, type StarterTest } from "./lab-starter";
@@ -61,11 +64,14 @@ function LabCatalogue({ base }: { base: string }) {
   const [filter, setFilter] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [showStarter, setShowStarter] = useState(false);
+  const [unlinked, setUnlinked] = useState<UnlinkedLabService[]>([]);
 
   const refresh = useCallback(async () => {
     if (!organizationId) return;
     try {
-      setTests(await listLabTests(organizationId, true));
+      const [list, services] = await Promise.all([listLabTests(organizationId, true), listLabServicesWithoutTest(organizationId)]);
+      setTests(list);
+      setUnlinked(services);
     } catch (caught) {
       setError(errorMessageKey(caught));
     }
@@ -79,8 +85,10 @@ function LabCatalogue({ base }: { base: string }) {
   const query = fold(filter.trim());
   const active = (tests ?? []).filter((x) => !x.archived && (!query || fold(`${x.name} ${x.code ?? ""}`).includes(query)));
   const archived = (tests ?? []).filter((x) => x.archived);
-  const price = (x: LabTest) => x.amountMinor === null ? null
-    : format(money(x.amountMinor, x.currency ?? clinic?.defaultCurrency ?? "XAF"), locale === "fr" ? "fr-CM" : "en-CM");
+  const fmt = locale === "fr" ? "fr-CM" : "en-CM";
+  const price = (x: { amountMinor: number | null; currency: string | null }) => x.amountMinor === null ? null
+    : x.amountMinor === 0 ? t("lab.tests.free")
+    : format(money(x.amountMinor, (x.currency ?? clinic?.defaultCurrency ?? "XAF") as "XAF"), fmt);
 
   return (
     <>
@@ -99,6 +107,10 @@ function LabCatalogue({ base }: { base: string }) {
         )}
       </div>
       {error && <Alert>{t(error)}</Alert>}
+      {ops && unlinked.length > 0 && organizationId && (
+        <UnlinkedServices organizationId={organizationId} base={base} services={unlinked} canManage={canManage} price={price}
+          onAdded={() => void refresh()} />
+      )}
       {showStarter && organizationId && tests && (
         <StarterList organizationId={organizationId} tests={tests} onAdded={(x) => setTests([...(tests ?? []), x])} />
       )}
@@ -129,9 +141,12 @@ function LabCatalogue({ base }: { base: string }) {
                             {t(`lab.sample.${x.sampleType}`)} · {t("lab.tests.results", { count: x.parameters.length })}
                             {x.turnaroundHours && <> · {t("lab.tests.hours", { hours: x.turnaroundHours })}</>}
                           </div>
+                          {ops && !x.orderable && <div className="text-sm text-danger" data-testid="lab-test-not-orderable">{t("lab.tests.notOrderable")}</div>}
                         </div>
                         <span className="flex flex-wrap items-center gap-2">
-                          {price(x) ? <span className="font-semibold tabular-nums">{price(x)}</span> : <Badge tone="neutral">{t("lab.tests.noPrice")}</Badge>}
+                          {price(x) ? <span className="font-semibold tabular-nums">{price(x)}</span> : (
+                            <Badge tone="warning">{t("lab.tests.noPrice")}</Badge>
+                          )}
                           {canPrice && ops && organizationId && pricing !== x.id && (
                             <Button size="sm" variant="secondary" aria-label={t("labx.setPriceOf", { name: x.name })}
                               onClick={() => setPricing(x.id)}>{t("labx.setPrice")}</Button>
@@ -206,6 +221,63 @@ function PriceForm({ organizationId, test, onSaved, onCancel }: {
       <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>
       <Button type="submit" size="sm" disabled={busy}>{t("labx.savePrice")}</Button>
     </form>
+  );
+}
+
+/** UAT-48: lab services on the price list that no test stands behind, so they cannot be ordered from the lab. */
+function UnlinkedServices({ organizationId, base, services, canManage, price, onAdded }: {
+  organizationId: string; base: string; services: UnlinkedLabService[]; canManage: boolean;
+  price: (x: { amountMinor: number | null; currency: string | null }) => string | null; onAdded: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const lang = locale === "fr" ? "fr" : "en";
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  // A service named like a starter test (or with its code) can get that test, measures and normal values included.
+  const starterFor = (s: UnlinkedLabService) => LAB_STARTER.find((x) => s.code === x.code
+    || [x.name.fr, x.name.en].some((n) => { const short = fold(n.replace(/\s*\(.*\)\s*$/, "")); return fold(s.name).includes(short); }));
+
+  async function addStarter(s: UnlinkedLabService, x: StarterTest) {
+    setBusy(s.id);
+    setError(null);
+    try {
+      await createLabTest(organizationId, { ...starterDefinition(x, lang), serviceId: s.id }, newIdempotencyKey());
+      onAdded();
+    } catch (caught) {
+      setError(errorMessageKey(caught));
+    }
+    setBusy(null);
+  }
+
+  return (
+    <Card className="flex flex-col gap-3 border-warning p-4" data-testid="lab-unlinked">
+      <div>
+        <h2 className="font-bold">{t("lab.tests.unlinkedTitle")}</h2>
+        <p className="text-sm text-muted">{t("lab.tests.unlinkedIntro")}</p>
+      </div>
+      {error && <p className="text-[13px] text-danger" role="alert">{t(error)}</p>}
+      <ul className="flex flex-col">
+        {services.map((s) => {
+          const x = starterFor(s);
+          return (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft py-2 first:border-t-0">
+              <span><span className="font-semibold">{s.name}</span> <span className="text-sm text-muted tabular-nums">· {price(s)}</span></span>
+              {canManage && (
+                <span className="flex flex-wrap gap-2">
+                  {x && (
+                    <Button size="sm" disabled={busy !== null} onClick={() => void addStarter(s, x)}>
+                      {t("lab.tests.unlinkedStarter", { name: x.name[lang] })}
+                    </Button>
+                  )}
+                  <Link to={`${base}/new?service=${encodeURIComponent(s.id)}&name=${encodeURIComponent(s.name)}`}
+                    className={buttonClass("secondary", "sm")}>{t("lab.tests.unlinkedCreate", { name: s.name })}</Link>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

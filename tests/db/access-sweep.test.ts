@@ -459,6 +459,7 @@ const NOTES: Record<string, string> = {
   list_services: "Every member: prices are shown wherever a service is chosen.",
   list_service_prices: "Every member: prices are shown wherever a service is chosen.",
   list_lab_tests: "Every member: the test list is shown wherever a test is requested.",
+  list_lab_services_without_test: "Every member: the test list flags priced lab services with no test (UAT-48).",
   cancel_stock_adjustment: "Only the person who asked; here that was the suspended colleague, so nobody may.",
   cancel_stock_count: "Only the person who started it; here that was the suspended colleague, so nobody may.",
   cancel_supplier_bill: "Only the person who asked; here that was the suspended colleague, so nobody may.",

@@ -21,6 +21,7 @@ const GRID: [row: string, cells: Cell[]][] = [
   ["notes", ["c", "n", "n", "n", "v", "y", "n", "n", "n"]],
   ["prescriptions", ["c", "n", "n", "n", "v", "y", "n", "v", "n"]],
   ["labResults", ["c", "n", "n", "n", "v", "v", "y", "n", "n"]],
+  ["labTests", ["y", "y", "v", "v", "v", "v", "y", "v", "v"]],
   ["dispense", ["y", "n", "n", "n", "n", "n", "n", "y", "n"]],
   ["bills", ["y", "v", "n", "y", "n", "n", "n", "roles.cell.counterSales", "n"]],
   ["prices", ["y", "y", "n", "n", "n", "n", "n", "roles.cell.medicinePrices", "n"]],

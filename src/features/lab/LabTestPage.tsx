@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -7,7 +7,7 @@ import { SelectField, TextField } from "@/components/ui/Field";
 import { listServices, type Service } from "@/features/billing/services-api";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
@@ -16,6 +16,7 @@ import {
   type LabParameter, type LabTest, type LabTestDefinition, type ParameterKind, type RangeSex, type SampleType, type Section,
 } from "./api";
 import { parameterKey } from "./lab-format";
+import { convertValue, isListedUnit, roundForUnit, UNIT_GROUPS, unitsOf } from "./lab-units";
 
 /** Form state: numbers are kept as typed (comma or point) until saving. Ages are shown in years. */
 interface RangeDraft { sex: RangeSex; fromYears: string; toYears: string; low: string; high: string; criticalLow: string; criticalHigh: string }
@@ -81,6 +82,7 @@ export function LabTestPage() {
   const { testId } = useParams();
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
+  const ready = useI18nArea("ops");
   const [test, setTest] = useState<LabTest | null | undefined>(testId ? undefined : null);
   const [services, setServices] = useState<Service[]>([]);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -98,6 +100,8 @@ export function LabTestPage() {
   }, [organizationId, testId]);
 
   if (clinic && !canSeeLab(clinic.permissions)) return <Navigate to="/today" replace />;
+  // The unit list's texts (UAT-55) are with the lab's other texts.
+  if (!ready) return null;
   return (
     <div className="flex max-w-4xl flex-col gap-5">
       <Link to={base} className="inline-flex min-h-11 items-center self-start text-sm text-brand-hover underline">{t("lab.tests.back")}</Link>
@@ -119,12 +123,14 @@ function TestForm({ organizationId, test, services, canManage, justSaved, onSave
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const base = useCatalogueBase();
-  const [name, setName] = useState(test?.name ?? "");
+  // UAT-48: "Create the test" from a priced lab service that has none comes with the service and its name.
+  const [search] = useSearchParams();
+  const [name, setName] = useState(test?.name ?? (search.get("name") ?? "").slice(0, 120));
   const [code, setCode] = useState(test?.code ?? "");
   const [section, setSection] = useState<Section>(test?.section ?? "haematology");
   const [sampleType, setSampleType] = useState<SampleType>(test?.sampleType ?? "blood");
   const [hours, setHours] = useState(test?.turnaroundHours ? String(test.turnaroundHours) : "");
-  const [serviceId, setServiceId] = useState(test?.serviceId ?? "");
+  const [serviceId, setServiceId] = useState(test?.serviceId ?? (test ? "" : search.get("service") ?? ""));
   const [params, setParams] = useState<ParamDraft[]>(test?.parameters.map(toDraft) ?? []);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -241,6 +247,23 @@ function ParameterCard({ index, p, disabled, onChange, onNameBlur, onRemove }: {
   const choices = splitChoices(p.choices);
   const label = p.name.trim() || t("lab.test.resultN", { n: index + 1 });
   const setRange = (j: number, patch: Partial<RangeDraft>) => onChange({ ranges: p.ranges.map((r, k) => (k === j ? { ...r, ...patch } : r)) });
+  const [unitNote, setUnitNote] = useState<{ from: string; to: string; converted: boolean } | null>(null);
+  /** UAT-55: a new unit converts the normal and critical values with it, when the two units convert. */
+  function changeUnit(to: string) {
+    const from = p.unit;
+    if (!from || !to || from === to || p.ranges.length === 0) { onChange({ unit: to }); setUnitNote(null); return; }
+    let converted = true;
+    const conv = (v: string) => {
+      const n = Number(v.trim().replace(",", "."));
+      if (v.trim() === "" || !Number.isFinite(n)) return v;
+      const c = convertValue(n, from, to, `${p.key} ${p.name}`);
+      if (c === null) { converted = false; return v; }
+      return String(roundForUnit(c));
+    };
+    const ranges = p.ranges.map((r) => ({ ...r, low: conv(r.low), high: conv(r.high), criticalLow: conv(r.criticalLow), criticalHigh: conv(r.criticalHigh) }));
+    onChange(converted ? { unit: to, ranges } : { unit: to });
+    setUnitNote({ from, to, converted });
+  }
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="lab-parameter" role="group" aria-label={label}>
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
@@ -251,7 +274,15 @@ function ParameterCard({ index, p, disabled, onChange, onNameBlur, onRemove }: {
         </SelectField>
         {p.kind === "number" && (
           <>
-            <TextField label={t("lab.param.unit")} value={p.unit} maxLength={20} onChange={(e) => onChange({ unit: e.target.value })} />
+            <SelectField label={t("lab.param.unit")} value={p.unit} onChange={(e) => changeUnit(e.target.value)}>
+              <option value="">{t("lab.param.unitNone")}</option>
+              {!isListedUnit(p.unit) && <option value={p.unit}>{t("lab.param.unitOld", { unit: p.unit })}</option>}
+              {UNIT_GROUPS.map((g) => (
+                <optgroup key={g} label={t(`lab.param.unitGroup.${g}`)}>
+                  {unitsOf(g).map((u) => <option key={u} value={u}>{u}</option>)}
+                </optgroup>
+              ))}
+            </SelectField>
             <SelectField label={t("lab.param.decimals")} value={p.decimals} onChange={(e) => onChange({ decimals: e.target.value })}>
               {["0", "1", "2", "3"].map((d) => <option key={d} value={d}>{d}</option>)}
             </SelectField>
@@ -275,6 +306,11 @@ function ParameterCard({ index, p, disabled, onChange, onNameBlur, onRemove }: {
             </fieldset>
           )}
         </div>
+      )}
+      {p.kind === "number" && unitNote && (
+        <p className={`text-sm ${unitNote.converted ? "text-ink" : "text-danger"}`} role="status" data-testid="lab-unit-note">
+          {t(unitNote.converted ? "lab.param.unitConverted" : "lab.param.unitNotConverted", { from: unitNote.from, to: unitNote.to })}
+        </p>
       )}
       {p.kind === "number" && (
         <div className="flex flex-col gap-2">

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -113,6 +113,7 @@ describe("lab reagents (08.09)", () => {
       { name: "Glycémie", section: "biochemistry", sample_type: "blood",
         parameters: [{ key: "glu", name: "Glucose", kind: "number", unit: "g/L", decimals: 2, ranges: [{ low: 0.7, high: 1.1 }] }] }),
     key()]).then((t) => t.id);
+    await makeLabTestFree(test);
     const set = (user: string, reagents: unknown) =>
       call<unknown>(user, "select public.set_lab_test_reagents($1, $2, $3, $4) as r", [c.org, test, JSON.stringify(reagents), key()]);
     await expect(set(c.nurse.user, [{ item_id: strip.id, quantity: 1 }])).rejects.toThrow("PERMISSION_DENIED");

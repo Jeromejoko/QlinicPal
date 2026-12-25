@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -46,7 +46,7 @@ async function clinic(label: string, sex = "female", dob: string | null = "1990-
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Dr Daniel");
   const lab = await addStaff(c.owner, c.org, ["lab_technician"], "Luc Labo");
   const test = (d: unknown) => asUser<{ r: { id: string } }>(lab.user, "select public.create_lab_test($1, $2, $3) as r",
-    [c.org, JSON.stringify(d), key()]).then((r) => r.rows[0]!.r.id);
+    [c.org, JSON.stringify(d), key()]).then(async (r) => { await makeLabTestFree(r.rows[0]!.r.id); return r.rows[0]!.r.id; });
   const tests = { nfs: await test(NFS), ge: await test(GE), urine: await test(URINE) };
   const patient = await asUser<{ r: { patient_id: string } }>(reception.user,
     "select public.register_patient($1, $2, 'Bravo', 'Synthia', $3, null, 30, '+237699000002', null, null, null, null, null, '[]', $4) as r",

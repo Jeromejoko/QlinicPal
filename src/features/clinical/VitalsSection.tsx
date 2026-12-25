@@ -33,6 +33,8 @@ export function VitalsSection({ organizationId, clinical, ageYears, activeVisit,
     <section aria-labelledby="vitals-title" className="flex flex-col gap-3" id="vitals">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="vitals-title" className="font-bold">{t("vitals.title")}</h3>
+        {/* UAT-34: title, status, action on one row. */}
+        <span className="min-w-0 flex-1 text-muted">{!latest && t("vitals.none")}</span>
         {canRecord && activeVisit && !recording && (
           <Button size="sm" onClick={() => setRecording(true)}>{t("vitals.record")}</Button>
         )}
@@ -41,7 +43,6 @@ export function VitalsSection({ organizationId, clinical, ageYears, activeVisit,
         <VitalsForm organizationId={organizationId} visit={activeVisit}
           onSaved={(c) => { onChange(c); setRecording(false); }} onCancel={() => setRecording(false)} />
       )}
-      {!latest && <p className="text-muted">{t("vitals.none")}</p>}
       {latest && <VitalsSet organizationId={organizationId} set={latest} ageYears={ageYears} onChange={onChange} />}
       {earlier.length > 0 && (
         showAll ? earlier.map((s) => <VitalsSet key={s.id} organizationId={organizationId} set={s} ageYears={ageYears} onChange={onChange} />) : (

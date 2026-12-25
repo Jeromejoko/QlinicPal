@@ -38,11 +38,11 @@ async function open(page: Page, state: MockState) {
 }
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link");
 
-test("a doctor: four tabs, and the actions open the patient's current visit", async ({ page }) => {
+test("a doctor: five tabs, and the actions open the patient's current visit", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR, true);
   await open(page, state);
-  await expect(tabs(page)).toHaveText(["Résumé", "Visites", "Laboratoire", "Ordonnances"]);
+  await expect(tabs(page)).toHaveText(["Résumé", "Détails", "Visites", "Laboratoire", "Ordonnances"]);
   await expect(tabs(page).first()).toHaveAttribute("aria-current", "page");
   const actions = page.getByTestId("patient-actions").getByRole("link");
   await expect(actions).toHaveText(["Prendre rendez-vous", "Demander un examen", "Prescrire"]);
@@ -60,7 +60,7 @@ test("a doctor: four tabs, and the actions open the patient's current visit", as
   await expect(rx).toContainText("Dr Daniel · Centre Espoir");
   await expect(rx).toContainText("Modifiée");
   await expect(rx.getByRole("link", { name: "Imprimer" })).toHaveAttribute("href", "/visits/v-0/notes/n-1/prescription");
-  // The identity cards stay on the Overview tab.
+  // UAT-37: the identity cards are on the Details tab.
   await expect(page.getByRole("heading", { name: "Identité" })).toHaveCount(0);
 
   await page.getByTestId("patient-actions").getByRole("link", { name: "Prescrire" }).click();
@@ -80,7 +80,7 @@ test("a cashier: Billing tab instead of the clinical ones; New bill goes on the 
   const state = freshState();
   seed(state, CASHIER, true);
   await open(page, state);
-  await expect(tabs(page)).toHaveText(["Résumé", "Visites", "Facturation"]);
+  await expect(tabs(page)).toHaveText(["Résumé", "Détails", "Visites", "Facturation"]);
   await expect(page.getByTestId("patient-actions").getByRole("link")).toHaveText(["Nouvelle facture"]);
   await expect(page.getByTestId("patient-actions").getByRole("link", { name: "Nouvelle facture" }))
     .toHaveAttribute("href", "/finance/invoices/visits/v-1");
@@ -89,11 +89,11 @@ test("a cashier: Billing tab instead of the clinical ones; New bill goes on the 
   expect(state.rpcCalls.some((c) => c.name === "list_patient_prescriptions")).toBe(false);
 });
 
-test("reception: Overview and Visits only, and only Book appointment", async ({ page }) => {
+test("reception: Overview, Details and Visits only, and only Book appointment", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await open(page, state);
-  await expect(tabs(page)).toHaveText(["Résumé", "Visites"]);
+  await expect(tabs(page)).toHaveText(["Résumé", "Détails", "Visites"]);
   await expect(page.getByTestId("patient-actions").getByRole("link")).toHaveText(["Prendre rendez-vous"]);
   // A tab the person may not see falls back to the Overview.
   await page.goto("/patients/p-1?tab=prescriptions");

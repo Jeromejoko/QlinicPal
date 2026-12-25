@@ -60,6 +60,8 @@ export function ChronicSection({ organizationId, patientId, clinical, canManage,
     <section aria-labelledby="chronic-title" className="flex flex-col gap-2" data-testid="chronic">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="chronic-title" className="font-bold">{t("chronic.title")}</h3>
+        {/* UAT-34: an empty part is one line. */}
+        <span className="min-w-0 flex-1 text-muted">{open.length === 0 && !enrolling && waiting.length === 0 && t("chronic.none")}</span>
         {canManage && !enrolling && (
           <Button variant="secondary" size="sm" onClick={() => { setInitialProgramme("hypertension"); setEnrolling(true); }}>{t("chronic.enrol")}</Button>
         )}
@@ -84,7 +86,6 @@ export function ChronicSection({ organizationId, patientId, clinical, canManage,
         <EnrolForm key={initialProgramme} organizationId={organizationId} patientId={patientId} initialProgramme={initialProgramme} onCancel={() => setEnrolling(false)}
           onSaved={(c) => { onChange(c); setEnrolling(false); }} />
       )}
-      {open.length === 0 && !enrolling && <p className="text-muted">{t("chronic.none")}</p>}
       {open.length > 0 && (
         <ul className="flex flex-col">
           {open.map((f) => <FollowupRow key={`${f.id}-${f.rowVersion}`} organizationId={organizationId} followup={f}
@@ -302,8 +303,11 @@ export function PastDiagnoses({ clinical }: { clinical: Clinical }) {
   const list = all ? clinical.diagnoses : clinical.diagnoses.slice(0, 5);
   return (
     <section aria-labelledby="past-dx-title" className="flex flex-col gap-2" data-testid="past-diagnoses">
-      <h3 id="past-dx-title" className="font-bold">{t("pastDx.title")}</h3>
-      {clinical.diagnoses.length === 0 && <p className="text-muted">{t("pastDx.none")}</p>}
+      {/* UAT-34: an empty part is one line. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 id="past-dx-title" className="font-bold">{t("pastDx.title")}</h3>
+        {clinical.diagnoses.length === 0 && <span className="text-muted">{t("pastDx.none")}</span>}
+      </div>
       {list.length > 0 && (
         <ul className="flex flex-col">
           {list.map((x, i) => (

@@ -1,4 +1,4 @@
-import { toMessageConsent, toNewsConsent, type ConsentAnswer, type ConsentChoice, type MessageConsent, type MessageConsentJson,
+import { toMessageConsent, toNewsConsent, type ConsentChoice, type MessageConsent, type MessageConsentJson,
   type NewsConsent, type NewsConsentJson } from "./messages-api";
 import { getSupabase } from "@/lib/supabase";
 import { toVisit, type Visit } from "@/features/visits/api";
@@ -331,10 +331,13 @@ export async function listPatientAccess(organizationId: string, patientId: strin
     .map((r) => ({ occurredAt: r.occurred_at, actorName: r.actor_name, action: r.action, section: r.section, fields: r.fields ?? [] }));
 }
 
-/** 11.03: record the patient's message consent. Refused with CONFLICT if someone saved the record first. */
+/**
+ * 11.03, UAT-33: record the answer to "Can the clinic message you?". One answer sets both consents, appointment reminders
+ * and clinic messages (text v2). Refused with CONFLICT if someone saved the record first.
+ */
 export async function setMessageConsent(organizationId: string, patientId: string, rowVersion: number, choice: ConsentChoice,
   idempotencyKey: string) {
-  const { data, error } = await getSupabase().rpc("set_patient_message_consent", {
+  const { data, error } = await getSupabase().rpc("set_patient_messaging", {
     p_organization_id: organizationId,
     p_patient_id: patientId,
     p_row_version: rowVersion,
@@ -348,13 +351,3 @@ export async function setMessageConsent(organizationId: string, patientId: strin
   return toRecord((data as { record: RecordJson }).record);
 }
 
-/** Backlog task 20: record whether the patient wants news and campaigns. CONFLICT if someone saved the record first. */
-export async function setNewsConsent(organizationId: string, patientId: string, rowVersion: number, consent: ConsentAnswer,
-  idempotencyKey: string) {
-  const { data, error } = await getSupabase().rpc("set_patient_news_consent", {
-    p_organization_id: organizationId, p_patient_id: patientId, p_row_version: rowVersion, p_consent: consent,
-    p_idempotency_key: idempotencyKey,
-  });
-  if (error) throw error;
-  return toRecord((data as { record: RecordJson }).record);
-}

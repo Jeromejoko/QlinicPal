@@ -227,6 +227,7 @@ test("opening a patient from the list shows the record and keeps the search for 
 
   await expect(page.getByRole("heading", { name: "ÉBODÉ Hélène" })).toBeVisible();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000003");
+  await openDetails(page);
   await expect(page.getByText("Carte nationale d'identité (CNI)")).toBeVisible();
   await expect(page.getByText("CM-0003")).toBeVisible();
   await expect(page.getByText("Akwa, près de la pharmacie")).toBeVisible();
@@ -235,6 +236,7 @@ test("opening a patient from the list shows the record and keeps the search for 
   expect(state.rpcCalls.at(-1)?.body).toMatchObject({ p_organization_id: ORG_ID, p_patient_id: "p-3" });
   // Reception does not read the activity log, so the access list is not shown.
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "← Retour aux patients" }).click();
   await expect(page.getByRole("searchbox", { name: "Rechercher un patient" })).toHaveValue("ebode");
@@ -253,6 +255,7 @@ test("an owner sees who opened the record", async ({ page }) => {
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
   await page.goto("/patients/p-1");
+  await openAccess(page);
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
   await expect(page.getByText("Aline Mbarga · a ouvert le dossier")).toBeVisible();
 });
@@ -276,8 +279,16 @@ test("after registering, the new record can be opened directly", async ({ page }
   await page.getByRole("button", { name: "Enregistrer le patient" }).click();
   await page.getByRole("link", { name: "Ouvrir le dossier" }).click();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
+  await openDetails(page);
   await expect(page.getByText("Inconnue, âge indiqué : ≈ 34 ans")).toBeVisible();
 });
+
+// UAT-37: identity, contact and the rest are on the Details tab; UAT-36: the access history opens from ⋯.
+const openDetails = (page: Page) => page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
+async function openAccess(page: Page) {
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" }).click();
+}
 
 // Group 1: 02.06 editing, 02.07 emergency contacts, 02.08 insurance. Synthetic data only.
 async function openFirstPatient(page: Page, state: MockState) {
@@ -285,6 +296,7 @@ async function openFirstPatient(page: Page, state: MockState) {
   await signInAsReception(page, state);
   await page.getByRole("link", { name: "NGO TESTA Hélène" }).click();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
+  await openDetails(page);
 }
 
 test("reception corrects a patient's phone and city", async ({ page }) => {
@@ -324,7 +336,7 @@ test("reception adds emergency contacts and insurance", async ({ page }) => {
   await openFirstPatient(page, state);
   await expect(page.getByText("Aucune personne à prévenir enregistrée.")).toBeVisible();
 
-  const contacts = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "Personnes à prévenir" }) }).last();
+  const contacts = page.getByTestId("section-head").filter({ has: page.getByRole("heading", { name: "Personnes à prévenir" }) });
   await contacts.getByRole("button", { name: "Modifier" }).click();
   await page.getByLabel("Nom complet").fill("Marie Testa");
   await page.getByLabel("Lien").selectOption("parent");
@@ -339,7 +351,7 @@ test("reception adds emergency contacts and insurance", async ({ page }) => {
     p_row_version: 1, p_contacts: [{ full_name: "Marie Testa", relationship: "parent", phone: "+237699111222" }],
   });
 
-  const insurance = page.locator("div").filter({ has: page.getByRole("heading", { name: "Assurance", exact: true }) }).last();
+  const insurance = page.getByTestId("section-head").filter({ has: page.getByRole("heading", { name: "Assurance", exact: true }) });
   await insurance.getByRole("button", { name: "Modifier" }).click();
   await page.getByLabel("Assureur ou mutuelle").fill("Assurance Test SA");
   await page.getByLabel("Numéro de police ou d'adhérent").fill("POL-001");
@@ -370,8 +382,10 @@ test("people who may not change records see no edit buttons; owners see what was
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
-  await page.goto("/patients/p-1");
-  await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
+  await page.goto("/patients/p-1?tab=details");
+  await expect(page.getByRole("heading", { name: "Identité", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Modifier" })).toHaveCount(0);
+  await openAccess(page);
+  await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
   await expect(page.getByText("Aline Mbarga · a modifié : téléphone, ville")).toBeVisible();
 });

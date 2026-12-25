@@ -11,6 +11,8 @@ export interface SegmentFilter {
   visit?: VisitFilter; from?: string; to?: string; age_min?: number; age_max?: number;
   sex?: "female" | "male" | "other" | "unknown"; town?: string; service_id?: string;
   last_visit_from?: string; last_visit_to?: string;
+  /** UAT-32: one patient (Send message on the record). */
+  patient_id?: string;
 }
 
 export const canUseSegments = (p: Set<string> | undefined) =>

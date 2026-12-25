@@ -13,23 +13,32 @@ import {
   updateBackgroundItem, type AllergyType, type BackgroundItem, type BackgroundKind, type Clinical, type ItemFields, type Severity,
 } from "./api";
 import { ChronicSection, PastDiagnoses } from "./ChronicSection";
+import { RecordSection } from "@/components/ui/RecordSection";
 import { TrendCharts } from "./TrendCharts";
 import { VitalsSection } from "./VitalsSection";
 
 /** 05.01-05.03, 05.15: allergies first, then medicines, history, chronic follow-up, past diagnoses, vital signs and their
  * trends. Nurses and doctors only; opening is audited. */
 export function ClinicalCard({ organizationId, patientId, ageYears, activeVisit, canWrite, canRecordVitals, canManageChronic,
-  startOnVitals }: {
+  startOnVitals, loaded, onLoaded }: {
   organizationId: string; patientId: string; ageYears: number | null; activeVisit: { id: string; ticketNumber: number } | null;
   canWrite: boolean; canRecordVitals: boolean; canManageChronic: boolean; startOnVitals: boolean;
+  /** UAT-35: the patient record loads it once (for the allergies on every tab) and passes it here. */
+  loaded?: { clinical: Clinical | null; error: TranslationKey | null };
+  onLoaded?: (c: Clinical) => void;
 }) {
   const { t } = useI18n();
-  const [clinical, setClinical] = useState<Clinical | null>(null);
-  const [error, setError] = useState<TranslationKey | null>(null);
+  const [own, setOwn] = useState<Clinical | null>(null);
+  const [ownError, setError] = useState<TranslationKey | null>(null);
+  const clinical = loaded ? loaded.clinical : own;
+  const error = loaded ? loaded.error : ownError;
+  const setClinical = (c: Clinical) => (onLoaded ? onLoaded(c) : setOwn(c));
 
   useEffect(() => {
-    getPatientClinical(organizationId, patientId).then(setClinical, (caught: unknown) => setError(errorMessageKey(caught)));
-  }, [organizationId, patientId]);
+    if (loaded) return;
+    getPatientClinical(organizationId, patientId).then(setOwn, (caught: unknown) => setError(errorMessageKey(caught)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only whether the page passes it matters
+  }, [organizationId, patientId, !loaded]);
 
   useEffect(() => {
     if (clinical && startOnVitals) document.getElementById("vitals")?.scrollIntoView({ block: "start" });
@@ -93,28 +102,33 @@ function Allergies({ organizationId, patientId, clinical, canWrite, onChange }: 
     setBusy(false);
   }
 
+  const [adding, setAdding] = useState(false);
+  const date = (iso: string) => new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium" }).format(new Date(iso));
+  // UAT-35: first, title on the left, what is known in the middle (red when not asked), both actions on the right.
   return (
-    <section aria-labelledby="allergies-title"
-      className={`flex flex-col gap-2 rounded-lg border-2 p-3 ${allergies.length ? "border-danger bg-danger-soft" : "border-line"}`}>
-      <h3 id="allergies-title" className={`font-bold ${allergies.length ? "text-danger" : ""}`}>{t("clinical.allergies")}</h3>
+    <RecordSection plain level={3} headingId="allergies-title" tone={allergies.length ? "danger" : undefined} data-testid="allergies"
+      title={t("clinical.allergies")}
+      status={allergies.length > 0 ? null : nka ? (
+        <span data-testid="no-known-allergies">
+          <span className="font-semibold">{t("clinical.nka")}</span>
+          <span className="text-sm text-muted"> · {t("clinical.confirmedBy", { name: nka.confirmedByName, date: date(nka.confirmedAt) })}</span>
+        </span>
+      ) : <span className="font-semibold text-danger" data-testid="allergies-not-asked">{t("clinical.notAsked")}</span>}
+      action={canWrite && !adding ? (
+        <>
+          {allergies.length === 0 && !nka && (
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void confirm()}>{t("clinical.confirmNka")}</Button>
+          )}
+          <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>{t("clinical.add.allergy")}</Button>
+        </>
+      ) : null}>
       {error && <p className="text-[13px] text-danger">{t(error)}</p>}
-      {allergies.length === 0 && (
-        nka ? (
-          <p data-testid="no-known-allergies">
-            <span className="font-semibold">{t("clinical.nka")}</span>
-            <span className="text-sm text-muted"> · {t("clinical.confirmedBy", { name: nka.confirmedByName,
-              date: new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium" }).format(new Date(nka.confirmedAt)) })}</span>
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-danger">{t("clinical.notAsked")}</span>
-            {canWrite && <Button variant="secondary" size="sm" disabled={busy} onClick={() => void confirm()}>{t("clinical.confirmNka")}</Button>}
-          </div>
-        )
-      )}
       <ItemRows organizationId={organizationId} items={allergies} canWrite={canWrite} onChange={onChange} />
-      {canWrite && <AddItem organizationId={organizationId} patientId={patientId} kinds={["allergy"]} onChange={onChange} />}
-    </section>
+      {adding && (
+        <ItemForm kind="allergy" submitLabel="clinical.add" onCancel={() => setAdding(false)}
+          onSubmit={(f, idem) => addBackgroundItem(organizationId, patientId, "allergy", f, idem).then((c) => { onChange(c); setAdding(false); })} />
+      )}
+    </RecordSection>
   );
 }
 
@@ -126,13 +140,19 @@ function ItemList({ organizationId, patientId, kinds, title, empty, clinical, ca
   const order = (i: BackgroundItem) => kinds.indexOf(i.kind) * 10 + (i.status === "stopped" || i.status === "past" ? 1 : 0);
   const items = clinical.items.filter((i) => kinds.includes(i.kind)).sort((a, b) => order(a) - order(b));
   const id = `${kinds[0]}-title`;
+  const [adding, setAdding] = useState<BackgroundKind | null>(null);
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="font-bold">{t(title)}</h3>
-      {items.length === 0 && <p className="text-muted">{t(empty)}</p>}
+    <RecordSection plain level={3} headingId={id} title={t(title)}
+      status={items.length === 0 ? <span className="text-muted">{t(empty)}</span> : null}
+      action={canWrite && !adding ? kinds.map((k) => (
+        <Button key={k} variant="secondary" size="sm" onClick={() => setAdding(k)}>{t(`clinical.add.${k}`)}</Button>
+      )) : null}>
       <ItemRows organizationId={organizationId} items={items} canWrite={canWrite} onChange={onChange} />
-      {canWrite && <AddItem organizationId={organizationId} patientId={patientId} kinds={kinds} onChange={onChange} />}
-    </section>
+      {adding && (
+        <ItemForm key={adding} kind={adding} submitLabel="clinical.add" onCancel={() => setAdding(null)}
+          onSubmit={(f, idem) => addBackgroundItem(organizationId, patientId, adding, f, idem).then((c) => { onChange(c); setAdding(null); })} />
+      )}
+    </RecordSection>
   );
 }
 
@@ -207,26 +227,6 @@ function ItemRow({ organizationId, item, canWrite, onChange }: {
         </form>
       )}
     </li>
-  );
-}
-
-function AddItem({ organizationId, patientId, kinds, onChange }: {
-  organizationId: string; patientId: string; kinds: BackgroundKind[]; onChange: (c: Clinical) => void;
-}) {
-  const { t } = useI18n();
-  const [kind, setKind] = useState<BackgroundKind | null>(null);
-  if (kind) {
-    return (
-      <ItemForm key={kind} kind={kind} submitLabel="clinical.add" onCancel={() => setKind(null)}
-        onSubmit={(f, idem) => addBackgroundItem(organizationId, patientId, kind, f, idem).then((c) => { onChange(c); setKind(null); })} />
-    );
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      {kinds.map((k) => (
-        <Button key={k} variant="secondary" size="sm" onClick={() => setKind(k)}>{t(`clinical.add.${k}`)}</Button>
-      ))}
-    </div>
   );
 }
 

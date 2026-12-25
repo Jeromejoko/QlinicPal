@@ -50,6 +50,8 @@ export interface MockState {
     messages: Record<string, unknown>;
     /** Backlog task 20: news and campaigns consent. */
     news: Record<string, unknown> }>>;
+  /** UAT-32: the messages to each patient (list_patient_messages). */
+  patientMessages?: Record<string, Record<string, unknown>[]>;
   /** 11.03: the clinic's WhatsApp sender (platform unless set). */
   sender?: { kind: "platform" | "own"; display_name: string | null; own_status: string | null };
   /** 11.03 part 2: planned reminders per patient id, as list_patient_notifications returns them. */
@@ -614,7 +616,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         // A small version of the server's filter: sex and town (enough for the browser tests).
         const f = (body.p_filter ?? {}) as Record<string, unknown>;
-        const matched = (state.segmentPatients ?? []).filter((p) => (!f.sex || p.sex === f.sex)
+        // UAT-32: one patient (Send message on the record), with what the record says they agreed to.
+        const one = f.patient_id ? state.patients.filter((x) => x.id === f.patient_id).map((x) => ({ id: x.id,
+          news: (state.details[x.id]?.news?.consent ?? null) as "yes" | "no" | null,
+          whatsapp: !!state.details[x.id]?.messages?.whatsapp_phone, sex: x.sex, city: null as string | null })) : null;
+        const matched = (one ?? (state.segmentPatients ?? [])).filter((p) => (!f.sex || p.sex === f.sex)
           && (!f.town || (p.city ?? "").trim().toLowerCase() === String(f.town).trim().toLowerCase()));
         const news = matched.filter((p) => p.news === "yes");
         const estimate = () => {
@@ -649,6 +655,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             segment_name: (state.segments ?? []).find((x) => x.id === body.p_segment_id)?.name ?? null, by: "Aline Mbarga",
             pending: e.recipients, skipped: 0, delivered: 0, failed: 0 };
           state.newsSends = [sent, ...(state.newsSends ?? [])];
+          for (const p of news) {
+            (state.patientMessages ??= {})[p.id] = [{ kind: "news", body: String(body.p_body), at: sent.created_at, status: "pending",
+              channel: null, to: null, by: "Aline Mbarga" }, ...(state.patientMessages?.[p.id] ?? [])];
+          }
           return json(route, { id: sent.id, recipients: e.recipients, cost_minor: e.cost_minor });
         }
         return json(route, state.newsSends ?? []);
@@ -866,7 +876,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section, fields });
         return json(route, { row_version: d.row_version, changed_fields: fields, record: recordJson(state, p) });
       }
-      if (name === "set_patient_message_consent") {
+      if (name === "list_patient_messages") return json(route, state.patientMessages?.[String(body.p_patient_id)] ?? []);
+      if (name === "set_patient_messaging") {
         const p = state.patients.find((x) => x.id === body.p_patient_id)!;
         const d = (state.details[p.id] ??= {});
         const version = d.row_version ?? 1;
@@ -879,20 +890,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         d.messages = { consent: body.p_consent, channel, whatsapp_phone: phone,
           language: body.p_language ?? (d.messages?.language as string | undefined) ?? null,
-          recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", text_version: "v1" };
+          recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", text_version: "v2" };
+        // UAT-33: one answer for reminders and clinic messages.
+        d.news = { consent: body.p_consent, recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", source: "staff" };
         d.row_version = version + 1;
         state.access.unshift({ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update",
           section: "messages", fields: ["message_consent"] });
         return json(route, { row_version: d.row_version, changed_fields: ["message_consent"], record: recordJson(state, p) });
-      }
-      if (name === "set_patient_news_consent") {
-        const p = state.patients.find((x) => x.id === body.p_patient_id)!;
-        const d = (state.details[p.id] ??= {});
-        const version = d.row_version ?? 1;
-        if (body.p_row_version !== version) return json(route, { code: "P0001", message: "CONFLICT", details: null, hint: null }, 400);
-        d.news = { consent: body.p_consent, recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", source: "staff" };
-        d.row_version = version + 1;
-        return json(route, { row_version: d.row_version, record: recordJson(state, p) });
       }
       if (name === "update_message_settings") {
         if (body.p_row_version !== state.org.row_version) {

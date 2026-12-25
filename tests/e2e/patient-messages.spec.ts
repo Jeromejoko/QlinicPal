@@ -24,7 +24,9 @@ test("registration asks for consent: the consent text names QlinicPal, the Whats
   await page.goto("/patients/new");
 
   const card = page.getByRole("heading", { name: "Messages au patient" }).locator("..");
-  await expect(card.getByTestId("consent-text")).toContainText("J'accepte de recevoir de Clinique Espoir des rappels de rendez-vous sur WhatsApp. Ils sont envoyés par QlinicPal");
+  // UAT-33: one question, one text for reminders and clinic messages.
+  await expect(card.getByText("La clinique peut-elle vous envoyer des messages ?")).toBeVisible();
+  await expect(card.getByTestId("consent-text")).toContainText("J'accepte que Clinique Espoir m'envoie des messages sur WhatsApp ou par SMS : rappels de rendez-vous et nouvelles de la clinique. Ils sont envoyés par QlinicPal");
 
   await page.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
   await page.getByLabel("Prénoms").fill("Hélène Synthia");
@@ -45,14 +47,15 @@ test("registration asks for consent: the consent text names QlinicPal, the Whats
   await page.getByRole("button", { name: "Enregistrer le patient" }).click();
   await expect(page.getByTestId("patient-number")).toHaveText("ESP-000001");
   expect(state.rpcCalls.map((c) => c.name).filter((n) => n !== "find_similar_patients"))
-    .toEqual(["register_patient", "set_patient_message_consent"]);
+    .toEqual(["register_patient", "set_patient_messaging"]);
   expect(state.rpcCalls.at(-1)!.body).toMatchObject({ p_organization_id: ORG_ID, p_patient_id: "p-1", p_row_version: 1,
     p_consent: "yes", p_channel: "whatsapp", p_whatsapp_phone: "+237677001122", p_language: "fr" });
   await expect(page.getByText("son choix pour les messages n'a pas été enregistré")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Ouvrir le dossier" }).click();
-  const section = page.getByTestId("message-consent");
-  await expect(section).toContainText("Accepte · WhatsApp");
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
+  const section = page.getByTestId("patient-messages");
+  await expect(section.getByTestId("messaging-status")).toHaveText("Accepte · WhatsApp");
   await expect(section).toContainText("+237 677 00 11 22");
   await expect(section).toContainText("Enregistré le");
 });
@@ -62,11 +65,12 @@ test("on the patient file: not asked yet, then no WhatsApp (call), then refused;
   state.permissions = ["patient.read", "patient.update", "audit.read"];
   state.patients = [{ ...patient }];
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=details");
 
-  const section = page.getByRole("heading", { name: "Messages au patient" }).locator("..").locator("..");
-  await expect(page.getByTestId("message-consent")).toContainText("Pas encore demandé");
-  await section.getByRole("button", { name: "Modifier" }).click();
+  const section = page.getByTestId("patient-messages");
+  const status = section.getByTestId("messaging-status");
+  await expect(status).toHaveText("Pas encore demandé");
+  await section.getByRole("button", { name: "Demander au patient" }).click();
   // On the file there is no "ask later": the person records an answer.
   await expect(page.getByRole("radio", { name: "Demander plus tard" })).toHaveCount(0);
   await page.getByRole("radio", { name: "Oui, il accepte" }).check();
@@ -74,17 +78,19 @@ test("on the patient file: not asked yet, then no WhatsApp (call), then refused;
   await expect(page.getByText("L'accueil appellera le patient au lieu d'envoyer un message.")).toBeVisible();
   await page.getByLabel("Langue des messages").selectOption("en");
   await section.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByTestId("message-consent")).toContainText("Accepte · sans WhatsApp (appeler)");
-  await expect(page.getByTestId("message-consent")).toContainText("English");
-  const consentCalls = () => state.rpcCalls.filter((c) => c.name === "set_patient_message_consent");
-  expect(consentCalls().at(-1)).toMatchObject({ name: "set_patient_message_consent",
+  await expect(status).toHaveText("Accepte · sans WhatsApp (appeler)");
+  await expect(section).toContainText("English");
+  const consentCalls = () => state.rpcCalls.filter((c) => c.name === "set_patient_messaging");
+  expect(consentCalls().at(-1)).toMatchObject({ name: "set_patient_messaging",
     body: { p_row_version: 1, p_consent: "yes", p_channel: "none", p_whatsapp_phone: null, p_language: "en" } });
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" }).click();
   await expect(page.getByText("a modifié l'accord pour les messages")).toBeVisible();
 
   await section.getByRole("button", { name: "Modifier" }).click();
   await page.getByRole("radio", { name: "Non", exact: true }).check();
   await section.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByTestId("message-consent")).toContainText("Ne veut pas de messages");
+  await expect(status).toHaveText("Ne veut pas de messages");
   expect(consentCalls().at(-1)!.body).toMatchObject({ p_row_version: 2, p_consent: "no", p_channel: null, p_whatsapp_phone: null });
 });
 
@@ -120,7 +126,7 @@ test("a clinic with its own WhatsApp number: the consent text and settings name 
   await signIn(page, state);
   await page.goto("/patients/new");
   const text = page.getByTestId("consent-text");
-  await expect(text).toContainText("J'accepte de recevoir de Clinique Espoir Akwa des rappels de rendez-vous sur WhatsApp.");
+  await expect(text).toContainText("J'accepte que Clinique Espoir Akwa m'envoie des messages sur WhatsApp ou par SMS");
   await expect(text).not.toContainText("QlinicPal");
 
   await page.goto("/settings");
@@ -140,7 +146,7 @@ test("the patient file lists the planned reminders, the call list and why one wa
     row("n-1", "appointment_hour_before", "whatsapp", "cancelled", "2027-03-11T08:00:00Z", "2027-03-11T07:00:00Z", "appointment_moved"),
   ] };
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=details");
 
   const list = page.getByTestId("patient-reminders");
   await expect(list.getByRole("heading", { name: "Rappels" })).toBeVisible();
@@ -163,32 +169,32 @@ test("a patient with nothing planned shows an empty reminders list", async ({ pa
   state.permissions = ["patient.read"];
   state.patients = [{ ...patient }];
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=details");
   await expect(page.getByTestId("patient-reminders")).toContainText("Aucun rappel prévu.");
 });
 
-// Backlog task 20: News and campaigns, its own consent beside appointment reminders.
-test("news and campaigns is a consent of its own; a STOP reply shows as the patient's choice", async ({ page }) => {
+// UAT-33 (was backlog task 20): one answer covers reminders and clinic messages; a v1 answer is asked again; STOP ends both.
+test("a patient who agreed to reminders only is asked again; a STOP reply shows as the patient's choice", async ({ page }) => {
   const state = freshState();
   state.permissions = ["patient.read", "patient.update"];
   state.patients = [{ ...patient }];
   state.details["p-1"] = { messages: { consent: "yes", channel: "whatsapp", whatsapp_phone: "+237677001122", language: "fr",
     recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", text_version: "v1" } };
   await signIn(page, state);
-  await page.goto("/patients/p-1");
-  await expect(page.getByRole("heading", { name: "Rappels de rendez-vous" })).toBeVisible();
-  const news = page.getByTestId("news-consent");
-  await expect(news.getByRole("heading", { name: "Actualités et campagnes" })).toBeVisible();
-  await expect(news).toContainText("Pas encore demandé");
+  await page.goto("/patients/p-1?tab=details");
+  const section = page.getByTestId("patient-messages");
+  await expect(section.getByTestId("messaging-status")).toHaveText("A accepté les rappels seulement · redemander");
 
-  await news.getByRole("button", { name: "Le patient accepte les actualités" }).click();
-  await expect(news).toContainText("Accepte les actualités");
-  await expect(page.getByTestId("message-consent")).toContainText("Accepte · WhatsApp"); // reminders unchanged
-  expect(state.rpcCalls.find((c) => c.name === "set_patient_news_consent")?.body).toMatchObject({
-    p_organization_id: ORG_ID, p_patient_id: "p-1", p_row_version: 1, p_consent: "yes" });
+  await section.getByRole("button", { name: "Demander au patient" }).click();
+  await section.getByRole("radio", { name: "Oui, il accepte" }).check();
+  await section.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(section.getByTestId("messaging-status")).toHaveText("Accepte · WhatsApp");
+  expect(state.rpcCalls.find((c) => c.name === "set_patient_messaging")?.body).toMatchObject({
+    p_organization_id: ORG_ID, p_patient_id: "p-1", p_row_version: 1, p_consent: "yes", p_whatsapp_phone: "+237677001122" });
 
   // After a STOP reply.
+  state.details["p-1"].messages = { ...state.details["p-1"].messages, consent: "no", channel: null, whatsapp_phone: null };
   state.details["p-1"].news = { consent: "no", recorded_at: new Date().toISOString(), recorded_by: null, source: "stop_reply" };
   await page.reload();
-  await expect(page.getByTestId("news-consent")).toContainText("Le patient a répondu STOP le");
+  await expect(page.getByTestId("messaging-status")).toHaveText("A répondu STOP · aucun message");
 });

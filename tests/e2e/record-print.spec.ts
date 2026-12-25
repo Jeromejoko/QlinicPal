@@ -50,7 +50,8 @@ test("a doctor prints the whole record: the reason is asked first, and only sign
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/patients/p-1");
-  await page.getByRole("link", { name: "Imprimer le dossier complet" }).click();
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByTestId("menu-print").click();
 
   const prepare = page.getByRole("button", { name: "Préparer l'impression" });
   await expect(prepare).toBeDisabled();
@@ -75,6 +76,8 @@ test("a doctor prints the whole record: the reason is asked first, and only sign
 
   // The printout is in the record's access list.
   await page.getByRole("link", { name: "Retour au dossier" }).click();
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByTestId("menu-access").click();
   await expect(page.getByText("A imprimé le dossier complet")).toBeVisible();
 });
 
@@ -84,7 +87,7 @@ test("people without the permission see no button and cannot open the page", asy
   await signIn(page, state);
   await page.goto("/patients/p-1");
   await expect(page.getByTestId("profile-number")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Imprimer le dossier complet" })).toHaveCount(0);
+  await expect(page.getByTestId("menu-print")).toHaveCount(0);
   await page.goto("/patients/p-1/print");
   await expect(page).toHaveURL(/\/patients\/p-1$/);
   expect(state.rpcCalls.some((c) => c.name === "export_patient_record")).toBe(false);

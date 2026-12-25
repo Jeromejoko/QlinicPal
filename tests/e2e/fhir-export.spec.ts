@@ -31,7 +31,8 @@ test("the export asks the reason, downloads a FHIR Bundle and prints a referral 
   seed(state, EXPORTER);
   await signIn(page, state);
   await page.goto("/patients/p-1");
-  await page.getByTestId("fhir-export-link").click();
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByTestId("menu-fhir").click();
   await expect(page.getByRole("heading", { name: "Export FHIR", level: 1 })).toBeVisible();
 
   const prepare = page.getByRole("button", { name: "Préparer l'export" });
@@ -63,7 +64,7 @@ test("without every right there is no link, and the page sends people back", asy
   await signIn(page, state);
   await page.goto("/patients/p-1");
   await expect(page.getByTestId("profile-number")).toBeVisible();
-  await expect(page.getByTestId("fhir-export-link")).toHaveCount(0);
+  await expect(page.getByTestId("menu-fhir")).toHaveCount(0);
   await page.goto("/patients/p-1/fhir");
   await expect(page).toHaveURL(/\/patients\/p-1$/);
   expect(state.rpcCalls.some((c) => c.name === "export_patient_fhir")).toBe(false);

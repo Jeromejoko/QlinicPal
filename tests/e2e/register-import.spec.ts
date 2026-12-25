@@ -66,6 +66,7 @@ test("reception adds a patient from the register with a page photo; required fie
   await form.getByLabel("Page", { exact: true }).press("Enter");
 
   await expect(page).toHaveURL(/\/patients\/p-2$/);
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
   const section = page.getByTestId("register-section");
   await expect(section.getByTestId("imported-badge")).toHaveText("Importé du registre");
   await expect(section.getByTestId("register-number")).toHaveText("2018/311");
@@ -171,7 +172,7 @@ test("a doctor reads the imported history apart from notes, opens a page photo, 
     register_page: "12", first_visit_on: "2015-06-01", first_visit_approximate: true, history_summary: "Suivi HTA depuis 2015.",
     key_diagnoses: ["hypertension", "diabetes"], override_reason: null, imported_at: new Date().toISOString(), row_version: 1 }];
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=details");
   const section = page.getByTestId("register-section");
   const history = section.getByTestId("register-history");
   await expect(history).toContainText("Historique du registre (importé)");
@@ -208,6 +209,8 @@ test("a doctor reads the imported history apart from notes, opens a page photo, 
   expect(state.rpcCalls.filter((c) => c.name === "update_register_import").at(-1)!.body)
     .toMatchObject({ p_other_conditions: ["Goitre", "Ulcère gastrique"], p_row_version: 2 });
 
+  // The follow-up to confirm is with the medical information, on the Overview.
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Résumé" }).click();
   const toConfirm = page.getByTestId("chronic-to-confirm");
   await expect(toConfirm).toContainText("Du registre : à confirmer");
   await expect(toConfirm.getByRole("listitem")).toHaveCount(2);

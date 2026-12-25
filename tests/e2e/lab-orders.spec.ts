@@ -90,14 +90,18 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   await waiting.getByRole("button", { name: "Saisir la demande" }).click();
   const request = page.getByRole("form", { name: "Saisir la demande" });
   await expect(request.getByLabel("Ordonnance externe")).toBeChecked();
-  await request.getByLabel("Chercher un examen").fill("gross");
-  await expect(request.getByRole("group", { name: "Examens" }).getByRole("checkbox")).toHaveCount(1);
-  await request.getByLabel("Test de grossesse").check();
+  // UAT-51: typing narrows the tests; one click adds it to the Selected list.
+  await request.getByLabel("Tapez le nom ou le code d'un examen").fill("gross");
+  const options = request.locator("[data-testid$='-options']");
+  await expect(options.getByRole("button")).toHaveCount(1);
+  // UAT-50: it has no price, so it can be asked for only on an urgent request.
+  await expect(options.getByRole("button", { name: /Test de grossesse/ })).toBeDisabled();
+  await request.getByLabel("Urgent").check();
+  await options.getByRole("button", { name: /Test de grossesse/ }).click();
   await request.getByRole("button", { name: "Enregistrer la demande (1 examen(s))" }).click();
   // The browser asks for the prescriber first; then the server is called.
   expect(state.rpcCalls.some((c) => c.name === "create_lab_order")).toBe(false);
   await request.getByLabel("Prescripteur").fill("Dr Kamga, CMA Fictif");
-  await request.getByLabel("Urgent").check();
   await request.getByRole("button", { name: "Enregistrer la demande (1 examen(s))" }).click();
 
   const order = page.getByTestId("lab-order");

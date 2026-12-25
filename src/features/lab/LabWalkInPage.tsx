@@ -10,16 +10,15 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { format, money } from "@/lib/money";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { listLabTests, type LabTest } from "./api";
+import { LabTestPicker } from "./LabTestPicker";
 import { SitePicker } from "./LabWorklistPage";
 import { useLabSite } from "./lab-helpers";
 import { createWalkInLabRequest, searchLabPatients, type LabPatientMatch } from "./orders-api";
 
 const WAIT_MS = 300;
-const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const SEXES = ["female", "male", "other", "unknown"] as const;
 
 /**
@@ -28,7 +27,7 @@ const SEXES = ["female", "male", "other", "unknown"] as const;
  * the request and the bill; then the request page opens.
  */
 export function LabWalkInPage() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const ready = useI18nArea("ops");
   const navigate = useNavigate();
   const { clinic } = useClinic();
@@ -51,7 +50,6 @@ export function LabWalkInPage() {
   const [dob, setDob] = useState("");
   const [phone, setPhone] = useState("");
 
-  const [filter, setFilter] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [prescriber, setPrescriber] = useState("");
   const [urgent, setUrgent] = useState(false);
@@ -87,14 +85,8 @@ export function LabWalkInPage() {
   if (clinic && !allowed) return <Navigate to="/lab" replace />;
   if (!ready) return null;
 
-  const fmt = locale === "fr" ? "fr-CM" : "en-CM";
   const currency = clinic?.defaultCurrency ?? "XAF";
   const chosen = tests.filter((x) => picked.includes(x.id));
-  const totalMinor = chosen.reduce((sum, x) => sum + (x.amountMinor ?? 0), 0);
-  const noPrice = chosen.filter((x) => x.amountMinor === null).length;
-  const f = fold(filter.trim());
-  const shown = tests.filter((x) => picked.includes(x.id) || !f || fold(`${x.name} ${x.code ?? ""}`).includes(f));
-  const price = (x: LabTest) => x.amountMinor === null ? t("lab.tests.noPrice") : format(money(x.amountMinor, x.currency ?? currency), fmt);
 
   function startNew() {
     // The search text is a good start for the name or the phone.
@@ -230,25 +222,9 @@ export function LabWalkInPage() {
 
       <section aria-labelledby="walkin-tests" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-5">
         <h2 id="walkin-tests" className="text-lg font-bold">{t("labx.tests")}</h2>
-        <TextField label={t("worklist.searchTest")} value={filter} onChange={(e) => setFilter(e.target.value)} />
         {tests.length === 0 && <p className="text-sm text-muted">{t("worklist.noCatalogue")}</p>}
-        <fieldset className="grid max-h-80 gap-x-4 overflow-y-auto sm:grid-cols-2">
-          <legend className="sr-only">{t("labx.tests")}</legend>
-          {shown.map((x) => (
-            <label key={x.id} className="flex min-h-11 items-center justify-between gap-2 border-t border-line-soft py-1.5">
-              <span className="flex items-center gap-2">
-                <input type="checkbox" className="size-5 accent-brand" checked={picked.includes(x.id)}
-                  onChange={(e) => setPicked(e.target.checked ? [...picked, x.id] : picked.filter((p) => p !== x.id))} />
-                {x.name}
-              </span>
-              <span className="text-sm text-muted tabular-nums">{price(x)}</span>
-            </label>
-          ))}
-        </fieldset>
-        <p className="text-lg font-bold" data-testid="walkin-total" aria-live="polite">
-          {t("labx.total", { amount: format(money(totalMinor, currency), fmt) })}
-          {noPrice > 0 && <span className="ml-2 text-sm font-normal text-muted">{t("labx.noPriceCount", { count: noPrice })}</span>}
-        </p>
+        <LabTestPicker tests={tests} selected={picked} onChange={setPicked} currency={currency} allowUnpriced={urgent} testIdPrefix="walkin" />
+        {!urgent && chosen.some((x) => !x.orderable) && <p className="text-sm text-danger" role="alert">{t("picker.needsPrice")}</p>}
       </section>
 
       <section className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-5">

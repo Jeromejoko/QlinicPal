@@ -23,7 +23,9 @@ test("a manager opens the roles grid from Staff and sees what each role can do",
 
   const grid = page.getByTestId("roles-grid");
   // One row per area, one column per role.
-  await expect(grid.getByRole("row")).toHaveCount(13);
+  await expect(grid.getByRole("row")).toHaveCount(14);
+  // UAT-50: the lab technician keeps the test list (tests, normal values, units); prices stay with Lab prices.
+  await expect(grid.getByRole("row", { name: /Liste des examens/ })).toBeVisible();
   const dispense = grid.getByRole("row", { name: /Délivrer et vendre/ });
   await expect(dispense).toContainText("Oui");
   await expect(grid.getByRole("row", { name: /^Factures et paiements/ })).toContainText("Ventes au comptoir");

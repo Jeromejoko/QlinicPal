@@ -137,3 +137,17 @@ export async function invite(actor: string, org: string, roles: string[], name =
   );
   return { user, membership: rows[0]!.r.membership_id };
 }
+
+/**
+ * UAT-50: a test needs a price before the lab can order it. Tests that are not about billing give their lab tests
+ * a free price (0): like "no price" before, a free test adds no bill line.
+ */
+export async function makeLabTestFree(testId: string): Promise<void> {
+  await asSuperuser(
+    `with t as (select t.id, t.organization_id, t.name from public.lab_tests t where t.id = $1),
+          s as (insert into public.services (organization_id, name, category)
+                select organization_id, name || ' ' || left(id::text, 8), 'laboratory' from t returning id, organization_id),
+          p as (insert into public.service_prices (organization_id, service_id, amount_minor, currency)
+                select s.organization_id, s.id, 0, o.default_currency from s join public.organizations o on o.id = s.organization_id)
+     update public.lab_tests l set service_id = (select id from s) where l.id = $1`, [testId]);
+}

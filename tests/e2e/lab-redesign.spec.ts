@@ -46,9 +46,9 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
   // The lab never sees the Patients list.
   await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "+ Nouvel examen" }).click();
-  await expect(page.getByRole("heading", { name: "Nouvel examen", level: 1 })).toBeVisible();
-  const form = page.getByRole("form", { name: "Nouvel examen" });
+  await page.getByRole("link", { name: "+ Nouvelle demande" }).click();
+  await expect(page.getByRole("heading", { name: "Nouvelle demande", level: 1 })).toBeVisible();
+  const form = page.getByRole("form", { name: "Nouvelle demande" });
   await form.getByLabel("Patient : téléphone, nom ou numéro").fill("Mvondo");
   await expect(form.getByText("Aucun patient trouvé.")).toBeVisible();
   await form.getByRole("button", { name: "Nouveau patient" }).click();
@@ -57,8 +57,14 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
   await form.getByLabel("Sexe").selectOption("male");
   await form.getByLabel("Âge (ans)").fill("41");
   await form.getByLabel("Téléphone (facultatif)").fill("699 00 00 42");
-  await form.getByLabel("NFS").check();
-  await form.getByLabel("Goutte épaisse").check();
+  // UAT-51: pick by typing; each pick clears the field and joins the Selected list.
+  const search = form.getByLabel("Tapez le nom ou le code d'un examen");
+  await search.fill("nfs");
+  await form.getByTestId("walkin-options").getByRole("button", { name: /NFS/ }).click();
+  await expect(search).toHaveValue("");
+  await search.fill("goutte");
+  await form.getByTestId("walkin-options").getByRole("button", { name: /Goutte épaisse/ }).click();
+  await expect(form.getByTestId("walkin-selected").getByRole("listitem")).toHaveCount(2);
   await expect(form.getByTestId("walkin-total")).toContainText("5 000 FCFA");
   await form.getByRole("button", { name: "Créer la demande (2 examen(s))" }).click();
 
@@ -147,7 +153,7 @@ test("a walk-in for a known patient: search by phone, possible duplicate, cancel
   seed(state, LAB);
   await signIn(page, state);
   await page.goto("/lab/new");
-  const form = page.getByRole("form", { name: "Nouvel examen" });
+  const form = page.getByRole("form", { name: "Nouvelle demande" });
   // A new patient with the name of an existing one: the server warns, the lab may still create.
   await form.getByLabel("Patient : téléphone, nom ou numéro").fill("Ngo");
   await form.getByRole("button", { name: "Nouveau patient" }).click();
@@ -155,8 +161,13 @@ test("a walk-in for a known patient: search by phone, possible duplicate, cancel
   await form.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
   await form.getByLabel("Sexe").selectOption("female");
   await form.getByLabel("Âge (ans)").fill("46");
-  await form.getByLabel("Glycémie").check();
-  await expect(form.getByTestId("walkin-total")).toContainText("1 examen(s) sans prix");
+  // UAT-50: a test with no price cannot be picked, unless the request is urgent.
+  await form.getByLabel("Tapez le nom ou le code d'un examen").fill("glyc");
+  const glycemie = form.getByTestId("walkin-options").getByRole("button", { name: /Glycémie/ });
+  await expect(glycemie).toBeDisabled();
+  await form.getByLabel("Urgent (prélèvement avant paiement)").check();
+  await glycemie.click();
+  await expect(form.getByTestId("walkin-selected")).toContainText("Pas encore de prix");
   await form.getByRole("button", { name: "Créer la demande (1 examen(s))" }).click();
   await expect(form.getByRole("alert")).toContainText("existe déjà");
   await expect(form.getByRole("button", { name: "Créer quand même un nouveau patient" })).toBeVisible();

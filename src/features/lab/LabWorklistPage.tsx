@@ -11,7 +11,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { format, money } from "@/lib/money";
+import { LabTestPicker } from "./LabTestPicker";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { canSetLabPrices, listLabTests, type LabTest } from "./api";
 import { FlagBadge } from "./FlagBadge";
@@ -21,7 +21,6 @@ import { createLabOrder, listLabWorklist, type LabPatient, type WaitingVisit, ty
 
 /** UAT-13 / UAT-41: read again every 5 seconds and when the tab comes back, so a payment shows without a reload. */
 const REFRESH_MS = 5_000;
-const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** UAT-40 / UAT-41: the same steps as the request page (lab-helpers). */
 const STAGES = LAB_STEPS;
@@ -198,8 +197,7 @@ export function PatientLine({ patient, extra, urgent }: { patient: LabPatient; e
 function RequestForm({ organizationId, visit, tests, onSaved, onCancel }: {
   organizationId: string; visit: WaitingVisit; tests: LabTest[]; onSaved: () => void; onCancel: () => void;
 }) {
-  const { t, locale } = useI18n();
-  const [query, setQuery] = useState("");
+  const { t } = useI18n();
   const [picked, setPicked] = useState<string[]>([]);
   const [source, setSource] = useState<"walk_in" | "external">("external");
   const [prescriber, setPrescriber] = useState("");
@@ -208,10 +206,8 @@ function RequestForm({ organizationId, visit, tests, onSaved, onCancel }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
-  const q = fold(query.trim());
-  const shown = tests.filter((x) => picked.includes(x.id) || !q || fold(`${x.name} ${x.code ?? ""}`).includes(q));
-  const price = (x: LabTest) => x.amountMinor === null ? t("lab.tests.noPrice")
-    : format(money(x.amountMinor, x.currency ?? "XAF"), locale === "fr" ? "fr-CM" : "en-CM");
+  const { clinic } = useClinic();
+  const currency = clinic?.defaultCurrency ?? "XAF";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -251,23 +247,11 @@ function RequestForm({ organizationId, visit, tests, onSaved, onCancel }: {
         <input type="checkbox" className="size-5 accent-brand" checked={urgent} onChange={(e) => setUrgent(e.target.checked)} />
         {t("labOrder.urgent")}
       </label>
-      <div className="flex flex-col gap-2">
-        <TextField label={t("worklist.searchTest")} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <section className="flex flex-col gap-2" aria-label={t("worklist.tests")}>
         {tests.length === 0 && <p className="text-sm text-muted">{t("worklist.noCatalogue")}</p>}
-        <fieldset className="grid max-h-72 gap-x-4 overflow-y-auto sm:grid-cols-2">
-          <legend className="sr-only">{t("worklist.tests")}</legend>
-          {shown.map((x) => (
-            <label key={x.id} className="flex items-center justify-between gap-2 border-t border-line-soft py-1.5">
-              <span className="flex items-center gap-2">
-                <input type="checkbox" className="size-5 accent-brand" checked={picked.includes(x.id)}
-                  onChange={(e) => setPicked(e.target.checked ? [...picked, x.id] : picked.filter((p) => p !== x.id))} />
-                {x.name}
-              </span>
-              <span className="text-sm text-muted tabular-nums">{price(x)}</span>
-            </label>
-          ))}
-        </fieldset>
-      </div>
+        <LabTestPicker tests={tests} selected={picked} onChange={setPicked} currency={currency} allowUnpriced={urgent}
+          testIdPrefix={`request-${visit.visitId}`} />
+      </section>
       <div className="flex gap-2">
         <Button variant="secondary" size="sm" onClick={onCancel}>{t("common.cancel")}</Button>
         <Button type="submit" size="sm" disabled={busy}>{t("worklist.send", { count: picked.length })}</Button>

@@ -70,8 +70,9 @@ async function clinic(label: string) {
     first = false;
     const visit = await call<{ id: string }>(reception.user,
       "select public.check_in_patient($1, $2, $3, 'lab_only', 'normal', 'doctor', null, null, $4) as r", [c.org, c.facility, who, key()]);
-    const o = await call<{ id: string }>(lab.user, "select public.create_lab_order($1, $2, 'walk_in', null, null, false, $3, $4) as r",
-      [c.org, visit.id, testIds, key()]);
+    // UAT-50: a test with no price is ordered only on an urgent request.
+    const o = await call<{ id: string }>(lab.user, "select public.create_lab_order($1, $2, 'walk_in', null, null, $5, $3, $4) as r",
+      [c.org, visit.id, testIds, key(), testIds.includes(tests.free)]);
     // Samples wait for payment (queue fixes: pay before service, whatever the clinic's timing): the cashier takes it.
     const due = await asSuperuser<{ n: string }>("select coalesce(sum(total_minor), 0) as n from invoices where visit_id = $1", [visit.id]);
     if (pay && Number(due.rows[0]!.n) > 0) {

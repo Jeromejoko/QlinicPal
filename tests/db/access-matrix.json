@@ -702,6 +702,20 @@
  "list_lab_history": [
   "lab_technician"
  ],
+ "list_lab_services_without_test": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist",
+  "inventory_officer",
+  "discount_approver",
+  "refund_approver",
+  "register_import"
+ ],
  "list_lab_test_reagents": [
   "owner",
   "clinic_admin",

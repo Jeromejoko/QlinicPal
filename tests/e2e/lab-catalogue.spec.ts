@@ -71,14 +71,14 @@ test("the lab adds the thick blood smear from the starter list, changes a range 
   await page.getByRole("button", { name: "Ajouter un résultat" }).click();
   const added = page.getByTestId("lab-parameter").last();
   await added.getByLabel("Nom du résultat").fill("Réticulocytes");
-  await added.getByLabel("Unité").fill("%");
+  await added.getByLabel("Unité").selectOption("%");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("status")).toHaveText("Enregistré.");
   expect((state.rpcCalls.filter((c) => c.name === "update_lab_test").at(-1)!.body.p_definition as { parameters: { key: string }[] })
     .parameters.at(-1)).toMatchObject({ key: "reticulocytes", name: "Réticulocytes", kind: "number", unit: "%", ranges: [] });
 
   await page.getByRole("link", { name: "← Tous les examens" }).click();
-  await page.getByRole("link", { name: "Goutte épaisse" }).click();
+  await page.getByRole("link", { name: "Goutte épaisse", exact: true }).click();
   const service = page.getByLabel("Prestation facturée (prix)");
   await expect(service.locator("option")).toHaveText(["Aucune : pas encore de prix", "Goutte épaisse · 2 000 FCFA"]);
   await service.selectOption({ label: "Goutte épaisse · 2 000 FCFA" });
@@ -88,7 +88,7 @@ test("the lab adds the thick blood smear from the starter list, changes a range 
   await expect(page.getByTestId("lab-test").filter({ hasText: "Goutte épaisse" })).toContainText("2 000 FCFA");
 
   // Archive and restore.
-  await page.getByRole("link", { name: "Goutte épaisse" }).click();
+  await page.getByRole("link", { name: "Goutte épaisse", exact: true }).click();
   await page.getByRole("button", { name: "Archiver l'examen" }).click();
   await expect(page.getByText("Cet examen est archivé")).toBeVisible();
   await page.getByRole("button", { name: "Rétablir l'examen" }).click();
@@ -134,7 +134,7 @@ test("a doctor sees the catalogue read-only", async ({ page }) => {
   await expect(page.getByText("Seuls le laboratoire, le propriétaire et l'administrateur les modifient.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ajouter depuis la liste de départ" })).toHaveCount(0);
   await expect(page.getByTestId("lab-test")).toContainText("2 000 FCFA");
-  await page.getByRole("link", { name: "Goutte épaisse" }).click();
+  await page.getByRole("link", { name: "Goutte épaisse", exact: true }).click();
   await expect(page.getByText("Vous pouvez lire cet examen mais pas le modifier.")).toBeVisible();
   await expect(page.getByLabel("Nom de l'examen")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Enregistrer" })).toHaveCount(0);

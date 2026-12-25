@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
 
 /**
  * Backlog 14 Dec 2026, task 15: the "Reagents" setup step, and extra use recorded for a rerun or a failed test.
@@ -33,6 +33,7 @@ async function setUp(label: string) {
   const test = await call<{ id: string }>(lab.user, "select public.create_lab_test($1, $2, $3) as r", [c.org, JSON.stringify(
     { name: "Glycémie", section: "biochemistry", sample_type: "blood",
       parameters: [{ key: "glu", name: "Glucose", kind: "number", unit: "g/L", decimals: 2 }] }), key()]);
+  await makeLabTestFree(test.id);
   return { ...c, lab, reception, strip, bench, test };
 }
 

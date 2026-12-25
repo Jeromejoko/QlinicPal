@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -233,6 +233,7 @@ describe("one ticket format", () => {
     const test = await call<{ id: string }>(c.lab.user, "select public.create_lab_test($1, $2, $3) as r",
       [c.org, JSON.stringify({ name: "Test A", section: "other", sample_type: "urine", parameters: [{ key: "x", name: "X", kind: "text" }] }),
         key()]);
+    await makeLabTestFree(test.id);
     const labReq = await call<{ visit_id: string }>(c.lab.user,
       "select public.create_walk_in_lab_request($1, $2, $3, null, $4, 'Dr Externe', false, false, $5) as r",
       [c.org, c.facility, await c.patient("LabReq"), [test.id], key()]);

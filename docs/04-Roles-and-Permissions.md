@@ -261,6 +261,10 @@ linking it to a billing service need `lab.catalog.manage` (owner, clinic admin, 
 stays with `price.manage` on the billing service. Changes are audited (`lab.test_create`, `lab.test_update`); the
 catalogue holds no patient data. The catalogue is in Settings for `lab.catalog.manage`, `lab.worklist.read` or
 `lab.request`, and in the Laboratory section (menu shown for `lab.worklist.read`, `lab.walk_in` or `lab.price.manage`).
+UAT-50 (`uat-batch3-lab-tests.md`): a test needs a price (0 = free) before the lab can order it; only `lab.price.manage`
+or `price.manage` set it, so a technician without the Lab prices add-on prepares the test and someone with it prices it.
+An urgent request is never refused for a missing price. No doctor approval of tests. Every member also reads
+`list_lab_services_without_test` (priced lab services with no test, flagged on the test list).
 
 ### 5i. Lab requests and worklist (06.03-06.05)
 A doctor's catalogue tests in a signed consultation become a lab order (needs `lab.request` to put them in the

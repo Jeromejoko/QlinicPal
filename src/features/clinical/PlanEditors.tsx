@@ -3,8 +3,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
 import type { LabTest } from "@/features/lab/api";
+import { rankLabTests, useLabPrice } from "@/features/lab/lab-picker";
 import { useI18n } from "@/lib/i18n/context";
-import { format, money } from "@/lib/money";
 import { searchExams } from "./exam-starter";
 import { certificateLine } from "./note-format";
 import { allergyMatches, searchIcd10 } from "./icd10-starter";
@@ -267,10 +267,11 @@ export function RequestsEditor({ value, onChange, labTests = [] }: {
   const [query, setQuery] = useState("");
   const hits = searchExams(query);
   const folded = query.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const ours = folded.length < 2 ? [] : labTests.filter((x) => !value.some((r) => r.test_id === x.id)
-    && `${x.name} ${x.code ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(folded)).slice(0, 6);
-  const price = (x: LabTest) => x.amountMinor === null ? t("lab.tests.noPrice")
-    : format(money(x.amountMinor, x.currency ?? "XAF"), locale === "fr" ? "fr-CM" : "en-CM");
+  // UAT-51: the clinic's most ordered tests before typing, matches while typing; a test already asked for is not offered.
+  const taken = value.map((r) => r.test_id).filter((id): id is string => !!id);
+  const popular = folded ? [] : rankLabTests(labTests, "", taken, 8);
+  const ours = folded.length < 2 ? [] : rankLabTests(labTests, query, taken, 6);
+  const price = useLabPrice("XAF");
   const add = (category: ExamRequest["category"], test: string, testId?: string) => {
     onChange([...value, { category, test, urgent: false, note: null, ...(testId ? { test_id: testId } : {}) }]);
     setQuery("");
@@ -304,13 +305,32 @@ export function RequestsEditor({ value, onChange, labTests = [] }: {
         <div className="flex flex-col gap-2">
           <TextField label={t("notes.exam.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+          {popular.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h4 className="text-sm font-semibold text-muted">{t("picker.popular")}</h4>
+              <ul className="flex flex-wrap gap-2" data-testid="exam-popular">
+                {popular.map((x) => (
+                  <li key={x.id}>
+                    <button type="button" disabled={!x.orderable} title={x.orderable ? undefined : t("picker.needsPrice")}
+                      onClick={() => add("lab", x.name, x.id)}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-line-strong bg-surface px-3 text-sm hover:border-brand disabled:cursor-not-allowed disabled:opacity-60">
+                      <span className="font-semibold">{x.name}</span>
+                      <span className="text-muted tabular-nums">{x.orderable ? price(x) : t("picker.noPrice")}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {typed.length >= 2 && (
             <ul className="flex flex-col rounded-lg border border-line" aria-label={t("notes.exam.results")}>
               {ours.map((x) => (
                 <li key={x.id} className="border-t border-line-soft first:border-t-0">
-                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-canvas" onClick={() => add("lab", x.name, x.id)}>
+                  {/* UAT-50: a test with no price is not offered from our lab; it can still be asked for by name below. */}
+                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={!x.orderable} title={x.orderable ? undefined : t("picker.needsPrice")} onClick={() => add("lab", x.name, x.id)}>
                     <span className="text-sm font-semibold text-brand-hover">{t("notes.exam.ourLab")}</span> · {x.name}
-                    <span className="text-sm text-muted"> · {price(x)}</span>
+                    <span className="text-sm text-muted"> · {x.orderable ? price(x) : t("picker.needsPrice")}</span>
                   </button>
                 </li>
               ))}

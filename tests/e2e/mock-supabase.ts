@@ -913,9 +913,19 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       }
       const labJson = (x: MockState["labTests"][number]) => {
         const svc = state.services.find((v) => v.id === x.service_id);
+        const amount = svc && !svc.archived ? svc.prices[0]?.amount_minor ?? null : null;
         return { ...x, service_name: svc?.name ?? null, amount_minor: svc?.prices[0]?.amount_minor ?? null,
-          currency: svc ? state.org.default_currency : null, updated_at: new Date().toISOString(), updated_by_name: "Aline Mbarga" };
+          currency: svc ? state.org.default_currency : null, updated_at: new Date().toISOString(), updated_by_name: "Aline Mbarga",
+          // UAT-50/51: a price (0 = free) makes it orderable; the picker shows the most ordered first.
+          orderable: !x.archived && amount !== null,
+          recent_orders: state.labOrders.reduce((n, o) => n + o.items.filter((i) => i.test_id === x.id && i.status !== "cancelled").length, 0) };
       };
+      const unpriced = (ids: string[]) => ids.some((id) => !labJson(state.labTests.find((t) => t.id === id)!).orderable);
+      if (name === "list_lab_services_without_test") {
+        return json(route, state.services.filter((v) => v.category === "laboratory" && !v.archived && v.prices.length > 0
+          && !state.labTests.some((t) => t.service_id === v.id && !t.archived))
+          .map((v) => ({ id: v.id, name: v.name, code: v.code, amount_minor: v.prices[0]!.amount_minor, currency: state.org.default_currency })));
+      }
       if (name === "list_lab_tests") {
         return json(route, state.labTests.filter((x) => body.p_include_archived || !x.archived).map(labJson));
       }
@@ -1019,6 +1029,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!perms.includes("lab.specimen.manage") && !perms.includes("lab.request")) return fail("PERMISSION_DENIED");
         const ids = (body.p_test_ids ?? []) as string[];
         if (!ids.length || ids.some((id) => !state.labTests.some((t) => t.id === id && !t.archived))) return fail("INVALID_TESTS");
+        if (!body.p_urgent && unpriced(ids)) return fail("TEST_NO_PRICE");
         const prescriber = String(body.p_prescriber ?? "").trim() || null;
         if (body.p_source === "external" && !prescriber) return fail("PRESCRIBER_REQUIRED");
         return json(route, addLabOrder(String(body.p_visit_id), String(body.p_source), ids.map((id) => ({ id, note: null })),
@@ -1191,6 +1202,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!(state.permissions ?? []).includes("lab.walk_in")) return fail("PERMISSION_DENIED");
         const ids = (body.p_test_ids ?? []) as string[];
         if (!ids.length || ids.some((id) => !state.labTests.some((t) => t.id === id && !t.archived))) return fail("INVALID_TESTS");
+        if (!body.p_urgent && unpriced(ids)) return fail("TEST_NO_PRICE");
         let patientId = body.p_patient_id as string | null;
         let created = false;
         if (!patientId) {

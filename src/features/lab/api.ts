@@ -53,7 +53,14 @@ export interface LabTest extends LabTestDefinition {
   updatedAt: string;
   updatedByName: string | null;
   rowVersion: number;
+  /** UAT-50: it has a price (0 = free), so it can be ordered. */
+  orderable: boolean;
+  /** UAT-51: times ordered in the last 90 days, for the picker. */
+  recentOrders: number;
 }
+
+/** UAT-48: a lab service with a price but no test behind it. */
+export interface UnlinkedLabService { id: string; name: string; code: string | null; amountMinor: number; currency: CurrencyCode }
 
 interface RangeJson { sex: RangeSex; age_from_days: number; age_to_days: number | null; low: number | null; high: number | null;
   critical_low: number | null; critical_high: number | null }
@@ -61,7 +68,8 @@ interface ParameterJson { key: string; name: string; kind: ParameterKind; unit?:
   choices?: string[]; abnormal?: string[] }
 interface LabTestJson { id: string; name: string; code: string | null; section: Section; sample_type: SampleType;
   turnaround_hours: number | null; service_id: string | null; parameters: ParameterJson[]; archived: boolean; service_name: string | null;
-  amount_minor: number | null; currency: CurrencyCode | null; updated_at: string; updated_by_name: string | null; row_version: number }
+  amount_minor: number | null; currency: CurrencyCode | null; updated_at: string; updated_by_name: string | null; row_version: number;
+  orderable?: boolean; recent_orders?: number }
 
 const num = (v: number | string | null) => (v === null ? null : Number(v));
 const toParameter = (p: ParameterJson): LabParameter => ({
@@ -76,12 +84,20 @@ const toTest = (t: LabTestJson): LabTest => ({
   serviceId: t.service_id, parameters: t.parameters.map(toParameter), archived: t.archived, serviceName: t.service_name,
   amountMinor: t.amount_minor === null ? null : Number(t.amount_minor), currency: t.currency, updatedAt: t.updated_at,
   updatedByName: t.updated_by_name, rowVersion: t.row_version,
+  orderable: t.orderable ?? (!t.archived && t.amount_minor !== null), recentOrders: Number(t.recent_orders ?? 0),
 });
 
 export async function listLabTests(organizationId: string, includeArchived = false): Promise<LabTest[]> {
   const { data, error } = await getSupabase().rpc("list_lab_tests", { p_organization_id: organizationId, p_include_archived: includeArchived });
   if (error) throw error;
   return ((data ?? []) as LabTestJson[]).map(toTest);
+}
+
+export async function listLabServicesWithoutTest(organizationId: string): Promise<UnlinkedLabService[]> {
+  const { data, error } = await getSupabase().rpc("list_lab_services_without_test", { p_organization_id: organizationId });
+  if (error) throw error;
+  return ((data ?? []) as { id: string; name: string; code: string | null; amount_minor: number; currency: CurrencyCode }[])
+    .map((s) => ({ id: s.id, name: s.name, code: s.code, amountMinor: Number(s.amount_minor), currency: s.currency }));
 }
 
 export async function createLabTest(organizationId: string, d: LabTestDefinition, idempotencyKey: string): Promise<LabTest> {

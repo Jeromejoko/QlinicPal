@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -71,8 +72,7 @@ export function ExpensesPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.finance")}</h1>
-      <FinanceTabs />
+      <PageHeader title={t("nav.finance")}><FinanceTabs /></PageHeader>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <p className="text-muted">{t("expense.intro")}</p>
         {clinic?.permissions.has("clinic.settings.manage") && (

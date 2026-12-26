@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 
 // Group 2: attached files (02.09) and duplicate merge (02.10). Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -19,6 +19,7 @@ const RECEPTION = ["patient.read", "patient.create", "patient.update", "patient.
 const DOCTOR = ["patient.read", "patient.update", "patient.documents.read", "patient.documents.upload", "patient.merge", "audit.read"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -33,7 +34,7 @@ test("reception attaches a file to the record but cannot view files", async ({ p
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=details");
   const box = page.getByTestId("attachments");
   await expect(box).toContainText("Seuls les infirmiers et médecins peuvent les consulter.");
 
@@ -73,7 +74,7 @@ test("a doctor views a file (the opening is logged) and removes one added to the
   await page.context().route("http://supabase.test/storage/v1/object/sign/**", (route) =>
     route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4" }));
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=details");
   const box = page.getByTestId("attachments");
   await expect(box.getByTestId("attachment")).toHaveCount(2);
   const first = box.getByTestId("attachment").filter({ hasText: "NFS Laboratoire Central" });
@@ -87,6 +88,8 @@ test("a doctor views a file (the opening is logged) and removes one added to the
   await first.getByRole("button", { name: "Voir" }).click();
   await fileRequest;
   await (await popup).close();
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByTestId("menu-access").click();
   await expect(page.getByText("a consulté un fichier (Résultat extérieur)")).toBeVisible();
 
   const second = box.getByTestId("attachment").filter({ hasText: "CNI d'un autre patient" });
@@ -147,24 +150,26 @@ test("a doctor reviews possible duplicates, marks one pair as different people a
   });
   await page.getByRole("link", { name: "Ouvrir le dossier gardé" }).click();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
   await expect(page.getByTestId("attachment")).toContainText("Lettre");
 
   // The merged record says where to go and can no longer be used.
   await page.goto("/patients/p-2");
   await expect(page.getByText("Ce dossier a été fusionné avec le patient ESP-000001")).toBeVisible();
   await expect(page.getByRole("button", { name: "+ Ajouter un fichier" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Fusionner avec un autre dossier de la même personne" })).toHaveCount(0);
+  await expect(page.getByTestId("menu-merge")).toHaveCount(0);
 });
 
 test("a merge can start from a record; a record with a visit under way cannot be closed", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   state.visits = [{ id: "v-1", patient_id: "p-3", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in",
-    waiting_for: "triage", checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+    waiting_for: "triage", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 1, with_name: null,
     department_id: null, assigned_membership_id: null }];
   await signIn(page, state);
   await page.goto("/patients/p-1");
-  await page.getByRole("link", { name: "Fusionner avec un autre dossier de la même personne" }).click();
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByTestId("menu-merge").click();
   await page.getByLabel("Rechercher un patient").fill("Mballa");
   await page.getByTestId("merge-results").getByRole("option", { name: /^Choisir/ }).click();
   // ESP-000003 is the newer record, so it would be closed, but it has a visit under way.

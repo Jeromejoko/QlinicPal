@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 5: ending a visit, follow-ups to book, visits left open, visit history. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -16,16 +16,17 @@ function seed(state: MockState, permissions: string[]) {
 const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const DOCTOR = ["patient.read", "visit.assign", "visit.close_clinical", "appointment.manage"];
 /** A local date in Douala (UTC+1), n days from today. */
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 const visit = (state: MockState, patient: string, o: Partial<MockState["visits"][number]> = {}) => {
   const v = { id: `v-${state.visits.length + 1}`, patient_id: patient, ticket_number: state.visits.length + 1, visit_type: "consultation",
-    priority: "normal", status: "in_care", waiting_for: "doctor", checked_in_at: new Date().toISOString(),
-    called_at: new Date().toISOString(), row_version: 3, with_name: "Dr Daniel", department_id: null, assigned_membership_id: null, ...o };
+    priority: "normal", status: "in_care", waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(),
+    called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3, with_name: "Dr Daniel", department_id: null, assigned_membership_id: null, ...o };
   state.visits.push(v);
   return v;
 };
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -112,8 +113,8 @@ test("the record shows past visits; the doctor reopens one ended by mistake", as
   const state = freshState();
   seed(state, DOCTOR);
   visit(state, "p-1", { status: "clinically_closed", outcome: "left_open", ticket_number: 4,
-    checked_in_at: new Date(Date.now() - 20 * 86_400_000).toISOString() });
-  const today = visit(state, "p-1", { status: "clinically_closed", outcome: "home", closed_by_me: true, closed_at: new Date().toISOString() });
+    checked_in_at: new Date(CLINIC_MORNING_MS - 20 * 86_400_000).toISOString() });
+  const today = visit(state, "p-1", { status: "clinically_closed", outcome: "home", closed_by_me: true, closed_at: new Date(CLINIC_MORNING_MS).toISOString() });
   state.followUps.push({ id: "fu-1", visit_id: today.id, patient_id: "p-1", membership_id: "m-doctor", due_on: day(7), note: null,
     appointment_id: null, close_reason: null, row_version: 1 });
   await signIn(page, state);

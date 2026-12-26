@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -176,11 +177,10 @@ function TestForm({ organizationId, test, services, canManage, justSaved, onSave
 
   return (
     <form onSubmit={(e) => void save(test?.archived ?? false, e)} aria-label={test ? test.name : t("lab.tests.add")} className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-2xl font-bold">{test ? test.name : t("lab.tests.add")}</h1>
-        {test?.archived && <p className="font-semibold text-danger">{t("lab.test.isArchived")}</p>}
-        {!canManage && <p className="text-muted">{t("lab.test.readOnly")}</p>}
-      </div>
+      <PageHeader title={test ? test.name : t("lab.tests.add")}>
+        {test?.archived && <p className="w-full font-semibold text-danger">{t("lab.test.isArchived")}</p>}
+        {!canManage && <p className="w-full text-muted">{t("lab.test.readOnly")}</p>}
+      </PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       {saved && <p role="status" className="font-semibold text-success">{t("lab.test.saved")}</p>}
       <fieldset disabled={disabled} className="contents">

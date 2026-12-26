@@ -71,10 +71,10 @@ export default function RegisterSection({ organizationId, patientId, canUpdate, 
   }
 
   return (
-    <Card className="flex flex-col gap-4 p-5" data-testid="register-section">
+    <Card className="flex flex-col gap-3 p-4 sm:p-5" data-testid="register-section">
       {preview && <PagePreview title={preview.title} url={preview.url} onClose={() => setPreview(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+        <h2 className="flex flex-wrap items-center gap-2 text-base font-bold">
           {t("imp.section")}
           {info.source === "register" && <Badge tone="neutral" data-testid="imported-badge">{t("imp.importedBadge")}</Badge>}
         </h2>

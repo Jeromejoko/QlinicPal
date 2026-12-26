@@ -102,3 +102,28 @@ test("a web name already used by another clinic gets a number, without asking", 
   expect(slugs[0]).toBe("clinique-espoir");
   expect(slugs.at(-1)).toMatch(/^clinique-espoir-\d{4}$/);
 });
+
+test("TD-201: before the error texts arrive, a refusal shows the generic message, then its own text", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  await mockSupabase(page, state);
+  // The error texts are held back until released.
+  let release = () => undefined as void;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(/\/assets\/errors\.fr-[\w-]+\.js$/, async (route) => { await held; await route.continue(); });
+  await page.goto("/sign-in");
+  await page.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await page.getByLabel("Mot de passe").fill("correct-horse");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await page.goto("/staff");
+  state.failNextRoleChange = "LAST_OWNER";
+  await page.getByRole("row", { name: /Aline Mbarga/ }).getByRole("button", { name: "Modifier les rôles" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rôles de Aline Mbarga" });
+  await dialog.getByLabel("Propriétaire").uncheck();
+  await dialog.getByLabel("Médecin").check();
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Une erreur est survenue. Veuillez réessayer.");
+  release();
+  await expect(dialog.getByRole("alert")).toHaveText("La clinique doit garder au moins un propriétaire actif.");
+});

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Link, NavLink } from "react-router";
 import { buttonClass } from "@/components/ui/styles";
 import { useClinic } from "@/lib/clinic-context";
@@ -16,13 +17,10 @@ export function LabTabs() {
     ...(p?.has("lab.worklist.read") ? [{ to: "/lab/history", label: t("labx.tabHistory") }] : []),
   ];
   return (
-    <div className="flex flex-col gap-3 print:hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t("lab.title")}</h1>
-        {p?.has("lab.walk_in") && <Link to="/lab/new" className={buttonClass("primary", "md")}>{t("labx.newTest")}</Link>}
-      </div>
+    <PageHeader className="print:hidden" title={t("lab.title")}
+      action={p?.has("lab.walk_in") ? <Link to="/lab/new" className={buttonClass("primary", "md")}>{t("labx.newTest")}</Link> : null}>
       {tabs.length > 1 && (
-        <nav aria-label={t("lab.title")} className="flex gap-1 overflow-x-auto border-b border-line">
+        <nav aria-label={t("lab.title")} className="flex w-full gap-1 overflow-x-auto border-b border-line">
           {tabs.map((tab) => (
             <NavLink key={tab.to} to={tab.to} end
               className={({ isActive }) =>
@@ -34,6 +32,6 @@ export function LabTabs() {
           ))}
         </nav>
       )}
-    </div>
+    </PageHeader>
   );
 }

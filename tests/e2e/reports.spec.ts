@@ -1,12 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 22: reports and date-range filters (09.06-09.13). Counts and amounts only, synthetic data only.
 const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "finance.reports.read", "stock.read"];
 const LAB = ["reports.operational.read", "lab.worklist.read", "lab.result.enter", "stock.read"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -21,7 +22,7 @@ function owner() {
   const state = freshState();
   state.hasClinic = true;
   state.permissions = OWNER;
-  const today = iso(new Date());
+  const today = iso(new Date(CLINIC_MORNING_MS));
   state.reports = {
     // This period, then the period before it (same length), for the change on each tile.
     report_patients: (b: Record<string, unknown>) => b.p_to === today
@@ -32,7 +33,7 @@ function owner() {
       : { grain: "day", lapsed_after_months: 6, totals: { seen: 10, new: 5, returning: 5, lapsed: 0 }, rows: [], by_sex: [], by_age: [],
         by_town: [] },
     report_patient_volume: { grain: "day", totals: { visits: 14, patients: 12, new_patients: 5, urgent: 2, cancelled: 1 },
-      rows: [{ period: iso(new Date()), visits: 14, new_patients: 5, urgent: 2, cancelled: 1 }],
+      rows: [{ period: iso(new Date(CLINIC_MORNING_MS)), visits: 14, new_patients: 5, urgent: 2, cancelled: 1 }],
       by_type: [{ key: "consultation", visits: 10 }, { key: "lab_only", visits: 4 }],
       by_sex: [{ key: "female", visits: 8 }, { key: "male", visits: 6 }],
       by_age: [{ key: "0_4", visits: 3 }, { key: "25_44", visits: 11 }],
@@ -89,7 +90,7 @@ test("the owner reads patient volume, consultations, revenue and stock for a cho
   await expect(page.getByTestId("volume-totals")).toContainText("Nouvelles inscriptions");
   await expect(page.getByTestId("volume-age")).toContainText("Moins de 5 ans3");
   await expect(page.getByTestId("volume-department")).toContainText("Sans service11");
-  const month = new Date();
+  const month = new Date(CLINIC_MORNING_MS);
   const first = state.rpcCalls.find((c) => c.name === "report_patient_volume");
   expect(first?.body).toMatchObject({ p_from: iso(new Date(month.getFullYear(), month.getMonth(), 1)), p_to: iso(month), p_facility_id: null });
 
@@ -142,7 +143,7 @@ test("the owner exports a report to Excel and prints another; each export is rec
   await expect(page.getByTestId("revenue-totals")).toContainText("42 000 FCFA");
 
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Excel" }).click()]);
-  const month = new Date();
+  const month = new Date(CLINIC_MORNING_MS);
   expect(file.suggestedFilename()).toBe(`qlinicpal-revenue-${iso(new Date(month.getFullYear(), month.getMonth(), 1))}-${iso(month)}.xlsx`);
   const bytes = await readFile(await file.path());
   expect(bytes.subarray(0, 2).toString()).toBe("PK");

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, USER, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, USER, type MockState } from "./mock-supabase";
 import { openAdmin } from "./menu";
 
 // Group D of billing: discounts and approval (04.10), cancelling, refunds and reversals (04.11). Synthetic patients only.
@@ -24,12 +24,12 @@ function seed(state: MockState, permissions: string[]) {
 
 const visit = (id: string, patient: string, ticket: number, extra: Partial<MockState["visits"][number]> = {}) => ({
   id, patient_id: patient, ticket_number: ticket, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
-  checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null, department_id: null,
+  checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 1, with_name: null, department_id: null,
   assigned_membership_id: null, ...extra,
 });
 
 /** An issued invoice of one consultation, nothing paid yet. */
-const issued = (state: MockState, visitId: string, issuedAt = new Date().toISOString(), paid = 0) => state.invoices.push({
+const issued = (state: MockState, visitId: string, issuedAt = new Date(CLINIC_MORNING_MS).toISOString(), paid = 0) => state.invoices.push({
   id: `inv-${state.invoices.length + 1}`, visit_id: visitId, invoice_number: `ESP-INV-2026-00000${state.invoices.length + 1}`,
   status: paid === 0 ? "issued" : paid === 5000 ? "paid" : "partially_paid", total_minor: 5000, paid_minor: paid,
   created_at: issuedAt, issued_at: issuedAt,
@@ -38,6 +38,7 @@ const issued = (state: MockState, visitId: string, issuedAt = new Date().toISOSt
 });
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/sign-in");
@@ -49,13 +50,13 @@ async function signIn(page: Page, state: MockState) {
 
 const draft = (state: MockState, visitId: string) => state.invoices.push({
   id: `inv-${state.invoices.length + 1}`, visit_id: visitId, invoice_number: null, status: "draft", total_minor: 5000, paid_minor: 0,
-  created_at: new Date().toISOString(), issued_at: null, row_version: 3,
+  created_at: new Date(CLINIC_MORNING_MS).toISOString(), issued_at: null, row_version: 3,
   items: [{ id: "it-1", service_id: "svc-1", description: "Consultation générale", unit_price_minor: 5000, quantity: 1, line_total_minor: 5000 }],
 });
 const request = (state: MockState, kind: string, extra: Partial<MockState["adjustments"][number]> = {}) => state.adjustments.push({
   id: `adj-${state.adjustments.length + 1}`, invoice_id: "inv-1", kind, status: "pending", amount_minor: null,
   reason: "Facture faite en double", method: null, provider: null, reference: null, receipt_id: null,
-  requested_by: "22222222-2222-4222-8222-222222222222", requested_by_name: "Carl Cashier", requested_at: new Date().toISOString(),
+  requested_by: "22222222-2222-4222-8222-222222222222", requested_by_name: "Carl Cashier", requested_at: new Date(CLINIC_MORNING_MS).toISOString(),
   decided_by_name: null, decided_at: null, decision_note: null, ...extra,
 });
 
@@ -136,7 +137,7 @@ test("a cashier asks for a refund and a reversal; a reversed receipt is stamped"
   issued(state, "v-1");
   Object.assign(state.invoices[0]!, { status: "paid", paid_minor: 5000 });
   state.receipts.push({ id: "r-1", receipt_number: "ESP-REC-2026-000001", invoice_id: "inv-1", total_minor: 5000,
-    received_at: new Date().toISOString(), parts: [{ method: "mobile_money", provider: "mtn", reference: "MP-1", amount_minor: 5000 }],
+    received_at: new Date(CLINIC_MORNING_MS).toISOString(), parts: [{ method: "mobile_money", provider: "mtn", reference: "MP-1", amount_minor: 5000 }],
     invoice_after: { id: "inv-1", visit_id: "v-1", invoice_number: "ESP-INV-2026-000001", status: "paid", total_minor: 5000, paid_minor: 5000,
       due_minor: 0, items: state.invoices[0]!.items } });
   await signIn(page, state);
@@ -168,9 +169,9 @@ test("a cashier asks for a refund and a reversal; a reversed receipt is stamped"
   expect(state.rpcCalls.filter((c) => c.name === "request_adjustment").at(-1)!.body).toMatchObject({ p_kind: "reversal", p_receipt_id: "r-1" });
 
   // Once someone else approved, the receipt is stamped and the amount is owed again.
-  Object.assign(state.adjustments.at(-1)!, { status: "approved", decided_by_name: "Owner Synthia", decided_at: new Date().toISOString() });
+  Object.assign(state.adjustments.at(-1)!, { status: "approved", decided_by_name: "Owner Synthia", decided_at: new Date(CLINIC_MORNING_MS).toISOString() });
   Object.assign(state.invoices[0]!, { status: "issued", paid_minor: 0 });
-  state.receipts[0]!.reversed_at = new Date().toISOString();
+  state.receipts[0]!.reversed_at = new Date(CLINIC_MORNING_MS).toISOString();
   await page.reload();
   await expect(page.getByTestId("invoice-due")).toHaveText(/5\s000\sFCFA/);
   await expect(page.getByText("Annulé", { exact: true })).toBeVisible();
@@ -261,16 +262,16 @@ test("a test cancelled after the bill was paid shows on the bill and its refund 
   // 7000 billed, 5000 paid; the smear cancelled (its 2000 was still owed: taken off), then the blood count (already paid: given back).
   state.invoices.push({
     id: "inv-1", visit_id: "v-1", invoice_number: "ESP-INV-2026-000001", status: "paid", total_minor: 5000, paid_minor: 5000,
-    credited_minor: 2000, created_at: new Date().toISOString(), issued_at: new Date().toISOString(), row_version: 3,
+    credited_minor: 2000, created_at: new Date(CLINIC_MORNING_MS).toISOString(), issued_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3,
     items: [
       { id: "it-1", service_id: "svc-9", description: "Goutte épaisse", unit_price_minor: 2000, quantity: 1, line_total_minor: 2000 },
       { id: "it-2", service_id: "svc-8", description: "Numération formule sanguine", unit_price_minor: 5000, quantity: 1, line_total_minor: 5000 },
     ],
     credits: [
       { id: "cr-1", invoice_item_id: "it-1", description: "Goutte épaisse", value_minor: 2000, credited_minor: 2000, refund_due_minor: 0,
-        created_at: new Date().toISOString() },
+        created_at: new Date(CLINIC_MORNING_MS).toISOString() },
       { id: "cr-2", invoice_item_id: "it-2", description: "Numération formule sanguine", value_minor: 5000, credited_minor: 0,
-        refund_due_minor: 5000, created_at: new Date().toISOString() },
+        refund_due_minor: 5000, created_at: new Date(CLINIC_MORNING_MS).toISOString() },
     ],
   });
   await signIn(page, state);

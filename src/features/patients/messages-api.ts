@@ -103,3 +103,20 @@ export async function listPatientReminders(organizationId: string, patientId: st
     id: r.id, type: r.type, channel: r.channel, status: r.status, targetAt: r.target_at, scheduledAt: r.scheduled_at,
     cancelReason: r.cancel_reason, timeZone: r.timezone }));
 }
+
+/** UAT-32: a message to a patient, newest first. kind "news": a message from the clinic, with its text. */
+export interface PatientMessage {
+  kind: "news" | "test" | ReminderType | "doctor_day_summary";
+  body: string | null;
+  at: string;
+  status: "pending" | "skipped" | "queued" | "sent" | "delivered" | "read" | "failed" | "undelivered";
+  channel: "sms" | "whatsapp" | null;
+  to: string | null;
+  by: string | null;
+}
+
+export async function listPatientMessages(organizationId: string, patientId: string): Promise<PatientMessage[]> {
+  const { data, error } = await getSupabase().rpc("list_patient_messages", { p_organization_id: organizationId, p_patient_id: patientId });
+  if (error) throw error;
+  return (data ?? []) as PatientMessage[];
+}

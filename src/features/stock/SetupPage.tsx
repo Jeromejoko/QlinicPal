@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -38,8 +39,7 @@ export function SetupPage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>
-      <StockTabs />
+      <PageHeader title={t("nav.stock")}><StockTabs /></PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       {setup && organizationId && (
         <>

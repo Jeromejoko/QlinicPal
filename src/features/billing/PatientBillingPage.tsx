@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -35,18 +36,14 @@ export function PatientBillingPage() {
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
       {data && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-muted">{t("history.title")}</p>
-              <h1 className="text-[26px] font-bold">{patientName(data.patient)}</h1>
-              <p className="font-mono text-muted">{data.patient.patientNumber}</p>
-            </div>
-            {clinic?.permissions.has("patient.read") && (
+          <PageHeader title={patientName(data.patient)} eyebrow={t("history.title")}
+            action={clinic?.permissions.has("patient.read") ? (
               <Link to={`/patients/${data.patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                 {t("history.openRecord")}
               </Link>
-            )}
-          </div>
+            ) : undefined}>
+            <p className="w-full font-mono text-muted">{data.patient.patientNumber}</p>
+          </PageHeader>
           <PatientBillingSummary data={data} />
         </>
       )}

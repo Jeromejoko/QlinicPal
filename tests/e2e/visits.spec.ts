@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 
 // Group 3: walk-in, check-in, queue, assignment, visit steps. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -15,6 +15,7 @@ const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.ch
 const NURSE = [...RECEPTION, "triage.record"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -87,7 +88,7 @@ test("an emergency is always urgent and goes to the top of the queue", async ({ 
 test("the nurse takes vitals without moving anyone; a patient who left is removed with a reason", async ({ page }) => {
   const state = freshState();
   seed(state, NURSE);
-  const now = new Date().toISOString();
+  const now = new Date(CLINIC_MORNING_MS).toISOString();
   state.visits = [
     { id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
       checked_in_at: now, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null },
@@ -126,7 +127,7 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
   const state = freshState();
   seed(state, [...NURSE, "visit.close_clinical"]);
   state.visits = [{ id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in",
-    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+    waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 1, with_name: null,
     department_id: null, assigned_membership_id: null }];
   await signIn(page, state);
   await page.goto("/visits");

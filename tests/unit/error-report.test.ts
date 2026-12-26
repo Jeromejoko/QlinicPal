@@ -54,6 +54,8 @@ describe("sending error reports (TD-016)", () => {
     reportError("screen", crash());
     reportError("unhandled", new TypeError("Failed to fetch"));
     reportError("screen", new TypeError("Failed to fetch dynamically imported module: https://app.test/assets/X.js"));
+    // Safari, when a new version replaced the file and the server answered with a page.
+    reportError("screen", new TypeError("'text/html' is not a valid JavaScript MIME type."));
     reportError("unhandled", "Script error.");
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: "screen", message: 'TypeError: Cannot read properties of undefined (reading "…")', appVersion: "dev" });

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -71,11 +72,10 @@ export function DuplicatesPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <Link to="/patients" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] font-bold">{t("duplicates.title")}</h1>
-        <p className="text-muted">{t("duplicates.intro")}</p>
-      </div>
+      <PageHeader title={t("duplicates.title")}
+        back={<Link to="/patients" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>}>
+        <p className="w-full text-muted">{t("duplicates.intro")}</p>
+      </PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       {pairs === null && !error && <p className="text-muted">{t("common.loading")}</p>}
       {pairs?.length === 0 && <p className="text-muted">{t("duplicates.none")}</p>}
@@ -257,11 +257,10 @@ export function MergePage() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("merge.back")}</Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] font-bold">{t("merge.title")}</h1>
-        <p className="text-muted">{t("merge.intro")}</p>
-      </div>
+      <PageHeader title={t("merge.title")}
+        back={<Link to={back} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("merge.back")}</Link>}>
+        <p className="w-full text-muted">{t("merge.intro")}</p>
+      </PageHeader>
       {!aId && <Alert>{t("profile.notFound")}</Alert>}
       {aId && !bId && organizationId && (
         <PickOther organizationId={organizationId} exclude={aId} onPick={(id) => setParams({ a: aId, b: id })} />

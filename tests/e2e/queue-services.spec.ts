@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Queue services (docs/feature-specs/queue-services.md): a walk-in for Lab, Pharmacy or Imaging gets its own number of
 // the day (L-001, P-001…) and goes straight to After consultation with its Lab / Pharmacy tag (no consultation card);
@@ -19,6 +19,7 @@ function seed(state: MockState, permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -109,7 +110,7 @@ test("the pharmacist sees the Pharmacy list on the Pharmacy page and presses Don
     locations: [{ id: "loc-2", facility_id: state.facility.id, site_name: "Clinique Espoir", name: "Pharmacie", kind: "pharmacy",
       department_id: null, department_name: null, archived: false, row_version: 1 }] };
   state.visits.push({ id: "v-ph", patient_id: "p-2", ticket_number: 1, visit_type: "pharmacy_only", priority: "normal",
-    status: "checked_in", waiting_for: "pharmacy", checked_in_at: new Date(Date.now() - 6 * 60_000).toISOString(), called_at: null,
+    status: "checked_in", waiting_for: "pharmacy", checked_in_at: new Date(CLINIC_MORNING_MS - 6 * 60_000).toISOString(), called_at: null,
     row_version: 1, with_name: null, department_id: null, assigned_membership_id: null, service: "pharmacy", service_label: "P-004" });
   await signIn(page, state);
   await page.goto("/pharmacy");

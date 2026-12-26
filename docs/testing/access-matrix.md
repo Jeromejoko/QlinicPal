@@ -169,6 +169,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_documents` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `list_patient_lab_results` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `list_patient_message_consents` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `list_patient_messages` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `list_patient_notifications` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `list_patient_prescriptions` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `list_patient_segments` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -287,8 +288,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_opening_hours` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_patient_emergency_contacts` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `set_patient_insurance` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
-| `set_patient_message_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
-| `set_patient_news_consent` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `set_patient_messaging` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `set_patient_register` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `set_prescription_only` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `set_queue_services` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |

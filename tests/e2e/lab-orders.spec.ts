@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 import { openAdmin } from "./menu";
 
 // Group 12: lab requests from the consultation, walk-in and outside requests, the lab worklist (06.03-06.05). Synthetic data only.
@@ -18,8 +18,8 @@ function seed(state: MockState, permissions: string[]) {
       dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(), status: "active", ids: [] },
   ];
   const visit = (id: string, patient: string, ticket: number, type: string) => ({ id, patient_id: patient, ticket_number: ticket,
-    visit_type: type, priority: "normal", status: "in_care", waiting_for: "doctor", checked_in_at: new Date().toISOString(),
-    called_at: new Date().toISOString(), row_version: 3, with_name: "Aline Mbarga", department_id: null, assigned_membership_id: null });
+    visit_type: type, priority: "normal", status: "in_care", waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(),
+    called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3, with_name: "Aline Mbarga", department_id: null, assigned_membership_id: null });
   state.visits.push(visit("v-1", "p-1", 7, "consultation"), visit("v-2", "p-2", 8, "lab_only"));
   state.services = [{ id: "s-ge", name: "Goutte épaisse", code: "GE", category: "laboratory", archived: false, row_version: 1,
     prices: [{ amount_minor: 2000, valid_from: new Date(2026, 0, 1).toISOString(), set_by: "Aline Mbarga" }] }];
@@ -30,6 +30,7 @@ function seed(state: MockState, permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

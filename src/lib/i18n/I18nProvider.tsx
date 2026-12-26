@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { I18nContext } from "./context";
-import { initialLocale, isLocaleLoaded, loadLocale, LOCALE_STORAGE_KEY as STORAGE_KEY, translate, type Locale,
+import { initialLocale, isAreaLoaded, isLocaleLoaded, loadArea, loadLocale, LOCALE_STORAGE_KEY as STORAGE_KEY, translate, type Locale,
   type TranslationKey } from "./index";
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const [ready, setReady] = useState(() => isLocaleLoaded(locale));
   const [failed, setFailed] = useState(false);
+  // TD-201: the error texts arrive in the background once the language is ready; screens re-render with them.
+  const [errorTexts, setErrorTexts] = useState(0);
 
   useEffect(() => {
     if (ready) return;
@@ -16,6 +18,19 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       live = false;
     };
   }, [locale, ready]);
+
+  useEffect(() => {
+    if (!ready || isAreaLoaded("errors", locale)) return;
+    let live = true;
+    const fetchTexts = () => loadArea("errors", locale).then(() => { if (live) setErrorTexts((n) => n + 1); },
+      // Connection lost: try again when it is back. Until then errors show the generic message.
+      () => live && window.addEventListener("online", fetchTexts, { once: true }));
+    void fetchTexts();
+    return () => {
+      live = false;
+      window.removeEventListener("online", fetchTexts);
+    };
+  }, [ready, locale]);
 
   // The new language is downloaded first, so the screen never shows keys while switching.
   const switchTo = useCallback((next: Locale) => {
@@ -42,7 +57,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       adoptDefault,
       t: (key: TranslationKey, params?: Record<string, string | number>) => translate(locale, key, params),
     }),
-    [locale, setLocale, adoptDefault],
+    // errorTexts: a new t once the error texts arrive, so messages already on screen take their own wording.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locale, setLocale, adoptDefault, errorTexts],
   );
 
   // Nothing to say yet in either language: a blank, busy page for the fraction of a second the language takes.

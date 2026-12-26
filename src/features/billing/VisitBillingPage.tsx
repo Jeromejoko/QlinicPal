@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -89,27 +90,26 @@ export function VisitBillingPage() {
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
       {data && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-[26px] font-bold">{patientName(data.patient)}</h1>
-              <p className="text-muted">
-                <span className="font-mono">{data.patient.patientNumber}</span>
-                {" · "}{t("visitBilling.ticket", { number: data.visit.ticketNumber })}
-                {" · "}{data.visit.facilityName}
-                {" · "}{new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "long", timeZone: "UTC" })
-                  .format(new Date(`${data.visit.ticketDate}T00:00:00Z`))}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <div className="flex flex-wrap gap-2">
+          <PageHeader title={patientName(data.patient)}
+            badges={(
+              <>
                 {data.visit.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
                 <Badge tone={STATE_TONE[data.billingState]}>{t(`billingState.${data.billingState}`)}</Badge>
-              </div>
+              </>
+            )}
+            action={(
               <Link to={`/finance/invoices/patients/${data.patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                 {t("history.link")}
               </Link>
-            </div>
-          </div>
+            )}>
+            <p className="w-full text-muted">
+              <span className="font-mono">{data.patient.patientNumber}</span>
+              {" · "}{t("visitBilling.ticket", { number: data.visit.ticketNumber })}
+              {" · "}{data.visit.facilityName}
+              {" · "}{new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "long", timeZone: "UTC" })
+                .format(new Date(`${data.visit.ticketDate}T00:00:00Z`))}
+            </p>
+          </PageHeader>
           {data.visit.status === "cancelled" && <Alert tone="info">{t("visitBilling.cancelled")}</Alert>}
           {data.paymentRequired && <Alert tone="info">{t("visitBilling.payFirst")}</Alert>}
           {data.otherDueMinor > 0 && (

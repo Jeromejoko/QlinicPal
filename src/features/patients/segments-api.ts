@@ -11,6 +11,10 @@ export interface SegmentFilter {
   visit?: VisitFilter; from?: string; to?: string; age_min?: number; age_max?: number;
   sex?: "female" | "male" | "other" | "unknown"; town?: string; service_id?: string;
   last_visit_from?: string; last_visit_to?: string;
+  /** UAT-32: one patient (Send message on the record). */
+  patient_id?: string;
+  /** TD-292: the patients the record asks again (agreed under the reminders-only text, or to clinic messages only). */
+  messages?: "ask_again";
 }
 
 export const canUseSegments = (p: Set<string> | undefined) =>
@@ -19,7 +23,7 @@ export const canUseSegments = (p: Set<string> | undefined) =>
 /** Address parameters ↔ filter, so a filter can be linked to (from a report) and survives a refresh. */
 const PARAMS: [keyof SegmentFilter, string, "text" | "number"][] = [["visit", "visit", "text"], ["from", "from", "text"], ["to", "to", "text"],
   ["age_min", "amin", "number"], ["age_max", "amax", "number"], ["sex", "sex", "text"], ["town", "town", "text"],
-  ["service_id", "service", "text"], ["last_visit_from", "lvfrom", "text"], ["last_visit_to", "lvto", "text"]];
+  ["service_id", "service", "text"], ["last_visit_from", "lvfrom", "text"], ["last_visit_to", "lvto", "text"], ["messages", "msg", "text"]];
 
 export function filterFromParams(params: URLSearchParams): SegmentFilter {
   const f: Record<string, string | number> = {};
@@ -29,6 +33,7 @@ export function filterFromParams(params: URLSearchParams): SegmentFilter {
     if (kind === "number") { const n = Number(v); if (Number.isInteger(n)) f[key] = n; } else f[key] = v;
   }
   if (f.visit && !VISIT_FILTERS.includes(f.visit as VisitFilter)) delete f.visit;
+  if (f.messages && f.messages !== "ask_again") delete f.messages;
   // A period matters only for seen / new / returning (and the service).
   if (!f.visit || f.visit === "lapsed") { if (!f.service_id) { delete f.from; delete f.to; } }
   return f as SegmentFilter;
@@ -48,7 +53,7 @@ export const newsLink = (f: SegmentFilter, segmentId?: string | null) =>
   `/patients/news?${query(f)}${segmentId ? `&segment=${encodeURIComponent(segmentId)}` : ""}`;
 
 /** The keys the patient list sends as segment filters; sex and age are its own filters. */
-export const MORE_KEYS = ["visit", "from", "to", "town", "service_id", "last_visit_from", "last_visit_to"] as const;
+export const MORE_KEYS = ["visit", "from", "to", "town", "service_id", "last_visit_from", "last_visit_to", "messages"] as const;
 export const moreFilters = (f: SegmentFilter): SegmentFilter =>
   Object.fromEntries(MORE_KEYS.filter((k) => f[k] !== undefined).map((k) => [k, f[k]])) as SegmentFilter;
 

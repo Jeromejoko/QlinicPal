@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // A simpler queue board (docs/feature-specs/03.08c-queue-simplify.md): tickets show only their code, position, name,
 // sex · age and at most two tags; every tag opens the right page; a failed move snaps back with a toast; a service with
 // no price asks what to do; earlier days are off the board. Synthetic patients only.
 const STAFF = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage",
   "payment.record", "invoice.read", "triage.record", "lab.worklist.read", "pharmacy.dispense", "clinic.settings.manage"];
-const siteDay = (n = 0) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const siteDay = (n = 0) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const ago = (minutes: number) => new Date(CLINIC_MORNING_MS - minutes * 60_000).toISOString();
 type V = MockState["visits"][number];
 
 function seed(state: MockState, { priced = true } = {}) {
@@ -68,6 +68,7 @@ function seed(state: MockState, { priced = true } = {}) {
 
 async function open(page: Page, state: MockState) {
   await page.setViewportSize({ width: 1600, height: 900 });
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

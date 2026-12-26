@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -112,14 +113,9 @@ export function GovReportPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-5 print:hidden">
-        <Link to="/reports/government" className="text-brand-hover underline">{t("dhis2.report.back")}</Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-[26px] font-bold">{report.form.name}</h1>
-            <p className="text-muted">{t("dhis2.report.siteLine", { site: report.site.name, month, version: v.version })}{" "}
-              <Badge tone={draft ? "warning" : "success"} data-testid="report-status">{t(`dhis2.status.${v.status}`)}</Badge>
-            </p>
-          </div>
+        <PageHeader title={report.form.name} back={<Link to="/reports/government" className="text-brand-hover underline">{t("dhis2.report.back")}</Link>}
+          badges={<Badge tone={draft ? "warning" : "success"} data-testid="report-status">{t(`dhis2.status.${v.status}`)}</Badge>}>
+          <p className="text-muted">{t("dhis2.report.siteLine", { site: report.site.name, month, version: v.version })}</p>
           {report.versions.length > 1 && (
             <div className="min-w-56">
               <SelectField label={t("dhis2.report.versions")} value={String(v.version)} onChange={(e) => open(Number(e.target.value))}>
@@ -129,7 +125,7 @@ export function GovReportPage() {
               </SelectField>
             </div>
           )}
-        </div>
+        </PageHeader>
 
         {v.approved_at && <p data-testid="approved-by">{t("dhis2.report.approvedBy", { name: v.approved_by ?? "", date: when(v.approved_at) })}</p>}
         {draft && <Alert tone="info">{t("dhis2.report.draftNote")}</Alert>}

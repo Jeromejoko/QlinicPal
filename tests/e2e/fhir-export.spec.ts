@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 /* 11.13: one patient's record as a FHIR R4 file and a referral summary; the clinic's read-only FHIR API switch. Synthetic data only. */
 const EXPORTER = ["patient.read", "clinical.read", "clinical.write", "audit.read", "patient.record.export", "data.export"];
@@ -8,7 +8,7 @@ const EXPORTER = ["patient.read", "clinical.read", "clinical.write", "audit.read
 function seed(state: MockState, permissions: string[]) {
   state.hasClinic = true;
   state.permissions = permissions;
-  const at = new Date().toISOString();
+  const at = new Date(CLINIC_MORNING_MS).toISOString();
   state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Ngo Testa", given_names: "Hélène", sex: "female",
     date_of_birth: "1980-03-01", dob_is_estimated: false, phone_primary: "+237699000111", created_at: new Date(2026, 0, 1).toISOString(),
     status: "active", ids: [] }];
@@ -18,6 +18,7 @@ function seed(state: MockState, permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -31,7 +32,8 @@ test("the export asks the reason, downloads a FHIR Bundle and prints a referral 
   seed(state, EXPORTER);
   await signIn(page, state);
   await page.goto("/patients/p-1");
-  await page.getByTestId("fhir-export-link").click();
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByTestId("menu-fhir").click();
   await expect(page.getByRole("heading", { name: "Export FHIR", level: 1 })).toBeVisible();
 
   const prepare = page.getByRole("button", { name: "Préparer l'export" });
@@ -63,7 +65,7 @@ test("without every right there is no link, and the page sends people back", asy
   await signIn(page, state);
   await page.goto("/patients/p-1");
   await expect(page.getByTestId("profile-number")).toBeVisible();
-  await expect(page.getByTestId("fhir-export-link")).toHaveCount(0);
+  await expect(page.getByTestId("menu-fhir")).toHaveCount(0);
   await page.goto("/patients/p-1/fhir");
   await expect(page).toHaveURL(/\/patients\/p-1$/);
   expect(state.rpcCalls.some((c) => c.name === "export_patient_fhir")).toBe(false);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Backlog task 22: patient segments and News messages. Synthetic names and numbers only.
+// Backlog task 22: patient segments and messages (UAT-32: "Send message"). Synthetic names and numbers only.
 const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "finance.reports.read", "patient.read", "stock.read"];
 
 function ownerState(): MockState {
@@ -34,7 +34,7 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("the owner filters the patient list by town, saves the filter and sends a News message to those patients", async ({ page }) => {
+test("the owner filters the patient list by town, saves the filter and sends a message to those patients", async ({ page }) => {
   const state = ownerState();
   await signIn(page, state);
   await page.goto("/patients");
@@ -71,17 +71,20 @@ test("the owner filters the patient list by town, saves the filter and sends a N
   await expect(page).toHaveURL(/town=DOUALA.*segment=seg-1/);
   await expect(table.getByRole("row")).toHaveCount(4);
 
-  // News: the count and the cost come first; only then the send button.
+  // UAT-32: "Send message", the count and the cost come first; only then the send button. No word "News".
+  await expect(page.getByTestId("news-link")).toHaveText("Envoyer un message");
   await page.getByTestId("news-link").click();
-  await expect(page.getByRole("heading", { name: "Message Actualités" })).toBeVisible();
-  await expect(page.getByTestId("segment-count")).toHaveText("3 patients · 2 acceptent les actualités");
+  await expect(page.getByRole("heading", { name: "Envoyer un message", level: 1 })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(/Actualités|News/);
+  await expect(page.getByTestId("segment-count")).toHaveText("3 patients · 2 acceptent les messages");
+  await expect(page.getByTestId("send-warning")).toBeVisible();
   await page.getByLabel("Message", { exact: true }).fill("Journée de dépistage gratuit samedi.");
   await expect(page.getByRole("button", { name: /Envoyer à/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Voir les destinataires et le coût" }).click();
   const estimate = page.getByTestId("news-estimate");
   await expect(estimate).toContainText("Partira à 2 patients : 1 par WhatsApp, 1 par SMS.");
   await expect(estimate).toContainText("Coût estimé : 120 FCFA");
-  await expect(estimate).toContainText("1 patients de la liste n'ont pas accepté les actualités et sont exclus.");
+  await expect(estimate).toContainText("1 patients de la liste n'ont pas accepté les messages et sont exclus.");
   await page.getByRole("button", { name: "Envoyer à 2 patients" }).click();
   await expect(page.getByRole("status").filter({ hasText: "En file d'attente" })).toBeVisible();
   expect(state.rpcCalls.find((c) => c.name === "send_news")?.body).toMatchObject({ p_expected_recipients: 2, p_segment_id: "seg-1",
@@ -131,4 +134,19 @@ test("people other than the owner and clinic admin have no Segments", async ({ p
   await expect(page).toHaveURL(/\/patients$/);
   expect(state.rpcCalls.some((c) => c.name === "find_segment_patients")).toBe(false);
   expect(state.searches.every((b) => !b.p_segment)).toBe(true);
+});
+
+test("TD-292: More filters → To ask again lists the patients the record asks again", async ({ page }) => {
+  const state = ownerState();
+  state.patientInfo!["2"] = { ...state.patientInfo!["2"], ask_again: true };
+  await signIn(page, state);
+  await page.goto("/patients");
+  await page.getByRole("button", { name: "Plus de filtres" }).click();
+  await page.getByTestId("more-filters").getByLabel("Accord pour les messages").selectOption({ label: "À redemander" });
+  await expect(page).toHaveURL(/msg=ask_again/);
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect.poll(() => state.searches.at(-1)).toMatchObject({ p_segment: { messages: "ask_again" } });
+  await expect(table).toContainText("MBARGA Paul");
+  await expect(page.getByRole("button", { name: "Plus de filtres (1)" })).toBeVisible();
 });

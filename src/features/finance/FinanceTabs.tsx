@@ -24,7 +24,7 @@ export function FinanceTabs() {
   const sections = financeSections(clinic?.permissions);
   const current = sections.find((s) => s.prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`)));
   return (
-    <div className="flex flex-col gap-3 print:hidden">
+    <div className="flex w-full flex-col gap-3 print:hidden">
       <nav aria-label={t("nav.finance")} className="flex gap-1 overflow-x-auto border-b border-line">
         {sections.map((s) => (
           <NavLink key={s.key} to={s.pages[0]?.to ?? "/finance"} className={() => tabClass({ isActive: s === current })}

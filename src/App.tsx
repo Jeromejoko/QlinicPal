@@ -125,6 +125,8 @@ export default function App() {
                   <Route path="/patients/segments" element={<KeepSearch to="/patients" />} />
                   <Route path="/patients/duplicates" element={<DuplicatesPage />} />
                   <Route path="/patients/merge" element={<MergePage />} />
+                  {/* Typed by hand on production: "import" was read as a patient's id. */}
+                  <Route path="/patients/import" element={<Navigate to="/settings/import" replace />} />
                   <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                   <Route path="/patients/:patientId/print" element={<RecordPrintPage />} />
                   <Route path="/patients/:patientId/fhir" element={<AreaTexts areas="fhir"><FhirExportPage /></AreaTexts>} />
@@ -160,11 +162,11 @@ export default function App() {
                   <Route path="/finance/sessions" element={<CashSessionsPage />} />
                   <Route path="/finance/sessions/:sessionId" element={<CashSessionPage />} />
                   <Route path="/finance/discrepancies" element={<DiscrepanciesPage />} />
-                  <Route path="/finance/expenses" element={<ExpensesPage />} />
-                  <Route path="/finance/expenses/categories" element={<CategoriesPage />} />
+                  <Route path="/finance/expenses" element={<AreaTexts areas="finance"><ExpensesPage /></AreaTexts>} />
+                  <Route path="/finance/expenses/categories" element={<AreaTexts areas="finance"><CategoriesPage /></AreaTexts>} />
                   <Route path="/finance/transactions" element={<TransactionsPage />} />
-                  <Route path="/finance/suppliers" element={<SuppliersPage />} />
-                  <Route path="/finance/reports" element={<ReportsPage />} />
+                  <Route path="/finance/suppliers" element={<AreaTexts areas="finance"><SuppliersPage /></AreaTexts>} />
+                  <Route path="/finance/reports" element={<AreaTexts areas="finance"><ReportsPage /></AreaTexts>} />
                   <Route path="/pharmacy" element={<AreaTexts areas="stock"><PharmacyPage /></AreaTexts>} />
                   <Route path="/stock" element={<AreaTexts areas="stock"><StockPage /></AreaTexts>} />
                   <Route path="/stock/move" element={<AreaTexts areas="stock"><MovePage /></AreaTexts>} />

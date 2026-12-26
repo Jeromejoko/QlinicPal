@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -84,16 +85,13 @@ export function StaffPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-bold">{t("staff.title")}</h1>
-        {canManage && (
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Backlog task 23: the read-only roles grid. */}
-            {opsReady && <Link to="/staff/roles" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-brand-hover underline underline-offset-2">{t("roles.link")}</Link>}
-            <Button onClick={() => { setNotice(null); setInviting(true); }}>{t("staff.add")}</Button>
-          </div>
+      {/* UAT-38: Add on the title's line; the roles grid (backlog task 23) on the line below. */}
+      <PageHeader title={t("staff.title")}
+        action={canManage ? <Button onClick={() => { setNotice(null); setInviting(true); }}>{t("staff.add")}</Button> : null}>
+        {canManage && opsReady && (
+          <Link to="/staff/roles" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-brand-hover underline underline-offset-2">{t("roles.link")}</Link>
         )}
-      </div>
+      </PageHeader>
 
       {error && <Alert>{t(error)}</Alert>}
       {notice && (

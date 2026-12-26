@@ -1,14 +1,17 @@
-# Go-live plan (status on 23 December 2026)
+# Go-live plan (status on 25 December 2026)
 
 For the product owner. It puts the remaining steps in order, says who does each one, and points to the runbook that
 has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the decision is recorded there.
 
 **Where things stand**
-- All the software for the pilot is on `main` (last change: PR #141, UAT batch 1 queue board, after PR #140, UAT
-  batch 1 money agrees). No 🔴 row is left in `docs/tech-debt.md`. Batch 1's database is on production; the web app and
-  the nightly job are still to do (step 1a).
-- **Step 1 is done (23 December 2026, corrected).** The production database is at `20270309000001` and every
-  server function is deployed, `register-page-read` included: the run of *Apply database migrations* started by hand
+- All the software for the pilot is on `main` (last change: PR #151, UAT batch 3 printed documents, merge commit
+  `798f5f0`). No 🔴 row is left in `docs/tech-debt.md`.
+- **The production database is at `20270315000001`** (25 December 2026): run #157 of *Apply database migrations*
+  (commit `798f5f0`, project QlinicPal-Prod) applied `20270312000001` to `20270315000001`: the job alerts (TD-277,
+  #148), UAT batch 2 lab flow (#147, renamed in #149), UAT batch 3 lab test list (#150) and printed documents
+  (#151). See §1b.
+- **Step 1 is done (23 December 2026, corrected).** The production database was then at `20270309000001` (it is
+  now at `20270315000001`, see above) and every server function is deployed, `register-page-read` included: the run of *Apply database migrations* started by hand
   on 23 December 2026 at 08:33 UTC (commit `490fb55`, project QlinicPal-Prod) applied `20270303000001` to
   `20270309000001`. **Correction:** this plan said on 21 December that production was at `20270307000001`. That was
   wrong. The two runs of 21 December (04:10 and 04:38 UTC) were the automatic runs on **development**; production
@@ -34,7 +37,8 @@ has the details. The go / no-go list itself is in `pilot-launch.md` §1, and the
 | 8 | Set up the real clinic, then the go-live day | Owner, all staff | `pilot-launch.md` §2–3 |
 
 ## 1. Update the production database ✅ done 23 December 2026
-Production is at `20270309000001` and `register-page-read` is deployed (see above). For later updates, follow
+Production is at `20270315000001` (last run: #157, 25 December 2026) and `register-page-read` is deployed (see
+above). For later updates, follow
 `production-deploy.md` §"Each time", steps 3 to 6: **Actions → Apply database migrations → Run workflow →
 production**, then approve. Afterwards every migration must show a value in the *Remote* column.
 
@@ -76,8 +80,8 @@ UAT-41) can be tested on production once steps 6 and 7 are done. The run applied
    secrets to QlinicPal-Prod (and to development), then check **Integrations → Cron → Jobs**: `close-old-visits` and
    `send-reminders` show runs that *succeeded*. Until then, keep automatic reminders off for the pilot clinic.
    ✅ Done 23 December 2026 (both projects).
-7c. **Alerts for the jobs (TD-277).** After `20270312000001_job_health.sql` is merged, run **Apply database
-   migrations** for development, then production (as in step 5). Then **Actions → Daily error check → Run workflow**:
+7c. **Alerts for the jobs (TD-277).** ✅ `20270312000001_job_health.sql` is on production (run #157, 25 December
+   2026). Then **Actions → Daily error check → Run workflow**:
    both lines green. Each project then gets a "Database jobs need attention" issue only when a job fails, is late, or
    lacks a Vault secret (`error-monitoring.md` §"The database jobs"). With no messaging provider yet, a run of
    `send-reminders` that sends nothing is fine and raises no issue.
@@ -87,6 +91,25 @@ UAT-41) can be tested on production once steps 6 and 7 are done. The run applied
 
 If a screen shows an error after step 6, promote the previous Vercel deployment again; fix the database with a new
 migration (never edit an applied one).
+
+## 1b. UAT batches 2 and 3 and the job alerts ✅ database done 25 December 2026
+Run #157 of **Apply database migrations** (commit `798f5f0` of `main`, project QlinicPal-Prod, 25 December 2026)
+applied four migrations, in order:
+
+| Migration | Pull request |
+|---|---|
+| `20270312000001_job_health.sql` | #148, job alerts (TD-277) |
+| `20270313000001_lab_flow_uat.sql` | #147, UAT batch 2 lab flow (renamed in #149) |
+| `20270314000001_lab_tests_uat.sql` | #150, UAT batch 3 lab test list |
+| `20270315000001_lab_report_print.sql` | #151, UAT batch 3 printed documents |
+
+Still to do:
+1. **Web app after the database.** In Vercel, the Production deployment must be commit `798f5f0` (or later) of `main`
+   (as in §1a step 6).
+2. **Job alerts:** **Actions → Daily error check → Run workflow**: both lines green (step 7c).
+3. **Blood count (UAT-48):** at the pilot clinic, **Laboratory → Test list**: the lab service "Numération formule
+   sanguine" is flagged; add it from the starter list, then check its measures and normal values before ordering it.
+4. Tell the testers that UAT-40 to UAT-51 and UAT-53 to UAT-56 can be tested on production.
 
 ## 2. Web app and database at the same version
 The web app on Vercel and the database are updated separately. While the database is behind, the newest screens

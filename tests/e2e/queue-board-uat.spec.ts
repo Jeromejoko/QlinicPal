@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, MY_MEMBERSHIP, type MockState } from "./mock-supabase";
+import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, MY_MEMBERSHIP, type MockState } from "./mock-supabase";
 
 // UAT batch 1, queue board (docs/feature-specs/uat-batch1-queue-board.md): Expected is the first column, always shown
 // (UAT-20); one main button per card (UAT-21); "Did not come, book again" (UAT-16); the doctor's own visits to close
@@ -7,9 +7,11 @@ import { freshState, mockSupabase, MY_MEMBERSHIP, type MockState } from "./mock-
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const DOCTOR = ["patient.read", "queue.manage", "visit.assign", "visit.close_clinical", "clinical.write", "triage.record"];
 
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+// TD-297: a fixed clinic morning for the browser and the mock alike, whatever time the tests run.
+const NOW_MS = CLINIC_MORNING_MS;
+const ago = (minutes: number) => new Date(NOW_MS - minutes * 60_000).toISOString();
 /** A local date in Douala (UTC+1), n days from today. */
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(NOW_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 type V = MockState["visits"][number];
 
 /** MBALLA waits for the doctor; BELLO was booked 40 minutes ago and has not come; ACHU is with the signed-in doctor since yesterday. */
@@ -37,6 +39,7 @@ function seed(state: MockState, permissions: string[], { appointments = true } =
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

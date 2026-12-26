@@ -169,8 +169,8 @@ describe("UAT batch 2: handover and shares (UAT-43, UAT-49, UAT-56)", () => {
     n = await notices(c.doctor.user, c);
     expect(n.lab.every((x) => !x.new)).toBe(true);
     expect(n.unseen).toBe(0);
-    // No result value, test name or note is in the bell.
-    expect(JSON.stringify(n)).not.toMatch(/Positif|Glyc|Goutte|0\.9/);
+    // No result value, test name or note is in the bell ("40.98" in a time of day is not the result 0.9).
+    expect(JSON.stringify(n)).not.toMatch(/Positif|Glyc|Goutte|(?<!\d)0\.9/);
   });
 
   it("an urgent unpaid request goes straight to sampling, first on the list, and its bill stays owed (UAT-44)", async () => {

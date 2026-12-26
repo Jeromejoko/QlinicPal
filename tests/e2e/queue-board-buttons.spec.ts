@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Queue board buttons (docs/feature-specs/queue-board-buttons.md, 03.08-queue-fixes.md, 03.08c-queue-simplify.md): no
 // main button on a ticket, moves by "⋯" (or a drag); the vitals tag never blocks; the desk, the nurse or the doctor send a
@@ -9,10 +9,13 @@ const NURSE = ["patient.read", "queue.manage", "triage.record"];
 const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical", "clinical.write", "triage.record"];
 
 const siteDay = (ms: number) => new Date(ms + 3_600_000).toISOString().slice(0, 10);
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+// TD-297: a fixed clinic morning for the browser and the mock alike, so that an appointment "in 30 minutes" is still
+// today whatever time the tests run.
+const NOW_MS = CLINIC_MORNING_MS;
+const ago = (minutes: number) => new Date(NOW_MS - minutes * 60_000).toISOString();
+const inMinutes = (minutes: number) => new Date(NOW_MS + minutes * 60_000).toISOString();
 /** A local date in Douala (UTC+1), n days from today. */
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(NOW_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).toISOString();
 
 /** ACHU is booked in 30 minutes with Dr Daniel; BELLO was booked 40 minutes ago and has not come; MBALLA is waiting. */
@@ -34,12 +37,13 @@ function seed(state: MockState, permissions: string[]) {
   state.appointments = [booked("a-1", "p-1", inMinutes(30)), booked("a-3", "p-3", ago(40))];
   state.visits.push({ id: "v-2", patient_id: "p-2", ticket_number: 2, visit_type: "consultation", priority: "normal",
     status: "checked_in", waiting_for: "doctor", checked_in_at: ago(20), called_at: null, row_version: 1, with_name: null,
-    department_id: null, assigned_membership_id: "m-doctor", ticket_date: siteDay(Date.now()), pay_choice: "waived", waiver: "approved", service_label: "C-001" });
+    department_id: null, assigned_membership_id: "m-doctor", ticket_date: siteDay(NOW_MS), pay_choice: "waived", waiver: "approved", service_label: "C-001" });
   state.schedules.push({ membership_id: "m-doctor", slot_minutes: 30, row_version: 1, time_off: [],
     blocks: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, start: "08:00", end: "18:00" })) });
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

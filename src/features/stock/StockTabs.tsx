@@ -55,7 +55,7 @@ export function StockTabs() {
   }, [open]);
 
   return (
-    <nav aria-label={t("nav.stock")} className="flex flex-wrap items-end gap-1 border-b border-line print:hidden">
+    <nav aria-label={t("nav.stock")} className="flex w-full flex-wrap items-end gap-1 border-b border-line print:hidden">
       {main.map((tab) => (
         <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => tabClass(isActive)}>{t(tab.label)}</NavLink>
       ))}

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // UAT batch 3, part B (docs/feature-specs/uat-batch3-printed-documents.md): the printed lab report. Synthetic data only.
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "patient.read_basic",
@@ -12,7 +12,7 @@ function seed(state: MockState, language: "fr" | "en" | null) {
     date_of_birth: "1980-03-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(),
     status: "active", ids: [], preferred_language: language } as MockState["patients"][number]];
   state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
-    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+    waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3,
     with_name: "Aline Mbarga", department_id: null, assigned_membership_id: null });
   const def = (id: string, name: string, parameters: Record<string, unknown>[]) => ({ id, name, code: null, section: "haematology",
     sample_type: "blood", turnaround_hours: 2, service_id: null, archived: false, row_version: 1, parameters });
@@ -21,7 +21,7 @@ function seed(state: MockState, language: "fr" | "en" | null) {
       ranges: [{ sex: "any", low: 12, high: 16, critical_low: 7, critical_high: null }] }]),
     def("lt-ge", "Goutte épaisse", [{ key: "result", name: "Résultat", kind: "choice", choices: ["Négatif", "Positif"], abnormal: ["Positif"] }]),
   ];
-  const at = new Date().toISOString();
+  const at = new Date(CLINIC_MORNING_MS).toISOString();
   state.labSpecimens = [{ id: "sp-1", order_id: "lo-1", specimen_number: "KIN-S-2026-000001", sample_type: "blood",
     item_ids: ["li-1", "li-2"], collected_at: at, collected_by_name: "Luc Labo", rejected_at: null, reject_reason: null, row_version: 1 }];
   state.labResults = {
@@ -42,6 +42,7 @@ function seed(state: MockState, language: "fr" | "en" | null) {
 
 async function signIn(page: Page, state: MockState) {
   await page.addInitScript(() => { window.print = () => undefined; });
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

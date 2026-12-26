@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 import { openAdmin } from "./menu";
 
 // Synthetic patients only.
 async function signInAsReception(page: Page, state: MockState) {
   state.hasClinic = true;
   state.permissions = ["patient.read", "patient.create", "patient.update"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -60,7 +61,7 @@ test("a receptionist registers a patient and gets the patient number", async ({ 
 test("a possible duplicate is shown before registering; the person decides", async ({ page }) => {
   const state = freshState();
   state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Mballa", given_names: "Jean", sex: "male",
-    date_of_birth: "1985-03-02", dob_is_estimated: false, phone_primary: "+237677000002", created_at: new Date().toISOString(),
+    date_of_birth: "1985-03-02", dob_is_estimated: false, phone_primary: "+237677000002", created_at: new Date(CLINIC_MORNING_MS).toISOString(),
     status: "active", ids: [] }];
   await signInAsReception(page, state);
   await page.getByRole("link", { name: "Enregistrer un patient" }).click();
@@ -83,7 +84,7 @@ test("a possible duplicate is shown before registering; the person decides", asy
 test("a document already used by another patient is refused in the person's language", async ({ page }) => {
   const state = freshState();
   state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Autre", given_names: "Personne", sex: "female",
-    date_of_birth: null, dob_is_estimated: false, phone_primary: null, created_at: new Date().toISOString(), status: "active",
+    date_of_birth: null, dob_is_estimated: false, phone_primary: null, created_at: new Date(CLINIC_MORNING_MS).toISOString(), status: "active",
     ids: [{ type: "passport", value: "PA777" }] }];
   await signInAsReception(page, state);
   await page.getByRole("link", { name: "Enregistrer un patient" }).click();
@@ -101,6 +102,7 @@ test("an owner sets what registration requires, and the form follows", async ({ 
   const state = freshState();
   state.hasClinic = true;
   state.permissions = ["clinic.settings.manage", "patient.read", "patient.create"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -134,6 +136,7 @@ test("people without patient access do not see Patients", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   state.permissions = ["staff.manage"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -227,6 +230,7 @@ test("opening a patient from the list shows the record and keeps the search for 
 
   await expect(page.getByRole("heading", { name: "ÉBODÉ Hélène" })).toBeVisible();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000003");
+  await openDetails(page);
   await expect(page.getByText("Carte nationale d'identité (CNI)")).toBeVisible();
   await expect(page.getByText("CM-0003")).toBeVisible();
   await expect(page.getByText("Akwa, près de la pharmacie")).toBeVisible();
@@ -235,6 +239,7 @@ test("opening a patient from the list shows the record and keeps the search for 
   expect(state.rpcCalls.at(-1)?.body).toMatchObject({ p_organization_id: ORG_ID, p_patient_id: "p-3" });
   // Reception does not read the activity log, so the access list is not shown.
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "← Retour aux patients" }).click();
   await expect(page.getByRole("searchbox", { name: "Rechercher un patient" })).toHaveValue("ebode");
@@ -246,6 +251,7 @@ test("an owner sees who opened the record", async ({ page }) => {
   seedPatients(state, 1);
   state.hasClinic = true;
   state.permissions = ["patient.read", "audit.read", "staff.manage"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -253,6 +259,7 @@ test("an owner sees who opened the record", async ({ page }) => {
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
   await page.goto("/patients/p-1");
+  await openAccess(page);
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
   await expect(page.getByText("Aline Mbarga · a ouvert le dossier")).toBeVisible();
 });
@@ -276,8 +283,16 @@ test("after registering, the new record can be opened directly", async ({ page }
   await page.getByRole("button", { name: "Enregistrer le patient" }).click();
   await page.getByRole("link", { name: "Ouvrir le dossier" }).click();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
+  await openDetails(page);
   await expect(page.getByText("Inconnue, âge indiqué : ≈ 34 ans")).toBeVisible();
 });
+
+// UAT-37: identity, contact and the rest are on the Details tab; UAT-36: the access history opens from ⋯.
+const openDetails = (page: Page) => page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
+async function openAccess(page: Page) {
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" }).click();
+}
 
 // Group 1: 02.06 editing, 02.07 emergency contacts, 02.08 insurance. Synthetic data only.
 async function openFirstPatient(page: Page, state: MockState) {
@@ -285,6 +300,7 @@ async function openFirstPatient(page: Page, state: MockState) {
   await signInAsReception(page, state);
   await page.getByRole("link", { name: "NGO TESTA Hélène" }).click();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
+  await openDetails(page);
 }
 
 test("reception corrects a patient's phone and city", async ({ page }) => {
@@ -324,7 +340,7 @@ test("reception adds emergency contacts and insurance", async ({ page }) => {
   await openFirstPatient(page, state);
   await expect(page.getByText("Aucune personne à prévenir enregistrée.")).toBeVisible();
 
-  const contacts = page.locator("section, div").filter({ has: page.getByRole("heading", { name: "Personnes à prévenir" }) }).last();
+  const contacts = page.getByTestId("section-head").filter({ has: page.getByRole("heading", { name: "Personnes à prévenir" }) });
   await contacts.getByRole("button", { name: "Modifier" }).click();
   await page.getByLabel("Nom complet").fill("Marie Testa");
   await page.getByLabel("Lien").selectOption("parent");
@@ -339,7 +355,7 @@ test("reception adds emergency contacts and insurance", async ({ page }) => {
     p_row_version: 1, p_contacts: [{ full_name: "Marie Testa", relationship: "parent", phone: "+237699111222" }],
   });
 
-  const insurance = page.locator("div").filter({ has: page.getByRole("heading", { name: "Assurance", exact: true }) }).last();
+  const insurance = page.getByTestId("section-head").filter({ has: page.getByRole("heading", { name: "Assurance", exact: true }) });
   await insurance.getByRole("button", { name: "Modifier" }).click();
   await page.getByLabel("Assureur ou mutuelle").fill("Assurance Test SA");
   await page.getByLabel("Numéro de police ou d'adhérent").fill("POL-001");
@@ -360,18 +376,39 @@ test("reception adds emergency contacts and insurance", async ({ page }) => {
 test("people who may not change records see no edit buttons; owners see what was changed", async ({ page }) => {
   const state = freshState();
   seedPatients(state, 1);
-  state.access = [{ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section: "details",
+  state.access = [{ occurred_at: new Date(CLINIC_MORNING_MS).toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section: "details",
     fields: ["phone_primary", "city"] }];
   state.hasClinic = true;
   state.permissions = ["patient.read", "audit.read", "staff.manage"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
-  await page.goto("/patients/p-1");
-  await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
+  await page.goto("/patients/p-1?tab=details");
+  await expect(page.getByRole("heading", { name: "Identité", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Modifier" })).toHaveCount(0);
+  await openAccess(page);
+  await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
   await expect(page.getByText("Aline Mbarga · a modifié : téléphone, ville")).toBeVisible();
+});
+
+test("TD-294: if the message texts cannot download, registration still works, without the consent question", async ({ page }) => {
+  const state = freshState();
+  await page.route(/\/assets\/messages\.fr-[\w-]+\.js$/, (route) => route.abort("internetdisconnected"));
+  await signInAsReception(page, state);
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await page.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
+  await page.getByLabel("Prénoms").fill("Hélène Synthia");
+  await page.getByRole("radio", { name: "Femme" }).check();
+  await page.getByRole("radio", { name: "Seul l'âge est connu" }).check();
+  await page.getByLabel("Âge en années").fill("34");
+  await page.getByLabel("Téléphone", { exact: true }).fill("699 00 00 01");
+  await page.getByLabel("Ville").fill("Douala");
+  await expect(page.getByRole("heading", { name: "Messages au patient" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+  await expect(page.getByTestId("patient-number")).toHaveText("ESP-000001");
+  expect(state.rpcCalls.map((c) => c.name)).not.toContain("set_patient_messaging");
 });

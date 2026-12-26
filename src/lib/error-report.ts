@@ -65,7 +65,7 @@ export function browserOf(userAgent: string): string {
 
 /** Not bugs: a lost connection, a screen file missing after a new version, other sites' scripts, a layout warning. */
 export function isNoise(message: string): boolean {
-  return /failed to fetch|networkerror|load failed|network request failed|dynamically imported module|importing a module script failed|^script error\.?$|resizeobserver loop/i
+  return /failed to fetch|networkerror|load failed|network request failed|dynamically imported module|importing a module script failed|not a valid javascript mime type|^script error\.?$|resizeobserver loop/i
     .test(message);
 }
 

@@ -1,13 +1,28 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { errorMessageKey } from "@/lib/errors";
-import { loadLocale, translate } from "@/lib/i18n";
+import { errorMessageKey, KNOWN_CODES } from "@/lib/errors";
+import { loadArea, loadLocale, translate } from "@/lib/i18n";
+import { en } from "@/lib/i18n/en";
+import { errorsEn } from "@/lib/i18n/errors.en";
+import { billingEn } from "@/lib/i18n/billing.en";
+import { queueEn } from "@/lib/i18n/queue.en";
+import { importsEn } from "@/lib/i18n/imports.en";
+import { dhis2En } from "@/lib/i18n/dhis2.en";
 
 beforeAll(() => Promise.all([loadLocale("fr"), loadLocale("en")]));
 
 describe("errorMessageKey", () => {
-  it("maps database command codes to translated messages", () => {
+  it("maps database command codes to translated messages", async () => {
     expect(errorMessageKey({ message: "LAST_OWNER" })).toBe("error.LAST_OWNER");
+    // TD-201: before the error texts arrive, the generic message; then the code's own text.
+    expect(translate("fr", errorMessageKey({ message: "OWNER_ONLY" }))).toBe(translate("fr", "common.error"));
+    await loadArea("errors", "fr");
     expect(translate("fr", errorMessageKey({ message: "OWNER_ONLY" }))).toBe("Seul un propriétaire peut faire cela.");
+  });
+
+  it("has a text for every known code (TD-201: errorMessageKey no longer checks)", () => {
+    const files: Record<string, string>[] = [en, errorsEn, billingEn, queueEn, importsEn, dhis2En];
+    for (const code of KNOWN_CODES) expect(files.some((f) => Object.hasOwn(f, `error.${code}`)), code).toBe(true);
+    expect(Object.keys(en).filter((k) => k.startsWith("error."))).toEqual([]);
   });
 
   it("maps sign-in errors", () => {

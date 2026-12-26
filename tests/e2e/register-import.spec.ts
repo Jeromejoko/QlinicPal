@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // 02.12 register import (docs/feature-specs/02.12-register-import.md): "Add from register", duplicates shown before
 // saving, the old register number in search, register page photos and the imported history. Synthetic patients only.
@@ -22,6 +22,7 @@ function seed(permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -66,6 +67,7 @@ test("reception adds a patient from the register with a page photo; required fie
   await form.getByLabel("Page", { exact: true }).press("Enter");
 
   await expect(page).toHaveURL(/\/patients\/p-2$/);
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
   const section = page.getByTestId("register-section");
   await expect(section.getByTestId("imported-badge")).toHaveText("Importé du registre");
   await expect(section.getByTestId("register-number")).toHaveText("2018/311");
@@ -166,12 +168,12 @@ test("check-in: not found, add from register, and the patient is chosen", async 
 test("a doctor reads the imported history apart from notes, opens a page photo, and starts the follow-up to confirm", async ({ page }) => {
   const state = seed(DOCTOR);
   state.documents.push({ id: "d-reg", patient_id: "p-1", category: "register_page", title: "Register · 2019-A · 12", mime_type: "image/jpeg",
-    size_bytes: 1000, uploaded_at: new Date().toISOString(), uploaded_by: "Aline Mbarga", register_book: "2019-A", register_page: "12" });
+    size_bytes: 1000, uploaded_at: new Date(CLINIC_MORNING_MS).toISOString(), uploaded_by: "Aline Mbarga", register_book: "2019-A", register_page: "12" });
   state.registerImports = [{ id: "imp-1", patient_id: "p-1", decision: "linked", legacy_register_number: "2019/045", register_book: "2019-A",
     register_page: "12", first_visit_on: "2015-06-01", first_visit_approximate: true, history_summary: "Suivi HTA depuis 2015.",
-    key_diagnoses: ["hypertension", "diabetes"], override_reason: null, imported_at: new Date().toISOString(), row_version: 1 }];
+    key_diagnoses: ["hypertension", "diabetes"], override_reason: null, imported_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 1 }];
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=details");
   const section = page.getByTestId("register-section");
   const history = section.getByTestId("register-history");
   await expect(history).toContainText("Historique du registre (importé)");
@@ -208,6 +210,8 @@ test("a doctor reads the imported history apart from notes, opens a page photo, 
   expect(state.rpcCalls.filter((c) => c.name === "update_register_import").at(-1)!.body)
     .toMatchObject({ p_other_conditions: ["Goitre", "Ulcère gastrique"], p_row_version: 2 });
 
+  // The follow-up to confirm is with the medical information, on the Overview.
+  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Résumé" }).click();
   const toConfirm = page.getByTestId("chronic-to-confirm");
   await expect(toConfirm).toContainText("Du registre : à confirmer");
   await expect(toConfirm.getByRole("listitem")).toHaveCount(2);
@@ -217,6 +221,7 @@ test("a doctor reads the imported history apart from notes, opens a page photo, 
 
 test("in English", async ({ page }) => {
   const state = seed(RECEPTION);
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByRole("group", { name: "Langue" }).getByRole("button", { name: "English" }).click();

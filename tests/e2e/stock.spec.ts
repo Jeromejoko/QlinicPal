@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 18: catalogue, locations, stock in and out with batches (08.01-08.05, 08.07). Synthetic data only.
 export const STORE = ["stock.read", "stock.movement.post", "procurement.manage", "expense.create"];
 const NURSE = ["stock.read", "stock.movement.post"];
-const SOON = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
-const LATER = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10);
-const PAST = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+const SOON = new Date(CLINIC_MORNING_MS + 60 * 86400000).toISOString().slice(0, 10);
+const LATER = new Date(CLINIC_MORNING_MS + 400 * 86400000).toISOString().slice(0, 10);
+const PAST = new Date(CLINIC_MORNING_MS - 3 * 86400000).toISOString().slice(0, 10);
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

@@ -50,7 +50,8 @@ Out of scope:
 3. **Cleaning** (browser and database): email addresses → `[email]`; anything in quotes → `"…"`; ids (UUID) → `:id`;
    runs of 3 or more digits in a message (phone numbers, amounts, patient numbers) → `#`; in a stack, runs of 7 or more
    digits → `#` (line and column numbers stay).
-4. **Not reported** (not bugs): a lost connection (10.06), a screen file that could not be downloaded after a new
+4. **Not reported** (not bugs): a lost connection (10.06), a call not sent because the sign-in could not be renewed yet
+   (issue #146, `src/lib/session-fetch.ts`; shown as a lost connection), a screen file that could not be downloaded after a new
    version was deployed (the person is already offered a reload), the browser's "Script error." from other sites, and
    `ResizeObserver loop` warnings.
 5. **Limits:** at most 500 different fingerprints a day; beyond that only existing rows are counted. Rows older than

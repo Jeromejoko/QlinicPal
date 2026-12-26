@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { sessionFetch } from "./session-fetch";
 
 /**
  * Browser client: uses only the public (anon / publishable) key. All data access is protected by
@@ -18,7 +19,7 @@ export function getSupabase(): SupabaseClient {
     if (!url || !anonKey) {
       throw new Error("Supabase is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY");
     }
-    client = createClient(url, anonKey);
+    client = createClient(url, anonKey, { global: { fetch: sessionFetch(anonKey) } });
   }
   return client;
 }

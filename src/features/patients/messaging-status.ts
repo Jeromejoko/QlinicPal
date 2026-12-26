@@ -12,6 +12,9 @@ export function messagingStatus(record: PatientRecord): { label: TranslationKey;
   const n = record.news.consent;
   if (record.news.source === "stop_reply") return { label: "rec.msg.stop", tone: "danger", agreed: false };
   if (m === null && n === null) return { label: "msg.status.notAsked", tone: "danger", agreed: false };
+  // TD-301: under the two earlier questions a patient could refuse reminders and accept clinic news. Both answers are clear
+  // (nothing to ask again), and clinic messages do reach them, so the record must not say "Does not want messages".
+  if (m === "no" && n === "yes") return { label: "rec.msg.newsNoReminders", tone: "neutral", agreed: true };
   if (m === "no") return { label: "msg.status.no", tone: "neutral", agreed: false };
   if (m === "yes" && n !== "yes") return { label: "rec.msg.remindersOnly", tone: "warning", agreed: false };
   if (m !== "yes" && n === "yes") return { label: "rec.msg.newsOnly", tone: "warning", agreed: true };

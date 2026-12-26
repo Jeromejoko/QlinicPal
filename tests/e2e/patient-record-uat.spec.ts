@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // UAT batch 6 (docs/feature-specs/uat-batch6-patient-record.md): the patient record and messages. Synthetic patients only.
 const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "patient.read", "patient.create", "patient.update",
@@ -19,6 +19,7 @@ function seed(state: MockState, permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -164,7 +165,7 @@ test("UAT-35: reception sees no medical information and no allergy line", async 
 test("UAT-36: Access history and Merge are in ⋯ for the owner; the receptionist has no history; opening is still recorded", async ({ page }) => {
   const state = freshState();
   seed(state, OWNER);
-  state.access = [{ occurred_at: new Date().toISOString(), actor_name: "Paul Fictif", action: "patient.open" }];
+  state.access = [{ occurred_at: new Date(CLINIC_MORNING_MS).toISOString(), actor_name: "Paul Fictif", action: "patient.open" }];
   await signIn(page, state);
   await page.goto("/patients/p-1");
   await expect(page.getByTestId("access-history")).toHaveCount(0);

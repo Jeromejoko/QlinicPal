@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 import { openAdmin } from "./menu";
 
 // Group B of billing: invoices (04.03/04.04), payments (04.05-04.08), receipts (04.12) and D12. Synthetic patients only.
@@ -24,19 +24,20 @@ function seed(state: MockState, permissions: string[]) {
 
 const visit = (id: string, patient: string, ticket: number, extra: Partial<MockState["visits"][number]> = {}) => ({
   id, patient_id: patient, ticket_number: ticket, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
-  checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null, department_id: null,
+  checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 1, with_name: null, department_id: null,
   assigned_membership_id: null, ...extra,
 });
 
 /** An issued invoice of one consultation, nothing paid yet. */
 const issued = (state: MockState, visitId: string) => state.invoices.push({
   id: `inv-${state.invoices.length + 1}`, visit_id: visitId, invoice_number: `ESP-INV-2026-00000${state.invoices.length + 1}`,
-  status: "issued", total_minor: 5000, paid_minor: 0, created_at: new Date().toISOString(), issued_at: new Date().toISOString(),
+  status: "issued", total_minor: 5000, paid_minor: 0, created_at: new Date(CLINIC_MORNING_MS).toISOString(), issued_at: new Date(CLINIC_MORNING_MS).toISOString(),
   row_version: 2, items: [{ id: "it-1", service_id: "svc-1", description: "Consultation générale", unit_price_minor: 5000, quantity: 1,
     line_total_minor: 5000 }],
 });
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/sign-in");
@@ -163,7 +164,7 @@ function withVitals(state: MockState, ...visitIds: string[]) {
   for (const id of visitIds) {
     const v = state.visits.find((x) => x.id === id)!;
     (state.clinical[v.patient_id] ??= { vitals: [], items: [], no_known_allergies: null }).vitals.push({ id: `vs-${id}`, visit_id: id,
-      ticket_number: v.ticket_number, ticket_date: "2026-12-06", facility_name: "Site", recorded_at: new Date().toISOString(),
+      ticket_number: v.ticket_number, ticket_date: "2026-12-06", facility_name: "Site", recorded_at: new Date(CLINIC_MORNING_MS).toISOString(),
       recorded_by_name: "Aline Mbarga", temperature: 37, pulse: null, respiratory_rate: null, systolic: null, diastolic: null, spo2: null,
       weight: null, height: null, glucose: null, pain: null, note: null, struck_at: null, struck_reason: null, can_strike: true });
   }
@@ -296,7 +297,7 @@ test("04.12: no WhatsApp button for someone who cannot print receipts", async ({
   state.visits = [visit("v-1", "p-1", 1)];
   issued(state, "v-1");
   state.receipts.push({ id: "rc-1", invoice_id: "inv-1", receipt_number: "ESP-REC-2026-000001", total_minor: 5000,
-    received_at: new Date().toISOString(), parts: [{ method: "cash", provider: null, reference: null, amount_minor: 5000 }],
+    received_at: new Date(CLINIC_MORNING_MS).toISOString(), parts: [{ method: "cash", provider: null, reference: null, amount_minor: 5000 }],
     invoice_after: { ...state.invoices[0]!, status: "paid", paid_minor: 5000, due_minor: 0 } } as unknown as MockState["receipts"][number]);
   await signIn(page, state);
   await page.goto("/finance/invoices/receipts/rc-1");

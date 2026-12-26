@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 19: transfers, adjustments, counts, lab reagents, consumption (08.06, 08.08, 08.09, 08.12, 08.13). Synthetic data only.
 const STORE = ["stock.read", "stock.movement.post", "stock.adjust.request", "procurement.manage"];
 const OWNER = ["stock.read", "stock.adjust.approve", "clinic.settings.manage", "staff.read"];
 const LAB = ["stock.read", "stock.movement.post", "lab.catalog.manage"];
-const SOON = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
-const LATER = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10);
+const SOON = new Date(CLINIC_MORNING_MS + 60 * 86400000).toISOString().slice(0, 10);
+const LATER = new Date(CLINIC_MORNING_MS + 400 * 86400000).toISOString().slice(0, 10);
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -140,7 +141,7 @@ test("the lab sets reagents per test and sees what was missing", async ({ page }
   const state = stocked(LAB);
   state.labTests = [{ id: "t-1", name: "Glycémie", code: "GLY", section: "biochemistry", sample_type: "blood", turnaround_hours: 2,
     service_id: null, parameters: [], archived: false, row_version: 1 }];
-  state.stockShortfalls = [{ id: "sf-1", occurred_at: new Date().toISOString(), timezone: "Africa/Douala", site_name: "Clinique Espoir",
+  state.stockShortfalls = [{ id: "sf-1", occurred_at: new Date(CLINIC_MORNING_MS).toISOString(), timezone: "Africa/Douala", site_name: "Clinique Espoir",
     item_name: "Lancette", unit: "pièce", quantity: 2, location_name: "Paillasse", test_name: "Glycémie" }];
   await signIn(page, state);
   await page.goto("/stock/reagents");
@@ -162,7 +163,7 @@ test("the lab sets reagents per test and sees what was missing", async ({ page }
 
 test("the owner reads consumption per item and department", async ({ page }) => {
   const state = stocked(OWNER);
-  const base = { group_id: "g", occurred_at: new Date().toISOString(), timezone: "Africa/Douala", site_name: "Clinique Espoir",
+  const base = { group_id: "g", occurred_at: new Date(CLINIC_MORNING_MS).toISOString(), timezone: "Africa/Douala", site_name: "Clinique Espoir",
     item_id: "item-1", item_name: "Ocytocine 10 UI", unit: "ampoule", location_name: "Magasin central", batch_number: "LATE",
     expiry_date: LATER, supplier_name: null, unit_cost_minor: null, currency: null, reference: null, note: null, by_name: "Nina" };
   state.stockMovements = [

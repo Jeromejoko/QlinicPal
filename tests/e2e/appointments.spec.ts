@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 4: working hours, calendar, booking, moving, cancelling, arrival. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -16,7 +16,7 @@ const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.ch
 const withHours = (state: MockState) => state.schedules.push({ membership_id: "m-doctor", slot_minutes: 30, row_version: 1, time_off: [],
   blocks: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, start: "08:00", end: "18:00" })) });
 /** A local date in Douala (UTC+1), n days from today. */
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).toISOString();
 const appointment = (state: MockState, startsAt: string, patient = "p-1") => state.appointments.push({
   id: `a-${state.appointments.length + 1}`, patient_id: patient, membership_id: "m-doctor", starts_at: startsAt,
@@ -25,6 +25,7 @@ const appointment = (state: MockState, startsAt: string, patient = "p-1") => sta
 });
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -161,7 +162,7 @@ test.describe("phone list", () => {
     const state = freshState();
     seed(state, [...RECEPTION, "payment.record", "invoice.read"]);
     withHours(state);
-    appointment(state, new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString());
+    appointment(state, new Date(Math.floor(CLINIC_MORNING_MS / 60_000) * 60_000).toISOString());
     await signIn(page, state);
     await page.goto("/appointments");
     await page.getByTestId("calendar-appointment").click();
@@ -189,7 +190,7 @@ test.describe("phone list", () => {
     const state = freshState();
     seed(state, ["patient.read", "appointment.manage"]);
     withHours(state);
-    appointment(state, new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString());
+    appointment(state, new Date(Math.floor(CLINIC_MORNING_MS / 60_000) * 60_000).toISOString());
     await signIn(page, state);
     await page.goto("/appointments");
     await page.getByTestId("calendar-appointment").click();

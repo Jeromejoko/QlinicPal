@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 
 // Backlog task 19: the doctor's bell and the morning WhatsApp summary in My account. Synthetic names and numbers only.
-const today = new Date().toISOString().slice(0, 10);
+const today = new Date(CLINIC_MORNING_MS).toISOString().slice(0, 10);
 const iso = (time: string) => new Date(`${today}T${time}:00+01:00`).toISOString();
 
 function doctorState(): MockState {
@@ -28,6 +28,7 @@ function doctorState(): MockState {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("daniel@example.test");

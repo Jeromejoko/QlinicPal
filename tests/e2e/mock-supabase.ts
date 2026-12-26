@@ -318,8 +318,12 @@ async function applyProductionHeaders(page: Page): Promise<void> {
 let frozenNow: number | null = null;
 function nowMs() { return frozenNow ?? Date.now(); }
 
-/** TD-297: a fixed clinic morning, 10:00 in Douala (UTC+1), on a Friday. */
-export const CLINIC_MORNING = "2026-12-11T09:00:00Z";
+/**
+ * TD-297, TD-298: the clinic morning the browser tests run at: 10:00 in Douala (UTC+1) on the real Douala date when the
+ * test file loads. The calendar stays real (dates written in tests still make sense); only the hour is fixed, so
+ * "today", "in 30 minutes" and "2 hours ago" are the same day for the browser and the mock whenever the tests run.
+ */
+export const CLINIC_MORNING = `${new Date(Date.now() + 3_600_000).toISOString().slice(0, 10)}T09:00:00Z`;
 export const CLINIC_MORNING_MS = Date.parse(CLINIC_MORNING);
 
 /** TD-297: freeze the browser's clock and the mock's at the same instant. Call before mockSupabase (signIn). */

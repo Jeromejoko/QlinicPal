@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import writeXlsxFile from "write-excel-file/node";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // 02.12 phase 2 (docs/feature-specs/02.12-register-import-phase-2.md): import from a spreadsheet with preview, duplicates,
 // an error report and undo; register photos read by the (fake) AI reader, every row checked by a person before import.
@@ -25,6 +25,7 @@ function seed(permissions: string[], roleKey = "owner") {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -237,8 +238,8 @@ test("a person with only the Register import role finds the import and may start
 });
 
 function photoBatch(state: MockState, status: string) {
-  state.bulk = { ai_enabled: true, threshold: 0.8, ai_enabled_at: new Date().toISOString(), batches: [{
-    id: "batch-1", kind: "photos", file_name: null, facility_id: state.facility.id, created_at: new Date().toISOString(),
+  state.bulk = { ai_enabled: true, threshold: 0.8, ai_enabled_at: new Date(CLINIC_MORNING_MS).toISOString(), batches: [{
+    id: "batch-1", kind: "photos", file_name: null, facility_id: state.facility.id, created_at: new Date(CLINIC_MORNING_MS).toISOString(),
     first_imported_at: null, undo_until: null, undone_at: null, undo_reason: null, row_version: 1, rows: [],
     pages: [{ id: "pg-1", position: 1, register_book: "2019-A", register_page: "7", mime_type: "image/jpeg", status, error_code: null,
       read_at: null, model: null, input_tokens: null, output_tokens: null }],
@@ -266,8 +267,8 @@ test("TD-244: a batch nothing was imported from is discarded, with its page phot
 test("TD-244: once something was imported, the batch can only be undone, not discarded", async ({ page }) => {
   const state = seed(REVIEWER);
   photoBatch(state, "read");
-  state.bulk!.batches[0]!.first_imported_at = new Date().toISOString();
-  state.bulk!.batches[0]!.undo_until = new Date(Date.now() + 3600_000).toISOString();
+  state.bulk!.batches[0]!.first_imported_at = new Date(CLINIC_MORNING_MS).toISOString();
+  state.bulk!.batches[0]!.undo_until = new Date(CLINIC_MORNING_MS + 3600_000).toISOString();
   await signIn(page, state);
   await page.goto("/settings/import/batch-1");
   await expect(page.getByTestId("page-1")).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 16: expense categories, expenses, approvals, transaction register (07.01-07.04). Synthetic data only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "cash_session.open", "cash_session.close", "expense.create"];
@@ -9,6 +9,7 @@ const CATEGORIES = [{ id: "cat-1", name: "Transport", archived: false, row_versi
   { id: "cat-2", name: "Loyer", archived: false, row_version: 1 }, { id: "cat-3", name: "Ancienne", archived: true, row_version: 2 }];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -21,7 +22,7 @@ const expense = (id: string, status: string, mine: boolean, extra: Record<string
   id, expense_number: `ESP-EXP-2026-00000${id.slice(-1)}`, facility_id: "f-1", site_name: "Clinique Espoir", timezone: "Africa/Douala",
   category_id: "cat-1", category_name: "Transport", description: "Carburant du groupe électrogène", amount_minor: 15000, currency: "XAF",
   spent_on: "2026-12-01", payee: "Station Akwa", status, mine, requested_by_name: mine ? "Aline Mbarga" : "Carl Cashier",
-  requested_at: new Date().toISOString(), decided_by_name: null, decided_at: null, decision_note: null, paid_by_name: null, paid_at: null,
+  requested_at: new Date(CLINIC_MORNING_MS).toISOString(), decided_by_name: null, decided_at: null, decision_note: null, paid_by_name: null, paid_at: null,
   method: null, provider: null, reference: null, in_register: false, row_version: 1, ...extra });
 
 test("the cashier records an expense, then pays an approved one in cash", async ({ page }) => {
@@ -29,7 +30,7 @@ test("the cashier records an expense, then pays an approved one in cash", async 
   state.hasClinic = true;
   state.permissions = CASHIER;
   state.expenseCategories = CATEGORIES.map((c) => ({ ...c }));
-  state.expenses = [expense("ex-9", "approved", true, { decided_by_name: "Odile Owner", decided_at: new Date().toISOString() })];
+  state.expenses = [expense("ex-9", "approved", true, { decided_by_name: "Odile Owner", decided_at: new Date(CLINIC_MORNING_MS).toISOString() })];
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Finances", exact: true }).click();
   await page.getByRole("link", { name: "Dépenses et factures" }).click();
@@ -117,7 +118,7 @@ test("the owner reads the transaction register with totals per method", async ({
   const state = freshState();
   state.hasClinic = true;
   state.permissions = OWNER;
-  const at = new Date().toISOString();
+  const at = new Date(CLINIC_MORNING_MS).toISOString();
   const entry = (id: string, kind: string, reference: string, lines: Record<string, unknown>[]) => ({ id, kind, reference, occurred_at: at,
     site_name: "Clinique Espoir", timezone: "Africa/Douala", currency: "XAF", by_name: "Carl Cashier", in_register: true,
     lines: lines.map((l) => ({ debit_minor: 0, credit_minor: 0, category_name: null, ...l })) });

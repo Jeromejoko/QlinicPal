@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 17: suppliers, supplier bills and payments, receivables, payables, statement, cash flow, export (07.09-07.14).
 // Synthetic data only.
@@ -11,6 +11,7 @@ const CATEGORIES = [{ id: "cat-1", name: "Fournitures médicales", archived: fal
   { id: "cat-2", name: "Loyer", archived: false, row_version: 1 }];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -24,7 +25,7 @@ const bill = (id: string, status: string, extra: Record<string, unknown> = {}) =
   supplier_id: "sup-1", supplier_name: "Pharma Distribution SARL", supplier_reference: "FAC-881", category_id: "cat-1",
   category_name: "Fournitures médicales", description: "Gants et compresses", amount_minor: 50000, paid_minor: 0, currency: "XAF",
   bill_date: "2026-11-20", due_date: "2026-12-20", status, mine: false, requested_by_name: "Ivan Inventory",
-  requested_at: new Date().toISOString(), decided_by_name: "Odile Owner", decided_at: new Date().toISOString(), decision_note: null,
+  requested_at: new Date(CLINIC_MORNING_MS).toISOString(), decided_by_name: "Odile Owner", decided_at: new Date(CLINIC_MORNING_MS).toISOString(), decision_note: null,
   row_version: 1, payments: [], ...extra });
 
 test("a supplier is added, a bill recorded, and an approved bill paid in two parts", async ({ page }) => {
@@ -102,13 +103,13 @@ test("the owner reads receivables, payables, the statement and the cash flow, th
   const state = freshState();
   state.hasClinic = true;
   state.permissions = OWNER;
-  const at = new Date(Date.now() - 45 * 86400000).toISOString();
+  const at = new Date(CLINIC_MORNING_MS - 45 * 86400000).toISOString();
   state.reports = {
     accounts_receivable: { currency: "XAF", total_minor: 6000, count: 2, buckets: { d0_30: 3000, d31_60: 3000, d61_90: 0, d90_plus: 0 },
       invoices: [
         { id: "i-1", invoice_number: "ESP-FAC-2026-000003", patient_number: "ESP-000003", issued_at: at, site_name: "Clinique Espoir",
           timezone: "Africa/Douala", total_minor: 3000, paid_minor: 0, due_minor: 3000, days: 45 },
-        { id: "i-2", invoice_number: "ESP-FAC-2026-000002", patient_number: "ESP-000002", issued_at: new Date().toISOString(),
+        { id: "i-2", invoice_number: "ESP-FAC-2026-000002", patient_number: "ESP-000002", issued_at: new Date(CLINIC_MORNING_MS).toISOString(),
           site_name: "Clinique Espoir", timezone: "Africa/Douala", total_minor: 5000, paid_minor: 2000, due_minor: 3000, days: 0 }] },
     accounts_payable: { currency: "XAF", total_minor: 12000, count: 1,
       buckets: { not_due: 0, d1_30: 0, d31_60: 12000, d61_90: 0, d90_plus: 0 },

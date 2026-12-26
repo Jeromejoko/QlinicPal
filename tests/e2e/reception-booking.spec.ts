@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Reception flow A (docs/feature-specs/reception-booking.md): one appointment length, register a caller from the
 // booking form, "Incomplete" records. Synthetic patients only.
@@ -21,6 +21,7 @@ function seed(permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -86,7 +87,7 @@ test("patient not found: register them from the booking form, then they are chos
   expect(state.rpcCalls.filter((c) => c.name === "register_patient")).toHaveLength(1);
   expect(state.rpcCalls.find((c) => c.name === "register_patient")!.body).toMatchObject({
     p_family_name: "FOUDA", p_given_names: "Marie Claire", p_sex: "female", p_phone_primary: "+237699112233",
-    p_date_of_birth: null, p_estimated_age_years: new Date().getFullYear() - 1985, p_address_text: null,
+    p_date_of_birth: null, p_estimated_age_years: new Date(CLINIC_MORNING_MS).getFullYear() - 1985, p_address_text: null,
   });
 
   // "Complete the record" opens the details form on the record, which also shows Incomplete.
@@ -139,7 +140,9 @@ test("without the right to register patients, the old message stays", async ({ p
 });
 
 test("in English: the register button and the form", async ({ page }) => {
-  await mockSupabase(page, seed(RECEPTION));
+  const state = seed(RECEPTION);
+  await fixClinicClock(page, state);
+  await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByRole("group", { name: "Langue" }).getByRole("button", { name: "English" }).click();
   await page.getByLabel("Email", { exact: true }).fill("aline@example.test");

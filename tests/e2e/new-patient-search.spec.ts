@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Part D (docs/feature-specs/new-patient-search.md): "+ New patient" with a live duplicate check, "Age or date of
 // birth", and the appointment search with Confirm, Reschedule and Cancel. Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 
 /** A local date in Douala (UTC+1), n days from today. */
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).toISOString();
 
 function seed(permissions = RECEPTION) {
@@ -27,6 +27,7 @@ function seed(permissions = RECEPTION) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -124,6 +125,7 @@ test("nobody found: No upcoming appointment, Book now and + New patient filled f
 
 test("in English", async ({ page }) => {
   const state = seed();
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByRole("group", { name: "Langue" }).getByRole("button", { name: "English" }).click();

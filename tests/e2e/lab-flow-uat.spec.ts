@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // UAT batch 2 (docs/feature-specs/uat-batch2-lab-flow.md): the doctor confirms results that are not normal, the bell,
 // and urgent requests on the worklist. Synthetic names and numbers only.
@@ -11,7 +11,7 @@ function seed(state: MockState, permissions: string[], roleKey: string) {
   state.hasClinic = true;
   state.roleKey = roleKey;
   state.permissions = permissions;
-  const at = new Date().toISOString();
+  const at = new Date(CLINIC_MORNING_MS).toISOString();
   state.patients = [
     { id: "p-1", patient_number: "ESP-000001", family_name: "Ngo Testa", given_names: "Hélène", sex: "female", date_of_birth: "1980-03-01",
       dob_is_estimated: false, phone_primary: null, created_at: at, status: "active", ids: [] },
@@ -39,13 +39,14 @@ function seed(state: MockState, permissions: string[], roleKey: string) {
         specimen_number: "KIN-S-2026-000001", billing: "paid", row_version: 3 })] },
     // An ordinary request for an urgent visit, not paid yet.
     { id: "lo-2", order_number: "KIN-LAB-2026-000002", visit_id: "v-2", source: "consultation", urgent: false, clinical_info: null,
-      prescriber: "Dr Daniel", requested_by_me: true, created_at: new Date(Date.now() + 1000).toISOString(), row_version: 1,
+      prescriber: "Dr Daniel", requested_by_me: true, created_at: new Date(CLINIC_MORNING_MS + 1000).toISOString(), row_version: 1,
       items: [item("li-2", {})] },
   ];
 }
 
 async function signIn(page: Page, state: MockState) {
   await page.addInitScript(() => { window.print = () => undefined; });
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("daniel@example.test");
@@ -58,7 +59,7 @@ test("UAT-46 / UAT-56: the doctor is told in the bell and on Today, opens the re
   const state = freshState();
   seed(state, DOCTOR, "doctor");
   state.org.payment_timing = "before_doctor";
-  const at = new Date().toISOString();
+  const at = new Date(CLINIC_MORNING_MS).toISOString();
   state.notices = { clinician: true, timezone: "Africa/Douala", unseen: 1, latest_id: null, morning_summary: true, appointments: [],
     notices: [], lab_to_confirm: 1,
     lab: [{ order_id: "lo-3", order_number: "KIN-LAB-2026-000003", at, flag: "critical", all_done: true, patient_name: "Hélène Ngo Testa",

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -296,25 +297,24 @@ function QueueBoard() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-bold">{t("queue.title")}</h1>
-          {ops && <p className="text-muted">{t("board.intro")}</p>}
-        </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
-          {sites && sites.length > 1 && (
-            <div className="w-full sm:w-56">
-              <SelectField label={t("checkin.site")} value={siteId}
-                onChange={(e) => { setSiteId(e.target.value); setBoard(null); if (organizationId) rememberSite(organizationId, e.target.value); }}>
-                {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </SelectField>
-            </div>
-          )}
-          {(mayArrive(has) || (board?.services ?? []).some((s) => s.service !== "consultation" && mayCheckIn(s.service, has))) && siteId && (
-            <Button onClick={() => setWalkIn(true)} data-testid="board-check-in">{t("today.action.checkIn")}</Button>
-          )}
-        </div>
-      </div>
+      {/* UAT-38: Check in on the title's line; the site and the intro under it. */}
+      <PageHeader title={t("queue.title")}
+        action={(mayArrive(has) || (board?.services ?? []).some((s) => s.service !== "consultation" && mayCheckIn(s.service, has))) && siteId
+          ? <Button onClick={() => setWalkIn(true)} data-testid="board-check-in">{t("today.action.checkIn")}</Button> : null}>
+        {(ops || (sites && sites.length > 1)) && (
+          <>
+            {ops && <p className="min-w-0 flex-1 basis-64 text-muted">{t("board.intro")}</p>}
+            {sites && sites.length > 1 && (
+              <div className="w-full sm:w-56">
+                <SelectField label={t("checkin.site")} value={siteId}
+                  onChange={(e) => { setSiteId(e.target.value); setBoard(null); if (organizationId) rememberSite(organizationId, e.target.value); }}>
+                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </SelectField>
+              </div>
+            )}
+          </>
+        )}
+      </PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       {(!board || !ops) && !error && <p className="text-muted">{t("common.loading")}</p>}
       {board && columns && ops && organizationId && (

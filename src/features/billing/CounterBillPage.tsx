@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -54,16 +55,12 @@ export function CounterBillPage() {
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
       {data && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-[26px] font-bold">{t("counter.sale")}</h1>
-              <p className="text-muted">
-                {data.invoice.buyerName ? t("counter.buyerShown", { name: data.invoice.buyerName }) : t("counter.noBuyer")}
-                {" · "}{data.facilityName}
-              </p>
-            </div>
-            <Badge tone={COUNTER_TONE[data.state]}>{t(`counter.state.${data.state}`)}</Badge>
-          </div>
+          <PageHeader title={t("counter.sale")} badges={<Badge tone={COUNTER_TONE[data.state]}>{t(`counter.state.${data.state}`)}</Badge>}>
+            <p className="w-full text-muted">
+              {data.invoice.buyerName ? t("counter.buyerShown", { name: data.invoice.buyerName }) : t("counter.noBuyer")}
+              {" · "}{data.facilityName}
+            </p>
+          </PageHeader>
           {data.state === "paid" && <Alert tone="info">{t("counter.goToPharmacy")}</Alert>}
           <InvoiceCard invoice={data.invoice} services={[]} busy={false} canEdit={false}
             canPay={!!permissions?.has("payment.record")} dateTime={dateTime} threshold={NO_THRESHOLD}

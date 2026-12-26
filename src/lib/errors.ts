@@ -1,8 +1,8 @@
 import { reportError } from "@/lib/error-report";
-import { isTranslationKey, type TranslationKey } from "@/lib/i18n";
+import type { TranslationKey } from "@/lib/i18n";
 
 /** Stable codes raised by the database commands (docs/feature-specs/01.04-tenant-foundation.md). */
-const KNOWN_CODES = [
+export const KNOWN_CODES = [
   // Government reporting (docs/feature-specs/11.12-dhis2-reporting.md); texts in the "dhis2" area.
   "INVALID_RULE",
   "PERIOD_NOT_ENDED",
@@ -258,8 +258,9 @@ export function errorMessageKey(error: unknown): TranslationKey {
       ? String((error as { message: unknown }).message)
       : String(error);
   for (const code of KNOWN_CODES) {
-    const key = `error.${code}`;
-    if (message.includes(code) && isTranslationKey(key)) return key;
+    // TD-201: every known code has a text (tests/unit/errors.test.ts), in the "errors" area or a screen's area; until
+    // that file has arrived, translate() shows the generic message, then this text.
+    if (message.includes(code)) return `error.${code}` as TranslationKey;
   }
   // 10.06: the request never got an answer (Chrome, Firefox, Safari wording; Supabase wraps them the same way).
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) return "connection.lost";

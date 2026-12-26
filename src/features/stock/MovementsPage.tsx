@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -58,8 +59,7 @@ export function MovementsPage() {
   if (clinic && !allowed) return <Navigate to="/today" replace />;
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>
-      <StockTabs />
+      <PageHeader title={t("nav.stock")}><StockTabs /></PageHeader>
       <p className="text-muted">{t("stock.movementsIntro")}</p>
       <form onSubmit={(e) => void load(e)} className="flex flex-wrap items-end gap-3" aria-label={t("stock.tabMovements")}>
         <div className="w-44"><TextField type="date" label={t("labRevenue.from")} value={from} onChange={(e) => setFrom(e.target.value)} /></div>

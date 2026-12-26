@@ -27,7 +27,7 @@ export function SettingsTabs() {
     ...(canSeeLabTests(clinic?.permissions) ? [{ to: "/settings/lab-tests", label: t("lab.tabTests") }] : []),
   ];
   return (
-    <nav aria-label={t("settings.title")} className="flex gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label={t("settings.title")} className="flex w-full gap-1 overflow-x-auto border-b border-line">
       {tabs.map((tab) => (
         <NavLink key={tab.to} to={tab.to} end
           className={({ isActive }) =>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Paying a future appointment early (docs/feature-specs/appointment-prepay.md): Take payment on the calendar card,
 // the Paid tag, Cancel with Refund or Keep as credit, and the Booked card preselected on the day. Synthetic patients only.
@@ -8,7 +8,9 @@ const CASHIER = [...RECEPTION, "invoice.read", "payment.record"];
 const ADMIN = [...RECEPTION, "invoice.read", "invoice.bill_later"];
 
 /** A local date in Douala (UTC+1), n days from today. */
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+// TD-297: a fixed clinic morning for the browser and the mock alike, whatever time the tests run.
+const NOW_MS = CLINIC_MORNING_MS;
+const day = (n: number) => new Date(NOW_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).toISOString();
 
 function seed(state: MockState, permissions: string[], startsAt = at(day(2), "10:00"), over: Partial<MockState["appointments"][number]> = {}) {
@@ -31,6 +33,7 @@ function seed(state: MockState, permissions: string[], startsAt = at(day(2), "10
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -125,7 +128,7 @@ test("cancel with Refund sends a request to Finance", async ({ page }) => {
 
 test("on the day, a paid appointment is preselected on the Expected row: Check in at once and the patient is checked in, paid", async ({ page }) => {
   const state = freshState();
-  const soon = new Date(Date.now() + 30 * 60_000).toISOString();
+  const soon = new Date(NOW_MS + 30 * 60_000).toISOString();
   seed(state, RECEPTION, soon, { pay_choice: "paid", paid_minor: 5000, money: "held" });
   await signIn(page, state);
   // The calendar card on the day: Open in queue, no Take payment.
@@ -146,7 +149,7 @@ test("on the day, a paid appointment is preselected on the Expected row: Check i
 
 test("on the day, a stored Free becomes a waiver to ask at Check in; a credit smaller than the fee is not used", async ({ page }) => {
   const state = freshState();
-  const soon = new Date(Date.now() + 30 * 60_000).toISOString();
+  const soon = new Date(NOW_MS + 30 * 60_000).toISOString();
   seed(state, RECEPTION, soon, { pay_choice: "free" });
   // MBALLA has a credit from a cancelled paid appointment and is booked today too.
   state.appointments.push(

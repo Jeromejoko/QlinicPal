@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 15: cash registers: open, close, reconcile, discrepancies (07.05-07.08). Synthetic data only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print", "cash_session.open", "cash_session.close",
@@ -8,6 +8,7 @@ const OWNER = ["clinic.settings.manage", "staff.manage", "audit.read", "invoice.
   "expense.create", "expense.approve"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -16,7 +17,7 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+const hoursAgo = (h: number) => new Date(CLINIC_MORNING_MS - h * 3600_000).toISOString();
 
 test("the cashier opens the register, counts by notes and closes with a shortfall and a note", async ({ page }) => {
   const state = freshState();

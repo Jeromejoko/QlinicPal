@@ -27,7 +27,7 @@ const register = (user: string, org: string, facility: string, family: string) =
 const version = (patient: string) =>
   asSuperuser<{ v: number }>("select row_version as v from patients where id = $1", [patient]).then((r) => r.rows[0]!.v);
 const consent = async (user: string, org: string, patient: string, values: [string, string | null, string | null, string | null]) =>
-  asUser(user, "select public.set_patient_message_consent($1, $2, $3, $4, $5, $6, $7, $8)",
+  asUser(user, "select public.set_patient_messaging($1, $2, $3, $4, $5, $6, $7, $8)",
     [org, patient, await version(patient), ...values, key()]);
 const WHATSAPP: [string, string, string, string] = ["yes", "whatsapp", "+237677001122", "fr"];
 const book = (user: string, org: string, facility: string, patient: string, member: string, startsAt: string) =>

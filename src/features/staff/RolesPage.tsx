@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Link, Navigate } from "react-router";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -50,11 +51,10 @@ export function RolesPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <Link to="/staff" className="inline-flex min-h-11 items-center text-sm text-brand-hover underline underline-offset-2">{t("staff.title")}</Link>
-        <h1 className="text-[26px] font-bold">{t("roles.title")}</h1>
-        <p className="text-muted">{t("roles.intro")}</p>
-      </div>
+      <PageHeader title={t("roles.title")}
+        back={<Link to="/staff" className="inline-flex min-h-11 items-center text-sm text-brand-hover underline underline-offset-2">{t("staff.title")}</Link>}>
+        <p className="w-full text-muted">{t("roles.intro")}</p>
+      </PageHeader>
       <p className="text-sm text-muted">{t("roles.legend")}</p>
       <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
         <table className="w-full text-[15px]" data-testid="roles-grid">

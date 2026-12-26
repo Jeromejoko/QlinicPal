@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 10: chronic disease monitoring (05.15). Synthetic patients only.
 const DAY = 86_400_000;
-const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+const ago = (days: number) => new Date(CLINIC_MORNING_MS - days * DAY).toISOString();
 
 function vitals(id: string, days: number, systolic: number, diastolic: number, glucose: number | null, weight: number) {
   return { id, visit_id: "v-old", ticket_number: 3, ticket_date: ago(days).slice(0, 10), facility_name: "Kintsugi", recorded_at: ago(days),
@@ -41,6 +41,7 @@ const NURSE = ["patient.read", "queue.manage", "visit.assign", "triage.record", 
 const DOCTOR = [...NURSE, "visit.close_clinical", "prescription.create"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

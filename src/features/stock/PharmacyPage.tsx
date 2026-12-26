@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -45,6 +46,13 @@ export function PharmacyPage() {
   const [locations, setLocations] = useState<Location[] | null>(null);
   const [locationId, setLocationId] = useState("");
   const [error, setError] = useState<TranslationKey | null>(null);
+  // TD-295: "Add a medicine" is the header's action on the Stock tab, so the add form's state lives here. Both are kept
+  // per pharmacy (its id): choosing another pharmacy or tab closes the form and clears the message.
+  const billingTexts = useI18nArea("billing");
+  // Tasks 11-12: adding a medicine needs the stock set-up and the medicine price right; the price is required.
+  const canPrice = !!clinic?.permissions.has("medicine.price.manage");
+  const [addingAt, setAddingAt] = useState<string | null>(null);
+  const [added, setAdded] = useState<{ at: string; message: string } | null>(null);
 
   useEffect(() => {
     if (!organizationId || !allowed) return;
@@ -57,11 +65,15 @@ export function PharmacyPage() {
 
   if (clinic && !allowed) return <Navigate to="/today" replace />;
   const here = locations?.find((l) => l.id === locationId);
+  const adding = !!here && addingAt === here.id;
+  const leave = () => { setAddingAt(null); setAdded(null); };
+  const addAction = here && tab === "stock" && canSetUp && canPrice && billingTexts && !adding ? (
+    <Button data-testid="add-medicine-button" onClick={() => { setAddingAt(here.id); setAdded(null); }}>{t("medicine.add")}</Button>
+  ) : undefined;
 
   return (
     <div className="flex max-w-4xl flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.pharmacy")}</h1>
-      <p className="text-muted">{t("pharmacy.intro")}</p>
+      <PageHeader title={t("nav.pharmacy")} action={addAction}><p className="w-full text-muted">{t("pharmacy.intro")}</p></PageHeader>
       {locations && locations.length === 0 && (
         <Alert tone="info">
           {t("pharmacy.noLocation")}{" "}
@@ -71,7 +83,7 @@ export function PharmacyPage() {
       {error && <Alert>{t(error)}</Alert>}
       {locations && locations.length > 1 && (
         <div className="w-72">
-          <SelectField label={t("pharmacy.location")} value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+          <SelectField label={t("pharmacy.location")} value={locationId} onChange={(e) => { setLocationId(e.target.value); leave(); }}>
             {locations.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.siteName}</option>)}
           </SelectField>
         </div>
@@ -79,7 +91,7 @@ export function PharmacyPage() {
       {tabs.length > 1 && (
         <nav aria-label={t("pharmacy.tabs")} className="flex gap-1 overflow-x-auto border-b border-line">
           {tabs.map((x) => (
-            <Link key={x} to={`?tab=${x}`} replace state={location.state} aria-current={x === tab ? "page" : undefined}
+            <Link key={x} to={`?tab=${x}`} replace state={location.state} onClick={leave} aria-current={x === tab ? "page" : undefined}
               className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${
                 x === tab ? "border-brand font-semibold text-brand-hover" : "border-transparent text-muted hover:text-ink"}`}>
               {t(`pharmacy.tab.${x}`)}
@@ -97,24 +109,27 @@ export function PharmacyPage() {
       {organizationId && here && tab === "sell" && <CounterSell key={here.id} organizationId={organizationId} location={here} />}
       {organizationId && here && tab === "sales" && <CounterSalesList key={here.id} organizationId={organizationId} location={here} />}
       {organizationId && here && tab === "given" && <GivenOut key={here.id} organizationId={organizationId} location={here} />}
-      {organizationId && here && tab === "stock" && <PharmacyStock key={here.id} organizationId={organizationId} locationId={here.id} />}
+      {organizationId && here && tab === "stock" && (
+        <PharmacyStock key={here.id} organizationId={organizationId} locationId={here.id} adding={adding}
+          addedMessage={added?.at === here.id ? added.message : null} onCloseAdd={() => setAddingAt(null)}
+          onAdded={(message) => { setAddingAt(null); setAdded({ at: here.id, message }); }} />
+      )}
     </div>
   );
 }
 
 /** The stock at one pharmacy: give out without a prescription, the selling price, and batch recall. */
-function PharmacyStock({ organizationId, locationId }: { organizationId: string; locationId: string }) {
+function PharmacyStock({ organizationId, locationId, adding, addedMessage, onCloseAdd, onAdded }: {
+  organizationId: string; locationId: string; adding: boolean; addedMessage: string | null;
+  onCloseAdd: () => void; onAdded: (message: string) => void;
+}) {
   const { t } = useI18n();
   const { clinic } = useClinic();
   const canGive = clinic?.permissions.has("stock.movement.post") ?? false;
-  const canSetUp = !!clinic?.permissions.has("procurement.manage") || !!clinic?.permissions.has("clinic.settings.manage")
-    || !!clinic?.permissions.has("stock.items.medicine");
   const canRecall = !!clinic?.permissions.has("pharmacy.dispense") || !!clinic?.permissions.has("clinic.settings.manage");
-  // Tasks 11-12: adding a medicine needs the stock set-up and the medicine price right; the price is required.
   const canPrice = !!clinic?.permissions.has("medicine.price.manage");
   const currency = clinic?.defaultCurrency ?? "XAF";
   const textsReady = useI18nArea("billing");
-  const [adding, setAdding] = useState(false);
   const qty = useQuantity();
   const day = useDay();
   const [rows, setRows] = useState<OnHand[] | null>(null);
@@ -147,19 +162,14 @@ function PharmacyStock({ organizationId, locationId }: { organizationId: string;
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <SearchField className="w-72" label={t("stock.search")} value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
-        {canSetUp && canPrice && !adding && (
-          <Button onClick={() => { setAdding(true); setDone(null); }}>{t("medicine.add")}</Button>
-        )}
-      </div>
+      <SearchField className="w-72" label={t("stock.search")} value={search} maxLength={80} onChange={(e) => setSearch(e.target.value)} />
       {adding && (
         <AddMedicineForm organizationId={organizationId} locationId={locationId} currency={currency} canReceive={canGive}
-          onCancel={() => setAdding(false)}
-          onAdded={(_, message) => { setAdding(false); setDone(message); void refresh(); }} />
+          onCancel={onCloseAdd}
+          onAdded={(_, message) => { onAdded(message); void refresh(); }} />
       )}
       {error && <Alert>{t(error)}</Alert>}
-      {done && <Alert tone="info">{done}</Alert>}
+      {(done ?? addedMessage) && <Alert tone="info">{done ?? addedMessage}</Alert>}
       {unpriced > 0 && <Alert tone="info"><span data-testid="unpriced">{t("medicine.unpriced", { count: unpriced })}</span></Alert>}
       {rows && shown.length === 0 && (term ? <NoMatch>{t("stock.noMatch")}</NoMatch> : <p className="text-muted">{t("pharmacy.empty")}</p>)}
       {shown.length > 0 && (

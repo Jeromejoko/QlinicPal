@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Finish visit (docs/feature-specs/finish-visit.md, 03.08-queue-fixes.md): "Send on" picks Pharmacy from the signed
 // note, the ticket stays C-001 after the doctor, the follow-up is booked at a free time with the doctor, and the card
 // leaves the board on its own once the medicine is given (03.08c-queue-simplify.md). Synthetic patients only.
 const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical", "clinical.write", "triage.record"];
 const RECEPTION = ["patient.read", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const ago = (minutes: number) => new Date(CLINIC_MORNING_MS - minutes * 60_000).toISOString();
+const day = (n: number) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 
 function seed(state: MockState, permissions: string[]) {
   state.hasClinic = true;
@@ -33,6 +33,7 @@ async function moveTo(page: Page, column: string, to: string) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

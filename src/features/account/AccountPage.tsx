@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +19,7 @@ export function AccountPage() {
   const name = (session?.user.user_metadata?.full_name as string | undefined) ?? "";
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("account.title")}</h1>
+      <PageHeader title={t("account.title")} />
       <section className="flex flex-col gap-1 rounded-card border-2 border-ink bg-surface p-5">
         {name && <p className="text-[17px] font-semibold">{name}</p>}
         <p className="text-muted">{session?.user.email}</p>

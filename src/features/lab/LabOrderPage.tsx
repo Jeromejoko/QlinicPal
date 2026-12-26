@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -64,28 +65,27 @@ export function LabOrderPage() {
         {seesWorklist || !isDoctor
           ? <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.tabWorklist")}</Link>
           : <Link to="/lab/confirm" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.backToConfirm")}</Link>}
-        <div className="flex flex-col gap-2">
-          {/* UAT-45: the patient is the headline; the request number is small. Cancel is in ⋯ (UAT-42). */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold" data-testid="lab-order-patient">{patientName(order)}</h1>
+        {/* UAT-45: the patient is the headline; the request number is small. Cancel is in ⋯ (UAT-42). */}
+        <PageHeader title={<span data-testid="lab-order-patient">{patientName(order)}</span>}
+          badges={(order.urgent || order.registeredAtLab) && (
+            <>
               {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
               {order.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
-            </div>
-            {canCancel && (
-              <MoreMenu label={t("labx.moreActions", { number: order.orderNumber })} title={t("labx.moreShort")}
-                items={[{ key: "cancel", label: t("labx.cancelRequest"), danger: true, onClick: () => setCancelling(true) }]} />
-            )}
-          </div>
-          <p className="flex flex-wrap gap-x-2 text-sm text-muted">
+            </>
+          )}
+          action={canCancel ? (
+            <MoreMenu label={t("labx.moreActions", { number: order.orderNumber })} title={t("labx.moreShort")}
+              items={[{ key: "cancel", label: t("labx.cancelRequest"), danger: true, onClick: () => setCancelling(true) }]} />
+          ) : undefined}>
+          <p className="flex w-full flex-wrap gap-x-2 text-sm text-muted">
             <span className="font-mono">{order.patientNumber}</span>
             <span>· {t(`patients.sex.${order.sex}` as TranslationKey)} · {patientAge(t, order)}</span>
             <span>· <span className="font-mono" data-testid="lab-order-number">{order.orderNumber}</span></span>
             <span>· {requesterLabel(t, order)}</span>
             <span>· {when(order.createdAt)}</span>
           </p>
-          {order.clinicalInfo && <p className="text-sm"><span className="text-muted">{t("labOrder.clinicalInfo")} : </span>{order.clinicalInfo}</p>}
-        </div>
+          {order.clinicalInfo && <p className="w-full text-sm"><span className="text-muted">{t("labOrder.clinicalInfo")} : </span>{order.clinicalInfo}</p>}
+        </PageHeader>
         <Lifecycle order={order} />
         {critical && <Alert>{t("labResult.criticalAlert")}</Alert>}
         <PayPanel organizationId={organizationId} order={order} onPaid={setOrder} />

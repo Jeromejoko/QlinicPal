@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 6: vital signs, allergies, medicines and medical history. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -10,7 +10,7 @@ function seed(state: MockState, permissions: string[]) {
     dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(), status: "active", ids: [],
   }];
   state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
-    waiting_for: "triage", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 2,
+    waiting_for: "triage", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 2,
     with_name: "Aline Mbarga", department_id: null, assigned_membership_id: null });
 }
 const NURSE = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign", "triage.record",
@@ -18,6 +18,7 @@ const NURSE = ["patient.read", "patient.create", "patient.update", "visit.checki
 const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

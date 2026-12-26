@@ -198,10 +198,13 @@ test("ADR 0006: without the front-desk permissions the owner's Today has no acti
   await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveCount(0);
 });
 
-// Greeting actions: three buttons on the right of the greeting; the patients card keeps only "View full schedule".
-const ACTIONS = ["Enregistrer un patient", "Prendre rendez-vous", "Enregistrer une arrivée"];
+// Greeting actions (UAT-38): Check in on the greeting's line, on the right; Register and Book on the line below.
+// The patients card keeps only "View full schedule".
+const ACTIONS = ["Enregistrer un patient", "Prendre rendez-vous"];
+/** The links of the header, in reading order: the main button first, then the line below. */
+const headerLinks = (page: Page) => page.getByTestId("today-header").getByTestId("page-header").getByRole("link");
 
-test("greeting actions: Register, Book, Check in on the right; Book opens the booking flow; the patients card has no Book button", async ({ page }) => {
+test("greeting actions: Check in on the greeting's line, Register and Book below; Book opens the booking flow; the patients card has no Book button", async ({ page }) => {
   const state = as(RECEPTION);
   day(state);
   await fixClock(page, state);
@@ -210,11 +213,15 @@ test("greeting actions: Register, Book, Check in on the right; Book opens the bo
   await expect(actions.getByRole("link")).toHaveText(ACTIONS);
   await expect(actions.getByRole("link", { name: "Enregistrer un patient" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
   await expect(actions.getByRole("link", { name: "Prendre rendez-vous" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  await expect(actions.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  // Right-aligned: the last button ends where the header's content ends.
+  const main = page.getByTestId("page-action").getByRole("link", { name: "Enregistrer une arrivée" });
+  await expect(main).toHaveClass(/(^|\s)bg-brand(\s|$)/);
+  // Right-aligned on the greeting's line: it ends where the header's content ends.
   const header = (await page.getByTestId("today-header").boundingBox())!;
-  const last = (await actions.getByRole("link", { name: "Enregistrer une arrivée" }).boundingBox())!;
+  const last = (await main.boundingBox())!;
   expect(Math.abs(header.x + header.width - 2 * 2 - 20 - (last.x + last.width))).toBeLessThanOrEqual(2);
+  const greeting = (await page.getByTestId("today-greeting").boundingBox())!;
+  expect(Math.abs(last.y + last.height / 2 - (greeting.y + greeting.height / 2))).toBeLessThan(24);
+  expect((await actions.boundingBox())!.y).toBeGreaterThan(last.y + last.height - 1);
 
   const patients = page.getByRole("region", { name: "Patients du jour" });
   await expect(patients.getByRole("link", { name: "Prendre rendez-vous" })).toHaveCount(0);
@@ -241,33 +248,33 @@ test("greeting actions in English: the three labels and the empty sentence", asy
   await page.getByLabel("Email", { exact: true }).fill("aline@example.test");
   await page.getByLabel("Password", { exact: true }).fill("correct-horse");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByTestId("today-actions").getByRole("link")).toHaveText(["Register a patient", "Book appointment", "Check a patient in"]);
+  await expect(headerLinks(page)).toHaveText(["Check a patient in", "Register a patient", "Book appointment"]);
   await expect(page.getByTestId("today-patients-empty")).toHaveText("No patient yet today. Book an appointment or check a walk-in in.");
 });
 
 test("greeting actions: each button only with its permission", async ({ page }) => {
   // Check-in only: one button, and the empty sentence offers only check-in.
   await signIn(page, as(["patient.read", "visit.checkin", "queue.manage"]));
-  await expect(page.getByTestId("today-actions").getByRole("link")).toHaveText(["Enregistrer une arrivée"]);
+  await expect(headerLinks(page)).toHaveText(["Enregistrer une arrivée"]);
+  await expect(page.getByTestId("today-actions")).toHaveCount(0);
   await expect(page.getByTestId("today-patients-empty")).toHaveText(
     "Aucun patient pour l'instant aujourd'hui. Enregistrez l'arrivée d'un patient sans rendez-vous.");
 });
 
 test("greeting actions: the lab technician sees none of the three", async ({ page }) => {
   await signIn(page, as(LAB));
-  await expect(page.getByTestId("today-actions").getByRole("link")).toHaveCount(0);
+  await expect(headerLinks(page)).toHaveCount(0);
 });
 
-test("greeting actions below md (375 px): full width, stacked, Check in first", async ({ page }) => {
+test("greeting actions at 375 px: Check in still on the greeting's line, the two others below", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await signIn(page, as(RECEPTION));
+  const main = (await page.getByTestId("page-action").getByRole("link", { name: "Enregistrer une arrivée" }).boundingBox())!;
+  const greeting = (await page.getByTestId("today-greeting").boundingBox())!;
+  expect(main.x).toBeGreaterThan(greeting.x);
+  expect(main.x + main.width).toBeLessThanOrEqual(375);
   const actions = page.getByTestId("today-actions");
-  const boxes = await Promise.all(["Enregistrer une arrivée", "Enregistrer un patient", "Prendre rendez-vous"].map(
-    (name) => actions.getByRole("link", { name }).boundingBox()));
-  const wrap = (await actions.boundingBox())!;
-  for (const b of boxes) expect(Math.round(b!.width)).toBe(Math.round(wrap.width));
-  expect(boxes[0]!.y).toBeLessThan(boxes[1]!.y);
-  expect(boxes[1]!.y).toBeLessThan(boxes[2]!.y);
+  for (const name of ACTIONS) expect((await actions.getByRole("link", { name }).boundingBox())!.y).toBeGreaterThan(main.y + main.height - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 

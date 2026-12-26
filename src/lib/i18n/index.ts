@@ -2,6 +2,8 @@ import type { TranslationKey as MainKey } from "./en";
 import type { BillingKey } from "./billing.en";
 import type { Dhis2Key } from "./dhis2.en";
 import type { FhirKey } from "./fhir.en";
+import type { FinanceKey } from "./finance.en";
+import type { ErrorsKey } from "./errors.en";
 import type { ImportsKey } from "./imports.en";
 import type { MessagesKey } from "./messages.en";
 import type { OpsKey } from "./ops.en";
@@ -10,7 +12,7 @@ import type { StockKey } from "./stock.en";
 
 export type Locale = "en" | "fr";
 /** Keys of the main language file and of the area files (downloaded with their screens). */
-export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey | ImportsKey | FhirKey | Dhis2Key;
+export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey | ImportsKey | FhirKey | Dhis2Key | FinanceKey | ErrorsKey;
 export type Dictionary = Record<MainKey, string>;
 
 export const LOCALE_STORAGE_KEY = "qlinicpal.locale";
@@ -51,9 +53,11 @@ export const isLocaleLoaded = (locale: Locale): boolean => Boolean(loaded[locale
  * Areas: "messages" (11.03), "billing" (backlog 14 Dec 2026, Phase 2), "ops" (backlog tasks 14-23) and "queue"
  * (03.08 queue fixes: its error messages, waivers, receipts, pharmacy pay first), "stock" (the Stock and Pharmacy
  * screens), "imports" (02.12 phase 2: Settings → Import patients), "fhir" (11.13: the FHIR export and API setting) and
- * "dhis2" (11.12: government reporting forms and monthly reports).
+ * "dhis2" (11.12: government reporting forms and monthly reports) and "finance" (TD-299: expenses, expense categories,
+ * suppliers and finance reports) and "errors" (TD-201: the texts of the error codes, downloaded in the background as soon as
+ * the language is ready, see I18nProvider).
  */
-export type Area = "messages" | "billing" | "ops" | "queue" | "stock" | "imports" | "fhir" | "dhis2";
+export type Area = "messages" | "billing" | "ops" | "queue" | "stock" | "imports" | "fhir" | "dhis2" | "finance" | "errors";
 const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, string>>>> = {
   messages: {
     en: () => import("./messages.en").then((m) => m.messagesEn),
@@ -87,6 +91,14 @@ const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, stri
     en: () => import("./dhis2.en").then((m) => m.dhis2En),
     fr: () => import("./dhis2.fr").then((m) => m.dhis2Fr),
   },
+  finance: {
+    en: () => import("./finance.en").then((m) => m.financeEn),
+    fr: () => import("./finance.fr").then((m) => m.financeFr),
+  },
+  errors: {
+    en: () => import("./errors.en").then((m) => m.errorsEn),
+    fr: () => import("./errors.fr").then((m) => m.errorsFr),
+  },
 };
 const areaTexts: Partial<Record<Locale, Record<string, string>>> = {};
 const areaDone = new Set<string>();
@@ -111,6 +123,8 @@ export function loadArea(area: Area, locale: Locale): Promise<void> {
 /**
  * Every user-facing string goes through a translation key.
  * `{name}` placeholders are replaced from `params`. Before the language has arrived, the key itself is shown.
+ * TD-201: an error code's text (`error.*`) whose file has not arrived yet (or is in an area not downloaded) shows the
+ * generic error message instead of the key.
  */
 export function translate(
   locale: Locale,
@@ -118,7 +132,8 @@ export function translate(
   params?: Record<string, string | number>,
 ): string {
   const main = (loaded[locale] ?? loaded.fr ?? loaded.en) as Record<string, string> | undefined;
-  const text = main?.[key] ?? areaTexts[locale]?.[key] ?? areaTexts.fr?.[key] ?? areaTexts.en?.[key] ?? key;
+  const text = main?.[key] ?? areaTexts[locale]?.[key] ?? areaTexts.fr?.[key] ?? areaTexts.en?.[key]
+    ?? (key.startsWith("error.") ? main?.["common.error"] : undefined) ?? key;
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (match, name: string) =>
     name in params ? String(params[name]) : match,

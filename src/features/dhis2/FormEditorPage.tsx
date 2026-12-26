@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -88,8 +89,7 @@ export function FormEditorPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold">{t("settings.title")}</h1>
-      <SettingsTabs />
+      <PageHeader title={t("settings.title")}><SettingsTabs /></PageHeader>
       <Link to="/settings/government" className="text-brand-hover underline">{t("dhis2.form.back")}</Link>
       {!form && error && <Alert>{t(error)}</Alert>}
       {form && (

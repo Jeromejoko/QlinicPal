@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -69,8 +70,7 @@ export function ReportsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.finance")}</h1>
-      <FinanceTabs />
+      <PageHeader title={t("nav.finance")}><FinanceTabs /></PageHeader>
       {canRead && (
         <>
           <div className="flex flex-wrap gap-2" role="group" aria-label={t("report.choose")}>

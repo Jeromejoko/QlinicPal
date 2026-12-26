@@ -73,9 +73,13 @@ export function Attachments({ organizationId, patientId, canRead, canUpload, clo
 
   if (!canRead && !canUpload) return null;
   return (
-    <Card className="flex flex-col gap-4 p-5" data-testid="attachments">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{t("attachments.title")}</h2>
+    <Card className="flex flex-col gap-3 p-4 sm:p-5" data-testid="attachments">
+      {/* UAT-34: title, status, action on one row; an empty list is that row alone. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <h2 className="text-base font-bold">{t("attachments.title")}</h2>
+        <span className="min-w-0 flex-1 text-[15px] text-muted">
+          {canRead && documents?.length === 0 && !adding ? t("attachments.none") : null}
+        </span>
         {canUpload && !closed && !adding && (
           <Button variant="secondary" size="sm" onClick={() => { setNotice(null); setAdding(true); }}>
             + {t("attachments.add")}
@@ -98,9 +102,7 @@ export function Attachments({ organizationId, patientId, canRead, canUpload, clo
         <p className="text-sm text-muted">{t("attachments.readOnlyClinical")}</p>
       ) : documents === null ? (
         !error && <p className="text-muted">{t("common.loading")}</p>
-      ) : documents.length === 0 ? (
-        <p className="text-muted">{t("attachments.none")}</p>
-      ) : (
+      ) : documents.length === 0 ? null : (
         <ul className="flex flex-col divide-y divide-line-soft">
           {documents.map((d) => (
             <li key={d.id} className="flex flex-col gap-2 py-3" data-testid="attachment">

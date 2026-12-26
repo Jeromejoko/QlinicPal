@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -53,9 +54,10 @@ export function CategoriesPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-5">
-      <Link to="/finance/expenses" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("expense.tab")}</Link>
-      <h1 className="text-2xl font-bold">{t("expense.categoriesTitle")}</h1>
-      <p className="text-muted">{t("expense.categoriesIntro")}</p>
+      <PageHeader title={t("expense.categoriesTitle")}
+        back={<Link to="/finance/expenses" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("expense.tab")}</Link>}>
+        <p className="w-full text-muted">{t("expense.categoriesIntro")}</p>
+      </PageHeader>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3" aria-label={t("expense.addCategory")}>
         <div className="w-72"><TextField label={t("expense.categoryName")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /></div>
         <Button type="submit" disabled={busy}>{t("expense.addCategory")}</Button>

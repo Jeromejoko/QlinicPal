@@ -1,12 +1,12 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
+import { SelectField, TextField } from "@/components/ui/Field";
 import { listServices, type Service } from "@/features/billing/services-api";
-import { useMoney } from "@/features/billing/format";
 import { useDay } from "@/features/stock/helpers";
 import { ageInYears } from "@/lib/age";
 import { useClinic } from "@/lib/clinic-context";
@@ -15,9 +15,10 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { patientName } from "./format";
+import { SendMessageForm } from "./SendMessageForm";
 import {
-  archiveSegment, canUseSegments, filterFromParams, filterToParams, findSegmentPatients, listNewsSends, listSegments, previewNews,
-  saveSegment, sendNews, VISIT_FILTERS, type NewsEstimate, type NewsSend, type Segment, type SegmentFilter, type SegmentPatient,
+  archiveSegment, canUseSegments, filterFromParams, filterToParams, findSegmentPatients, listNewsSends, listSegments,
+  saveSegment, VISIT_FILTERS, type NewsSend, type Segment, type SegmentFilter, type SegmentPatient,
 } from "./segments-api";
 
 const SEXES = ["female", "male", "other", "unknown"] as const;
@@ -83,13 +84,11 @@ export function SegmentsPage() {
   const selected = segments.find((s) => s.id === segmentId) ?? null;
   return (
     <div className="flex flex-col gap-5">
-      <div>
+      <PageHeader title={t("plist.newsTitle")} back={(
         <Link to={`/patients?${params.toString()}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover">
           ← {t("patients.title")}
         </Link>
-        <h1 className="text-[26px] font-bold">{t("plist.newsTitle")}</h1>
-        <p className="text-muted">{t("seg.intro")}</p>
-      </div>
+      )}><p className="w-full text-muted">{t("seg.intro")}</p></PageHeader>
       {notice && <Alert tone="info">{t(notice)}</Alert>}
       <SavedSegments segments={segments} selectedId={selected?.id ?? null}
         onPick={(s) => setParams(new URLSearchParams({ ...Object.fromEntries(Object.entries(filterToParams(s.filter)).filter(([, v]) => v)),
@@ -115,7 +114,7 @@ export function SegmentsPage() {
             <SaveSegment organizationId={organizationId} filter={filter}
               onSaved={(s) => { setSegments((all) => [...all, s].sort((a, b) => a.name.localeCompare(b.name)));
                 set({ segment: s.id }, true); setNotice("seg.savedOk"); }} />
-            <SendNews organizationId={organizationId} filter={filter} filterKey={filterKey} segmentId={selected?.id ?? null}
+            <SendMessageForm organizationId={organizationId} filter={filter} filterKey={filterKey} segmentId={selected?.id ?? null}
               onSent={() => listNewsSends(organizationId).then(setSends, () => undefined)} />
           </div>
         </>
@@ -193,6 +192,11 @@ function Filters({ filter, services, onChange }: { filter: SegmentFilter; servic
           onChange={(e) => up({ last_visit_from: e.target.value || undefined })} />
         <TextField type="date" label={t("seg.lastTo")} value={filter.last_visit_to ?? ""}
           onChange={(e) => up({ last_visit_to: e.target.value || undefined })} />
+        <SelectField label={t("seg.messages")} value={filter.messages ?? ""} data-testid="filter-messages"
+          onChange={(e) => up({ messages: (e.target.value || undefined) as SegmentFilter["messages"] })}>
+          <option value="">{t("seg.any")}</option>
+          <option value="ask_again">{t("seg.messages.askAgain")}</option>
+        </SelectField>
       </div>
       <div><Button size="sm" variant="secondary" onClick={() => onChange({})}>{t("seg.clear")}</Button></div>
     </Card>
@@ -252,71 +256,6 @@ function SaveSegment({ organizationId, filter, onSaved }: { organizationId: stri
       <TextField label={t("seg.name")} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       {error && <Alert>{t(error)}</Alert>}
       <div><Button disabled={busy || !name.trim()} onClick={() => void save()}>{t("seg.save")}</Button></div>
-    </Card>
-  );
-}
-
-function SendNews({ organizationId, filter, filterKey, segmentId, onSent }: {
-  organizationId: string; filter: SegmentFilter; filterKey: string; segmentId: string | null; onSent: () => void;
-}) {
-  const { t } = useI18n();
-  const money = useMoney();
-  const [text, setText] = useState("");
-  const [estimate, setEstimate] = useState<{ key: string; value: NewsEstimate } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<TranslationKey | null>(null);
-  const [done, setDone] = useState(false);
-  const shown = estimate?.key === filterKey ? estimate.value : null;
-  const over = !!shown && shown.budgetLeftMinor !== null && shown.costMinor > shown.budgetLeftMinor;
-
-  async function check() {
-    setBusy(true); setProblem(null); setDone(false);
-    try { setEstimate({ key: filterKey, value: await previewNews(organizationId, filter) }); }
-    catch (caught) { setProblem(errorMessageKey(caught)); }
-    finally { setBusy(false); }
-  }
-  async function send() {
-    if (!shown) return;
-    setBusy(true); setProblem(null);
-    try {
-      await sendNews(organizationId, filter, segmentId, text.trim(), shown.recipients, newIdempotencyKey());
-      setDone(true); setText(""); setEstimate(null); onSent();
-    } catch (caught) {
-      const message = String((caught as { message?: string })?.message ?? "");
-      if (message.includes("BUDGET_EXCEEDED")) setProblem("seg.send.overBudget");
-      else if (message.includes("CONFLICT")) {
-        setProblem("seg.send.changed");
-        setEstimate({ key: filterKey, value: await previewNews(organizationId, filter).catch(() => shown) });
-      } else setProblem(errorMessageKey(caught));
-    } finally { setBusy(false); }
-  }
-  return (
-    <Card className="flex flex-col gap-3 p-5" aria-labelledby="send-news-title">
-      <h2 id="send-news-title" className="text-lg font-bold">{t("seg.send.title")}</h2>
-      <p className="text-sm text-muted">{t("seg.send.intro")}</p>
-      <TextAreaField label={t("seg.send.text")} value={text} maxLength={500} rows={4} hint={t("seg.send.chars", { n: text.length })}
-        onChange={(e) => { setText(e.target.value); setDone(false); }} />
-      {done && <p role="status" className="text-sm font-semibold text-success">{t("seg.send.done")}</p>}
-      {problem && <Alert>{t(problem)}</Alert>}
-      {shown && (
-        <div className="flex flex-col gap-1 rounded-lg bg-brand-soft p-3 text-[15px]" data-testid="news-estimate">
-          {shown.recipients === 0 ? <p>{t("seg.send.noOne")}</p> : (
-            <>
-              <p className="font-semibold">{t("seg.send.summary", { n: shown.recipients, wa: shown.whatsapp, sms: shown.sms })}</p>
-              <p>{t("seg.send.cost", { amount: money(shown.costMinor, shown.currency) })}</p>
-              {shown.budgetLeftMinor !== null && <p>{t("seg.send.budget", { amount: money(shown.budgetLeftMinor, shown.currency) })}</p>}
-            </>
-          )}
-          {shown.matched > shown.recipients && <p className="text-sm text-muted">{t("seg.send.left", { n: shown.matched - shown.recipients })}</p>}
-          {over && <p className="font-semibold text-danger">{t("seg.send.overBudget")}</p>}
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={busy || !text.trim()} onClick={() => void check()}>{t("seg.send.check")}</Button>
-        {shown && shown.recipients > 0 && !over && (
-          <Button disabled={busy || !text.trim()} onClick={() => void send()}>{t("seg.send.go", { n: shown.recipients })}</Button>
-        )}
-      </div>
     </Card>
   );
 }

@@ -75,15 +75,16 @@ export function PatientAppointments({ organizationId, patient, canBook }: {
   });
 
   return (
-    <Card className="flex flex-col gap-4 p-5" data-testid="patient-appointments">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{t("appt.patientTitle")}</h2>
+    <Card className="flex flex-col gap-3 p-4 sm:p-5" data-testid="patient-appointments">
+      {/* UAT-34: title, status, action on one row; none is that row alone. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <h2 className="text-base font-bold">{t("appt.patientTitle")}</h2>
+        <span className="min-w-0 flex-1 text-[15px] text-muted">{rows && ops && rows.length === 0 ? t("appt.patientNone") : null}</span>
         {canBook && <Link to={book} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("appt.bookFor")}</Link>}
       </div>
       {error && <p className="text-danger">{t(error)}</p>}
       {notice && <p role="status" className="font-semibold text-success">{t(notice)}</p>}
       {(!rows || !ops) && !error && <p className="text-muted">{t("common.loading")}</p>}
-      {rows && ops && rows.length === 0 && <p className="text-muted">{t("appt.patientNone")}</p>}
       {rows && ops && rows.length > 0 && (
         <>
           <section className="flex flex-col gap-2" data-testid="appointments-upcoming" aria-label={t("access.upcoming")}>

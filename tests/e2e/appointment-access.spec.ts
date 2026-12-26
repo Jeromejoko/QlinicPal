@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Future appointments, part 2 (docs/feature-specs/appointment-access.md): the next appointment under each search
 // result, and the Appointments block of the patient page (upcoming with Move, Cancel, Take payment; past with what
@@ -8,7 +8,7 @@ const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.ch
 const CASHIER = ["patient.read", "invoice.read", "payment.record"];
 
 /** A local date in Douala (UTC+1), n days from today. */
-const day = (n: number) => new Date(Date.now() + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).toISOString();
 
 type Appt = MockState["appointments"][number];
@@ -41,6 +41,7 @@ function seed(state: MockState, permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

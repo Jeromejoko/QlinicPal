@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { Fragment, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -46,8 +47,7 @@ export function StockPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.stock")}</h1>
-      <StockTabs />
+      <PageHeader title={t("nav.stock")}><StockTabs /></PageHeader>
       <p className="text-muted">{t("stock.onHandIntro")}</p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-72">

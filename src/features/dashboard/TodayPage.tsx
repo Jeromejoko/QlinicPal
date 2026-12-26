@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -140,41 +141,25 @@ export function TodayPage() {
             <time className="block text-2xl font-bold text-ink" data-testid="today-clock">{time.format(now)}</time>
           </p>
         </div>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1>
-            <span className="block text-sm font-semibold text-brand">{t("nav.today")}</span>
-            <span className="block text-[26px] font-bold" data-testid="today-greeting">
-              {name ? t("today.greetingName", { greeting, name }) : greeting}
-            </span>
-          </h1>
-          <div className="flex w-full flex-col gap-2 md:ml-auto md:w-auto md:flex-row md:flex-wrap md:items-end md:justify-end"
-            data-testid="today-actions">
-            {sites.length > 1 && (
-              <div className="w-full md:w-56">
-                <SelectField label={t("today.siteLabel")} value={facility}
-                  onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); setBoard(null); setLab(null); }}>
-                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </SelectField>
-              </div>
-            )}
-            {/* Below md the three stack full width with the main action on top; from md they sit in a row, main action last. */}
-            {has("patient.create") && (
-              <Link to="/patients/new" className={`${buttonClass("secondary")} order-2 w-full md:order-none md:w-auto`}>
-                {t("patients.register")}
-              </Link>
-            )}
-            {has("appointment.manage") && (
-              <Link to={bookUrl()} className={`${buttonClass("secondary")} order-3 w-full md:order-none md:w-auto`}>
-                {t("book.button")}
-              </Link>
-            )}
-            {mayArrive(has) && (
-              <Link to={CHECK_IN_TO} className={`${buttonClass("primary")} order-1 w-full md:order-none md:w-auto`}>
-                {t("today.action.checkIn")}
-              </Link>
-            )}
-          </div>
-        </div>
+        {/* UAT-38: the shared header; Check in on the title's line, the rest on the line below. */}
+        <PageHeader eyebrow={t("nav.today")}
+          title={<span data-testid="today-greeting">{name ? t("today.greetingName", { greeting, name }) : greeting}</span>}
+          action={mayArrive(has) ? <Link to={CHECK_IN_TO} className={buttonClass("primary")}>{t("today.action.checkIn")}</Link> : null}>
+          {(sites.length > 1 || has("patient.create") || has("appointment.manage")) && (
+            <div className="flex w-full flex-wrap items-end gap-2" data-testid="today-actions">
+              {sites.length > 1 && (
+                <div className="w-full sm:w-56">
+                  <SelectField label={t("today.siteLabel")} value={facility}
+                    onChange={(e) => { setSiteId(e.target.value); if (organizationId) rememberSite(organizationId, e.target.value); setBoard(null); setLab(null); }}>
+                    {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </SelectField>
+                </div>
+              )}
+              {has("patient.create") && <Link to="/patients/new" className={buttonClass("secondary")}>{t("patients.register")}</Link>}
+              {has("appointment.manage") && <Link to={bookUrl()} className={buttonClass("secondary")}>{t("book.button")}</Link>}
+            </div>
+          )}
+        </PageHeader>
       </header>
 
       {error && <Alert>{t(error)}</Alert>}

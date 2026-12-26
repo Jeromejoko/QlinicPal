@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 20: alerts, suppliers, purchase orders, goods received, valuation (08.10, 08.11, 08.14-08.17). Synthetic data only.
 const STORE = ["stock.read", "stock.movement.post", "stock.adjust.request", "procurement.manage"];
 const OWNER = ["stock.read", "stock.adjust.approve", "clinic.settings.manage", "finance.reports.read", "staff.read"];
 const NURSE = ["stock.read", "stock.movement.post"];
-const SOON = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
-const LATER = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10);
+const SOON = new Date(CLINIC_MORNING_MS + 20 * 86400000).toISOString().slice(0, 10);
+const LATER = new Date(CLINIC_MORNING_MS + 400 * 86400000).toISOString().slice(0, 10);
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

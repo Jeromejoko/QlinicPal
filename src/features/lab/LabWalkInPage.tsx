@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -143,11 +144,10 @@ export function LabWalkInPage() {
 
   return (
     <form onSubmit={(e) => void submit(e)} aria-label={t("labx.walkInTitle")} className="flex max-w-3xl flex-col gap-5">
-      <div>
-        <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("lab.title")}</Link>
-        <h1 className="text-2xl font-bold">{t("labx.walkInTitle")}</h1>
-        <p className="text-muted">{t("labx.walkInIntro")}</p>
-      </div>
+      <PageHeader title={t("labx.walkInTitle")}
+        back={<Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("lab.title")}</Link>}>
+        <p className="w-full text-muted">{t("labx.walkInIntro")}</p>
+      </PageHeader>
       <SitePicker sites={sites} siteId={siteId} choose={choose} />
       {siteError && <Alert>{t(siteError)}</Alert>}
 

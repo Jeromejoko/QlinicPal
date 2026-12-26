@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -51,8 +52,7 @@ export function RecordPrintPage() {
   if (!record) {
     return (
       <div className="flex max-w-xl flex-col gap-4">
-        {backLink}
-        <h1 className="text-[26px] font-bold">{t("rp.button")}</h1>
+        <PageHeader title={t("rp.button")} back={backLink} />
         <Card className="flex flex-col gap-4 p-5">
           <form onSubmit={(e) => void prepare(e)} className="flex flex-col gap-4">
             <fieldset className="flex flex-col gap-2">

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -60,8 +61,7 @@ export function LabRevenuePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-[26px] font-bold">{t("nav.finance")}</h1>
-      <FinanceTabs />
+      <PageHeader title={t("nav.finance")}><FinanceTabs /></PageHeader>
       <p className="text-muted">{t("labRevenue.intro")}</p>
       <form onSubmit={(e) => void load(e)} className="flex flex-wrap items-end gap-3" aria-label={t("labRevenue.period")}>
         <div className="w-44"><TextField type="date" label={t("labRevenue.from")} value={from} onChange={(e) => setFrom(e.target.value)} /></div>

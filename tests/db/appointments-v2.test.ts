@@ -132,7 +132,7 @@ describe("one reminder for a short-notice booking", () => {
       "select public.register_patient($1, $2, 'Shortnotice', 'Synthia', 'female', null, 30, null, null, null, null, null, null, '[]', $3) as r",
       [c.org, c.facility, key()])).rows[0]!.r.patient_id;
     const pv = (await asSuperuser<{ v: number }>("select row_version as v from patients where id = $1", [patient])).rows[0]!.v;
-    await asUser(c.reception.user, "select public.set_patient_message_consent($1, $2, $3, 'yes', 'whatsapp', '+237677001122', 'fr', $4)",
+    await asUser(c.reception.user, "select public.set_patient_messaging($1, $2, $3, 'yes', 'whatsapp', '+237677001122', 'fr', $4)",
       [c.org, patient, pv, key()]);
     // Six hours from now, on a 20-minute boundary.
     const soon = (await asSuperuser<{ t: string }>(

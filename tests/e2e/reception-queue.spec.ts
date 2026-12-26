@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Reception queue (docs/feature-specs/reception-queue.md, 03.08-queue-fixes.md, 03.08c-queue-simplify.md): one board of
 // five columns. An Expected row (under Checked in) has Check in (and Payment, Vital signs in its "…" menu); Check in gives
@@ -12,8 +12,11 @@ const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical", "clinica
 const LAB = ["patient.read", "lab.worklist.read"];
 
 const siteDay = (ms: number) => new Date(ms + 3_600_000).toISOString().slice(0, 10);
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+// TD-297: a fixed clinic morning for the browser and the mock alike, so that an appointment "in 30 minutes" is still
+// today whatever time the tests run.
+const NOW_MS = CLINIC_MORNING_MS;
+const ago = (minutes: number) => new Date(NOW_MS - minutes * 60_000).toISOString();
+const inMinutes = (minutes: number) => new Date(NOW_MS + minutes * 60_000).toISOString();
 const FCFA = (n: string) => new RegExp(n.replaceAll(" ", "\\s") + "\\sFCFA");
 
 /** ACHU Kevin is booked today with Dr Daniel (5 000 to pay first); MBALLA and BELLO are not in yet. */
@@ -37,10 +40,11 @@ function seed(state: MockState, permissions: string[]) {
 function visit(state: MockState, n: number, over: Partial<MockState["visits"][number]>) {
   state.visits.push({ id: `v-${n}`, patient_id: `p-${n}`, ticket_number: n, visit_type: "consultation", priority: "normal",
     status: "checked_in", waiting_for: "doctor", checked_in_at: ago(20), called_at: null, row_version: 1, with_name: null,
-    department_id: null, assigned_membership_id: "m-doctor", ticket_date: siteDay(Date.now()), ...over });
+    department_id: null, assigned_membership_id: "m-doctor", ticket_date: siteDay(NOW_MS), ...over });
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

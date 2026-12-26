@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -60,8 +61,7 @@ export function ServicesPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="text-[26px] font-bold">{t("settings.title")}</h1>
-      <SettingsTabs />
+      <PageHeader title={t("settings.title")}><SettingsTabs /></PageHeader>
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-bold">{t("services.title")}</h2>
         <p className="text-muted">{t(canManage ? "services.intro" : "services.introReadOnly")}</p>

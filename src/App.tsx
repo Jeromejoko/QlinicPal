@@ -125,6 +125,8 @@ export default function App() {
                   <Route path="/patients/segments" element={<KeepSearch to="/patients" />} />
                   <Route path="/patients/duplicates" element={<DuplicatesPage />} />
                   <Route path="/patients/merge" element={<MergePage />} />
+                  {/* Typed by hand on production: "import" was read as a patient's id. */}
+                  <Route path="/patients/import" element={<Navigate to="/settings/import" replace />} />
                   <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                   <Route path="/patients/:patientId/print" element={<RecordPrintPage />} />
                   <Route path="/patients/:patientId/fhir" element={<AreaTexts areas="fhir"><FhirExportPage /></AreaTexts>} />

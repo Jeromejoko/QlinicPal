@@ -42,7 +42,7 @@ async function clinic(label: string) {
       [c.org, c.facility, family, given, phone, key()]).then((r) => r.rows[0]!.r.patient_id);
   const consent = async (patient: string, values: [string, string | null, string | null, string | null]) => {
     const v = await asSuperuser<{ v: number }>("select row_version as v from patients where id = $1", [patient]);
-    await asUser(reception.user, "select public.set_patient_message_consent($1, $2, $3, $4, $5, $6, $7, $8)",
+    await asUser(reception.user, "select public.set_patient_messaging($1, $2, $3, $4, $5, $6, $7, $8)",
       [c.org, patient, v.rows[0]!.v, ...values, key()]);
   };
   const book = (patient: string, startsAt: string) =>

@@ -211,7 +211,7 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
       p_preferred_language: lang, p_occupation: null, p_identifiers: json([]), p_idempotency_key: key() });
     patients.push(p.patient_id);
     if (i % 2 === 0) {
-      await db.call(as("reception"), "set_patient_message_consent", { p_organization_id: org, p_patient_id: p.patient_id,
+      await db.call(as("reception"), "set_patient_messaging", { p_organization_id: org, p_patient_id: p.patient_id,
         p_row_version: 1, p_consent: "yes", p_channel: "whatsapp", p_whatsapp_phone: phone, p_language: lang, p_idempotency_key: key() });
     }
   }

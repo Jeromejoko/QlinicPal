@@ -27,11 +27,12 @@ type Clinic = Awaited<ReturnType<typeof clinic>>;
 const version = async (c: Clinic) =>
   (await asSuperuser<{ v: number }>("select row_version as v from patients where id = $1", [c.patient])).rows[0]!.v;
 const consent = async (user: string, c: Clinic, values: [string, string | null, string | null, string | null], idem = key()) =>
-  call<Saved>(user, "select public.set_patient_message_consent($1, $2, $3, $4, $5, $6, $7, $8) as r",
+  call<Saved>(user, "select public.set_patient_messaging($1, $2, $3, $4, $5, $6, $7, $8) as r",
     [c.org, c.patient, await version(c), ...values, idem]);
 const history = (c: Clinic) => asSuperuser<{ consent: string; channel: string | null; whatsapp_phone: string | null;
   text_version: string; sender_kind: string }>(
-  "select consent, channel, whatsapp_phone, text_version, sender_kind from patient_message_consents where patient_id = $1 order by recorded_at",
+  // TD-291: the one answer (set_patient_messaging) also records clinic messages ("news"); these tests follow reminders.
+  "select consent, channel, whatsapp_phone, text_version, sender_kind from patient_message_consents where patient_id = $1 and kind = 'reminders' order by recorded_at",
   [c.patient]).then((r) => r.rows);
 const settings = (user: string, c: Clinic, values: [boolean, boolean, boolean, boolean, string], rowVersion?: number) =>
   asSuperuser<{ v: number }>("select row_version as v from organizations where id = $1", [c.org]).then((r) =>
@@ -51,17 +52,17 @@ describe("patient message consent (11.03)", () => {
     expect(fresh.messages.consent).toBeNull(); // not asked yet
 
     const saved = await consent(c.reception.user, c, ["yes", "whatsapp", "+237677001122", "fr"]);
-    expect(saved.changed_fields).toEqual(["message_consent", "message_channel", "whatsapp_phone", "message_language"]);
+    expect(saved.changed_fields).toEqual(["message_consent", "message_channel", "whatsapp_phone", "message_language", "news_consent"]);
     expect(saved.record.messages).toMatchObject({ consent: "yes", channel: "whatsapp", whatsapp_phone: "+237677001122",
-      language: "fr", recorded_by: "Aline Reception", text_version: "v1" });
+      language: "fr", recorded_by: "Aline Reception", text_version: "v2" });
     expect(await history(c)).toEqual([{ consent: "yes", channel: "whatsapp", whatsapp_phone: "+237677001122",
-      text_version: "v1", sender_kind: "platform" }]);
+      text_version: "v2", sender_kind: "platform" }]);
 
     // The audit names the changed fields, never the number.
     const audit = await asSuperuser<{ summary: { section: string; fields: string[] } }>(
       "select summary from audit_events where organization_id = $1 and action = 'patient.update' order by seq desc limit 1", [c.org]);
     expect(audit.rows[0]!.summary).toMatchObject({ section: "messages",
-      fields: ["message_consent", "message_channel", "whatsapp_phone", "message_language"] });
+      fields: ["message_consent", "message_channel", "whatsapp_phone", "message_language", "news_consent"] });
     expect(JSON.stringify(audit.rows[0]!.summary)).not.toContain("677001122");
 
     // A revision keeps the previous state, as for other patient details.
@@ -79,9 +80,9 @@ describe("patient message consent (11.03)", () => {
     // Retry with the same request key returns the first answer.
     const k = key();
     const v = await version(c);
-    const first = await call<Saved>(c.reception.user, "select public.set_patient_message_consent($1, $2, $3, 'yes', 'none', null, 'en', $4) as r",
+    const first = await call<Saved>(c.reception.user, "select public.set_patient_messaging($1, $2, $3, 'yes', 'none', null, 'en', $4) as r",
       [c.org, c.patient, v, k]);
-    const repeat = await call<Saved>(c.reception.user, "select public.set_patient_message_consent($1, $2, $3, 'yes', 'none', null, 'en', $4) as r",
+    const repeat = await call<Saved>(c.reception.user, "select public.set_patient_messaging($1, $2, $3, 'yes', 'none', null, 'en', $4) as r",
       [c.org, c.patient, v, k]);
     expect(repeat).toEqual(first);
     expect(first.record.messages).toMatchObject({ consent: "yes", channel: "none", whatsapp_phone: null, language: "en" });
@@ -106,7 +107,7 @@ describe("patient message consent (11.03)", () => {
       ["yes", "whatsapp", "+237677001122"], ["no", null, null]]);
 
     // A stale version is refused; the table itself refuses an inconsistent row and any change to the history.
-    await expect(call(c.reception.user, "select public.set_patient_message_consent($1, $2, 1, 'yes', 'none', null, 'fr', $3) as r",
+    await expect(call(c.reception.user, "select public.set_patient_messaging($1, $2, 1, 'yes', 'none', null, 'fr', $3) as r",
       [c.org, c.patient, key()])).rejects.toThrow(/CONFLICT/);
     await expect(asSuperuser("update patients set message_consent = 'yes' where id = $1", [c.patient])).rejects.toThrow(/message_consent_complete/);
     await expect(asSuperuser("update patient_message_consents set consent = 'yes' where patient_id = $1", [c.patient])).rejects.toThrow();
@@ -118,13 +119,13 @@ describe("patient message consent (11.03)", () => {
     const other = await clinic("Consent-C2");
     await expect(consent(c.lab.user, c, ["yes", "none", null, "fr"])).rejects.toThrow(/PERMISSION_DENIED/);
     await expect(consent(other.owner, c, ["yes", "none", null, "fr"])).rejects.toThrow(/PERMISSION_DENIED|NOT_FOUND/);
-    await expect(call(c.reception.user, "select public.set_patient_message_consent($1, $2, 1, 'yes', 'none', null, 'fr', $3) as r",
+    await expect(call(c.reception.user, "select public.set_patient_messaging($1, $2, 1, 'yes', 'none', null, 'fr', $3) as r",
       [c.org, other.patient, key()])).rejects.toThrow(/NOT_FOUND/);
 
     await consent(c.reception.user, c, ["yes", "whatsapp", "+237690000222", "fr"]);
-    const list = await call<{ consent: string; sender_kind: string; recorded_by: string }[]>(c.reception.user,
+    const list = await call<{ kind: string; consent: string; sender_kind: string; recorded_by: string }[]>(c.reception.user,
       "select public.list_patient_message_consents($1, $2) as r", [c.org, c.patient]);
-    expect(list).toMatchObject([{ consent: "yes", sender_kind: "platform", recorded_by: "Aline Reception" }]);
+    expect(list.filter((x) => x.kind === "reminders")).toMatchObject([{ consent: "yes", sender_kind: "platform", recorded_by: "Aline Reception" }]);
     await expect(call(c.lab.user, "select public.list_patient_message_consents($1, $2) as r", [c.org, c.patient]))
       .rejects.toThrow(/PERMISSION_DENIED/);
     await expect(call(other.owner, "select public.list_patient_message_consents($1, $2) as r", [c.org, c.patient]))
@@ -132,7 +133,7 @@ describe("patient message consent (11.03)", () => {
     // Table reads follow patient.read: the lab technician and the other clinic see no row.
     const seen = (user: string) => asUser<{ n: number }>(user,
       "select count(*)::int as n from patient_message_consents where organization_id = $1", [c.org]).then((r) => r.rows[0]!.n);
-    expect(await seen(c.reception.user)).toBe(1);
+    expect(await seen(c.reception.user)).toBe(2); // reminders and clinic messages
     expect(await seen(c.lab.user)).toBe(0);
     expect(await seen(other.owner)).toBe(0);
     // A merged record cannot be changed.

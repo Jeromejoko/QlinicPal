@@ -135,3 +135,18 @@ test("people other than the owner and clinic admin have no Segments", async ({ p
   expect(state.rpcCalls.some((c) => c.name === "find_segment_patients")).toBe(false);
   expect(state.searches.every((b) => !b.p_segment)).toBe(true);
 });
+
+test("TD-292: More filters → To ask again lists the patients the record asks again", async ({ page }) => {
+  const state = ownerState();
+  state.patientInfo!["2"] = { ...state.patientInfo!["2"], ask_again: true };
+  await signIn(page, state);
+  await page.goto("/patients");
+  await page.getByRole("button", { name: "Plus de filtres" }).click();
+  await page.getByTestId("more-filters").getByLabel("Accord pour les messages").selectOption({ label: "À redemander" });
+  await expect(page).toHaveURL(/msg=ask_again/);
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect.poll(() => state.searches.at(-1)).toMatchObject({ p_segment: { messages: "ask_again" } });
+  await expect(table).toContainText("MBARGA Paul");
+  await expect(page.getByRole("button", { name: "Plus de filtres (1)" })).toBeVisible();
+});

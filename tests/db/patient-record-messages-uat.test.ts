@@ -108,6 +108,9 @@ describe("UAT-32: Send message to one patient, logged on the patient", () => {
       .toMatchObject({ matched: 0, recipients: 0 });
     await expect(asUser(other.owner, "select public.list_patient_messages($1, $2)", [c.org, id])).rejects.toThrow("PERMISSION_DENIED");
     await expect(asUser(other.owner, "select public.list_patient_messages($1, $2)", [other.org, id])).rejects.toThrow("NOT_FOUND");
-    await expect(asUser(c.reception, "select public.preview_news($1, $2)", [c.org, { patient_id: id }])).rejects.toThrow("PERMISSION_DENIED");
+    // TD-293: reception may message one patient (patient.message), but not a group (tests/db/messaging-permission.test.ts).
+    expect(await call<Estimate>(c.reception, "select public.preview_news($1, $2) as r", [c.org, { patient_id: id }]))
+      .toMatchObject({ matched: 1, recipients: 1 });
+    await expect(asUser(c.reception, "select public.preview_news($1, $2)", [c.org, {}])).rejects.toThrow("PERMISSION_DENIED");
   });
 });

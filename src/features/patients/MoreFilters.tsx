@@ -106,6 +106,11 @@ export function MoreFilters({ organizationId, filter, segmentId, onChange }: {
           onChange={(e) => up({ last_visit_from: e.target.value || undefined })} />
         <TextField type="date" label={t("seg.lastTo")} value={filter.last_visit_to ?? ""}
           onChange={(e) => up({ last_visit_to: e.target.value || undefined })} />
+        <SelectField label={t("seg.messages")} value={filter.messages ?? ""} data-testid="filter-messages"
+          onChange={(e) => up({ messages: (e.target.value || undefined) as SegmentFilter["messages"] })}>
+          <option value="">{t("seg.any")}</option>
+          <option value="ask_again">{t("seg.messages.askAgain")}</option>
+        </SelectField>
       </div>
       {error && <Alert>{t(error)}</Alert>}
       {notice && <p role="status" className="text-sm font-semibold text-success">{t(notice)}</p>}

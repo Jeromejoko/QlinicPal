@@ -864,4 +864,7 @@ export const opsFr: Record<OpsKey, string> = {
   // UAT-39
   "cal.notBookableCount": "Non réservables : {n}",
   "cal.notBookableWhy": "Aucune heure de travail définie : on ne peut pas encore leur réserver de rendez-vous. Ouvrez un nom pour définir les heures.",
+  // TD-292: To ask again, in More filters.
+  "seg.messages": "Accord pour les messages",
+  "seg.messages.askAgain": "À redemander",
 };

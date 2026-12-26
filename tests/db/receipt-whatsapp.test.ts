@@ -85,13 +85,13 @@ describe("a receipt sent on WhatsApp (04.12)", () => {
     expect((await receipt(c.cashier.user, c.org, c.receiptId)).contact)
       .toEqual({ whatsapp_phone: null, phone: "+237699000123", language: "en" });
     const v = await asSuperuser<{ row_version: number }>("select row_version from patients where id = $1", [c.patient]);
-    await asUser(c.reception.user, "select public.set_patient_message_consent($1, $2, $3, 'yes', 'whatsapp', '+237677000456', 'fr', $4)",
+    await asUser(c.reception.user, "select public.set_patient_messaging($1, $2, $3, 'yes', 'whatsapp', '+237677000456', 'fr', $4)",
       [c.org, c.patient, v.rows[0]!.row_version, key()]);
     expect((await receipt(c.cashier.user, c.org, c.receiptId)).contact)
       .toEqual({ whatsapp_phone: "+237677000456", phone: "+237699000123", language: "fr" });
     // A patient who says no: the WhatsApp number is no longer offered (the main phone still is).
     const v2 = await asSuperuser<{ row_version: number }>("select row_version from patients where id = $1", [c.patient]);
-    await asUser(c.reception.user, "select public.set_patient_message_consent($1, $2, $3, 'no', null, null, null, $4)",
+    await asUser(c.reception.user, "select public.set_patient_messaging($1, $2, $3, 'no', null, null, null, $4)",
       [c.org, c.patient, v2.rows[0]!.row_version, key()]);
     expect((await receipt(c.cashier.user, c.org, c.receiptId)).contact.whatsapp_phone).toBeNull();
   });

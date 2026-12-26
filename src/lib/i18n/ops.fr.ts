@@ -846,6 +846,7 @@ export const opsFr: Record<OpsKey, string> = {
   "rec.allergiesUnknown": "Les allergies n'ont pas pu être chargées. Demandez au patient avant de donner ou de prescrire quoi que ce soit, puis rechargez la page.",
   "rec.msg.remindersOnly": "A accepté les rappels seulement · redemander",
   "rec.msg.newsOnly": "A accepté les nouvelles seulement · redemander",
+  "rec.msg.newsNoReminders": "Accepte les nouvelles · pas de rappels",
   "rec.msg.stop": "A répondu STOP · aucun message",
   "rec.msg.ask": "Demander au patient",
   "rec.msg.change": "Modifier",

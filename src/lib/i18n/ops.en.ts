@@ -855,6 +855,7 @@ export const opsEn = {
   "rec.allergiesUnknown": "Allergies could not be loaded. Ask the patient before giving or prescribing anything, and reload the page.",
   "rec.msg.remindersOnly": "Agreed to reminders only · ask again",
   "rec.msg.newsOnly": "Agreed to clinic news only · ask again",
+  "rec.msg.newsNoReminders": "Agrees to clinic news · no reminders",
   "rec.msg.stop": "Replied STOP · no messages",
   "rec.msg.ask": "Ask the patient",
   "rec.msg.change": "Change",

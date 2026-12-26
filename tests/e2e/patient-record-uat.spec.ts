@@ -149,6 +149,47 @@ test("UAT-35: allergies come first, not asked in red with both actions on the ri
   }
 });
 
+test("the allergies could not be loaded: every tab says so instead of showing nothing", async ({ page }) => {
+  const state = freshState();
+  seed(state, NURSE);
+  await signIn(page, state);
+  await page.route("**/rest/v1/rpc/get_patient_clinical", (route) => route.abort());
+  await page.goto("/patients/p-1");
+  const unknown = page.getByTestId("allergies-unknown");
+  await expect(unknown).toContainText("Les allergies n'ont pas pu être chargées");
+  await details(page).click();
+  await expect(unknown).toBeVisible();
+});
+
+test("a message sent again after a lost connection is the same send, never a second one", async ({ page }) => {
+  const state = freshState();
+  seed(state, OWNER);
+  await signIn(page, state);
+  await page.goto("/patients/p-1");
+  await details(page).click();
+  const messages = page.getByTestId("patient-messages");
+  await messages.getByRole("button", { name: "Demander au patient" }).click();
+  await messages.getByRole("radio", { name: "Oui, il accepte" }).check();
+  await messages.getByRole("radio", { name: "Pas de WhatsApp" }).check();
+  await messages.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(messages.getByTestId("messaging-status")).toHaveText("Accepte · sans WhatsApp (appeler)");
+
+  const keys: string[] = [];
+  await page.route("**/rest/v1/rpc/send_news", (route) => {
+    keys.push((route.request().postDataJSON() as { p_idempotency_key: string }).p_idempotency_key);
+    return keys.length === 1 ? route.abort() : route.fallback();
+  });
+  await messages.getByTestId("send-message").click();
+  await messages.getByLabel("Message", { exact: true }).fill("Journée de dépistage samedi.");
+  await messages.getByRole("button", { name: "Voir les destinataires et le coût" }).click();
+  await messages.getByRole("button", { name: "Envoyer à 1 patients" }).click();
+  await expect(messages.getByRole("alert")).toContainText("La connexion a été perdue");
+  await messages.getByRole("button", { name: "Envoyer à 1 patients" }).click();
+  await expect(messages.getByTestId("patient-message")).toHaveCount(1);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+});
+
 test("UAT-35: reception sees no medical information and no allergy line", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);

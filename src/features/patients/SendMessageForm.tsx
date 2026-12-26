@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,6 +26,8 @@ export function SendMessageForm({ organizationId, filter, filterKey, segmentId, 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<TranslationKey | null>(null);
   const [done, setDone] = useState(false);
+  // One key per message: after a lost connection, "Send" again is the same send, so nobody receives (or pays for) it twice.
+  const attempt = useRef<{ message: string; key: string } | null>(null);
   const shown = estimate?.key === filterKey ? estimate.value : null;
   const over = !!shown && shown.budgetLeftMinor !== null && shown.costMinor > shown.budgetLeftMinor;
 
@@ -38,8 +40,11 @@ export function SendMessageForm({ organizationId, filter, filterKey, segmentId, 
   async function send() {
     if (!shown) return;
     setBusy(true); setProblem(null);
+    const message = JSON.stringify([filterKey, segmentId, text.trim(), shown.recipients]);
+    if (attempt.current?.message !== message) attempt.current = { message, key: newIdempotencyKey() };
     try {
-      await sendNews(organizationId, filter, segmentId, text.trim(), shown.recipients, newIdempotencyKey());
+      await sendNews(organizationId, filter, segmentId, text.trim(), shown.recipients, attempt.current.key);
+      attempt.current = null;
       setDone(true); setText(""); setEstimate(null); onSent();
     } catch (caught) {
       const message = String((caught as { message?: string })?.message ?? "");

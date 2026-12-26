@@ -852,6 +852,7 @@ export const opsEn = {
   "rec.more": "More actions",
   "rec.tabDetails": "Details",
   "rec.allergies": "Allergies: {list}",
+  "rec.allergiesUnknown": "Allergies could not be loaded. Ask the patient before giving or prescribing anything, and reload the page.",
   "rec.msg.remindersOnly": "Agreed to reminders only · ask again",
   "rec.msg.newsOnly": "Agreed to clinic news only · ask again",
   "rec.msg.stop": "Replied STOP · no messages",

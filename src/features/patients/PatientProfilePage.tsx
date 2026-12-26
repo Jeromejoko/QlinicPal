@@ -342,6 +342,11 @@ export function PatientProfilePage() {
             </p>
           )}
 
+          {/* Never silent: no banner must mean no allergy on file, not a failed download. */}
+          {opsText && clinical?.id === patientId && clinical.error && (
+            <div data-testid="allergies-unknown"><Alert>{t("rec.allergiesUnknown")}</Alert></div>
+          )}
+
           {tabs.length > 1 && editing === null && (
             <nav aria-label={t("file.tabs")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">
               {tabs.map((x) => (

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Queue moves (docs/feature-specs/03.08b-queue-moves.md, 03.08c-queue-simplify.md): the ⋯ menu (Move back, Move to…, Mark paid / unpaid, Cancel
 // visit, History) on every card at every width, drag and drop on the wide board, a Pay tag and a readable ticket on
@@ -7,8 +7,8 @@ import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage",
   "payment.record", "invoice.read"];
 
-const siteDay = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+const siteDay = () => new Date(CLINIC_MORNING_MS + 3_600_000).toISOString().slice(0, 10);
+const ago = (minutes: number) => new Date(CLINIC_MORNING_MS - minutes * 60_000).toISOString();
 
 /** ACHU waits (unpaid, for Dr Daniel); BELLO is with Dr Daniel (paid); CHIA waits with no doctor yet; DIBO is a lab walk-in. */
 function seed(state: MockState) {
@@ -43,6 +43,7 @@ function seed(state: MockState) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

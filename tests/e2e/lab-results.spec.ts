@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 13: samples, labels, sample rejection, result entry and flags (06.06-06.08, 06.10). Synthetic data only.
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "lab.catalog.manage",
@@ -12,7 +12,7 @@ function seed(state: MockState) {
     date_of_birth: "1980-03-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(),
     status: "active", ids: [] }];
   state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 4, visit_type: "lab_only", priority: "normal", status: "in_care",
-    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: null, row_version: 2, with_name: null,
+    waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 2, with_name: null,
     department_id: null, assigned_membership_id: null });
   const def = (id: string, name: string, sample: string, parameters: Record<string, unknown>[]) => ({ id, name, code: null,
     section: "haematology", sample_type: sample, turnaround_hours: 2, service_id: null, archived: false, row_version: 1, parameters });
@@ -29,11 +29,12 @@ function seed(state: MockState) {
     price_minor: null, billing: "no_price", cancel_reason: null, row_version: 1, specimen_id: null, specimen_number: null,
     result_flag: null, result_version: 0 });
   state.labOrders = [{ id: "lo-1", order_number: "KIN-LAB-2026-000001", visit_id: "v-1", source: "external", urgent: false,
-    clinical_info: "Fatigue", prescriber: "Dr Kamga", requested_by_me: false, created_at: new Date().toISOString(), row_version: 1,
+    clinical_info: "Fatigue", prescriber: "Dr Kamga", requested_by_me: false, created_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 1,
     items: [item(1, "lt-nfs", "NFS"), item(2, "lt-ge", "Goutte épaisse"), item(3, "lt-ecbu", "ECBU")] }];
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

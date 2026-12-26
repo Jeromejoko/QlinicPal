@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group C of billing: outstanding balances (04.09) and patient billing history (04.13). Synthetic patients only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
@@ -22,12 +22,12 @@ function seed(state: MockState, permissions: string[]) {
 
 const visit = (id: string, patient: string, ticket: number, extra: Partial<MockState["visits"][number]> = {}) => ({
   id, patient_id: patient, ticket_number: ticket, visit_type: "consultation", priority: "normal", status: "checked_in", waiting_for: "doctor",
-  checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null, department_id: null,
+  checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 1, with_name: null, department_id: null,
   assigned_membership_id: null, ...extra,
 });
 
 /** An issued invoice of one consultation, nothing paid yet. */
-const issued = (state: MockState, visitId: string, issuedAt = new Date().toISOString(), paid = 0) => state.invoices.push({
+const issued = (state: MockState, visitId: string, issuedAt = new Date(CLINIC_MORNING_MS).toISOString(), paid = 0) => state.invoices.push({
   id: `inv-${state.invoices.length + 1}`, visit_id: visitId, invoice_number: `ESP-INV-2026-00000${state.invoices.length + 1}`,
   status: paid === 0 ? "issued" : paid === 5000 ? "paid" : "partially_paid", total_minor: 5000, paid_minor: paid,
   created_at: issuedAt, issued_at: issuedAt,
@@ -36,6 +36,7 @@ const issued = (state: MockState, visitId: string, issuedAt = new Date().toISOSt
 });
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/sign-in");
@@ -45,7 +46,7 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+const daysAgo = (n: number) => new Date(CLINIC_MORNING_MS - n * 86_400_000).toISOString();
 
 test("the Unpaid tab lists every invoice still owed, oldest first", async ({ page }) => {
   const state = freshState();
@@ -133,7 +134,7 @@ test("UAT-12 / UAT-14: an open visit bill is owed in Unpaid, and Today's To pay 
   issued(state, "v-1", daysAgo(16));
   // Paul Mballa's lab test went onto an open (draft) bill of today's visit: owed, though not issued yet.
   state.invoices.push({ id: "inv-open", visit_id: "v-3", invoice_number: null, status: "draft", total_minor: 1500, paid_minor: 0,
-    created_at: new Date().toISOString(), issued_at: null, row_version: 1,
+    created_at: new Date(CLINIC_MORNING_MS).toISOString(), issued_at: null, row_version: 1,
     items: [{ id: "it-g", service_id: "svc-2", description: "Goutte épaisse", unit_price_minor: 1500, quantity: 1, line_total_minor: 1500 }] });
   await signIn(page, state);
 

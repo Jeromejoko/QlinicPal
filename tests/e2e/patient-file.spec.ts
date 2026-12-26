@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // UX restructure PR 7: the patient file's tabs and actions, per role. Synthetic patients and medicines only.
 const DOCTOR = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign", "visit.close_clinical",
@@ -16,7 +16,7 @@ function seed(state: MockState, permissions: string[], open = false) {
     status: "active", ids: [] }];
   if (open) {
     state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "in_care",
-      waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+      waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3,
       with_name: "Dr Daniel", department_id: null, assigned_membership_id: null });
   }
   state.patientPrescriptions = { "p-1": [{ note_id: "n-1", visit_id: "v-0", version: 2, amended: true, signed_at: "2026-11-20T09:30:00Z",
@@ -27,6 +27,7 @@ function seed(state: MockState, permissions: string[], open = false) {
 }
 
 async function open(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

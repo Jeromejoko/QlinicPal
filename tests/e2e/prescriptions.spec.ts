@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 8: diagnoses, treatment plans and prescriptions. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -10,10 +10,10 @@ function seed(state: MockState, permissions: string[]) {
     dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(), status: "active", ids: [],
   }];
   state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
-    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+    waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3,
     with_name: "Aline Mbarga", department_id: null, assigned_membership_id: null });
   state.clinical["p-1"] = { vitals: [], no_known_allergies: null, items: [{ id: "bi-1", kind: "allergy", label: "Pénicilline",
-    detail: "Urticaire", year: null, allergy_type: "drug", severity: "severe", status: "active", updated_at: new Date().toISOString(),
+    detail: "Urticaire", year: null, allergy_type: "drug", severity: "severe", status: "active", updated_at: new Date(CLINIC_MORNING_MS).toISOString(),
     updated_by_name: "Nadia Nurse", row_version: 1 }] };
 }
 const CLINICAL = ["patient.read", "queue.manage", "visit.assign", "triage.record", "clinical.read", "clinical.write", "clinical.sign",
@@ -21,6 +21,7 @@ const CLINICAL = ["patient.read", "queue.manage", "visit.assign", "triage.record
 const DOCTOR = [...CLINICAL, "visit.close_clinical", "prescription.create"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // UX restructure PR 4: the Pharmacy page and the Stock tabs (On hand · Orders · Counts + More). Synthetic data only.
 const NURSE = ["stock.read", "stock.movement.post"];
 const STORE = ["stock.read", "stock.movement.post", "procurement.manage", "stock.adjust.request"];
-const SOON = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
-const LATER = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10);
-const PAST = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+const SOON = new Date(CLINIC_MORNING_MS + 60 * 86400000).toISOString().slice(0, 10);
+const LATER = new Date(CLINIC_MORNING_MS + 400 * 86400000).toISOString().slice(0, 10);
+const PAST = new Date(CLINIC_MORNING_MS - 3 * 86400000).toISOString().slice(0, 10);
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -115,7 +116,7 @@ test("Stock shows On hand, Orders and Counts; the rest is under More, which name
 const KEEPER = [...STORE, "pharmacy.dispense"];
 const PATIENT = { patient_id: "p-9", patient_number: "KIN-000123", family_name: "Zeta", given_names: "Synthia", sex: "female",
   date_of_birth: "1990-05-01", dob_is_estimated: false };
-const rx = () => ({ note_id: "n-9", visit_id: "v-9", version: 1, amended: false, signed_at: new Date().toISOString(),
+const rx = () => ({ note_id: "n-9", visit_id: "v-9", version: 1, amended: false, signed_at: new Date(CLINIC_MORNING_MS).toISOString(),
   doctor_name: "Dr Daniel", timezone: "Africa/Douala", ticket_number: 7, state: "open", patient: PATIENT,
   lines: [
     { index: 0, medicine: "Amoxicilline", strength: "500 mg", form: "capsule", dose: "1 gélule", route: "oral",
@@ -188,11 +189,11 @@ test("medicine brought back goes back on the shelf and is taken off the draft bi
   done.lines[0]!.state = "done";
   done.lines[0]!.given.push({ line_id: "dl-1", outcome: "full", item_id: "item-2",
     item_name: "Amoxicilline 500 mg gélule", unit: "gélule", quantity: 10, returned: 0, unit_price_minor: 150, currency: "XAF",
-    invoice_status: "draft", dispensed_at: new Date().toISOString(), dispensed_by_name: "Pierre Pharmacie",
+    invoice_status: "draft", dispensed_at: new Date(CLINIC_MORNING_MS).toISOString(), dispensed_by_name: "Pierre Pharmacie",
     batches: [{ lot_id: "lot-a", batch_number: "AMX-LATE", expiry_date: LATER, quantity: 10 }] });
   done.lines[1]!.state = "closed";
   state.pharmacyRx = [done];
-  state.dispensations = [{ dispensation_id: "disp-1", note_id: "n-9", dispensed_at: new Date().toISOString(), timezone: "Africa/Douala",
+  state.dispensations = [{ dispensation_id: "disp-1", note_id: "n-9", dispensed_at: new Date(CLINIC_MORNING_MS).toISOString(), timezone: "Africa/Douala",
     dispensed_by_name: "Pierre Pharmacie", location_name: "Pharmacie", patient: PATIENT, note: null,
     lines: [{ line_id: "dl-1", index: 0, medicine: "Amoxicilline", outcome: "full", item_name: "Amoxicilline 500 mg gélule",
       unit: "gélule", quantity: 10, returned: 0 }] }];
@@ -223,7 +224,7 @@ test("the owner sets a medicine's selling price and finds who received a batch",
   state.permissions = ["stock.read", "clinic.settings.manage", "medicine.price.manage"];
   state.stockSetup = setup([location("loc-2", "Pharmacie", "pharmacy")]);
   state.stockLots = [{ lot_id: "lot-c", location_id: "loc-2", item_id: "item-1", batch_number: "PAR-1", expiry_date: LATER, quantity: 20 }];
-  state.batchRecipients = [{ patient: PATIENT, dispensed_at: new Date().toISOString(), quantity: 2, line_id: "dl-1", note_id: "n-9" }];
+  state.batchRecipients = [{ patient: PATIENT, dispensed_at: new Date(CLINIC_MORNING_MS).toISOString(), quantity: 2, line_id: "dl-1", note_id: "n-9" }];
   await signIn(page, state);
   await page.goto("/pharmacy");
   // Without pharmacy.dispense, only the stock: no tabs.

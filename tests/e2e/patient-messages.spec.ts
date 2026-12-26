@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 import { openAdmin } from "./menu";
 
 // 11.03 part 1: message consent and clinic message settings. Synthetic patients and numbers only.
 async function signIn(page: Page, state: MockState) {
   state.hasClinic = true;
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -14,7 +15,7 @@ async function signIn(page: Page, state: MockState) {
 }
 
 const patient = { id: "p-1", patient_number: "ESP-000001", family_name: "Ngo Testa", given_names: "Hélène", sex: "female",
-  date_of_birth: "1990-02-03", dob_is_estimated: false, phone_primary: "+237699000001", created_at: new Date().toISOString(),
+  date_of_birth: "1990-02-03", dob_is_estimated: false, phone_primary: "+237699000001", created_at: new Date(CLINIC_MORNING_MS).toISOString(),
   status: "active", ids: [] };
 
 test("registration asks for consent: the consent text names QlinicPal, the WhatsApp number comes from the phone", async ({ page }) => {
@@ -179,7 +180,7 @@ test("a patient who agreed to reminders only is asked again; a STOP reply shows 
   state.permissions = ["patient.read", "patient.update"];
   state.patients = [{ ...patient }];
   state.details["p-1"] = { messages: { consent: "yes", channel: "whatsapp", whatsapp_phone: "+237677001122", language: "fr",
-    recorded_at: new Date().toISOString(), recorded_by: "Aline Mbarga", text_version: "v1" } };
+    recorded_at: new Date(CLINIC_MORNING_MS).toISOString(), recorded_by: "Aline Mbarga", text_version: "v1" } };
   await signIn(page, state);
   await page.goto("/patients/p-1?tab=details");
   const section = page.getByTestId("patient-messages");
@@ -194,7 +195,7 @@ test("a patient who agreed to reminders only is asked again; a STOP reply shows 
 
   // After a STOP reply.
   state.details["p-1"].messages = { ...state.details["p-1"].messages, consent: "no", channel: null, whatsapp_phone: null };
-  state.details["p-1"].news = { consent: "no", recorded_at: new Date().toISOString(), recorded_by: null, source: "stop_reply" };
+  state.details["p-1"].news = { consent: "no", recorded_at: new Date(CLINIC_MORNING_MS).toISOString(), recorded_by: null, source: "stop_reply" };
   await page.reload();
   await expect(page.getByTestId("messaging-status")).toHaveText("A répondu STOP · aucun message");
 });

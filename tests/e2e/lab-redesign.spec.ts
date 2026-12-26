@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Lab redesign: the laboratory works on its own (walk-ins, payment, samples, results, validation, printing). Synthetic data only.
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "lab.catalog.manage",
@@ -29,6 +29,7 @@ function seed(state: MockState, permissions: string[]) {
 
 async function signIn(page: Page, state: MockState) {
   await page.addInitScript(() => { window.print = () => undefined; });
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -203,10 +204,10 @@ test("a doctor-ordered request shows who asked, and waits for the cashier before
   const state = freshState();
   seed(state, LAB.filter((p) => p !== "lab.payment.record"));
   state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
-    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+    waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3,
     with_name: "Dr Daniel", department_id: null, assigned_membership_id: null });
   state.labOrders = [{ id: "lo-1", order_number: "KIN-LAB-2026-000001", visit_id: "v-1", source: "consultation", urgent: false,
-    clinical_info: null, prescriber: "Dr Daniel", requested_by_me: false, created_at: new Date().toISOString(), row_version: 1,
+    clinical_info: null, prescriber: "Dr Daniel", requested_by_me: false, created_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 1,
     items: [{ id: "li-1", test_id: "lt-nfs", test_name: "NFS", note: null, status: "requested", price_minor: 3000, billing: "to_pay",
       cancel_reason: null, row_version: 1 }] }];
   await signIn(page, state);
@@ -232,10 +233,10 @@ test("UAT-41: once paid, the request moves from Waiting for payment to To sample
   const state = freshState();
   seed(state, LAB.filter((p) => p !== "lab.payment.record"));
   state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
-    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+    waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3,
     with_name: "Dr Daniel", department_id: null, assigned_membership_id: null });
   state.labOrders = [{ id: "lo-1", order_number: "KIN-LAB-2026-000001", visit_id: "v-1", source: "consultation", urgent: false,
-    clinical_info: null, prescriber: "Dr Daniel", requested_by_me: false, created_at: new Date().toISOString(), row_version: 1,
+    clinical_info: null, prescriber: "Dr Daniel", requested_by_me: false, created_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 1,
     items: [{ id: "li-1", test_id: "lt-nfs", test_name: "NFS", note: null, status: "requested", price_minor: 3000, billing: "to_pay",
       cancel_reason: null, row_version: 1 }] }];
   await signIn(page, state);

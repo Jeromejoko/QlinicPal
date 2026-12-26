@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // 02.12 register import (docs/feature-specs/02.12-register-import.md): "Add from register", duplicates shown before
 // saving, the old register number in search, register page photos and the imported history. Synthetic patients only.
@@ -22,6 +22,7 @@ function seed(permissions: string[]) {
 }
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -167,10 +168,10 @@ test("check-in: not found, add from register, and the patient is chosen", async 
 test("a doctor reads the imported history apart from notes, opens a page photo, and starts the follow-up to confirm", async ({ page }) => {
   const state = seed(DOCTOR);
   state.documents.push({ id: "d-reg", patient_id: "p-1", category: "register_page", title: "Register · 2019-A · 12", mime_type: "image/jpeg",
-    size_bytes: 1000, uploaded_at: new Date().toISOString(), uploaded_by: "Aline Mbarga", register_book: "2019-A", register_page: "12" });
+    size_bytes: 1000, uploaded_at: new Date(CLINIC_MORNING_MS).toISOString(), uploaded_by: "Aline Mbarga", register_book: "2019-A", register_page: "12" });
   state.registerImports = [{ id: "imp-1", patient_id: "p-1", decision: "linked", legacy_register_number: "2019/045", register_book: "2019-A",
     register_page: "12", first_visit_on: "2015-06-01", first_visit_approximate: true, history_summary: "Suivi HTA depuis 2015.",
-    key_diagnoses: ["hypertension", "diabetes"], override_reason: null, imported_at: new Date().toISOString(), row_version: 1 }];
+    key_diagnoses: ["hypertension", "diabetes"], override_reason: null, imported_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 1 }];
   await signIn(page, state);
   await page.goto("/patients/p-1?tab=details");
   const section = page.getByTestId("register-section");
@@ -220,6 +221,7 @@ test("a doctor reads the imported history apart from notes, opens a page photo, 
 
 test("in English", async ({ page }) => {
   const state = seed(RECEPTION);
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByRole("group", { name: "Langue" }).getByRole("button", { name: "English" }).click();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Group 9: exam requests, referrals, certificates and printed documents. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -10,10 +10,10 @@ function seed(state: MockState, permissions: string[]) {
     dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(), status: "active", ids: [],
   }];
   state.visits.push({ id: "v-1", patient_id: "p-1", ticket_number: 7, visit_type: "consultation", priority: "normal", status: "in_care",
-    waiting_for: "doctor", checked_in_at: new Date().toISOString(), called_at: new Date().toISOString(), row_version: 3,
+    waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: new Date(CLINIC_MORNING_MS).toISOString(), row_version: 3,
     with_name: "Aline Mbarga", department_id: null, assigned_membership_id: null });
   state.clinical["p-1"] = { vitals: [], no_known_allergies: null, items: [{ id: "bi-1", kind: "allergy", label: "Pénicilline",
-    detail: "Urticaire", year: null, allergy_type: "drug", severity: "severe", status: "active", updated_at: new Date().toISOString(),
+    detail: "Urticaire", year: null, allergy_type: "drug", severity: "severe", status: "active", updated_at: new Date(CLINIC_MORNING_MS).toISOString(),
     updated_by_name: "Nadia Nurse", row_version: 1 }] };
 }
 const CLINICAL = ["patient.read", "queue.manage", "visit.assign", "triage.record", "clinical.read", "clinical.write", "clinical.sign",
@@ -21,6 +21,7 @@ const CLINICAL = ["patient.read", "queue.manage", "visit.assign", "triage.record
 const DOCTOR = [...CLINICAL, "visit.close_clinical", "prescription.create", "lab.request", "referral.create", "certificate.issue"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -32,7 +33,7 @@ async function signIn(page: Page, state: MockState) {
 test("the doctor requests exams, refers, issues a certificate, signs and prints each document", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
-  state.clinical["p-1"]!.vitals.push({ id: "vs-1", visit_id: "v-1", ticket_number: 7, recorded_at: new Date().toISOString(),
+  state.clinical["p-1"]!.vitals.push({ id: "vs-1", visit_id: "v-1", ticket_number: 7, recorded_at: new Date(CLINIC_MORNING_MS).toISOString(),
     recorded_by_name: "Nadia Nurse", temperature: 38.6, pulse: 96, respiratory_rate: null, systolic: 120, diastolic: 80, spo2: null,
     weight: null, height: null, glucose: null, pain: null, note: null, struck_at: null, struck_reason: null, can_strike: false });
   await signIn(page, state);
@@ -117,10 +118,10 @@ test("a consultation without exams or referral only offers the summary", async (
   const state = freshState();
   seed(state, DOCTOR);
   state.notes.push({ id: "note-1", visit_id: "v-1", kind: "consultation", author_name: "Dr Daniel", mine: false, status: "signed",
-    late_entry: false, started_at: new Date().toISOString(), current_version: 1, row_version: 2, draft: null, amend_reason: null,
+    late_entry: false, started_at: new Date(CLINIC_MORNING_MS).toISOString(), current_version: 1, row_version: 2, draft: null, amend_reason: null,
     versions: [{ version: 1, content: { complaint: "Toux", history: null, examination: null, assessment: null, plan: null,
       diagnoses: [{ code: "R05", label: "Toux", certainty: "confirmed" }], prescriptions: [], advice: null, review_in_days: null,
-      requests: [], referral: null, certificates: [] }, signed_at: new Date().toISOString(), signed_by_name: "Dr Daniel", amendment_reason: null }] });
+      requests: [], referral: null, certificates: [] }, signed_at: new Date(CLINIC_MORNING_MS).toISOString(), signed_by_name: "Dr Daniel", amendment_reason: null }] });
   await signIn(page, state);
   await page.goto("/visits/v-1/notes");
   const links = page.getByRole("navigation", { name: "Documents à imprimer" }).getByRole("link");

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 
 // Group 2: attached files (02.09) and duplicate merge (02.10). Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -19,6 +19,7 @@ const RECEPTION = ["patient.read", "patient.create", "patient.update", "patient.
 const DOCTOR = ["patient.read", "patient.update", "patient.documents.read", "patient.documents.upload", "patient.merge", "audit.read"];
 
 async function signIn(page: Page, state: MockState) {
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -163,7 +164,7 @@ test("a merge can start from a record; a record with a visit under way cannot be
   const state = freshState();
   seed(state, DOCTOR);
   state.visits = [{ id: "v-1", patient_id: "p-3", ticket_number: 1, visit_type: "consultation", priority: "normal", status: "checked_in",
-    waiting_for: "triage", checked_in_at: new Date().toISOString(), called_at: null, row_version: 1, with_name: null,
+    waiting_for: "triage", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 1, with_name: null,
     department_id: null, assigned_membership_id: null }];
   await signIn(page, state);
   await page.goto("/patients/p-1");

@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
 import { openAdmin } from "./menu";
 
 // Synthetic patients only.
 async function signInAsReception(page: Page, state: MockState) {
   state.hasClinic = true;
   state.permissions = ["patient.read", "patient.create", "patient.update"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -60,7 +61,7 @@ test("a receptionist registers a patient and gets the patient number", async ({ 
 test("a possible duplicate is shown before registering; the person decides", async ({ page }) => {
   const state = freshState();
   state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Mballa", given_names: "Jean", sex: "male",
-    date_of_birth: "1985-03-02", dob_is_estimated: false, phone_primary: "+237677000002", created_at: new Date().toISOString(),
+    date_of_birth: "1985-03-02", dob_is_estimated: false, phone_primary: "+237677000002", created_at: new Date(CLINIC_MORNING_MS).toISOString(),
     status: "active", ids: [] }];
   await signInAsReception(page, state);
   await page.getByRole("link", { name: "Enregistrer un patient" }).click();
@@ -83,7 +84,7 @@ test("a possible duplicate is shown before registering; the person decides", asy
 test("a document already used by another patient is refused in the person's language", async ({ page }) => {
   const state = freshState();
   state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "Autre", given_names: "Personne", sex: "female",
-    date_of_birth: null, dob_is_estimated: false, phone_primary: null, created_at: new Date().toISOString(), status: "active",
+    date_of_birth: null, dob_is_estimated: false, phone_primary: null, created_at: new Date(CLINIC_MORNING_MS).toISOString(), status: "active",
     ids: [{ type: "passport", value: "PA777" }] }];
   await signInAsReception(page, state);
   await page.getByRole("link", { name: "Enregistrer un patient" }).click();
@@ -101,6 +102,7 @@ test("an owner sets what registration requires, and the form follows", async ({ 
   const state = freshState();
   state.hasClinic = true;
   state.permissions = ["clinic.settings.manage", "patient.read", "patient.create"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -134,6 +136,7 @@ test("people without patient access do not see Patients", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   state.permissions = ["staff.manage"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -248,6 +251,7 @@ test("an owner sees who opened the record", async ({ page }) => {
   seedPatients(state, 1);
   state.hasClinic = true;
   state.permissions = ["patient.read", "audit.read", "staff.manage"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
@@ -372,10 +376,11 @@ test("reception adds emergency contacts and insurance", async ({ page }) => {
 test("people who may not change records see no edit buttons; owners see what was changed", async ({ page }) => {
   const state = freshState();
   seedPatients(state, 1);
-  state.access = [{ occurred_at: new Date().toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section: "details",
+  state.access = [{ occurred_at: new Date(CLINIC_MORNING_MS).toISOString(), actor_name: "Aline Mbarga", action: "patient.update", section: "details",
     fields: ["phone_primary", "city"] }];
   state.hasClinic = true;
   state.permissions = ["patient.read", "audit.read", "staff.manage"];
+  await fixClinicClock(page, state);
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -86,10 +87,8 @@ export function RegisterPatientPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <div>
-        <Link to="/patients" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover">← {t("patients.title")}</Link>
-        <h1 className="mt-2 text-[26px] font-bold">{t(fromRegister ? "imp.pageTitle" : "register.title")}</h1>
-      </div>
+      <PageHeader title={t(fromRegister ? "imp.pageTitle" : "register.title")}
+        back={<Link to="/patients" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover">← {t("patients.title")}</Link>} />
       {canImport && (
         <div role="radiogroup" aria-label={t("reg.modeLabel")} className="flex flex-wrap gap-2" data-testid="register-mode">
           {([false, true] as const).map((register) => (
@@ -141,6 +140,9 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
   onConflict?: () => void;
   cancel?: ReactNode;
 }) {
+  // TD-294: the consent texts download with the messages area. Registration never waits for them: until they are in
+  // (or if the download fails), the form simply has no consent card, and the choice can be set later on the record.
+  const msgText = useI18nArea("messages");
   const { t, locale } = useI18n();
   const { clinic } = useClinic();
   const navigate = useNavigate();
@@ -368,7 +370,7 @@ export function RegistrationForm({ organizationId, setup, canSearch, onDone, edi
         </Section>
       )}
 
-      {!editing && (
+      {!editing && msgText && (
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-bold">{t("msg.title")}</h2>
           <p className="mt-1 text-sm text-muted">{t("msg.registerIntro")}</p>

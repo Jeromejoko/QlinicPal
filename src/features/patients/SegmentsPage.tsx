@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -83,13 +84,11 @@ export function SegmentsPage() {
   const selected = segments.find((s) => s.id === segmentId) ?? null;
   return (
     <div className="flex flex-col gap-5">
-      <div>
+      <PageHeader title={t("plist.newsTitle")} back={(
         <Link to={`/patients?${params.toString()}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:text-brand-hover">
           ← {t("patients.title")}
         </Link>
-        <h1 className="text-[26px] font-bold">{t("plist.newsTitle")}</h1>
-        <p className="text-muted">{t("seg.intro")}</p>
-      </div>
+      )}><p className="w-full text-muted">{t("seg.intro")}</p></PageHeader>
       {notice && <Alert tone="info">{t(notice)}</Alert>}
       <SavedSegments segments={segments} selectedId={selected?.id ?? null}
         onPick={(s) => setParams(new URLSearchParams({ ...Object.fromEntries(Object.entries(filterToParams(s.filter)).filter(([, v]) => v)),

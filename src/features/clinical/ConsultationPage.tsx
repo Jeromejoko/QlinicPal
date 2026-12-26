@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -105,19 +106,18 @@ export function ConsultationPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link to={active ? "/visits" : `/patients/${patient.id}`} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">
-        ← {t(active ? "notes.backQueue" : "notes.backRecord")}
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] font-bold">
-          <Link to={`/patients/${patient.id}`} className="hover:underline">{patientName(patient)}</Link>
-        </h1>
-        <p className="text-muted">
+      <PageHeader title={<Link to={`/patients/${patient.id}`} className="hover:underline">{patientName(patient)}</Link>}
+        back={(
+          <Link to={active ? "/visits" : `/patients/${patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
+            ← {t(active ? "notes.backQueue" : "notes.backRecord")}
+          </Link>
+        )}>
+        <p className="w-full text-muted">
           {t(`patients.sex.${patient.sex}`)} · {patientAge(t, patient)} · <span className="font-mono">{patient.patientNumber}</span>
           {" · "}{t("queue.ticket", { n: visit.ticketNumber })} · {t(`visitType.${visit.visitType}`)} · {day} · {visit.facilityName}
           {" · "}{t(active ? "notes.visitOpen" : visit.status === "cancelled" ? "pastVisits.cancelled" : "pastVisits.ended")}
         </p>
-      </div>
+      </PageHeader>
       {error && <Alert>{t(error)}</Alert>}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">

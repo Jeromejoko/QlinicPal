@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -67,10 +68,11 @@ export function NewPatientBillPage() {
 
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <Link to={`/patients/${patientId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
-        ← {t("patientBill.backToFile")}
-      </Link>
-      <h1 className="text-[26px] font-bold">{t("patientBill.newTitle")}</h1>
+      <PageHeader title={t("patientBill.newTitle")} back={(
+        <Link to={`/patients/${patientId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
+          ← {t("patientBill.backToFile")}
+        </Link>
+      )} />
       {error && <Alert>{t(error)}</Alert>}
       {!sites && !error && <p className="text-muted">{t("common.loading")}</p>}
       {sites && sites.length > 1 && (
@@ -152,21 +154,17 @@ export function PatientBillPage() {
       {(!data || !ready) && !error && <p className="text-muted">{t("common.loading")}</p>}
       {data && invoice && ready && (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-[26px] font-bold">{patientName(data.patient)}</h1>
-              <p className="text-muted">
-                <span className="font-mono">{data.patient.patientNumber}</span>
-                {" · "}{data.facilityName}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <Badge tone="neutral">{t("patientBill.notForVisit")}</Badge>
+          <PageHeader title={patientName(data.patient)} badges={<Badge tone="neutral">{t("patientBill.notForVisit")}</Badge>}
+            action={(
               <Link to={`/finance/invoices/patients/${data.patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
                 {t("history.link")}
               </Link>
-            </div>
-          </div>
+            )}>
+            <p className="w-full text-muted">
+              <span className="font-mono">{data.patient.patientNumber}</span>
+              {" · "}{data.facilityName}
+            </p>
+          </PageHeader>
           <InvoiceCard invoice={invoice} services={services} busy={busy}
             canEdit={!!permissions?.has("invoice.create")} canPay={!!permissions?.has("payment.record")} dateTime={dateTime}
             threshold={data.discountThreshold} receipts={data.receipts.map((r) => ({ ...r, invoiceIds: [invoice.id] }))}

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -38,13 +39,13 @@ export function CashSessionPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
-      <button type="button" className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline" onClick={() => void navigate(-1)}>
-        ← {t("labReport.back")}
-      </button>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">{t("cash.sessionTitle", { name: session.cashierName })}</h1>
-        <Badge tone={STATUS_TONE[session.status]}>{t(`cash.status.${session.status}`)}</Badge>
-      </div>
+      <PageHeader title={t("cash.sessionTitle", { name: session.cashierName })}
+        back={(
+          <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline" onClick={() => void navigate(-1)}>
+            ← {t("labReport.back")}
+          </button>
+        )}
+        badges={<Badge tone={STATUS_TONE[session.status]}>{t(`cash.status.${session.status}`)}</Badge>} />
       <p className="text-muted">
         {session.siteName} · {t("cash.openedAt", { date: when(session.openedAt, tz) })}
         {session.closedAt && ` · ${t("cash.closedAt", { date: when(session.closedAt, tz) })}`}

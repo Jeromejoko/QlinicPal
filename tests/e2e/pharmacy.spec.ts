@@ -339,7 +339,10 @@ test("task 11: the pharmacist adds a medicine with its price and first delivery 
   state.stockSetup = setup([location("loc-2", "Pharmacie", "pharmacy")]);
   await signIn(page, state);
   await page.goto("/pharmacy?tab=stock");
-  await page.getByRole("button", { name: "Ajouter un médicament" }).click();
+  // TD-295: the main button of the Stock tab is the header's action, top right, as on every page of the menu.
+  const action = page.getByTestId("page-action");
+  await action.getByRole("button", { name: "Ajouter un médicament" }).click();
+  await expect(action).toHaveCount(0);
   const form = page.getByTestId("add-medicine");
   await form.getByLabel("Nom", { exact: true }).fill("Amoxicilline 500 mg gélule");
   await form.getByLabel("Unité", { exact: true }).fill("gélule");

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -54,13 +55,12 @@ export function StaffPersonPage() {
       {member === null && opsText && <Alert tone="info">{t("staffp.notFound")}</Alert>}
       {member && opsText && (
         <>
-          <div className="flex flex-col gap-2">
-            <h1 className="text-[26px] font-bold">{member.fullName}</h1>
-            {member.jobTitle && <p className="text-muted">{member.jobTitle}</p>}
+          <PageHeader title={member.fullName}>
+            {member.jobTitle && <p className="w-full text-muted">{member.jobTitle}</p>}
             <div className="flex flex-wrap gap-1.5">
               {member.roleKeys.map((key) => <Badge key={key}>{roleLabel(t, key)}</Badge>)}
             </div>
-          </div>
+          </PageHeader>
           {!clinician && <Alert tone="info">{t("staffp.notClinician")}</Alert>}
           {clinician && organizationId && (
             <section className="flex flex-col gap-4">

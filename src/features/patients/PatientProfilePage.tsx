@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -247,18 +248,19 @@ export function PatientProfilePage() {
       {!record && !error && <p className="text-muted">{t("common.loading")}</p>}
       {record && (
         <>
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-[26px] font-bold">{patientName(record)}</h1>
-              {record.status !== "active" && <Badge tone="danger">{t(`profile.status.${record.status}`)}</Badge>}
-              {record.registeredAtLab && <Badge tone="neutral">{t("profile.registeredAtLab")}</Badge>}
-              {/* Reception flow A: no address = "Incomplete". */}
-              {opsText && record.status === "active" && !record.addressText?.trim() && (
-                <span title={t("incomplete.why")}><Badge tone="warning" data-testid="profile-incomplete">{t("incomplete.badge")}</Badge></span>
-              )}
-              <span className="ml-auto"><MoreMenu label={t("rec.more")} title={t("rec.more")} items={menu} /></span>
-            </div>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+          <PageHeader title={patientName(record)}
+            badges={(record.status !== "active" || record.registeredAtLab || (opsText && record.status === "active" && !record.addressText?.trim())) && (
+              <>
+                {record.status !== "active" && <Badge tone="danger">{t(`profile.status.${record.status}`)}</Badge>}
+                {record.registeredAtLab && <Badge tone="neutral">{t("profile.registeredAtLab")}</Badge>}
+                {/* Reception flow A: no address = "Incomplete". */}
+                {opsText && record.status === "active" && !record.addressText?.trim() && (
+                  <span title={t("incomplete.why")}><Badge tone="warning" data-testid="profile-incomplete">{t("incomplete.badge")}</Badge></span>
+                )}
+              </>
+            )}
+            action={<MoreMenu label={t("rec.more")} title={t("rec.more")} items={menu} />}>
+            <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-muted">
               <span className="font-mono text-[15px] font-semibold text-ink" data-testid="profile-number">{record.patientNumber}</span>
               <span>{t(`patients.sex.${record.sex}`)}</span>
               <span>{patientAge(t, record)}</span>
@@ -274,7 +276,7 @@ export function PatientProfilePage() {
                 )))}
               </div>
             )}
-          </div>
+          </PageHeader>
 
           {showAccess && (
             <RecordSection title={t("profile.access")} data-testid="access-history"

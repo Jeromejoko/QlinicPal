@@ -494,8 +494,8 @@ export function BookPage() {
   const back = patient ? `/patients/${patient.id}` : "/appointments";
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
-      <h1 className="text-[26px] font-bold">{t("book.title")}</h1>
+      <PageHeader title={t("book.title")}
+        back={<Link to={back} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>} />
       {error && <Alert>{t(error)}</Alert>}
       {sites && sites.length > 1 && (
         <div className="max-w-xs">

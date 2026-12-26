@@ -223,3 +223,20 @@ test("UAT-37: Overview holds the medical information and appointments; Details h
   await expect(page.getByTestId("clinical-card")).toHaveCount(0);
   await expect(page.getByTestId("patient-appointments")).toHaveCount(0);
 });
+
+test("TD-296: the record has the shared page header: the name as title and ⋯ on the title's line", async ({ page }) => {
+  const state = freshState();
+  seed(state, OWNER);
+  await signIn(page, state);
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/patients/p-1");
+    const header = page.getByTestId("page-header");
+    await expect(header.getByTestId("page-title")).toHaveText(/^Ngo Testa Hélène$/i);
+    const more = header.getByTestId("page-action").getByRole("button", { name: "Plus d'actions" });
+    await expect(more).toBeVisible();
+    expect(Math.abs((await middle(more)) - (await middle(header.getByTestId("page-title"))))).toBeLessThan(24);
+    const b = (await more.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(width);
+  }
+});

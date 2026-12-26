@@ -394,3 +394,21 @@ test("people who may not change records see no edit buttons; owners see what was
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
   await expect(page.getByText("Aline Mbarga · a modifié : téléphone, ville")).toBeVisible();
 });
+
+test("TD-294: if the message texts cannot download, registration still works, without the consent question", async ({ page }) => {
+  const state = freshState();
+  await page.route(/\/assets\/messages\.fr-[\w-]+\.js$/, (route) => route.abort("internetdisconnected"));
+  await signInAsReception(page, state);
+  await page.getByRole("link", { name: "Enregistrer un patient" }).click();
+  await page.getByLabel("Nom", { exact: true }).fill("Ngo Testa");
+  await page.getByLabel("Prénoms").fill("Hélène Synthia");
+  await page.getByRole("radio", { name: "Femme" }).check();
+  await page.getByRole("radio", { name: "Seul l'âge est connu" }).check();
+  await page.getByLabel("Âge en années").fill("34");
+  await page.getByLabel("Téléphone", { exact: true }).fill("699 00 00 01");
+  await page.getByLabel("Ville").fill("Douala");
+  await expect(page.getByRole("heading", { name: "Messages au patient" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Enregistrer le patient" }).click();
+  await expect(page.getByTestId("patient-number")).toHaveText("ESP-000001");
+  expect(state.rpcCalls.map((c) => c.name)).not.toContain("set_patient_message_consent");
+});

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -77,12 +78,8 @@ function BatchSummary({ batch }: { batch: BatchDetail }) {
       ["impb.sum.skipped", c.skipped], ["impb.sum.imported", c.imported]];
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">
-          {batch.kind === "spreadsheet" ? (batch.file_name ?? t("impb.kind.spreadsheet")) : t("impb.kind.photos")}
-        </h1>
-        <Badge tone={status.tone} data-testid="batch-status">{t(status.key)}</Badge>
-      </div>
+      <PageHeader title={batch.kind === "spreadsheet" ? (batch.file_name ?? t("impb.kind.spreadsheet")) : t("impb.kind.photos")}
+        badges={<Badge tone={status.tone} data-testid="batch-status">{t(status.key)}</Badge>} />
       <dl className="flex flex-wrap gap-2" data-testid="batch-counts">
         {items.map(([key, n]) => (
           <div key={key} className="rounded-[10px] border border-line bg-surface px-3 py-2">

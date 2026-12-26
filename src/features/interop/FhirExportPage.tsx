@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -71,9 +72,7 @@ export function FhirExportPage() {
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      {backLink}
-      <h1 className="text-[26px] font-bold">{t("fhir.title")}</h1>
-      <p className="text-muted">{t("fhir.intro")}</p>
+      <PageHeader title={t("fhir.title")} back={backLink}><p className="w-full text-muted">{t("fhir.intro")}</p></PageHeader>
       <Card className="flex flex-col gap-4 p-5">
         {!data && (
           <form onSubmit={(e) => void prepare(e)} className="flex flex-col gap-4" aria-label={t("fhir.title")}>

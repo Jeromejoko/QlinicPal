@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -46,10 +47,7 @@ export function LabConfirmPage() {
   if (!ready) return <p className="text-muted">{t("common.loading")}</p>;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold">{t("labx.toConfirmTitle")}</h1>
-        <p className="text-sm text-muted">{t("labx.toConfirmHint")}</p>
-      </div>
+      <PageHeader title={t("labx.toConfirmTitle")}><p className="w-full text-sm text-muted">{t("labx.toConfirmHint")}</p></PageHeader>
       {error && <Alert>{t(error)}</Alert>}
       {orders === null && !error && <p className="text-muted">{t("common.loading")}</p>}
       {orders?.length === 0 && <p className="text-muted" data-testid="lab-confirm-empty">{t("labx.toConfirmEmpty")}</p>}

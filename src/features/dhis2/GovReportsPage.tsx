@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
@@ -63,11 +64,9 @@ export function GovReportsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link to="/reports" className="text-brand-hover underline">← {t("nav.reports")}</Link>
-      <div>
-        <h1 className="text-[26px] font-bold">{t("dhis2.reports.title")}</h1>
-        <p className="mt-1 max-w-3xl text-muted">{t("dhis2.reports.intro")}</p>
-      </div>
+      <PageHeader title={t("dhis2.reports.title")} back={<Link to="/reports" className="text-brand-hover underline">← {t("nav.reports")}</Link>}>
+        <p className="w-full max-w-3xl text-muted">{t("dhis2.reports.intro")}</p>
+      </PageHeader>
       {reporting && forms.length === 0 && (
         <Alert tone="info">
           {t("dhis2.reports.noForm")}{" "}

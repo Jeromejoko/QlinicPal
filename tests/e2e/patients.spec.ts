@@ -410,5 +410,5 @@ test("TD-294: if the message texts cannot download, registration still works, wi
   await expect(page.getByRole("heading", { name: "Messages au patient" })).toHaveCount(0);
   await page.getByRole("button", { name: "Enregistrer le patient" }).click();
   await expect(page.getByTestId("patient-number")).toHaveText("ESP-000001");
-  expect(state.rpcCalls.map((c) => c.name)).not.toContain("set_patient_message_consent");
+  expect(state.rpcCalls.map((c) => c.name)).not.toContain("set_patient_messaging");
 });

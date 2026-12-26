@@ -203,7 +203,9 @@ export interface MockState {
   lapsedAfterMonths?: number;
   /** Backlog task 22: patient segments and News. Patients in a segment search come from `segmentPatients`. */
   segmentPatients?: { id: string; patient_number: string; family_name: string; given_names: string; sex: string;
-    date_of_birth: string | null; city: string | null; last_visit: string | null; news: "yes" | "no" | null; whatsapp: boolean }[];
+    date_of_birth: string | null; city: string | null; last_visit: string | null; news: "yes" | "no" | null; whatsapp: boolean;
+    /** TD-292: the record asks this patient again (reminders-only or clinic-messages-only consent). */
+    askAgain?: boolean }[];
   segments?: { id: string; name: string; filter: Record<string, unknown> }[];
   newsSends?: Record<string, unknown>[];
   /** What is left of the month's message budget (null: no limit). */
@@ -261,7 +263,7 @@ export interface MockState {
   /** UAT-52: search texts answered after this many ms. */
   slowSearches?: Record<string, number>;
   /** UAT-31: town and last visit of a patient, for the segment filters of the patient list. */
-  patientInfo?: Record<string, { city?: string; last_visit?: string }>;
+  patientInfo?: Record<string, { city?: string; last_visit?: string; ask_again?: boolean }>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
     require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
@@ -634,17 +636,22 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         "send_news", "list_news_broadcasts"].includes(name)) {
         state.rpcCalls.push({ name, body });
         const perms = state.permissions ?? [];
-        if (!["reports.operational.read", "clinic.settings.manage", "patient.read"].every((k) => perms.includes(k))) {
+        const f = (body.p_filter ?? {}) as Record<string, unknown>;
+        // TD-293: one patient alone (no saved segment) needs patient.message; anything else, the segments rights.
+        const onePatient = ["preview_news", "send_news"].includes(name) && !body.p_segment_id
+          && Object.keys(f).filter((k) => f[k] !== null && f[k] !== undefined).join() === "patient_id"
+          && perms.includes("patient.message") && perms.includes("patient.read");
+        if (!onePatient && !["reports.operational.read", "clinic.settings.manage", "patient.read"].every((k) => perms.includes(k))) {
           return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
         }
-        // A small version of the server's filter: sex and town (enough for the browser tests).
-        const f = (body.p_filter ?? {}) as Record<string, unknown>;
+        // A small version of the server's filter: sex, town and to ask again (enough for the browser tests).
         // UAT-32: one patient (Send message on the record), with what the record says they agreed to.
         const one = f.patient_id ? state.patients.filter((x) => x.id === f.patient_id).map((x) => ({ id: x.id,
           news: (state.details[x.id]?.news?.consent ?? null) as "yes" | "no" | null,
           whatsapp: !!state.details[x.id]?.messages?.whatsapp_phone, sex: x.sex, city: null as string | null })) : null;
         const matched = (one ?? (state.segmentPatients ?? [])).filter((p) => (!f.sex || p.sex === f.sex)
-          && (!f.town || (p.city ?? "").trim().toLowerCase() === String(f.town).trim().toLowerCase()));
+          && (!f.town || (p.city ?? "").trim().toLowerCase() === String(f.town).trim().toLowerCase())
+          && (f.messages !== "ask_again" || ("askAgain" in p && !!p.askAgain)));
         const news = matched.filter((p) => p.news === "yes");
         const estimate = () => {
           const wa = news.filter((p) => p.whatsapp).length;
@@ -758,7 +765,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const info = (id: string) => state.patientInfo?.[id] ?? {};
         let rows = [...state.patients].reverse().filter((p) => (!body.p_sex || p.sex === body.p_sex))
           .filter((p) => !seg || ((!seg.town || (info(p.id).city ?? "").toLowerCase() === seg.town.toLowerCase())
-            && (!seg.last_visit_from || (info(p.id).last_visit ?? "") >= seg.last_visit_from))).map((p) => {
+            && (!seg.last_visit_from || (info(p.id).last_visit ?? "") >= seg.last_visit_from)
+            && (seg.messages !== "ask_again" || !!info(p.id).ask_again))).map((p) => {
           let match: string | null = null;
           if (q) {
             if (p.patient_number.toLowerCase() === q || (/^\d{1,6}$/.test(q) && p.patient_number.endsWith(`-${q.padStart(6, "0")}`))) match = "number";

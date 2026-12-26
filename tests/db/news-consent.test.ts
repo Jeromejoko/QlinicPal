@@ -5,7 +5,8 @@ afterAll(async () => {
   await pool.end();
 });
 
-// Backlog task 20: reminders and news are two consents; a STOP reply turns news (and reminders) off. Synthetic data only.
+// Backlog task 20: reminders and news are two consents; a STOP reply turns news (and reminders) off. Since UAT-33 one
+// answer (set_patient_messaging) sets both; TD-291 removed the commands that set one alone. Synthetic data only.
 /** A number no other test uses: a STOP reply reaches every clinic on the platform number. */
 const uniquePhone = () => `+2376${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`;
 
@@ -23,21 +24,19 @@ async function clinic(label: string, phone: string) {
   const version = async () =>
     (await asSuperuser<{ v: number }>("select row_version as v from patients where id = $1", [patient])).rows[0]!.v;
   const news = async (user: string, answer: string, idem = key()) =>
-    call<{ row_version: number; record: Rec }>(user, "select public.set_patient_news_consent($1, $2, $3, $4, $5) as r",
-      [c.org, patient, await version(), answer, idem]);
+    call<{ row_version: number; record: Rec }>(user, "select public.set_patient_messaging($1, $2, $3, $4, $5, null, $6, $7) as r",
+      [c.org, patient, await version(), answer, answer === "yes" ? "none" : null, answer === "yes" ? "fr" : null, idem]);
   const reminders = async (values: [string, string | null, string | null, string | null]) =>
-    call(reception.user, "select public.set_patient_message_consent($1, $2, $3, $4, $5, $6, $7, $8) as r",
+    call(reception.user, "select public.set_patient_messaging($1, $2, $3, $4, $5, $6, $7, $8) as r",
       [c.org, patient, await version(), ...values, key()]);
   const record = () => call<Rec>(reception.user, "select public.open_patient_record($1, $2) as r", [c.org, patient]);
   return { ...c, reception, lab, patient, version, news, reminders, record };
 }
 
 describe("news consent (backlog task 20)", () => {
-  it("is separate from reminders: not asked, then yes, then no; kept in the history and the audit", async () => {
+  it("one answer: not asked, then yes, then no; kept in the history and the audit; the older commands are gone", async () => {
     const c = await clinic("News-A", uniquePhone());
     expect((await c.record()).news.consent).toBeNull();
-    await c.reminders(["yes", "none", null, "fr"]);
-    expect((await c.record()).news.consent).toBeNull(); // reminders yes says nothing about news
 
     const idem = key();
     const saved = await c.news(c.reception.user, "yes", idem);
@@ -45,8 +44,13 @@ describe("news consent (backlog task 20)", () => {
     expect(saved.record.messages.consent).toBe("yes");
     // Pressing again returns the first answer and records nothing twice.
     const again = await call<{ row_version: number }>(c.reception.user,
-      "select public.set_patient_news_consent($1, $2, $3, 'yes', $4) as r", [c.org, c.patient, saved.row_version - 1, idem]);
+      "select public.set_patient_messaging($1, $2, $3, 'yes', 'none', null, 'fr', $4) as r", [c.org, c.patient, saved.row_version - 1, idem]);
     expect(again.row_version).toBe(saved.row_version);
+    // TD-291: nobody can set one of the two consents alone any more.
+    await expect(asUser(c.reception.user, "select public.set_patient_news_consent($1, $2, $3, 'no', $4)",
+      [c.org, c.patient, saved.row_version, key()])).rejects.toThrow(/does not exist/);
+    await expect(asUser(c.reception.user, "select public.set_patient_message_consent($1, $2, $3, 'no', null, null, null, $4)",
+      [c.org, c.patient, saved.row_version, key()])).rejects.toThrow(/does not exist/);
 
     await c.news(c.reception.user, "no");
     const history = await call<{ kind: string; source: string; consent: string }[]>(c.reception.user,
@@ -55,7 +59,7 @@ describe("news consent (backlog task 20)", () => {
     const audit = await asSuperuser<{ n: number }>(
       "select count(*)::int as n from audit_events where organization_id = $1 and entity_id = $2 and action = 'patient.update'",
       [c.org, c.patient]);
-    expect(audit.rows[0]!.n).toBeGreaterThanOrEqual(3);
+    expect(audit.rows[0]!.n).toBe(2); // the yes, then the no
 
     await expect(c.news(c.reception.user, "maybe")).rejects.toThrow(/INVALID_REQUEST/);
     await expect(c.news(c.lab.user, "yes")).rejects.toThrow(/PERMISSION_DENIED/);
@@ -65,8 +69,7 @@ describe("news consent (backlog task 20)", () => {
     const phone = uniquePhone();
     const c = await clinic("News-B", phone);
     const other = await clinic("News-B2", uniquePhone());
-    await c.reminders(["yes", "whatsapp", phone, "fr"]);
-    await c.news(c.reception.user, "yes");
+    await c.reminders(["yes", "whatsapp", phone, "fr"]); // one answer: reminders and clinic messages
     await other.news(other.reception.user, "yes");
 
     await expect(asUser(c.reception.user, "select public.record_stop_reply($1, null)", [phone])).rejects.toThrow(/permission denied/);

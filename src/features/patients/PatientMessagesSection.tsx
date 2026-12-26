@@ -29,7 +29,8 @@ export function PatientMessagesSection({ organizationId, record, canUpdate, time
   const [messages, setMessages] = useState<PatientMessage[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [version, setVersion] = useState(0);
-  const canSend = canUseSegments(clinic?.permissions) && record.status === "active";
+  // TD-293: the owner and clinic admin (segments rights), and reception (patient.message).
+  const canSend = (canUseSegments(clinic?.permissions) || !!clinic?.permissions.has("patient.message")) && record.status === "active";
 
   useEffect(() => {
     let live = true;

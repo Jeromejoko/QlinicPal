@@ -1427,21 +1427,7 @@
   "nurse",
   "doctor"
  ],
- "set_patient_message_consent": [
-  "owner",
-  "clinic_admin",
-  "receptionist",
-  "nurse",
-  "doctor"
- ],
  "set_patient_messaging": [
-  "owner",
-  "clinic_admin",
-  "receptionist",
-  "nurse",
-  "doctor"
- ],
- "set_patient_news_consent": [
   "owner",
   "clinic_admin",
   "receptionist",

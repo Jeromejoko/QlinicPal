@@ -59,6 +59,7 @@ Legend:
 | `patient.read` (demographics) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | lim | |
 | `patient.create`, `patient.update` | ✓ | ✓ | ✓ | | ✓ | ✓ | | |
 | `patient.merge` | ✓ | | | | | ✓ | | |
+| `patient.message` (a message to one patient, from the record; TD-293) | ✓ | ✓ | ✓ | | | | | |
 | `patient.documents.read` / `.upload` | upload | upload | upload | | ✓ | ✓ | | |
 | `patient.import_bulk` (02.12 phase 2; also the *Register import* add-on) | ✓ | ✓ | | | | | | |
 | `patient.import_review` (check photo rows of an import, TD-242; also the *Register import* add-on) | | | | | ✓ | ✓ | | |
@@ -512,7 +513,8 @@ payments, cancel and refund requests are the usual commands and permissions. Ano
 ### 5z. Patient messages: consent, settings, sender (11.03 part 1)
 Recording whether a patient agrees to receive appointment reminders (WhatsApp, no WhatsApp so the clinic calls, or no),
 the WhatsApp number (Cameroon mobile only) and the language needs `patient.update`, like the other patient details
-(`set_patient_message_consent`); the consent history needs `patient.read` (`list_patient_message_consents`). Which
+(`set_patient_messaging`: since UAT-33 one answer covers reminders and clinic messages; the older
+`set_patient_message_consent` and `set_patient_news_consent` were removed, TD-291); the consent history needs `patient.read` (`list_patient_message_consents`). Which
 reminders the clinic sends and the evening reminder time need `clinic.settings.manage` (`update_message_settings`).
 Every member may see whose name the messages carry (`get_message_sender`: kind and display name, never ids or keys).
 Only QlinicPal staff, with the service key, set a clinic's own WhatsApp sender (`set_message_sender`); nobody signed in
@@ -520,6 +522,13 @@ can, whatever their role, and the sender table is out of the browser's reach. Au
 `messages`, changed field names only, never the number), `clinic.message_settings`, `clinic.message_sender`. Every
 consent decision is also kept in the permanent `patient_message_consents` table (decision D10).
 **Tests:** `tests/db/message-consent.test.ts`, `tests/e2e/patient-messages.spec.ts`.
+
+**A message to one patient (TD-293).** Send message on a patient's record (`preview_news`, `send_news` with that
+patient's id as the only filter, no saved segment) needs `patient.message` and `patient.read`: owner, clinic admin and
+reception. Any other filter, a saved segment, and the list of past sends keep needing the segments rights (owner, clinic
+admin). The message reaches the patient only if they agreed to clinic messages, within the monthly budget; the audit
+keeps counts only. The segment filters take "To ask again" (`messages = 'ask_again'`, TD-292). **Tests:**
+`tests/db/messaging-permission.test.ts`, `tests/e2e/patient-record-uat.spec.ts`, `tests/e2e/segments.spec.ts`.
 
 **Planned reminders (11.03 part 2).** Reminders are planned, moved and cancelled by the database itself, in the same
 transaction as the booking, consent or settings change that causes them: no role can write the `notifications` table

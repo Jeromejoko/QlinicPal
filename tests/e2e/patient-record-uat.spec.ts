@@ -6,7 +6,7 @@ const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.re
   "patient.merge", "audit.read", "visit.checkin"];
 const NURSE = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "triage.record",
   "clinical.read", "clinical.write", "clinical.sign"];
-const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage"];
+const RECEPTION = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "patient.message"];
 
 function seed(state: MockState, permissions: string[]) {
   state.hasClinic = true;
@@ -77,7 +77,7 @@ test("UAT-32, 33: one question on the record, then Send message to that patient:
   await expect(page.getByRole("main")).not.toContainText(/News|Actualités/);
 });
 
-test("UAT-33: a patient who agreed to reminders only is asked again; reception records the answer but cannot send", async ({ page }) => {
+test("UAT-33: a patient who agreed to reminders only is asked again; reception records the answer", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   state.details["p-2"] = { messages: { consent: "yes", channel: "none", whatsapp_phone: null, language: "fr",
@@ -86,7 +86,6 @@ test("UAT-33: a patient who agreed to reminders only is asked again; reception r
   await page.goto("/patients/p-2?tab=details");
   const messages = page.getByTestId("patient-messages");
   await expect(messages.getByTestId("messaging-status")).toHaveText("A accepté les rappels seulement · redemander");
-  await expect(messages.getByTestId("send-message")).toHaveCount(0);
   await messages.getByRole("button", { name: "Demander au patient" }).click();
   await messages.getByRole("radio", { name: "Non", exact: true }).check();
   await messages.getByRole("button", { name: "Enregistrer" }).click();
@@ -239,4 +238,30 @@ test("TD-296: the record has the shared page header: the name as title and ⋯ o
     const b = (await more.boundingBox())!;
     expect(b.x + b.width).toBeLessThanOrEqual(width);
   }
+});
+
+test("TD-293: reception sends a message to one patient who agreed", async ({ page }) => {
+  const state = freshState();
+  seed(state, RECEPTION);
+  state.details["p-1"] = { messages: { consent: "yes", channel: "none", whatsapp_phone: null, language: "fr",
+    recorded_at: new Date(CLINIC_MORNING_MS).toISOString(), recorded_by: "Aline Mbarga" },
+    news: { consent: "yes", recorded_at: new Date(CLINIC_MORNING_MS).toISOString(), recorded_by: "Aline Mbarga", source: "staff" } };
+  await signIn(page, state);
+  await page.goto("/patients/p-1?tab=details");
+  const messages = page.getByTestId("patient-messages");
+  await messages.getByTestId("send-message").click();
+  await messages.getByLabel("Message", { exact: true }).fill("Votre carnet de vaccination est prêt.");
+  await messages.getByRole("button", { name: "Voir les destinataires et le coût" }).click();
+  await messages.getByRole("button", { name: "Envoyer à 1 patients" }).click();
+  expect(state.rpcCalls.find((c) => c.name === "send_news")?.body).toMatchObject({ p_filter: { patient_id: "p-1" }, p_segment_id: null });
+  await expect(messages.getByTestId("patient-message")).toContainText("Votre carnet de vaccination est prêt.");
+});
+
+test("TD-293: a nurse, who may record the answer, has no Send message", async ({ page }) => {
+  const state = freshState();
+  seed(state, NURSE);
+  await signIn(page, state);
+  await page.goto("/patients/p-1?tab=details");
+  await expect(page.getByTestId("patient-messages").getByTestId("messaging-status")).toBeVisible();
+  await expect(page.getByTestId("send-message")).toHaveCount(0);
 });

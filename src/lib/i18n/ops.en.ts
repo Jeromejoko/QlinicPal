@@ -873,6 +873,9 @@ export const opsEn = {
   // UAT-39
   "cal.notBookableCount": "{n} not bookable",
   "cal.notBookableWhy": "No working hours set yet, so they cannot be booked. Open a name to set the hours.",
+  // TD-292: To ask again, in More filters.
+  "seg.messages": "Consent to messages",
+  "seg.messages.askAgain": "To ask again",
 } as const;
 
 export type OpsKey = keyof typeof opsEn;

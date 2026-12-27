@@ -9,6 +9,14 @@
   "nurse",
   "doctor"
  ],
+ "add_follow_up_card": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "add_import_page": [
   "owner",
   "clinic_admin",
@@ -211,6 +219,9 @@
  ],
  "close_cash_session": [
   "cashier"
+ ],
+ "close_consultation": [
+  "doctor"
  ],
  "close_earlier_visit": [
   "owner",
@@ -623,6 +634,14 @@
   "cashier",
   "discount_approver",
   "refund_approver"
+ ],
+ "list_backlog": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor",
+  "lab_technician"
  ],
  "list_batch_recipients": [
   "owner",
@@ -1296,6 +1315,13 @@
   "clinic_admin",
   "cashier",
   "inventory_officer"
+ ],
+ "schedule_follow_up": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
  ],
  "search_lab_patients": [
   "lab_technician"

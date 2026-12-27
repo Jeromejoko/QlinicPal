@@ -18,6 +18,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `accounts_payable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `accounts_receivable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `add_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `add_follow_up_card` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `add_import_page` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `add_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `add_medicine` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -59,6 +60,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `claim_import_page` |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `clear_visit_tag` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |  |
+| `close_consultation` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `close_earlier_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `close_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
@@ -140,6 +142,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `leave_queue` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `link_item_service` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `list_adjustments` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
+| `list_backlog` | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `list_batch_recipients` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_billing_visits` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
 | `list_calendar_range` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -263,6 +266,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `save_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `save_stock_location` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `schedule_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `search_lab_patients` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `search_upcoming_appointments` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |

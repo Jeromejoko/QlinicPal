@@ -394,6 +394,17 @@ function useWait() {
 
 interface MenuItem { key: string; label: TranslationKey; show: boolean; onClick: () => void }
 
+/** A tag that opens the right page (never moves the patient). */
+function TagButton({ tone, label, name, testId, onClick }: { tone: string; label: string; name: string; testId: string; onClick: () => void }) {
+  const { t } = useI18n();
+  return (
+    <button type="button" data-testid={testId} aria-label={t("board.tagFor", { tag: label, name })} onClick={onClick}
+      className={`inline-block shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium underline-offset-2 hover:underline ${tone}`}>
+      {label}
+    </button>
+  );
+}
+
 /** The card's "…" menu (the shared MoreMenu). */
 function CardMenu({ name, items }: { name: string; items: MenuItem[] }) {
   const { t } = useI18n();
@@ -683,9 +694,17 @@ function VisitTicket({ card, ctx, focused, onChanged }: { card: VisitCard; ctx: 
         badges={<>
           {card.priority === "urgent" && <Badge tone="danger" data-testid="badge-urgent">{t("stage.urgent")}</Badge>}
           {badge && <Badge tone={BADGE_TONE[badge]} data-testid="gate-badge">{t(`gate.badge.${badge}`)}</Badge>}
-          {!done && card.service === "consultation" && (card.hasVitals
-            ? <Badge tone="success" data-testid="tag-vitals">{t("board.tag.vitalsDone")}</Badge>
-            : <Badge tone="neutral" data-testid="tag-vitals">{t("board.tag.vitalsDue")}</Badge>)}
+          {/* Each tag is a button to the right place: the vital signs (the form for whoever may record them), the medicines. */}
+          {(card.stage === "payment" || card.stage === "waiting") && card.service === "consultation" && (
+            <TagButton tone={card.hasVitals ? "bg-success-soft text-success" : "bg-vitals-soft text-vitals"} testId="tag-vitals" name={name}
+              label={t(card.hasVitals ? "board.tag.vitalsDone" : "board.tag.vitalsDue")}
+              onClick={!card.hasVitals && has("triage.record") ? () => setDialog("vitals")
+                : () => { void navigate(`/patients/${card.patient.id}#vitals`); }} />
+          )}
+          {!done && (card.rxNoteId && !card.medsDone || card.service === "pharmacy") && (
+            <TagButton tone="bg-pharmacy-soft text-pharmacy" testId="tag-pharmacy" name={name} label={t("board.tag.pharmacy")}
+              onClick={() => { void navigate(card.rxNoteId ? `/pharmacy?tab=queue&note=${card.rxNoteId}` : "/pharmacy?tab=queue"); }} />
+          )}
           {lab && lab !== "done" && (
             <Link to={card.labOrderId ? `/lab/orders/${card.labOrderId}` : "/visits?tab=lab"} data-testid="tag-lab"
               className="inline-block rounded-full bg-lab-soft px-2.5 py-0.5 text-[13px] font-medium text-lab hover:underline">
@@ -718,7 +737,15 @@ function VisitTicket({ card, ctx, focused, onChanged }: { card: VisitCard; ctx: 
           <ReasonDialog title={t("stage.backTitle", { name })} help={t("stage.backHelp")} confirm={t("stage.back")}
             onClose={() => setDialog(null)}
             onSubmit={async (reason) => {
-              await stepBack(organizationId, { visitId: card.id, rowVersion: card.rowVersion }, reason, newIdempotencyKey());
+              try {
+                await stepBack(organizationId, { visitId: card.id, rowVersion: card.rowVersion }, reason, newIdempotencyKey());
+              } catch (caught) {
+                // A colleague changed the patient first: say so and read the board again.
+                if (!isConflict(errorMessageKey(caught))) throw caught;
+                setDialog(null);
+                onChanged(true);
+                return;
+              }
               setDialog(null);
               onChanged(false, t("stage.wentBack", { name }));
             }} />

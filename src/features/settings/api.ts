@@ -15,7 +15,6 @@ export interface ClinicProfile {
   logoPath: string | null;
   requireDateOfBirth: boolean;
   patientIdentifierTypes: string[];
-  paymentTiming: "before_doctor" | "after_visit";
   discountThresholdPercent: number;
   discountThresholdMinor: number | null;
   /** D9: a second technician validates lab results. */
@@ -58,7 +57,7 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
   const [org, facilities] = await Promise.all([
     supabase
       .from("organizations")
-      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, payment_timing, discount_threshold_percent, discount_threshold_minor, lab_second_validation, queue_services, queue_stale_hours, require_second_factor, message_confirmation, message_day_before, message_hour_before, message_recall, message_evening_time, appointment_slot_minutes, row_version")
+      .select("id, name, slug, default_locale, default_currency, logo_path, require_date_of_birth, patient_identifier_types, discount_threshold_percent, discount_threshold_minor, lab_second_validation, queue_services, queue_stale_hours, require_second_factor, message_confirmation, message_day_before, message_hour_before, message_recall, message_evening_time, appointment_slot_minutes, row_version")
       .eq("id", organizationId)
       .single(),
     supabase
@@ -75,7 +74,6 @@ export async function loadSettings(organizationId: string): Promise<{ clinic: Cl
     clinic: {
       id: o.id, name: o.name, slug: o.slug, defaultLocale: o.default_locale, defaultCurrency: o.default_currency,
       logoPath: o.logo_path, requireDateOfBirth: o.require_date_of_birth, patientIdentifierTypes: o.patient_identifier_types,
-      paymentTiming: o.payment_timing,
       discountThresholdPercent: o.discount_threshold_percent ?? 10,
       discountThresholdMinor: o.discount_threshold_minor == null ? null : Number(o.discount_threshold_minor),
       labSecondValidation: o.lab_second_validation ?? false,

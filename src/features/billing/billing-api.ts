@@ -242,15 +242,6 @@ export async function recordReceiptShared(organizationId: string, receiptId: str
   if (error) throw error;
 }
 
-export type PaymentTiming = "before_doctor" | "after_visit";
-
-export async function updateBillingSettings(organizationId: string, rowVersion: number, timing: PaymentTiming, idempotencyKey: string) {
-  const { data, error } = await getSupabase().rpc("update_billing_settings", {
-    p_organization_id: organizationId, p_row_version: rowVersion, p_payment_timing: timing, p_idempotency_key: idempotencyKey,
-  });
-  if (error) throw error;
-  return data as { payment_timing: PaymentTiming; row_version: number };
-}
 
 /** At most this many unpaid invoices are shown; the server sends one more to tell that there are more. */
 export const UNPAID_LIMIT = 500;

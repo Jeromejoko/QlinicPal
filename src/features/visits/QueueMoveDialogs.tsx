@@ -8,6 +8,9 @@ import { BOARD_COLUMNS, listVisitMoves, planMove, type MoveColumn, type VisitCar
 import { FlowDialog } from "./FlowDialogs";
 
 /** The column titles, as on the board; "booked" is the Expected list (before the ticket). */
+const STAGE_TITLE: Record<string, TranslationKey> = {
+  expected: "stage.expected", payment: "stage.payment", waiting: "stage.waiting", with_doctor: "stage.with_doctor", done: "stage.done",
+};
 const COLUMN_TITLE: Record<MoveColumn, TranslationKey> = {
   booked: "board.expectedCol", checked_in: "board.checkedIn", waiting: "board.waiting", with_doctor: "board.withDoctor",
   after: "board.after", done: "board.done",
@@ -56,6 +59,8 @@ export function HistoryDialog({ name, organizationId, visitId, timeZone, onClose
     listVisitMoves(organizationId, visitId).then(setMoves, (caught: unknown) => setError(errorMessageKey(caught)));
   }, [organizationId, visitId]);
   const time = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone });
+  // 03.08d: moves are written with the board's stages (Payment, Waiting for doctor…); older ones with the old columns.
+  const stageTitle = (k: string) => t(STAGE_TITLE[k] ?? COLUMN_TITLE[k as MoveColumn] ?? "board.done");
   return (
     <FlowDialog title={t("board.historyTitle", { name })} onClose={onClose} testId="history-dialog">
       {error && <Alert>{t(error)}</Alert>}
@@ -65,7 +70,7 @@ export function HistoryDialog({ name, organizationId, visitId, timeZone, onClose
         <ol className="flex flex-col gap-2">
           {moves.map((m, i) => (
             <li key={i} className="flex flex-col rounded-lg border border-line px-3 py-2" data-testid="history-move">
-              <span className="font-semibold">{t(COLUMN_TITLE[m.from])} → {t(COLUMN_TITLE[m.to])}</span>
+              <span className="font-semibold">{stageTitle(m.from)} → {stageTitle(m.to)}</span>
               <span className="text-sm text-muted">
                 {[time.format(new Date(m.at)), t(`board.via.${m.via}`), m.by ? t("board.historyBy", { name: m.by }) : null]
                   .filter(Boolean).join(" · ")}

@@ -207,13 +207,16 @@ describe("follow-ups", () => {
     const board = await call<{ booked: Record<string, unknown>[] }>(c.reception.user,
       "select public.reception_board($1, $2) as r", [c.org, c.facility]);
     expect(board.booked.find((x) => x.walk_in_id === card.walk_in_id)).toMatchObject({ appointment_type: "follow_up",
-      follow_up_id: f.id, membership_id: c.doctor.membership, fee_minor: 3000 });
+      follow_up_id: f.id, membership_id: c.doctor.membership, fee_minor: 3000, lab_results: null });
     // Checked in: a follow-up visit with its doctor, at Payment (the follow-up costs 3000), then the gate as for anyone.
     const arrived = await c.arriveCard(card.walk_in_id, "none");
     expect(arrived).toMatchObject({ stage: "payment", gate_outcome: null });
     expect(await visitRow(arrived.id)).toMatchObject({ visit_type: "follow_up", board: "follow_up",
       assigned_membership_id: c.doctor.membership });
     expect((await followUp(f.id)).status).toBe("done");
+    const later = await call<{ visits: Record<string, unknown>[] }>(c.reception.user,
+      "select public.reception_board($1, $2) as r", [c.org, c.facility]);
+    expect(later.visits.find((x) => x.visit_id === arrived.id)).toMatchObject({ follow_up_id: f.id });
     await expect(call(c.doctor.user, "select public.start_visit($1, $2, $3, $4) as r",
       [c.org, arrived.id, (await visitRow(arrived.id)).row_version, key()])).rejects.toThrow("PAYMENT_REQUIRED");
   });

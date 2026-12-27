@@ -3,6 +3,7 @@ import { getSupabase } from "@/lib/supabase";
 import { toPayTag, type PayTag } from "./journey";
 import type { FlowState } from "./flow";
 import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
+import { GATE_OUTCOMES, visitStageOf, type GateOutcome } from "@/features/board/stages";
 
 /**
  * Reception queue (docs/feature-specs/reception-queue.md, 03.08-queue-fixes.md, 03.08c-queue-simplify.md): one board of
@@ -57,6 +58,9 @@ export interface BookedCard {
   /** Paid in advance for this appointment, and the patient's credit: both pay the fee at Next. */
   prepaidMinor: number;
   creditMinor: number;
+  /** 03.08d: the follow-up this card or appointment comes from, and its lab results (never blocking). */
+  followUpId: string | null;
+  labResults: "ready" | "not_ready" | null;
 }
 
 /** The card's key on the board (an appointment or a walk-in card). */
@@ -127,6 +131,14 @@ export interface VisitCard {
   /** Done: why the patient left (saved for reports). */
   leftReason: LeftReason | null;
   leftAt: string | null;
+  /** 03.08d: the board (consultation, follow_up, lab, service), the stage, the gate's decision and the lab request's stage. */
+  board: "consultation" | "follow_up" | "lab" | "service";
+  stage: "payment" | "waiting" | "with_doctor" | "done";
+  gateOutcome: GateOutcome | null;
+  labStage: string | null;
+  closedAt: string | null;
+  followUpId: string | null;
+  labResults: "ready" | "not_ready" | null;
 }
 
 export const NEXT_STOPS = ["lab", "imaging", "pharmacy", "cashier"] as const;
@@ -223,7 +235,7 @@ export const PAY_CHOICES = ["paid", "invoiced", "waived", "unpaid"] as const;
 export type PayChoice = (typeof PAY_CHOICES)[number];
 const SETTLE: Record<PayChoice, Settle> = { paid: "pay", invoiced: "bill", waived: "waive", unpaid: "none" };
 /** How the server settles at check-in: pay now, invoice, ask for a waiver, or nothing yet (Unpaid). */
-export type Settle = "pay" | "bill" | "waive" | "none";
+export type Settle = "pay" | "bill" | "waive" | "emergency" | "none";
 export const settleOf = (c: PayChoice) => SETTLE[c];
 
 /**
@@ -349,6 +361,7 @@ const patientOf = (r: Raw): BoardPatient => ({
   dobIsEstimated: r.dob_is_estimated === true,
 });
 
+const labResultsOf = (v: unknown) => (v === "ready" || v === "not_ready" ? v : null);
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => ((list as readonly unknown[]).includes(v) ? v as T : null);
 
 function toVisitCard(v: Raw): VisitCard {
@@ -374,6 +387,9 @@ function toVisitCard(v: Raw): VisitCard {
     nextStop: oneOf(NEXT_STOPS, v.next_stop), settled: v.settled !== false,
     waiver: oneOf(["pending", "approved", "rejected"] as const, v.waiver),
     withMembershipId: s(v.with_membership_id), leftReason: oneOf(LEFT_REASONS, v.left_reason), leftAt: s(v.left_queue_at),
+    board: oneOf(["consultation", "follow_up", "lab", "service"] as const, v.board) ?? "consultation",
+    stage: visitStageOf(v.stage), gateOutcome: oneOf(GATE_OUTCOMES, v.gate_outcome), labStage: s(v.lab_stage),
+    closedAt: s(v.closed_at), followUpId: s(v.follow_up_id), labResults: labResultsOf(v.lab_results),
   };
 }
 
@@ -398,6 +414,7 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       storedChoice: a.pay_choice === "paid" || a.pay_choice === "invoiced" || a.pay_choice === "free" ? a.pay_choice : null,
       payer: { kind: s(a.payer_kind), name: s(a.payer_name), dueOn: s(a.payer_due_on) },
       prepaidMinor: n(a.prepaid_minor), creditMinor: n(a.credit_minor), priceMissing: a.price_missing === true,
+      followUpId: s(a.follow_up_id), labResults: labResultsOf(a.lab_results),
     })),
     visits: ((r.visits ?? []) as Raw[]).map(toVisitCard),
     done: ((r.done ?? []) as Raw[]).map(toVisitCard),

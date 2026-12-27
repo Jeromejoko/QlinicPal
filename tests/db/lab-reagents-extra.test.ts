@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, makeLabTestFree, passLabGate, pool } from "./helpers";
 
 /**
  * Backlog 14 Dec 2026, task 15: the "Reagents" setup step, and extra use recorded for a rerun or a failed test.
@@ -74,6 +74,7 @@ describe("lab reagents (backlog tasks 14-15)", () => {
       [c.org, c.test.id, JSON.stringify([{ item_id: c.strip.id, quantity: 1 }]), key()]);
     await expect(extra(c.lab.user, item.id)).rejects.toThrow("INVALID_TRANSITION");
 
+    await passLabGate(order.id);
     await call(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [c.org, order.id, [item.id], key()]);
     // A rerun recorded before the first result does not stop the first run's use.
     const idem = key();

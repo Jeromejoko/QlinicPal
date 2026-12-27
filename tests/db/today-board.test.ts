@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, makeLabTestFree, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -98,6 +98,7 @@ describe("today board (Today v2)", () => {
       "select public.create_lab_order($1, $2, 'walk_in', null, null, false, $3, $4) as r", [c.org, bravoVisit, [test.id], key()]);
     type D = { id: string; items: { id: string; row_version: number }[] };
     let d = await call<D>(c.lab.user, "select public.get_lab_order($1, $2) as r", [c.org, order.id]);
+    await passLabGate(d.id);
     d = await call<D>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [c.org, d.id, [d.items[0]!.id], key()]);
     d = await call<D>(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
       [c.org, d.items[0]!.id, d.items[0]!.row_version, JSON.stringify({ x: "Normal" }), key()]);

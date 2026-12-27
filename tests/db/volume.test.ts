@@ -54,6 +54,8 @@ beforeAll(async () => {
     const value = (col: string) => ({
       id: "gen_random_uuid()", appointment_id: "null", ticket_number: `ticket_number + ${round - 1} * 100000`,
       ticket_date: `current_date - 1 - ((current_date - 1 - ticket_date) + ${shift}) % 364`,
+      // The payment gate is written only through a decision (03.08d); past copies have none.
+      gate_outcome: "null", gate_at: "null",
     } as Record<string, string>)[col] ?? col;
     await asSuperuser(`insert into visits (${columns.join(", ")}) select ${columns.map(value).join(", ")}
       from visits where organization_id = $1 and ticket_number between 100001 and 199999`, [c.org]);

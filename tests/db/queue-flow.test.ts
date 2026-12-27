@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -25,7 +25,7 @@ const version = (visit: string) =>
   asSuperuser<{ row_version: number }>("select row_version from visits where id = $1", [visit]).then((r) => r.rows[0]!.row_version);
 const next = async (user: string, org: string, visit: string, skipVitals = false) =>
   call<{ status: string; waiting_for: string; flow: Flow }>(user, "select public.advance_visit($1, $2, $3, $4, $5) as r",
-    [org, visit, await version(visit), skipVitals, key()]);
+    [org, visit, await passGate(visit).then(() => version(visit)), skipVitals, key()]);
 const back = async (user: string, org: string, visit: string) =>
   call<{ status: string; waiting_for: string; flow: Flow }>(user, "select public.step_back_visit($1, $2, $3, $4) as r",
     [org, visit, await version(visit), key()]);

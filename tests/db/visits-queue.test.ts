@@ -52,7 +52,9 @@ describe("check-in and the queue (03.05-03.09)", () => {
     expect((await queue(c.reception.user, c.org, c.facility)).map((q) => q.family_name)).toEqual(["Delta", "Alpha", "Bravo"]);
 
     const { rows } = await asSuperuser<{ action: string; summary: Record<string, unknown> }>(
-      "select action, summary from audit_events where organization_id = $1 and entity_id = $2", [c.org, v1.id]);
+      // payment.gate: the visit owes nothing in this clinic, so it passed as Already covered (03.08d).
+      "select action, summary from audit_events where organization_id = $1 and entity_id = $2 and action <> 'payment.gate'",
+      [c.org, v1.id]);
     expect(rows).toEqual([{ action: "visit.check_in", summary: expect.objectContaining({ ticket: 1, visit_type: "consultation" }) }]);
     expect(JSON.stringify(rows)).not.toContain("Alpha");
     const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved'", [v1.id]);

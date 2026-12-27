@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, makeLabTestFree, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -30,7 +30,8 @@ const URINE = { name: "ECBU", section: "microbiology", sample_type: "urine", par
 const detail = (user: string, org: string, id: string) =>
   asUser<{ r: Detail }>(user, "select public.get_lab_order($1, $2) as r", [org, id]).then((r) => r.rows[0]!.r);
 const collect = (user: string, org: string, order: string, items: string[], idem = key()) =>
-  asUser<{ r: Detail }>(user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [org, order, items, idem]).then((r) => r.rows[0]!.r);
+  passLabGate(order).then(() => asUser<{ r: Detail }>(user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
+    [org, order, items, idem])).then((r) => r.rows[0]!.r);
 const reject = (user: string, org: string, s: Specimen, reason: string | null) =>
   asUser<{ r: Detail }>(user, "select public.reject_lab_sample($1, $2, $3, $4, $5) as r", [org, s.id, s.row_version, reason, key()])
     .then((r) => r.rows[0]!.r);

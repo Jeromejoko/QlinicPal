@@ -1121,6 +1121,7 @@
   "owner",
   "cashier"
  ],
+ "record_payment_decision": [],
  "record_receipt_shared": [
   "owner",
   "cashier"
@@ -1315,6 +1316,7 @@
   "nurse",
   "doctor"
  ],
+ "send_lab_to_payment": [],
  "send_news": [],
  "send_visit_on": [
   "nurse",
@@ -1508,6 +1510,16 @@
   "cashier",
   "nurse",
   "doctor"
+ ],
+ "step_back": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician",
+  "pharmacist"
  ],
  "step_back_visit": [
   "doctor"

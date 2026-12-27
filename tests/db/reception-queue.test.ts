@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asServiceRole, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asServiceRole, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -27,7 +27,7 @@ const version = (visit: string) =>
 
 interface Arrival {
   appointment?: { id: string; version: number }; patient?: string; walkIn?: string; urgent?: boolean;
-  settle: "pay" | "bill" | "waive" | "none"; method?: string; payerKind?: string; payerName?: string | null;
+  settle: "pay" | "bill" | "waive" | "emergency" | "none"; method?: string; payerKind?: string; payerName?: string | null;
   waiveReason?: string; approver?: string;
 }
 const addWalkIn = (user: string, org: string, facility: string, patientId: string) =>
@@ -37,7 +37,7 @@ const addWalkIn = (user: string, org: string, facility: string, patientId: strin
 const arrive = async (user: string, org: string, facility: string, a: Arrival) => {
   const walkIn = a.walkIn ?? (a.patient ? await addWalkIn(user, org, facility, a.patient) : null);
   return call<{ id: string; status: string; waiting_for: string; flow: { pay_tag: string | null }; appointment_id: string | null;
-    line_number: number; pay_choice: string }>(user,
+    line_number: number; pay_choice: string; stage: string; gate_outcome: string | null }>(user,
     "select public.arrive_visit($1, $2, $3, $4, $5, $6, $7, $8, null, null, $9, $10, null, $11, $12, $13) as r",
     [org, facility, a.appointment?.id ?? null, a.appointment?.version ?? null, walkIn, a.urgent ?? false, a.settle,
       a.method ?? (a.settle === "pay" ? "cash" : null), a.payerKind ?? null, a.payerName ?? null, key(),
@@ -49,7 +49,7 @@ const settle = (user: string, org: string, visit: string, how: "bill" | "free", 
     "select public.settle_visit($1, $2, $3, $4, $5, null, $6) as r", [org, visit, how, payerKind, payerName, key()]);
 const start = async (user: string, org: string, visit: string) =>
   call<{ status: string; flow: { journey: string } }>(user, "select public.start_visit($1, $2, $3, $4) as r",
-    [org, visit, await version(visit), key()]);
+    [org, visit, await passGate(visit).then(() => version(visit)), key()]);
 const end = async (user: string, org: string, visit: string, o: { lab?: boolean; pharmacy?: boolean; followUp?: string | null } = {}) =>
   call<{ after_lab: boolean; after_pharmacy: boolean; left_queue_at: string | null; follow_up: { membership_id: string } | null }>(
     user, "select public.end_visit($1, $2, $3, 'home', $4, $5, $6, $7, $8) as r",
@@ -134,10 +134,11 @@ describe("payment is the arrival", () => {
       "select payer_kind, payer_name from invoices where visit_id = $1", [billed.id]);
     expect(bill.rows[0]).toEqual({ payer_kind: "insurer", payer_name: "Assurance Test" });
 
-    // Emergency care is never held: an urgent walk-in comes in with the bill still to pay.
+    // Emergency care is never held: an urgent walk-in comes in as Emergency, pay later (03.08d), the bill open in Finance.
     const p = await patient(c.reception.user, c.org, c.facility, "Urgent");
-    const u = await arrive(c.reception.user, c.org, c.facility, { patient: p, urgent: true, settle: "none" });
-    expect(u).toMatchObject({ waiting_for: "doctor", flow: { pay_tag: "to_pay" } });
+    const u = await arrive(c.reception.user, c.org, c.facility, { patient: p, urgent: true, settle: "emergency",
+      waiveReason: "Douleur thoracique" });
+    expect(u).toMatchObject({ waiting_for: "doctor", stage: "waiting", gate_outcome: "pay_later", flow: { pay_tag: "invoiced" } });
     expect((await start(c.doctor.user, c.org, u.id)).status).toBe("in_care");
   });
 

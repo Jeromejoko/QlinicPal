@@ -151,3 +151,33 @@ export async function makeLabTestFree(testId: string): Promise<void> {
                 select s.organization_id, s.id, 0, o.default_currency from s join public.organizations o on o.id = s.organization_id)
      update public.lab_tests l set service_id = (select id from s) where l.id = $1`, [testId]);
 }
+
+// 03.08d payment gate: tests about something else pass a visit's or a lab request's gate the way the data migration
+// does (before_gate), leaving bills and versions untouched. tests/db/payment-gate.test.ts covers the gate itself.
+export async function passGate(visitId: string): Promise<void> {
+  await passGateRow(visitId, null);
+}
+
+export async function passLabGate(orderId: string): Promise<void> {
+  const r = await asSuperuser<{ visit_id: string; gate_outcome: string | null }>(
+    "select visit_id, gate_outcome from lab_orders where id = $1", [orderId]);
+  if (r.rows[0]!.gate_outcome === null) await passGateRow(r.rows[0]!.visit_id, orderId);
+}
+
+async function passGateRow(visitId: string, orderId: string | null): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select set_config('app.gate_migrating', 'on', true)");
+    await client.query(
+      `insert into payment_decisions (organization_id, facility_id, visit_id, lab_order_id, outcome, source, currency)
+       select v.organization_id, v.facility_id, v.id, $2, 'before_gate', 'migration', 'XAF' from visits v
+       where v.id = $1 and ($2::uuid is not null or v.gate_outcome is null)`, [visitId, orderId]);
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
+}

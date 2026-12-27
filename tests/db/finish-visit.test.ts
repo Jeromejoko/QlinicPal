@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -151,6 +151,7 @@ describe("Lab & meds", () => {
     // The lab validates (the lab's own steps are tested elsewhere): Lab is complete, Meds not yet.
     type Item = { id: string; row_version: number };
     const detail = (r: { items: Item[] }) => r.items[0]!;
+    await passLabGate(order.id);
     let d = await call<{ items: Item[] }>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
       [c.org, order.id, [(await call<{ items: Item[] }>(c.lab.user, "select public.get_lab_order($1, $2) as r", [c.org, order.id])).items[0]!.id], key()]);
     d = await call(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",

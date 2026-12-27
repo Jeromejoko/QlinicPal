@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -23,8 +23,8 @@ const version = (visit: string) =>
   asSuperuser<{ row_version: number }>("select row_version from visits where id = $1", [visit]).then((r) => r.rows[0]!.row_version);
 const visitRow = (visit: string) =>
   asSuperuser<{ status: string; left_queue_at: string | null; left_reason: string | null; pay_choice: string; next_stop: string | null;
-    cancel_reason: string | null }>(
-    "select status, left_queue_at, left_reason, pay_choice, next_stop, cancel_reason from visits where id = $1", [visit])
+    cancel_reason: string | null; gate_outcome: string | null }>(
+    "select status, left_queue_at, left_reason, pay_choice, next_stop, cancel_reason, gate_outcome from visits where id = $1", [visit])
     .then((r) => r.rows[0]!);
 const bills = (visit: string) =>
   asSuperuser<{ id: string; status: string; total_minor: string; discount_minor: string; lines: string }>(
@@ -69,9 +69,12 @@ async function clinic(label: string) {
   const service = async (family: string, s: string, urgent = false) =>
     call<{ id: string; service_label: string }>(reception.user, "select public.check_in_service($1, $2, $3, $4, $5, $6) as r",
       [c.org, c.facility, await patient(family), s, urgent, key()]);
-  const start = async (user: string, visit: string, doctorMembership: string | null = null) =>
-    call<{ status: string }>(user, "select public.start_visit($1, $2, $3, $4, $5) as r",
+  // The payment gate is tested in payment-gate.test.ts; here it is passed first, leaving the bills as they are.
+  const start = async (user: string, visit: string, doctorMembership: string | null = null) => {
+    await passGate(visit);
+    return call<{ status: string }>(user, "select public.start_visit($1, $2, $3, $4, $5) as r",
       [c.org, visit, await version(visit), key(), doctorMembership]);
+  };
   const sendOn = async (user: string, visit: string, stop: string) =>
     call<{ next_stop: string | null; left_queue_at: string | null }>(user,
       "select public.send_visit_on($1, $2, $3, 'home', $4, null, null, null, $5) as r",
@@ -179,8 +182,9 @@ describe("waivers", () => {
       .rejects.toThrow("WAIVER_APPROVER_REQUIRED");
     await expect(c.arrive("Alpha4", { settle: "waive", reason: "Indigent patient", approver: c.cashier.user }))
       .rejects.toThrow("NOT_AN_APPROVER");
-    await expect(c.arrive("Alpha5", { settle: "waive", reason: "Indigent patient", approver: c.owner, by: c.owner }))
-      .rejects.toThrow("SELF_APPROVAL");
+    // 03.08d (ADR 0011): a discount approver's own Free is recorded at once, with no second person.
+    expect(await c.arrive("Alpha5", { settle: "waive", reason: "Indigent patient", approver: c.owner, by: c.owner }))
+      .toMatchObject({ pay_choice: "waived", gate_outcome: "free" });
     // The list of approvers never holds the person asking.
     const approvers = await call<{ user_id: string }[]>(c.reception.user, "select public.list_waiver_approvers($1, $2) as r",
       [c.org, c.facility]);
@@ -194,8 +198,9 @@ describe("waivers", () => {
     expect(v.pay_choice).toBe("waived");
     let card = (await board(c.reception.user, c.org, c.facility)).visits[0]!;
     expect(card).toMatchObject({ waiver: "pending", settled: false });
-    // A pending waiver does not stop the doctor, but no money can be taken meanwhile.
-    await c.start(c.doctor.user, v.id);
+    // 03.08d: a pending waiver holds the card at Payment (the doctor waits), and no money can be taken meanwhile.
+    await expect(call(c.doctor.user, "select public.start_visit($1, $2, $3, $4) as r", [c.org, v.id, await version(v.id), key()]))
+      .rejects.toThrow("PAYMENT_REQUIRED");
     await expect(c.pay(v.id)).rejects.toThrow("WAIVER_PENDING");
     // Finance → Approvals lists it for the approver only.
     const pending = await call<{ waiver_id: string; reason: string }[]>(c.owner, "select public.list_pending_waivers($1) as r", [c.org]);
@@ -206,6 +211,8 @@ describe("waivers", () => {
     await expect(c.decide(c.reception.user, w.id, true)).rejects.toThrow("PERMISSION_DENIED");
     await c.decide(c.owner, w.id, true);
     await expect(c.decide(c.owner, w.id, true)).rejects.toThrow("ALREADY_DECIDED");
+    expect(await visitRow(v.id)).toMatchObject({ gate_outcome: "free" });
+    await c.start(c.doctor.user, v.id);
 
     const done = await c.waiverOf(v.id);
     expect(done.status).toBe("approved");
@@ -251,7 +258,7 @@ describe("pay before service", () => {
     };
     const v = await c.service("Lima", "lab");
     const collect = await order(v.id, false);
-    await expect(collect()).rejects.toThrow("NOT_PAID");
+    await expect(collect()).rejects.toThrow("PAYMENT_REQUIRED");
     const finishWalkIn = async () => call<{ left_queue_at: string | null }>(c.lab.user,
       "select public.finish_service_visit($1, $2, $3, $4) as r", [c.org, v.id, await version(v.id), key()]);
     await expect(finishWalkIn()).rejects.toThrow("NOT_SETTLED");
@@ -260,8 +267,15 @@ describe("pay before service", () => {
     // The lab walk-in's Finish on the board (finish_service_visit) once paid.
     expect((await finishWalkIn()).left_queue_at).not.toBeNull();
 
+    // 03.08d: urgent is not let through on its own; Emergency, pay later is recorded with a reason, then the sample.
     const u = await c.service("Uniform", "lab", true);
-    await (await order(u.id, true))();
+    const urgent = await order(u.id, true);
+    await expect(urgent()).rejects.toThrow("PAYMENT_REQUIRED");
+    const uo = await asSuperuser<{ id: string }>("select id from lab_orders where visit_id = $1", [u.id]).then((r) => r.rows[0]!.id);
+    await call(c.lab.user,
+      "select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null, 'Urgence vitale', null, null, null, null, $3) as r",
+      [c.org, uo, key()]);
+    await urgent();
   });
 
   it("pharmacy: bill the medicine first, give it out once paid (urgent visits: pharmacy-dispensing.test.ts)", async () => {

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, makeLabTestFree, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -42,7 +42,7 @@ async function clinic(label: string) {
   };
   const moveTo = async (user: string, visit: string, to: string, via = "menu", doctorMembership: string | null = null) =>
     call<{ column: string; status: string }>(user, "select public.move_visit_to($1, $2, $3, $4, $5, $6, $7) as r",
-      [c.org, visit, await version(visit), to, doctorMembership, via, key()]);
+      [c.org, visit, await passGate(visit).then(() => version(visit)), to, doctorMembership, via, key()]);
   const moves = (user: string, visit: string) =>
     call<Move[]>(user, "select public.list_visit_moves($1, $2) as r", [c.org, visit]);
   const card = async (visit: string) => {

@@ -222,6 +222,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `record_lab_delivery` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `record_lab_extra_use` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
+| `record_payment_decision` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `record_receipt_shared` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `record_report_export` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `record_vital_signs` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -265,6 +266,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `search_lab_patients` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `search_upcoming_appointments` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `send_lab_to_payment` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `send_visit_on` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `service_queue` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
@@ -305,6 +307,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `start_patient_bill` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `start_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `start_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `step_back` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `step_back_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |

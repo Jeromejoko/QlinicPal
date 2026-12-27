@@ -614,6 +614,39 @@ begin
                             'count', jsonb_array_length(v_items));
 end $$;
 
+-- ── 8. The board (wraps the current version): a follow-up's card says it is a follow-up, with its doctor and price,
+--    so it shows on the Follow-up board's Expected column and not on Consultations. ──────────────────────────────────
+alter function public.reception_board(uuid, uuid) rename to reception_board_uat;
+alter function public.reception_board_uat(uuid, uuid) set schema private;
+revoke execute on function private.reception_board_uat(uuid, uuid) from public, anon, authenticated;
+
+create function public.reception_board(p_organization_id uuid, p_facility_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_board jsonb := private.reception_board_uat(p_organization_id, p_facility_id);
+  v_fee bigint;
+begin
+  if not exists (select 1 from jsonb_array_elements(coalesce(v_board -> 'booked', '[]'::jsonb)) e
+                 join public.walk_in_cards c on c.id = (e ->> 'walk_in_id')::uuid
+                 where c.follow_up_id is not null) then
+    return v_board;
+  end if;
+  v_fee := private.visit_type_fee(p_organization_id, 'follow_up');
+  return jsonb_set(v_board, '{booked}', coalesce((
+    select jsonb_agg(case when c.follow_up_id is null then e
+                          else e || jsonb_build_object('appointment_type', 'follow_up', 'follow_up_id', c.follow_up_id,
+                                    'membership_id', c.membership_id,
+                                    'doctor_name', (select pr.full_name from public.memberships m
+                                                    join public.profiles pr on pr.id = m.user_id where m.id = c.membership_id),
+                                    'fee_minor', coalesce(v_fee, 0), 'pay_first', private.pay_first(p_organization_id, v_fee),
+                                    'price_missing', private.billing_in_use(p_organization_id) and v_fee is null) end
+                     order by x.ord)
+    from jsonb_array_elements(v_board -> 'booked') with ordinality x(e, ord)
+    left join public.walk_in_cards c on c.id = nullif(x.e ->> 'walk_in_id', '')::uuid), '[]'::jsonb));
+end $$;
+revoke execute on function public.reception_board(uuid, uuid) from public, anon;
+grant execute on function public.reception_board(uuid, uuid) to authenticated;
+
 -- ── Access ────────────────────────────────────────────────────────────────────────────────────────────────────────
 revoke execute on function private.place_follow_up(public.follow_ups, date, timestamptz, uuid, uuid)
   from public, anon, authenticated;

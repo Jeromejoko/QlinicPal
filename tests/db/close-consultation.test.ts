@@ -203,6 +203,11 @@ describe("follow-ups", () => {
     const card = await call<{ walk_in_id: string }>(c.reception.user, "select public.add_follow_up_card($1, $2, $3, $4) as r",
       [c.org, f.id, fresh.row_version, key()]);
     expect((await c.backlog("follow_up")).due_today).toEqual([]);
+    // On the board's Expected column as a follow-up with its doctor and its price, not as a consultation.
+    const board = await call<{ booked: Record<string, unknown>[] }>(c.reception.user,
+      "select public.reception_board($1, $2) as r", [c.org, c.facility]);
+    expect(board.booked.find((x) => x.walk_in_id === card.walk_in_id)).toMatchObject({ appointment_type: "follow_up",
+      follow_up_id: f.id, membership_id: c.doctor.membership, fee_minor: 3000 });
     // Checked in: a follow-up visit with its doctor, at Payment (the follow-up costs 3000), then the gate as for anyone.
     const arrived = await c.arriveCard(card.walk_in_id, "none");
     expect(arrived).toMatchObject({ stage: "payment", gate_outcome: null });

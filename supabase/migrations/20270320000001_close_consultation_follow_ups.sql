@@ -547,8 +547,12 @@ begin
   if p_board = 'consultation' then
     select coalesce(jsonb_agg(x.j order by x.starts_at), '[]'::jsonb) into v_items from (
       select a.starts_at, jsonb_build_object('kind', 'appointment', 'board', 'consultation',
-               'day', (a.starts_at at time zone v_tz)::date) || private.appointment_json(a) as j
+               'day', (a.starts_at at time zone v_tz)::date,
+               'patient_number', p.patient_number, 'family_name', p.family_name, 'given_names', p.given_names,
+               'doctor_name', (select pr.full_name from public.memberships m join public.profiles pr on pr.id = m.user_id
+                               where m.id = a.membership_id)) || private.appointment_json(a) as j
       from public.appointments a
+      join public.patients p on p.organization_id = a.organization_id and p.id = a.patient_id
       where a.organization_id = p_organization_id and a.facility_id = p_facility_id and a.status = 'booked'
         and a.appointment_type in ('consultation', 'procedure')
         and (a.starts_at at time zone v_tz)::date > v_today
@@ -575,8 +579,12 @@ begin
       union all
       select (a.starts_at at time zone v_tz)::date, a.starts_at, a.created_at,
              jsonb_build_object('kind', 'appointment', 'board', 'follow_up', 'day', (a.starts_at at time zone v_tz)::date,
-               'overdue', false, 'when', 'time') || private.appointment_json(a)
+               'overdue', false, 'when', 'time',
+               'patient_number', p.patient_number, 'family_name', p.family_name, 'given_names', p.given_names,
+               'doctor_name', (select pr.full_name from public.memberships m join public.profiles pr on pr.id = m.user_id
+                               where m.id = a.membership_id)) || private.appointment_json(a)
       from public.appointments a
+      join public.patients p on p.organization_id = a.organization_id and p.id = a.patient_id
       where a.organization_id = p_organization_id and a.facility_id = p_facility_id and a.status = 'booked'
         and a.appointment_type = 'follow_up' and (a.starts_at at time zone v_tz)::date > v_today
         and not exists (select 1 from public.follow_ups f where f.appointment_id = a.id)

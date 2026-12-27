@@ -273,7 +273,12 @@ describe("backlogs", () => {
     const a = await call<{ id: string }>(c.reception.user,
       "select public.book_appointment($1, $2, $3, $4, $5, 'consultation', null, $6) as r",
       [c.org, c.facility, p, c.doctor.membership, at, key()]);
-    expect((await c.backlog("consultation")).items).toMatchObject([{ kind: "appointment", id: a.id, day: await c.day(4) }]);
+    const items = (await c.backlog("consultation")).items as unknown as Record<string, unknown>[];
+    expect(items).toMatchObject([{ kind: "appointment", id: a.id, day: await c.day(4) }]);
+    // The card needs the patient and the doctor, not only their ids.
+    expect(items[0]!.family_name).toEqual(expect.any(String));
+    expect(items[0]!.patient_number).toEqual(expect.any(String));
+    expect(items[0]!.doctor_name).toEqual(expect.any(String));
     expect((await c.backlog("follow_up")).items).toEqual([]);
 
     // A lab request left at Requested yesterday is in the Laboratory backlog; today's is on the board.

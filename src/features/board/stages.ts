@@ -20,8 +20,9 @@ export const oneOf = <T extends string>(list: readonly T[], v: unknown): T | nul
 /** A visit's stage as the server gives it ("payment", "waiting"…); anything unknown reads as Waiting. */
 export const visitStageOf = (v: unknown): Exclude<VisitStage, "expected"> =>
   oneOf(["payment", "waiting", "with_doctor", "done"] as const, v) ?? "waiting";
-/** A lab request's stage; cancelled requests count as Done. */
-export const labStageOf = (v: unknown): LabStage => (v === "cancelled" ? "done" : oneOf(LAB_STAGES, v) ?? "requested");
+/** A lab request's stage; cancelled requests count as Done. Null when the server gives none this app knows: never
+ *  guessed, since a request with results shown at Requested would ask for payment again. */
+export const labStageOf = (v: unknown): LabStage | null => (v === "cancelled" ? "done" : oneOf(LAB_STAGES, v));
 
 /** The decision at the payment gate, as the server stores it. */
 export const GATE_OUTCOMES = ["paid", "free", "invoiced", "pay_later", "covered", "before_gate"] as const;

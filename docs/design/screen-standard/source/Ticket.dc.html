@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ticket</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; padding: 14px; background: #ffffff; border: 1px solid #D7DFE8; border-radius: 14px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #0C142D">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+<span style="font-size: 20px; line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums">{{code}}</span>
+<span style="font-size: 13px; line-height: 18px; color: #55617A; white-space: nowrap">{{time}}</span>
+</div>
+<div style="margin-top: 6px; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{person}}</div>
+<div style="font-size: 13px; line-height: 20px; color: #55617A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{detail}}</div>
+<div style="margin-top: 8px; height: 24px; display: flex; gap: 6px">
+<sc-for list="{{labels}}" as="l" hint-placeholder-count="1">
+<span style="padding: 0 8px; border-radius: 12px; font-size: 12px; line-height: 24px; font-weight: 600; white-space: nowrap; background: {{l.bg}}; color: {{l.fg}}">{{l.text}}</span>
+</sc-for>
+</div>
+<button type="button" style="margin-top: 12px; width: 100%; height: 44px; border: 0; border-radius: 10px; background: #E8EEFB; color: #072C99; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{action}}</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"code":{"editor":"text","default":"C-012"},"time":{"editor":"text","default":"14 min"},"person":{"editor":"text","default":"Amina Bello"},"detail":{"editor":"text","default":"Consultation"},"tags":{"editor":"text","default":"Paid"},"action":{"editor":"text","default":"Start"},"$preview":{"width":240,"height":200}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props;
+const tone = (t) => t === 'Urgent' ? { bg: '#FDECEC', fg: '#A31621' } : t === 'Results ready' ? { bg: '#E3F5EA', fg: '#14653A' } : { bg: '#EEF2F6', fg: '#3D4860' };
+const tags = p.tags ?? 'Paid';
+return {
+code: p.code ?? 'C-012', time: p.time ?? '14 min', person: p.person ?? 'Amina Bello', detail: p.detail ?? 'Consultation', action: p.action ?? 'Start',
+labels: tags.split(',').filter(Boolean).map((t) => ({ text: t, ...tone(t) }))
+};
+}
+}
+</script>
+</body>
+</html>

@@ -38,7 +38,9 @@ describe("stages and badges", () => {
     expect(visitStageOf("after")).toBe("waiting");
     expect(labStageOf("cancelled")).toBe("done");
     expect(labStageOf("take_sample")).toBe("take_sample");
-    expect(labStageOf(undefined)).toBe("requested");
+    // Never guessed: a request with results was shown at Requested while the database was older than the app.
+    expect(labStageOf(undefined)).toBeNull();
+    expect(labStageOf("something_new")).toBeNull();
   });
   it("one badge: Paid, Free, Invoiced or Pay later; covered shows Paid, data from before the gate none", () => {
     expect(gateBadge("covered")).toBe("paid");

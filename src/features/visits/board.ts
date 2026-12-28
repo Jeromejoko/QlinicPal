@@ -176,6 +176,8 @@ export interface ReceptionBoard {
   /** Today's visits that left the board (the collapsed Done column). */
   done: VisitCard[];
   earlier: EarlierVisit[];
+  /** Requests still on the Laboratory board; null when the server does not say (then no number is shown). */
+  labOpen: number | null;
 }
 
 /**
@@ -420,6 +422,7 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       ticketDate: String(e.ticket_date ?? ""), serviceLabel: String(e.service_label ?? ""), column: oneOf(BOARD_COLUMNS, e.column) ?? "waiting",
       familyName: String(e.family_name ?? ""), givenNames: String(e.given_names ?? ""), mine: e.mine === true,
       withName: s(e.with_name) })),
+    labOpen: r.lab_open === undefined || r.lab_open === null ? null : n(r.lab_open),
   };
 }
 

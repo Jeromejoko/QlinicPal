@@ -3173,6 +3173,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         ticket: mockLabel(v), visit_id: v.id,
         patient: (() => { const p = state.patients.find((x) => x.id === v.patient_id); return p ? `${p.family_name} ${p.given_names}` : null; })() }));
     return json({ today, timezone: state.facility.timezone, currency: state.org.default_currency, closes_at: null, stale_hours: state.org.queue_stale_hours ?? 2,
+      lab_open: state.labOrders.filter((o) => !o.delivered_at && !["done", "cancelled"].includes(mockLabBoardStage(o))).length,
       walk_in_pay_first: mockPayFirst(state, fee), billing_in_use: billingInUse(state), in_room: inRoom, booked, visits, done,
       earlier: state.visits.filter((v) => !isToday(v) && stillOpen(v)).map((v) => ({ visit_id: v.id, row_version: v.row_version,
         ticket_date: v.ticket_date ?? localDate(v.checked_in_at), service_label: mockLabel(v), column: mockColumn(v),

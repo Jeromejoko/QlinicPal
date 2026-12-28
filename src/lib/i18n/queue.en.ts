@@ -219,6 +219,7 @@ export const queueEn = {
   "lab.board.check": "Check result",
   "lab.board.give": "Give result",
   "lab.board.open": "Open the request",
+  "lab.board.updating": "QlinicPal is being updated. These requests are safe, but their step cannot be shown yet. Open a request to see its results.",
   "lab.board.history": "Finished requests are in History.",
   "lab.stage.requested": "Requested",
   "lab.stage.payment": "Payment",

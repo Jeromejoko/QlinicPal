@@ -214,6 +214,7 @@ export const queueFr: Record<QueueKey, string> = {
   "lab.board.check": "Vérifier le résultat",
   "lab.board.give": "Remettre le résultat",
   "lab.board.open": "Ouvrir la demande",
+  "lab.board.updating": "QlinicPal est en cours de mise à jour. Ces demandes sont conservées, mais leur étape ne peut pas encore être affichée. Ouvrez une demande pour voir ses résultats.",
   "lab.board.history": "Les demandes terminées sont dans l'Historique.",
   "lab.stage.requested": "Demandé",
   "lab.stage.payment": "Paiement",

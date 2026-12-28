@@ -45,7 +45,6 @@ const byName = (d: { items: Item[] }, name: string) => d.items.find((i) => i.tes
 async function clinic(label: string) {
   const c = await createClinic(label);
   // These tests are about validation, not the pay-first rule (lab-redesign.test.ts): each order is paid at once.
-  await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");

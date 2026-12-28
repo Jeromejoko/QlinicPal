@@ -98,7 +98,13 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                           ? <span className="block" data-testid="unpaid-bill-open"><Badge tone="warning">{t("unpaid.billOpen")}</Badge></span>
                           : <span className="font-mono text-sm">{r.invoiceNumber}</span>}
                         {r.status === "partially_paid" && <span className="block"><Badge tone="brand">{t("invoiceStatus.partially_paid")}</Badge></span>}
-                        {r.payerKind && billingReady && (
+                        {r.gateOutcome === "pay_later" && billingReady && (
+                          <span className="block text-[13px] text-muted" data-testid="unpaid-pay-later">
+                            <Badge tone="warning">{t("unpaid.payLater")}</Badge>
+                            {r.gateReason && <> {t("gateInfo.reason", { reason: r.gateReason })}</>}
+                          </span>
+                        )}
+                        {r.payerKind && billingReady && r.gateOutcome !== "pay_later" && (
                           <span className="block text-[13px] text-muted" data-testid="unpaid-payer">
                             <Badge tone="brand">{t("payTag.invoiced")}</Badge>{" "}
                             {t("billLater.payerLine", { payer: r.payerName ?? t(`billLater.payer.${r.payerKind}`) })}

@@ -153,6 +153,39 @@ test("a doctor at Payment may only send the patient on to pay later, with a reas
   expect(state.rpcCalls.filter((c) => ["start_visit", "move_visit_to"].includes(c.name))).toEqual([]);
 });
 
+test("Finance shows how a visit passed the gate: Pay later with its reason, who decided and when", async ({ page }) => {
+  const state = freshState();
+  seed(state, [...ADMIN, "payment.record"]);
+  state.appointments = [];
+  visit(state, 2, { gate_outcome: null });
+  state.invoices.push({ id: "inv-1", visit_id: "v-2", invoice_number: "F-2026-0001", status: "issued", total_minor: 5000, paid_minor: 0,
+    created_at: ago(20), issued_at: ago(20), row_version: 1, items: [{ id: "it-1", service_id: "svc-1", description: "Consultation",
+      unit_price_minor: 5000, quantity: 1, line_total_minor: 5000 }] });
+  await signIn(page, state);
+  await page.goto("/visits");
+  await card(col(page, "payment"), "Mballa").getByTestId("card-main").click();
+  const gate = page.getByTestId("gate-dialog");
+  await gate.getByTestId("gate-pay_later").click();
+  await gate.getByTestId("gate-reason").fill("Crise d'asthme");
+  await gate.getByTestId("gate-confirm").click();
+  await expect(card(col(page, "waiting"), "Mballa").getByTestId("gate-badge")).toHaveText("Payer plus tard");
+
+  // Finance → Unpaid: the bill is open, marked Pay later, with the reason.
+  await page.goto("/finance/invoices?view=unpaid");
+  const row = page.getByTestId("unpaid-invoice").filter({ hasText: "MBALLA" });
+  await expect(row.getByTestId("unpaid-pay-later")).toHaveText("Payer plus tard Motif : Crise d'asthme");
+  await expect(row.getByTestId("unpaid-payer")).toHaveCount(0);
+
+  // The visit's bill page: the decision, who made it and when.
+  await page.goto("/finance/invoices/visits/v-2");
+  const decision = page.getByTestId("gate-decisions").getByTestId("gate-decision");
+  await expect(page.getByRole("heading", { name: "Passage au paiement" })).toBeVisible();
+  await expect(decision).toContainText("Visite");
+  await expect(decision).toContainText("Urgence, payer plus tard");
+  await expect(decision.getByTestId("gate-reason")).toHaveText("Motif : Crise d'asthme");
+  await expect(decision).toContainText("Décidé par Aline Mbarga");
+});
+
 test("an emergency reaches the doctor at once, urgent first, to pay later", async ({ page }) => {
   const state = freshState();
   seed(state, DESK);

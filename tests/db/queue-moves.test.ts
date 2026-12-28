@@ -53,7 +53,7 @@ async function clinic(label: string) {
 }
 
 describe("Move back and Move to…", () => {
-  it("moves between Waiting, With doctor and After consultation, from the menu or a drop, and writes each move", async () => {
+  it("moves between Waiting and With doctor, from the menu or a drop, and writes each move (After consultation retired: 03.08d)", async () => {
     const c = await clinic("Qm-Moves");
     const a = await c.arrive("Alpha");
     // Waiting → With doctor (the desk names the doctor), then back, by drag.
@@ -64,26 +64,14 @@ describe("Move back and Move to…", () => {
     await c.moveTo(c.reception.user, a.id, "with_doctor", "drag");
     expect((await c.card(a.id)).with_membership_id).toBe(c.doctor.membership);
 
-    // Send on → After consultation; Move back takes the consultation up again with the doctor who ended it.
-    await call(c.doctor.user, "select public.send_visit_on($1, $2, $3, 'home', 'cashier', null, null, null, $4) as r",
-      [c.org, a.id, await version(a.id), key()]);
-    expect((await c.card(a.id)).column).toBe("after");
-    expect(await c.moveTo(c.doctor.user, a.id, "with_doctor")).toMatchObject({ column: "with_doctor", status: "in_care" });
-    const row = await asSuperuser<{ outcome: string | null; with_membership_id: string }>(
-      "select outcome, with_membership_id from visits where id = $1", [a.id]);
-    expect(row.rows[0]).toEqual({ outcome: null, with_membership_id: c.doctor.membership });
-
     const history = await c.moves(c.reception.user, a.id);
     expect(history.map((m) => [m.from, m.to, m.via])).toEqual([
       ["booked", "checked_in", "button"],
       ["checked_in", "with_doctor", "menu"],
       ["with_doctor", "waiting", "drag"],
       ["waiting", "with_doctor", "drag"],
-      ["with_doctor", "after", "button"],
-      ["after", "with_doctor", "menu"],
     ]);
-    expect(history.map((m) => m.by)).toEqual(["Aline Reception", "Aline Reception", "Aline Reception", "Aline Reception",
-      "Daniel Tchoua", "Daniel Tchoua"]);
+    expect(history.map((m) => m.by)).toEqual(["Aline Reception", "Aline Reception", "Aline Reception", "Aline Reception"]);
     expect(history.every((m) => m.at)).toBe(true);
     // History is append-only and carries no clinical content.
     await expect(asSuperuser("delete from queue_events where visit_id = $1 and event = 'moved'", [a.id])).rejects.toThrow("APPEND_ONLY");
@@ -102,14 +90,9 @@ describe("Move back and Move to…", () => {
     // The lab works the board but may not call a patient in.
     await expect(c.moveTo(c.lab.user, a.id, "with_doctor", "menu", c.doctor.membership)).rejects.toThrow("PERMISSION_DENIED");
 
-    // After consultation → back: a clinician or the queue manager, not the desk.
     await c.moveTo(c.doctor.user, a.id, "with_doctor");
-    await call(c.doctor.user, "select public.send_visit_on($1, $2, $3, 'home', 'cashier', null, null, null, $4) as r",
-      [c.org, a.id, await version(a.id), key()]);
-    await expect(c.moveTo(c.lab.user, a.id, "waiting")).rejects.toThrow("PERMISSION_DENIED");
-
     // Done: never moved back.
-    await call(c.reception.user, "select public.patient_left($1, $2, $3, 'referred', $4) as r",
+    await call(c.doctor.user, "select public.close_consultation($1, $2, $3, 'referred', null, null, $4) as r",
       [c.org, a.id, await version(a.id), key()]);
     expect((await c.card(a.id)).column).toBe("done");
     await expect(c.moveTo(c.owner, a.id, "waiting")).rejects.toThrow("VISIT_DONE");

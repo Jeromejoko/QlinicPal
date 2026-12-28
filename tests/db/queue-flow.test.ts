@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
 });
 
-// Queue flow (docs/feature-specs/queue-flow.md): the bill at arrival, one payment tag, the gate before the doctor,
-// Next / ← for every column, payment and "bill to invoice" from the queue. Synthetic people only.
+// Queue flow (docs/feature-specs/queue-flow.md): the bill at arrival, one payment tag, payment and "bill to invoice" from
+// the queue. The gate before the doctor is the payment gate since 03.08d (payment-gate.test.ts); Next / ← retired. Synthetic people only.
 interface QueueRow { visit_id: string; family_name: string; journey: string; pay_tag: string | null; due_minor: string;
   invoiced_minor: string; payer_kind: string | null; fee_missing: boolean; has_vitals: boolean; payment_required: boolean;
   row_version: number }
@@ -21,19 +21,6 @@ const patient = (user: string, org: string, facility: string, family: string) =>
   call<{ patient_id: string }>(user,
     "select public.register_patient($1, $2, $3, 'Synthia', 'female', null, 30, null, null, null, null, null, null, '[]', $4) as r",
     [org, facility, family, key()]).then((r) => r.patient_id);
-const version = (visit: string) =>
-  asSuperuser<{ row_version: number }>("select row_version from visits where id = $1", [visit]).then((r) => r.rows[0]!.row_version);
-const next = async (user: string, org: string, visit: string, skipVitals = false) =>
-  call<{ status: string; waiting_for: string; flow: Flow }>(user, "select public.advance_visit($1, $2, $3, $4, $5) as r",
-    [org, visit, await passGate(visit).then(() => version(visit)), skipVitals, key()]);
-const back = async (user: string, org: string, visit: string) =>
-  call<{ status: string; waiting_for: string; flow: Flow }>(user, "select public.step_back_visit($1, $2, $3, $4) as r",
-    [org, visit, await version(visit), key()]);
-const vitals = (user: string, org: string, visit: string) =>
-  asUser(user, "select public.record_vital_signs($1, $2, $3, null, $4)", [org, visit,
-    JSON.stringify({ temperature: 37.1, pulse: 80, systolic: 120, diastolic: 80 }), key()]);
-const finish = async (user: string, org: string, visit: string) =>
-  asUser(user, "select public.close_visit($1, $2, $3, 'home', null, null, null, $4)", [org, visit, await version(visit), key()]);
 const takePayment = (user: string, org: string, visit: string, method = "cash", provider: string | null = null,
   reference: string | null = null) =>
   call<{ receipts: { receipt_id: string }[]; flow: Flow }>(user, "select public.take_visit_payment($1, $2, $3, $4, $5, $6) as r",
@@ -43,9 +30,8 @@ const billLater = (user: string, org: string, visit: string, kind = "employer", 
   call<{ bills: number; flow: Flow }>(user, "select public.bill_visit_later($1, $2, $3, $4, $5, $6) as r",
     [org, visit, kind, name, due, key()]);
 
-async function clinic(label: string, timing: "before_doctor" | "after_visit" = "before_doctor", fee = true) {
+async function clinic(label: string, fee = true) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = $2 where id = $1", [c.org, timing]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Owona");
@@ -71,7 +57,7 @@ describe("the bill at arrival and the payment tag", () => {
     expect(await row(c.reception.user, c.org, c.facility, v)).toMatchObject({ journey: "waiting_nurse", pay_tag: "to_pay",
       due_minor: "5000", fee_missing: false, has_vitals: false });
 
-    const d = await clinic("Flow-NoFee", "before_doctor", false);
+    const d = await clinic("Flow-NoFee", false);
     const w = await d.arrive("Bravo");
     expect(await row(d.reception.user, d.org, d.facility, w)).toMatchObject({ pay_tag: null, due_minor: "0", fee_missing: true });
     const bills = await asSuperuser<{ status: string; total_minor: string }>(
@@ -80,7 +66,7 @@ describe("the bill at arrival and the payment tag", () => {
   });
 
   it("is the same on the queue, Today, the 'To pay' tile and Finance", async () => {
-    const c = await clinic("Flow-Same", "after_visit");
+    const c = await clinic("Flow-Same");
     await c.arrive("Alpha");
     const paid = await c.arrive("Bravo");
     await takePayment(c.cashier.user, c.org, paid, "mobile_money", "mtn", "MM-TEST-1");
@@ -102,122 +88,6 @@ describe("the bill at arrival and the payment tag", () => {
     expect(unpaid.rows).toEqual([
       { family_name: "Alpha", due_minor: "5000", payer_kind: null, payer_name: null, bill_open: true },
       { family_name: "Charlie", due_minor: "5000", payer_kind: "employer", payer_name: "Brasseries Test SA", bill_open: false }]);
-  });
-});
-
-describe("the gate before the doctor", () => {
-  // payment state × vital signs × clinic setting × role
-  const cases = [
-    { pay: "to_pay", vitals: true, timing: "before_doctor", expect: "PAYMENT_REQUIRED" },
-    { pay: "to_pay", vitals: false, timing: "before_doctor", expect: "PAYMENT_REQUIRED" },
-    { pay: "to_pay", vitals: true, timing: "after_visit", expect: "ok" },
-    { pay: "to_pay", vitals: false, timing: "after_visit", expect: "VITALS_MISSING" },
-    { pay: "paid", vitals: true, timing: "before_doctor", expect: "ok" },
-    { pay: "paid", vitals: false, timing: "before_doctor", expect: "VITALS_MISSING" },
-    { pay: "invoiced", vitals: true, timing: "before_doctor", expect: "ok" },
-    { pay: "invoiced", vitals: false, timing: "before_doctor", expect: "VITALS_MISSING" },
-  ] as const;
-  for (const k of cases) {
-    it(`${k.pay}, ${k.vitals ? "with" : "without"} vital signs, ${k.timing}: ${k.expect}`, async () => {
-      const c = await clinic(`G-${k.pay.replace("_", "")}-${k.vitals ? 1 : 0}-${k.timing.slice(0, 1)}`, k.timing);
-      const v = await c.arrive("Alpha");
-      if (k.pay === "paid") await takePayment(c.cashier.user, c.org, v, "mobile_money", "mtn", "MM-TEST-1");
-      if (k.pay === "invoiced") await billLater(c.admin.user, c.org, v, "patient", null);
-      if (k.vitals) await vitals(c.nurse.user, c.org, v);
-      if (k.expect === "ok") {
-        expect(await next(c.nurse.user, c.org, v)).toMatchObject({ status: "checked_in", waiting_for: "doctor" });
-      } else {
-        await expect(next(c.nurse.user, c.org, v)).rejects.toThrow(k.expect);
-        // "Send anyway" skips only the vital signs.
-        if (k.expect === "VITALS_MISSING") {
-          expect((await next(c.nurse.user, c.org, v, true)).flow.journey).toBe("waiting_doctor");
-        } else {
-          await expect(next(c.nurse.user, c.org, v, true)).rejects.toThrow("PAYMENT_REQUIRED");
-        }
-      }
-    });
-  }
-
-  it("urgent patients are never held for payment; vital signs are still asked for", async () => {
-    const c = await clinic("Gate-Urgent");
-    const v = await c.arrive("Alpha", { urgent: true });
-    await expect(next(c.nurse.user, c.org, v)).rejects.toThrow("VITALS_MISSING");
-    expect((await next(c.nurse.user, c.org, v, true)).flow).toMatchObject({ journey: "waiting_doctor", pay_tag: "to_pay" });
-    expect((await next(c.doctor.user, c.org, v, true)).flow.journey).toBe("being_seen");
-  });
-
-  it("'Call in' checks again after a patient was moved back; saving vital signs never moves anyone", async () => {
-    const c = await clinic("Gate-CallIn");
-    const v = await c.arrive("Alpha");
-    await vitals(c.nurse.user, c.org, v);
-    expect((await row(c.reception.user, c.org, c.facility, v))!.journey).toBe("waiting_nurse");
-    await billLater(c.owner, c.org, v, "family", "Famille Test");
-    await next(c.reception.user, c.org, v);
-    // The doctor calls in: needs visit.close_clinical, not reception or a nurse.
-    for (const who of [c.reception.user, c.nurse.user]) await expect(next(who, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
-    expect((await next(c.doctor.user, c.org, v)).flow.journey).toBe("being_seen");
-    // Later lab tests or medicines open a new bill: money due again, held again once moved back.
-    await back(c.doctor.user, c.org, v);
-    const draft = await call<{ id: string; row_version: number }>(c.cashier.user, "select public.start_invoice($1, $2, $3) as r",
-      [c.org, v, key()]);
-    await asUser(c.cashier.user, "select public.add_invoice_item($1, $2, $3, $4, 1, $5)", [c.org, draft.id, draft.row_version,
-      c.service, key()]);
-    await expect(next(c.doctor.user, c.org, v)).rejects.toThrow("PAYMENT_REQUIRED");
-  });
-
-  it("only staff of the queue move patients; other clinics are refused", async () => {
-    const c = await clinic("Gate-Roles", "after_visit");
-    const v = await c.arrive("Alpha");
-    await vitals(c.nurse.user, c.org, v);
-    for (const who of [c.cashier.user, c.lab.user]) await expect(next(who, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
-    const other = await createClinic("Gate-Roles-Other");
-    await expect(next(other.owner, c.org, v)).rejects.toThrow(/PERMISSION_DENIED|NOT_FOUND/);
-    await expect(asUser(c.nurse.user, "select public.advance_visit($1, $2, $3, false, $4)", [c.org, v, 999, key()]))
-      .rejects.toThrow("CONFLICT");
-    expect((await next(c.admin.user, c.org, v)).flow.journey).toBe("waiting_doctor");
-  });
-});
-
-describe("Next and ← for every column", () => {
-  it("walks forward and back through every column, and closes the visit", async () => {
-    const c = await clinic("Flow-Walk", "after_visit");
-    const v = await c.arrive("Alpha");
-    await expect(back(c.nurse.user, c.org, v)).rejects.toThrow("INVALID_TRANSITION");
-    await vitals(c.nurse.user, c.org, v);
-    const idem = key();
-    const first = await call<{ flow: Flow }>(c.nurse.user, "select public.advance_visit($1, $2, $3, false, $4) as r",
-      [c.org, v, await version(v), idem]);
-    expect(first.flow.journey).toBe("waiting_doctor");
-    // A retry with the same key moves nothing more.
-    expect((await call<{ flow: Flow }>(c.nurse.user, "select public.advance_visit($1, $2, $3, false, $4) as r",
-      [c.org, v, (await version(v)) - 1, idem])).flow.journey).toBe("waiting_doctor");
-    expect((await back(c.reception.user, c.org, v)).flow.journey).toBe("waiting_nurse");
-    await next(c.nurse.user, c.org, v);
-    expect((await next(c.doctor.user, c.org, v)).flow.journey).toBe("being_seen");
-    expect((await back(c.doctor.user, c.org, v)).flow.journey).toBe("waiting_doctor");
-    await next(c.doctor.user, c.org, v);
-    // "Finish" is the end-of-visit form (an outcome); Next refuses on "Being seen".
-    await expect(next(c.doctor.user, c.org, v)).rejects.toThrow("OUTCOME_REQUIRED");
-    await finish(c.doctor.user, c.org, v);
-    expect((await row(c.reception.user, c.org, c.facility, v))!.journey).toBe("after_doctor");
-    // ← from "After the doctor" reopens the visit (by whoever ended it), then Finish again.
-    await expect(back(c.nurse.user, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
-    expect((await back(c.doctor.user, c.org, v)).flow.journey).toBe("being_seen");
-    await finish(c.doctor.user, c.org, v);
-    // "Close visit": refused while money is due (Done only when settled), then leaves the queue once paid.
-    await expect(next(c.lab.user, c.org, v)).rejects.toThrow("PERMISSION_DENIED");
-    await expect(next(c.reception.user, c.org, v)).rejects.toThrow("NOT_SETTLED");
-    // 03.08c: once paid, with nothing ordered, the visit goes to Done by itself.
-    await takePayment(c.cashier.user, c.org, v, "mobile_money", "mtn", "MM-TEST-1");
-    expect(await row(c.reception.user, c.org, c.facility, v)).toBeUndefined();
-    const events = await asSuperuser<{ event: string; details: { auto?: boolean } }>(
-      "select event, details from queue_events where visit_id = $1 and event <> 'moved' order by id", [v]);
-    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "sent_to_doctor", "sent_back", "sent_to_doctor", "called",
-      "sent_back", "called", "closed", "reopened", "closed", "closed"]);
-    expect(events.rows.at(-1)!.details).toEqual({ auto: true });
-    const audit = await asSuperuser<{ summary: { vitals_skipped: boolean } }>(
-      "select summary from audit_events where organization_id = $1 and action = 'visit.sent_to_doctor' order by seq", [c.org]);
-    expect(audit.rows.map((a) => a.summary.vitals_skipped)).toEqual([false, false]);
   });
 });
 

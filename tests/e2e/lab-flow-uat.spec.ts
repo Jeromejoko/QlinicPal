@@ -58,7 +58,6 @@ async function signIn(page: Page, state: MockState) {
 test("UAT-46 / UAT-56: the doctor is told in the bell and on Today, opens the result and confirms it", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR, "doctor");
-  state.org.payment_timing = "before_doctor";
   const at = new Date(CLINIC_MORNING_MS).toISOString();
   state.notices = { clinician: true, timezone: "Africa/Douala", unseen: 1, latest_id: null, morning_summary: true, appointments: [],
     notices: [], lab_to_confirm: 1,

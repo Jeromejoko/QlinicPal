@@ -194,7 +194,7 @@ function PageList({ organizationId, batch, selected, onSelect, onChange }: { org
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-line rounded-card border-2 border-ink bg-surface" data-testid="page-list">
+    <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface" data-testid="page-list">
       {batch.pages.map((p) => {
         const rows = batch.rows.filter((r) => r.page_id === p.id);
         const toCheck = rows.filter((r) => !r.reviewed && !["imported", "rejected", "skipped"].includes(r.state)).length;

@@ -34,7 +34,7 @@ export function FlowDialog({ title, onClose, children, testId, footer, wide = fa
   useEffect(() => { box.current?.showModal(); }, []);
   return (
     <dialog ref={box} onClose={onClose} aria-label={title} data-testid={testId}
-      className={`m-auto max-h-[92vh] ${wide ? "w-[min(94vw,40rem)]" : "w-[min(94vw,32rem)]"} overflow-y-auto rounded-card border-2 border-ink bg-surface p-0 text-ink backdrop:bg-ink/40`}>
+      className={`m-auto max-h-[92vh] ${wide ? "w-[min(94vw,40rem)]" : "w-[min(94vw,32rem)]"} overflow-y-auto rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40`}>
       <div className="flex flex-col gap-4 p-5">
         <h2 className="text-xl font-bold">{title}</h2>
         {children}
@@ -158,7 +158,7 @@ export function TakePaymentForm({ organizationId, siteId, dueMinor, currency, su
       <fieldset className="flex flex-wrap gap-2">
         <legend className="mb-1 text-sm font-semibold">{t("pay.method")}</legend>
         {(["cash", "mobile_money"] as const).map((m) => (
-          <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border-2 px-3 text-[15px] ${
+          <label key={m} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-[15px] ${
             method === m ? "border-brand bg-brand-soft" : "border-line bg-surface"}`}>
             <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} className="accent-brand" />
             {t(`paymentMethod.${m}`)}

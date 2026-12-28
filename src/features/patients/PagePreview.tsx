@@ -15,7 +15,7 @@ export function PagePreview({ title, url, onClose }: { title: string; url: strin
   }, []);
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="page-preview-title" data-testid="page-preview"
-      className="m-auto h-[92vh] w-[min(96vw,64rem)] rounded-card border-2 border-ink bg-surface p-0 text-ink backdrop:bg-ink/40">
+      className="m-auto h-[92vh] w-[min(96vw,64rem)] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40">
       <div className="flex h-full flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3">
           <h2 id="page-preview-title" className="font-bold">{title}</h2>

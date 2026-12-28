@@ -154,7 +154,7 @@ function SpreadsheetBatch({ organizationId, batch, onChange }: { organizationId:
             onClick={() => setFilter(f)}>{t(`impb.filter.${f}`)}</Button>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
+      <div className="overflow-x-auto rounded-card border border-line bg-surface">
         <table className="w-full text-left text-sm" data-testid="preview">
           <thead className="border-b border-line text-muted">
             <tr>

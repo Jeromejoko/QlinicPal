@@ -66,7 +66,7 @@ export function AddMedicineForm({ organizationId, locations, currency, canReceiv
 
   return (
     <form onSubmit={submit} aria-labelledby="add-medicine-title" noValidate
-      className="flex flex-col gap-4 rounded-card border-2 border-ink bg-surface p-5" data-testid="add-medicine">
+      className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5" data-testid="add-medicine">
       <h2 id="add-medicine-title" className="text-lg font-bold">{t("medicine.addTitle")}</h2>
       {error && <Alert>{t(error)}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">

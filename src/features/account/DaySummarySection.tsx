@@ -57,7 +57,7 @@ function DaySummaryForm({ organizationId }: { organizationId: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-5" aria-labelledby="daysum-title">
+    <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5" aria-labelledby="daysum-title">
       <h2 id="daysum-title" className="text-[18px] font-bold">{t("daysum.title")}</h2>
       <p className="text-sm text-muted">{t("daysum.intro")}</p>
       <form onSubmit={(e) => void save(e)} className="flex flex-col gap-3">

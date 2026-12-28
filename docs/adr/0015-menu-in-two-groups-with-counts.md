@@ -20,4 +20,5 @@
 - **Consequences:**
   - One read-only command, `menu_counts`, asked every 30 seconds, when the page is opened again and when the page changes.
   - The app works with a database from before `20270326000001` (TD-321).
-  - The heavier borders of the pages not redesigned yet (Stock, Finance, Reports, Staff) are a separate change of look only (D, TD-322).
+  - The heavier borders of the pages not redesigned yet (Stock, Finance, Reports, Staff) were changed
+    right after, in a separate change of look only (D).

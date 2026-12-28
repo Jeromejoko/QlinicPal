@@ -25,7 +25,7 @@ function PatientSearch({ organizationId }: { organizationId: string }) {
       <div className="relative hidden w-full max-w-sm md:block">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
         <input type="search" disabled aria-label={t("shell.patientSearch")} placeholder={t("shell.patientSearchPlaceholder")}
-          className="min-h-10 w-full rounded-full border-2 border-line bg-canvas pr-4 pl-10 text-sm" />
+          className="min-h-10 w-full rounded-full border border-line bg-canvas pr-4 pl-10 text-sm" />
       </div>
     )}>
       <TopBarSearch organizationId={organizationId} />

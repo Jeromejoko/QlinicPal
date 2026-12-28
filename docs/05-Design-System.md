@@ -22,11 +22,10 @@ The tokens live in `src/index.css` (`@theme`). The building blocks live in `src/
 | `surface` | #FFFFFF | Cards, tables, inputs |
 | `line` / `line-soft` | #D7DFE8 / #EAF1F8 | Borders between areas, row dividers |
 | `line-strong` | #7D8AA1 | Field borders (3.5:1 on white) |
-| `ink` | #0C142D | Main text, card outlines |
+| `ink` | #0C142D | Main text |
 | `muted` | #515E75 | Secondary text and labels (6.5:1) |
 | `brand` / `brand-hover` | #072C99 / #051F70 | Primary buttons, links, selected items, logo (11.5:1) |
 | `brand-soft` | #E8EEFC | Soft buttons, role chips |
-| `accent` | #0095F9 | **Shapes only**: the primary button's edge, progress bars. Never text (3.2:1). |
 | `success` on `success-soft` | #166534 on #DCFCE7 | "Active" status |
 | `danger` on `danger-soft` | #B91C1C on #FEF2F2 | Errors, "Suspended" warnings |
 | `warning` on `warning-soft` | #92400E on #FEF3C7 | Something getting late, e.g. a wait over 30 minutes on Today |
@@ -43,10 +42,10 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 | Labels, table headers, chips | 13–14px / 500–600 |
 
 ### Shapes and spacing
-- **Corners:** cards 20px (`rounded-card`); buttons and inputs 10px; chips fully rounded.
-- **Screen standard** (ADR 0012, `docs/design/screen-standard/`): Today, Laboratory and the consultation follow it now, the other pages in their
-  phases; until then they keep the outlines and buttons below. On a page that follows it:
-  - borders are 1px `line` (`panelClass`; tickets have 14px corners), no blue button edge;
+- **Corners:** cards, panels and dialogs 14px (`rounded-card`); buttons and inputs 10px; chips fully rounded.
+- **Screen standard** (ADR 0012, `docs/design/screen-standard/`), on every page:
+  - borders are 1px `line` (`panelClass` / `Card`), no blue button edge. Fields have a 1px `line-strong` border. Red and amber warnings
+    keep a stronger 2px edge, and printed documents keep their black lines;
   - **one solid button per screen** (`solid`); the button on a ticket is `soft`; everything else is `quiet`;
   - **one ticket** (`TicketCard` in `src/features/board/Board.tsx`): number and time / patient / visit type or tests / at most
     two labels / one button. The whole ticket opens its page, which has every other action;
@@ -55,13 +54,12 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
     last visit on the right (below on a phone); each row has one soft button; the rest is behind one link, "Add more";
     writing saves by itself, with a small "Saved";
   - on a phone, one step at a time, chosen with chips; a selected chip is soft, not solid.
-- **Outlines (pages not yet changed):** cards have a 2px navy outline (`cardClass`); buttons and fields have 2px borders; a field's border turns navy on focus.
 - **Spacing:** steps of 4px. Page padding is 28–32px. Gaps between sections are 24px.
 - **Buttons:**
-  - primary: navy-blue fill, white text, a bright blue edge underneath that it presses into on hover and click
-    (no movement with reduced motion)
-  - secondary: white with a 2px navy border
-  - danger: white with a 2px red border
+  - primary (`solid`): navy-blue fill, white text; one per screen
+  - `soft`: pale blue fill, blue text; the button on a ticket
+  - secondary (`quiet`): white with a 1px `line` border; everything else
+  - danger: white with a 1px red border
   - A link that acts as a button uses `buttonClass(variant, size)` from `src/components/ui/styles.ts`.
 
   All are at least 44px tall, or 36px for actions inside table rows, with the row providing the larger tap area.

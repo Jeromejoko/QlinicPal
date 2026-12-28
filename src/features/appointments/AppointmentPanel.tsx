@@ -183,7 +183,7 @@ export function AppointmentPanel({ organizationId, timezone, appointment, clinic
             <fieldset className="flex flex-col gap-2" data-testid="cancel-money">
               <legend className="mb-1 font-semibold">{t("prepay.moneyQuestion", { amount: money(a.prepaidMinor, currency) })}</legend>
               {(["refund", "credit"] as const).map((m) => (
-                <label key={m} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border-2 px-3 py-2 ${
+                <label key={m} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 ${
                   cancelMoney === m ? "border-brand" : "border-line"}`}>
                   <input type="radio" name="cancel-money" value={m} checked={cancelMoney === m}
                     onChange={() => setCancelMoney(m)} className="mt-1 size-4 accent-brand" data-testid={`cancel-money-${m}`} />

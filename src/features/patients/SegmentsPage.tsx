@@ -209,7 +209,7 @@ function Results({ patients }: { patients: SegmentPatient[] }) {
   if (patients.length === 0) return <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("seg.none")}</p>;
   const td = "px-4 py-2";
   return (
-    <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
+    <div className="overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full text-left text-[15px]" data-testid="segment-patients">
         <thead>
           <tr className="border-b border-line text-sm text-muted">
@@ -270,7 +270,7 @@ function History({ sends }: { sends: NewsSend[] }) {
       {sends.length === 0 ? <p className="text-sm text-muted">{t("seg.history.none")}</p> : (
         <ul className="flex flex-col gap-2" data-testid="news-history">
           {sends.map((s) => (
-            <li key={s.id} className="rounded-card border-2 border-ink bg-surface p-4">
+            <li key={s.id} className="rounded-card border border-line bg-surface p-4">
               <p className="text-sm text-muted">{t("seg.history.line", { when: when(s.createdAt), n: s.recipients, by: s.by ?? "—" })}
                 {s.segmentName && ` · ${s.segmentName}`}</p>
               <p className="my-1 whitespace-pre-line">{s.body}</p>

@@ -151,7 +151,7 @@ export function LabWalkInPage() {
       <SitePicker sites={sites} siteId={siteId} choose={choose} />
       {siteError && <Alert>{t(siteError)}</Alert>}
 
-      <section aria-labelledby="walkin-patient" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-5">
+      <section aria-labelledby="walkin-patient" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
         <h2 id="walkin-patient" className="text-lg font-bold">{t("labx.chosen")}</h2>
         {patient ? (
           <div className="flex flex-wrap items-center justify-between gap-2" data-testid="walkin-chosen">
@@ -228,14 +228,14 @@ export function LabWalkInPage() {
         )}
       </section>
 
-      <section aria-labelledby="walkin-tests" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-5">
+      <section aria-labelledby="walkin-tests" className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
         <h2 id="walkin-tests" className="text-lg font-bold">{t("labx.tests")}</h2>
         {tests.length === 0 && <p className="text-sm text-muted">{t("worklist.noCatalogue")}</p>}
         <LabTestPicker tests={tests} selected={picked} onChange={setPicked} currency={currency} allowUnpriced={urgent} testIdPrefix="walkin" />
         {!urgent && chosen.some((x) => !x.orderable) && <p className="text-sm text-danger" role="alert">{t("picker.needsPrice")}</p>}
       </section>
 
-      <section className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-5">
+      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-5">
         <TextField label={t("labx.prescriber")} hint={t("labx.prescriberHint")} value={prescriber} maxLength={120}
           onChange={(e) => setPrescriber(e.target.value)} />
         <label className="flex min-h-11 items-center gap-2 font-semibold">

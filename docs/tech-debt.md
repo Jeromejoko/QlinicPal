@@ -10,7 +10,7 @@ and things the roadmap does not cover.
 - Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
 - A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
 - Review this list at the end of each epic and pick the 🔴 items into the next work.
-- Next free ID: **TD-323** (IDs are never reused).
+- Next free ID: **TD-325** (IDs are never reused).
 
 ## Product gaps in built features
 
@@ -233,4 +233,5 @@ and things the roadmap does not cover.
 | TD-318 | A test cancelled with a reason cannot be asked again from the same note: it stays cancelled, so that signing never sends it again by mistake | Rare. The lab can add it with "New test" | `private.sync_note_lab_orders` | 🟢 |
 | TD-319 | The app still accepts a database from before `20270325000001`: the Pharmacy board is put together from the older lists (no urgent mark, no phone search), a sale is looked for in the last year, and a patient's visits have no medical line | Only needed until production has that migration. Then remove the fallbacks | `src/features/stock/pharmacy-board.ts`, `pharmacy-api.ts` (`getCounterSale`), `clinical/api.ts` | 🟢 |
 | TD-321 | The app still accepts a database from before `20270326000001`: the menu's numbers come from `dashboard_summary` and `today_board`, and Pharmacy has none | Only needed until production has that migration. Then remove the fallback; `today_board` is then unused and can go in a later migration | `src/features/shell/menu-counts.ts` | 🟢 |
-| TD-322 | Stock, Finance, Reports, Staff and other pages not redesigned yet keep the older heavy borders (2px navy outlines, blue button edge) beside the lighter menu and boards | The app does not look like one piece everywhere. A separate change of look only, right after phase 5 (ADR 0015, decision D) | `border-2` in `src/` | 🟢 |
+| TD-323 | Some pages still have several solid buttons (Finance → Expenses: New expense and Show; Reports: the chosen period), while the screen standard asks for one per screen | Only the borders were changed. Choose the main button of each page when Finance, Reports and Appointments are redesigned | `ExpensesPage.tsx`, `ReportsPage.tsx` | 🟢 |
+| TD-324 | On a laptop the Settings tabs are wider than the page, so Staff, the last one, is partly cut until the row is scrolled | Staff may be hard to find there. Bring the selected tab into view, or shorten the row | `SettingsTabs.tsx` | 🟢 |

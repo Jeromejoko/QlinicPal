@@ -33,7 +33,7 @@ export function CallInDialog({ name, organizationId, siteId, inRoom, onPick, onC
             return (
               <li key={d.membershipId}>
                 <button type="button" disabled={!!busy} onClick={() => onPick(d.membershipId)} data-testid="call-in-doctor"
-                  className="flex min-h-11 w-full flex-col items-start rounded-lg border-2 border-line px-3 py-2 text-left hover:border-ink disabled:opacity-50">
+                  className="flex min-h-11 w-full flex-col items-start rounded-lg border border-line px-3 py-2 text-left hover:border-ink disabled:opacity-50">
                   <span className="font-semibold">{drName(t, d.name)}</span>
                   {busy && <span className="text-sm text-muted">{t("board.busy", { doctor: drName(t, d.name), ticket: busy.ticket })}</span>}
                 </button>

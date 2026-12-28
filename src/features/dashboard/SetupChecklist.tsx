@@ -82,8 +82,8 @@ export function SetupChecklist({ organizationId, compact = false }: { organizati
             </li>
           ) : (
             <li key={s.key}>
-              <Link to={s.to} className="flex min-h-11 items-center gap-3 rounded-[10px] border-2 border-line px-3 hover:border-brand">
-                <span aria-hidden className="size-6 shrink-0 rounded-full border-2 border-line-strong" />
+              <Link to={s.to} className="flex min-h-11 items-center gap-3 rounded-[10px] border border-line px-3 hover:border-brand">
+                <span aria-hidden className="size-6 shrink-0 rounded-full border border-line-strong" />
                 <span className="font-semibold">{label}</span>
                 <span aria-hidden className="ml-auto text-muted">→</span>
               </Link>

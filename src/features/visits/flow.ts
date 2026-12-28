@@ -31,29 +31,6 @@ export interface FlowEntry {
   doctorId?: string | null;
 }
 
-/**
- * Reception queue (docs/feature-specs/reception-queue.md, queue-board-buttons.md): the main button of a visit. "Send to
- * doctor" while waiting, "Finish visit" while with the doctor; nothing after the visit (each desk clears its tag).
- */
-export type PrimaryAction = "start" | "endVisit";
-export function primaryAction(e: Pick<FlowEntry, "journey">): PrimaryAction | null {
-  if (e.journey === "waiting_nurse" || e.journey === "waiting_doctor") return "start";
-  if (e.journey === "being_seen") return "endVisit";
-  return null;
-}
-
-/**
- * May this person press the main button? The server checks again. The desk, the nurse or the doctor sends a patient to
- * the doctor (queue-board-buttons.md); a nurse ends procedure and lab-only visits alone.
- */
-export function mayTake(action: PrimaryAction, entry: Pick<FlowEntry, "visitType">, has: (p: string) => boolean): boolean {
-  switch (action) {
-    case "start": return has("visit.close_clinical") || has("triage.record")
-      || has("visit.checkin") || has("payment.record") || has("invoice.bill_later");
-    case "endVisit": return has("visit.close_clinical") || (has("triage.record") && ["procedure", "lab_only"].includes(entry.visitType));
-  }
-}
-
 /** A board card as the flow buttons see it. */
 export const cardFlowEntry = (e: VisitCard): FlowEntry => ({
   id: e.id, rowVersion: e.rowVersion, status: e.status, visitType: e.visitType,

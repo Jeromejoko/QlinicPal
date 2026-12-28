@@ -333,7 +333,7 @@ export function AppointmentsPage() {
         <>
           {notice && (
             <Alert tone="info">
-              {t(notice.key)}{notice.queue && <> {" "}<Link to="/visits" className="font-semibold underline">{t("visit.openQueue")}</Link></>}
+              {t(notice.key)}{notice.queue && <> {" "}<Link to="/today" className="font-semibold underline">{t("visit.openQueue")}</Link></>}
             </Alert>
           )}
           {appointment && (

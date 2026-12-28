@@ -1,5 +1,9 @@
 # Queue services: a number of the day per service, walk-ins straight to Lab, Pharmacy or Imaging
 
+> **Update (screen standard, phase 2, 28 December 2026):** check-in offers Consultation and Laboratory. Imaging is off until the
+> clinic turns it on in Settings; Pharmacy is never offered and the pharmacist no longer checks anyone in (a purchase is a
+> counter sale). P and I tickets already open are finished as before. See `screen-standard-phase-2.md` and ADR 0012.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Part B of the patient-flow request of
 18 Dec 2026 (A: queue-board-buttons.md; C: Finish visit; D: New patient and appointment search).
 

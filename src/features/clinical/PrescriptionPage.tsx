@@ -26,7 +26,7 @@ export function PrescriptionPage() {
   }, [organizationId, noteId, allowed]);
 
   const back = <Link to={`/visits/${visitId}/notes`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("rx.back")}</Link>;
-  if (clinic && !allowed) return <Navigate to="/visits" replace />;
+  if (clinic && !allowed) return <Navigate to="/today" replace />;
   if (error) return <div className="flex flex-col gap-4">{back}<Alert>{t(error === "error.NOT_FOUND" ? "rx.notFound" : error)}</Alert></div>;
   if (!rx) return <p className="text-muted">{t("common.loading")}</p>;
 

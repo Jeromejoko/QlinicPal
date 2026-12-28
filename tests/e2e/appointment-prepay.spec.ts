@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { ticketAction } from "./today";
 
 // Paying a future appointment early (docs/feature-specs/appointment-prepay.md): Take payment on the calendar card,
 // the Paid tag, Cancel with Refund or Keep as credit, and the Booked card preselected on the day. Synthetic patients only.
@@ -135,7 +136,7 @@ test("on the day, a paid appointment passes Payment by itself at Check in: never
   await expect(panel.getByTestId("appt-open-in-queue")).toBeVisible();
   await expect(panel.getByTestId("appt-take-payment")).toHaveCount(0);
 
-  await page.goto("/visits");
+  await page.goto("/today");
   const booked = page.getByTestId("board-col-expected").getByTestId("booked-card");
   await booked.getByTestId("booked-next").click();
   // Already paid: the gate passes as covered, straight to Waiting for doctor.
@@ -159,14 +160,14 @@ test("on the day, a stored Free waits at Payment, where Free is asked of an appr
     { id: "a-3", patient_id: "p-2", membership_id: "m-doctor", starts_at: soon, ends_at: soon, appointment_type: "consultation",
       note: null, status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 });
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   // A credit smaller than the fee is not used: Mballa stops at Payment.
   await page.getByTestId("booked-card").filter({ hasText: "Mballa" }).getByTestId("booked-next").click();
   await expect(page.getByTestId("board-col-payment").getByTestId("queue-card").filter({ hasText: "Mballa" })).toBeVisible();
   // The stored Free is not a decision: Achu stops at Payment too, and Free there needs a reason and an approver.
   await page.getByTestId("booked-card").filter({ hasText: "Achu" }).getByTestId("booked-next").click();
   const achu = page.getByTestId("board-col-payment").getByTestId("queue-card").filter({ hasText: "Achu" });
-  await achu.getByTestId("card-main").click();
+  await ticketAction(page, achu, "gate");
   const gate = page.getByTestId("gate-dialog");
   await gate.getByTestId("gate-free").click();
   await gate.getByTestId("gate-reason").fill("Geste commercial");

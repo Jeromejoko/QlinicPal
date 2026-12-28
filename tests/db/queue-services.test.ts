@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, oldPharmacyVisit, pool, turnImagingOn } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -47,9 +47,13 @@ describe("numbers per service", () => {
     const a = await c.consult("Alpha");
     const b = await c.consult("Bravo");
     const l = await service(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Lima"), "lab");
-    const p = await service(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Papa"), "pharmacy");
+    const papa = await patient(c.reception.user, c.org, c.facility, "Papa");
+    // Medicine without a consultation is a counter sale: nobody checks in for the pharmacy any more.
+    await expect(service(c.reception.user, c.org, c.facility, papa, "pharmacy")).rejects.toThrow("SERVICE_OFF");
+    await expect(service(c.pharmacist.user, c.org, c.facility, papa, "pharmacy")).rejects.toThrow("PERMISSION_DENIED");
+    const p = await oldPharmacyVisit(c.org, c.facility, papa, c.reception.user);
     expect(l).toMatchObject({ service: "lab", service_label: "L-001", visit_type: "lab_only", waiting_for: "lab", status: "checked_in" });
-    expect(p).toMatchObject({ service: "pharmacy", service_label: "P-001", visit_type: "pharmacy_only", waiting_for: "pharmacy" });
+    expect(p.label).toBe("P-001");
     const rows = await asSuperuser<{ id: string; label: string }>(
       "select id, service_prefix || '-' || lpad(service_number::text, 3, '0') as label from visits where organization_id = $1",
       [c.org]);
@@ -59,7 +63,7 @@ describe("numbers per service", () => {
     // the services that are on.
     const bd = await board(c.reception.user, c.org, c.facility);
     expect(bd.visits.map((v) => v.service_label)).toEqual(["C-001", "C-002", "L-001", "P-001"]);
-    expect(bd.services.map((s) => `${s.prefix}:${s.service}`)).toEqual(["C:consultation", "L:lab", "P:pharmacy", "I:imaging"]);
+    expect(bd.services.map((s) => `${s.prefix}:${s.service}`)).toEqual(["C:consultation", "L:lab"]);
     // The next day starts again at 1 (another day's counter).
     const next = await asSuperuser<{ n: number }>(
       "select private.next_number($1, $2, 'service_ticket', ((now() at time zone 'Africa/Douala')::date + 1)::text || ':lab') as n", [c.org, c.facility]);
@@ -74,13 +78,15 @@ describe("Lab, Pharmacy and Imaging walk-ins", () => {
     const papa = await patient(c.reception.user, c.org, c.facility, "Papa");
     const india = await patient(c.reception.user, c.org, c.facility, "India");
     const l = await service(c.reception.user, c.org, c.facility, lima, "lab");
-    const p = await service(c.pharmacist.user, c.org, c.facility, papa, "pharmacy");
+    const p = await oldPharmacyVisit(c.org, c.facility, papa, c.reception.user);
+    await expect(service(c.reception.user, c.org, c.facility, india, "imaging")).rejects.toThrow("SERVICE_OFF");
+    await turnImagingOn(c.org);
     const i = await service(c.reception.user, c.org, c.facility, india, "imaging");
     expect(i.service_label).toBe("I-001");
     // The pharmacist cannot check in for imaging; the lab may for the lab.
     await expect(service(c.pharmacist.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "X"), "imaging"))
       .rejects.toThrow("PERMISSION_DENIED");
-    await expect(service(c.reception.user, c.org, c.facility, lima, "pharmacy")).rejects.toThrow("ALREADY_CHECKED_IN");
+    await expect(service(c.reception.user, c.org, c.facility, lima, "imaging")).rejects.toThrow("ALREADY_CHECKED_IN");
     await expect(service(c.reception.user, c.org, c.facility, papa, "consultation")).rejects.toThrow("INVALID_REQUEST");
 
     const rows = await list(c.reception.user, c.org, c.facility);
@@ -129,11 +135,11 @@ describe("Settings: the services list", () => {
     const saved = await set(c.admin.user, all({ imaging: { enabled: false }, lab: { prefix: "lb" }, consultation: { enabled: false } }));
     expect(saved.queue_services).toEqual([
       { service: "consultation", prefix: "C", enabled: true }, { service: "lab", prefix: "LB", enabled: true },
-      { service: "pharmacy", prefix: "P", enabled: true }, { service: "imaging", prefix: "I", enabled: false }]);
+      { service: "pharmacy", prefix: "P", enabled: false }, { service: "imaging", prefix: "I", enabled: false }]);
     await expect(service(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "India"), "imaging"))
       .rejects.toThrow("SERVICE_OFF");
     expect((await service(c.reception.user, c.org, c.facility, await patient(c.reception.user, c.org, c.facility, "Lima"), "lab"))
       .service_label).toBe("LB-001");
-    expect((await board(c.reception.user, c.org, c.facility)).services.map((s) => s.service)).toEqual(["consultation", "lab", "pharmacy"]);
+    expect((await board(c.reception.user, c.org, c.facility)).services.map((s) => s.service)).toEqual(["consultation", "lab"]);
   });
 });

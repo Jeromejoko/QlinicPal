@@ -94,6 +94,9 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                         </>)}
                       </td>
                       <td className="py-2.5 pr-3">
+                        {billingReady && r.billFor.length > 0 && (
+                          <span className="block" data-testid="unpaid-for">{r.billFor.map((k) => t(`unpaid.for.${k}`)).join(", ")}</span>
+                        )}
                         {r.billOpen
                           ? <span className="block" data-testid="unpaid-bill-open"><Badge tone="warning">{t("unpaid.billOpen")}</Badge></span>
                           : <span className="font-mono text-sm">{r.invoiceNumber}</span>}

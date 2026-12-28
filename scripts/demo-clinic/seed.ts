@@ -267,9 +267,7 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
       requests: [{ category: "lab", test: "Goutte épaisse", urgent: true, note: null, test_id: ge.id }] }), p_idempotency_key: key() });
   const [order1] = await db.call<Row[]>(as("lab"), "list_visit_lab_orders", { p_organization_id: org, p_visit_id: v1.id });
   let lab1 = await db.call<Row & { items: Row[] }>(as("lab"), "get_lab_order", { p_organization_id: org, p_order_id: order1!.id });
-  // The payment gate (03.08d): the lab sends the request to payment; the cashier takes MTN Mobile Money before the sample.
-  await db.call(as("lab"), "send_lab_to_payment", { p_organization_id: org, p_lab_order_id: lab1.id,
-    p_row_version: lab1.row_version, p_idempotency_key: key() });
+  // The payment gate (03.08d): the request waits at To pay; the cashier takes MTN Mobile Money before the sample.
   await db.call(as("cashier"), "record_payment_decision", { p_organization_id: org, p_visit_id: null, p_lab_order_id: lab1.id,
     p_outcome: "paid", p_amount_minor: 2000, p_method: "mobile_money", p_provider: "mtn", p_reference: "MP2612120001",
     p_reason: null, p_approver: null, p_payer_kind: null, p_payer_name: null, p_due_on: null, p_idempotency_key: key() });
@@ -285,7 +283,7 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
     p_outcome: "home", p_follow_up_on: day(14), p_follow_up_membership_id: members.doctor, p_follow_up_note: "Contrôle goutte épaisse",
     p_idempotency_key: key() });
 
-  // 2. Paul: seen by the doctor, a fasting glucose requested; the request waits in the lab's Requested column.
+  // 2. Paul: seen by the doctor, a fasting glucose requested; the request waits in the lab's To pay column.
   let v2 = await checkIn(patients[1]!, "triage");
   v2 = await move("nurse", v2, "call");
   await vitals(v2, { temperature: 37.1, pulse: 82, systolic: 142, diastolic: 91, weight: 88, height: 175 });

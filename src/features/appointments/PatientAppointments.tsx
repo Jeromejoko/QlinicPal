@@ -121,8 +121,8 @@ export function PatientAppointments({ organizationId, patient, canBook }: {
                           </Button>
                         )}
                         {canArrive && isToday && (
-                          <Link to={`/visits?focus=${encodeURIComponent(a.id)}`} className="inline-flex min-h-9 items-center text-sm font-semibold text-brand-hover underline">
-                            {t("today.next.openInQueue")}
+                          <Link to={`/today?focus=${encodeURIComponent(a.id)}`} className="inline-flex min-h-9 items-center text-sm font-semibold text-brand-hover underline">
+                            {t("visit.openQueue")}
                           </Link>
                         )}
                       </div>

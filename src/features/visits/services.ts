@@ -10,7 +10,8 @@ export type QueueService = (typeof QUEUE_SERVICES)[number];
 export type OtherService = Exclude<QueueService, "consultation">;
 export interface ServiceSetting { service: QueueService; prefix: string; enabled: boolean }
 
-export const DEFAULT_SERVICES: ServiceSetting[] = QUEUE_SERVICES.map((service, n) => ({ service, prefix: "CLPI"[n]!, enabled: true }));
+export const DEFAULT_SERVICES: ServiceSetting[] = QUEUE_SERVICES.map((service, n) => ({ service, prefix: "CLPI"[n]!,
+  enabled: service === "consultation" || service === "lab" }));
 
 export function toServices(raw: unknown): ServiceSetting[] {
   if (!Array.isArray(raw)) return DEFAULT_SERVICES;
@@ -28,8 +29,9 @@ export function servicesValid(list: ServiceSetting[]): boolean {
 
 /** Who may check a patient in for a service, and press Done on its list (the server checks again). */
 export const desk = (has: (p: string) => boolean) => has("visit.checkin") || has("payment.record") || has("invoice.bill_later");
+/** Pharmacy is never a check-in (ADR 0012): medicine without a consultation is a counter sale. */
 export function mayCheckIn(service: QueueService, has: (p: string) => boolean): boolean {
-  return desk(has) || (service === "lab" && has("lab.walk_in")) || (service === "pharmacy" && has("pharmacy.dispense"));
+  return service !== "pharmacy" && (desk(has) || (service === "lab" && has("lab.walk_in")));
 }
 export function mayFinish(service: QueueService, has: (p: string) => boolean): boolean {
   if (service === "pharmacy") return desk(has) || has("pharmacy.dispense");

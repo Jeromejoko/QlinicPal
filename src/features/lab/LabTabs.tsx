@@ -5,7 +5,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import { canSetLabPrices } from "./api";
 
-/** Lab redesign: the Laboratory's parts (worklist, catalogue, history) and the "+ New test" button, always shown. */
+/** The Laboratory's one main button ("New test") and small links to its parts: requests, catalogue, history. */
 export function LabTabs() {
   const { t } = useI18n();
   const { clinic } = useClinic();
@@ -18,15 +18,13 @@ export function LabTabs() {
   ];
   return (
     <PageHeader className="print:hidden" title={t("lab.title")}
-      action={p?.has("lab.walk_in") ? <Link to="/lab/new" className={buttonClass("primary", "md")}>{t("labx.newTest")}</Link> : null}>
+      action={p?.has("lab.walk_in") ? <Link to="/lab/new" className={buttonClass("solid")}>{t("labx.newTest")}</Link> : null}>
       {tabs.length > 1 && (
-        <nav aria-label={t("lab.title")} className="flex w-full gap-1 overflow-x-auto border-b border-line">
+        <nav aria-label={t("lab.title")} className="flex flex-wrap gap-x-5">
           {tabs.map((tab) => (
             <NavLink key={tab.to} to={tab.to} end
               className={({ isActive }) =>
-                `-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${
-                  isActive ? "border-brand font-semibold text-brand-hover" : "border-transparent text-muted hover:text-ink"
-                }`}>
+                `inline-flex min-h-11 items-center text-sm ${isActive ? "font-semibold text-ink" : "text-brand hover:underline"}`}>
               {tab.label}
             </NavLink>
           ))}

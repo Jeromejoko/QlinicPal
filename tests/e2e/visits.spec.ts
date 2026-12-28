@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { ticketAction } from "./today";
 
 // Group 3: walk-in, check-in, queue, assignment, visit steps. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -49,15 +50,13 @@ test("reception checks a patient in from the record and sees them in the waiting
   });
   await expect(page.getByRole("button", { name: "Enregistrer l'arrivée" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Ouvrir la salle d'attente" }).click();
-  // 03.08d: a follow-up visit is on the Follow-up tab; checked in, the patient stops at Payment.
-  await page.getByTestId("queue-tab-follow_up").click();
-  // The ticket: code, name in Title Case, arrival and wait,
-  // "F · 36 ans" and its doctor, tags, and one main button.
-  const payment = page.getByRole("region", { name: /^Paiement/ });
+  await page.getByRole("link", { name: "Ouvrir Aujourd'hui" }).click();
+  // Checked in, the patient stops at To pay; a follow-up is on the same board, its visit type on the ticket.
+  const payment = page.getByRole("region", { name: /^À payer/ });
   await expect(payment.getByTestId("card-name")).toHaveText("Ngo Testa Hélène");
-  await expect(payment.getByTestId("card-meta").last()).toHaveText(/^F · \d+ ans · Dr Daniel$/);
-  await expect(payment.getByTestId("queue-card").getByTestId("card-main")).toHaveText("Paiement");
+  await expect(payment.getByTestId("card-meta")).toHaveText("Suivi · Dr Daniel");
+  // Reception here takes no money.
+  await expect(payment.getByTestId("queue-card").getByTestId("card-waiting")).toHaveText("En attente de paiement");
 });
 
 test("an emergency is always urgent and goes to the top of the queue", async ({ page }) => {
@@ -77,8 +76,8 @@ test("an emergency is always urgent and goes to the top of the queue", async ({ 
   await expect(page.getByTestId("active-visit")).toContainText("Urgent");
   expect(state.rpcCalls.filter((c) => c.name === "check_in_patient").at(-1)!.body).toMatchObject({ p_priority: "urgent", p_visit_type: "emergency" });
 
-  await page.goto("/visits");
-  // Both checked in from the record wait at Payment: the urgent one is first, with its Urgent badge.
+  await page.goto("/today");
+  // Both checked in from the record wait at To pay: the urgent one is first, with its Urgent badge.
   const cards = page.getByTestId("board-col-payment").getByTestId("queue-card");
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("Ébodé Hélène");
@@ -97,30 +96,29 @@ test("the nurse takes vitals without moving anyone; a patient who left is remove
       checked_in_at: now, called_at: null, row_version: 1, with_name: null, department_id: null, assigned_membership_id: null },
   ];
   await signIn(page, state);
-  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "File d'attente", exact: true }).click();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Aujourd'hui", exact: true }).click();
 
-  const waiting = page.getByRole("region", { name: /^Attente du médecin/ });
+  const waiting = page.getByRole("region", { name: /^En attente/ });
   const card = (name: string) => page.getByTestId("queue-card").filter({ hasText: name });
-  // Waiting for the doctor, none chosen yet: the meta has no doctor.
-  await expect(card("Ngo Testa Hélène").getByTestId("card-meta").last()).toHaveText(/^F · \d+ ans$/);
-  await expect(card("Ngo Testa Hélène").getByTestId("tag-vitals")).toHaveText("Constantes à prendre");
-  // Vitals are optional and never move the patient.
-  await card("Ngo Testa Hélène").getByTestId("tag-vitals").click();
+  // No doctor chosen yet: only the visit type.
+  await expect(card("Ngo Testa Hélène").getByTestId("card-meta")).toHaveText("Consultation");
+  // Vital signs are optional and never move the patient; they are taken from the ticket's page.
+  await ticketAction(page, card("Ngo Testa Hélène"), "vitals");
   const form = page.getByTestId("vitals-dialog");
   await form.getByLabel("Température (°C)").fill("37");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
   await expect(form).toHaveCount(0);
+  await expect(page.getByTestId("ticket-sheet")).toContainText("Constantes ✓");
+  await page.getByRole("link", { name: "← Aujourd'hui" }).click();
   await expect(waiting).toContainText("Ngo Testa Hélène");
-  await expect(card("Ngo Testa Hélène").getByTestId("tag-vitals")).toHaveText("Constantes ✓");
 
-  // "Left before being seen" (no-show) is in the card's "⋯" menu.
-  await card("Mballa Paul").getByRole("button", { name: "Autres actions pour Mballa Paul" }).click();
-  await page.getByRole("menuitem", { name: "Parti avant d'être vu" }).click();
+  // "Left before being seen" is on the ticket's page.
+  await ticketAction(page, card("Mballa Paul"), "left");
   const left = page.getByTestId("left-dialog");
   await left.getByTestId("choice-left_before_seen").click();
   await expect(waiting.getByTestId("queue-card").filter({ hasText: "Mballa" })).toHaveCount(0);
   await expect(page.getByTestId("board-count-done")).toHaveText("1");
-  expect(state.rpcCalls.at(-1)).toMatchObject({ name: "patient_left", body: { p_visit_id: "v-2", p_reason: "left_before_seen" } });
+  expect(state.rpcCalls.find((c) => c.name === "patient_left")!.body).toMatchObject({ p_visit_id: "v-2", p_reason: "left_before_seen" });
 });
 
 test("if a colleague moved the patient first, the board refreshes and says so", async ({ page }) => {
@@ -130,8 +128,8 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
     waiting_for: "doctor", checked_in_at: new Date(CLINIC_MORNING_MS).toISOString(), called_at: null, row_version: 1, with_name: null,
     department_id: null, assigned_membership_id: null }];
   await signIn(page, state);
-  await page.goto("/visits");
-  // No doctor on the visit: Call in asks which doctor.
+  await page.goto("/today");
+  // No doctor on the visit: Start asks which doctor.
   const card = page.getByTestId("queue-card");
   await card.getByTestId("card-main").click();
   const doctor = page.getByTestId("call-in-dialog").getByTestId("call-in-doctor");
@@ -143,13 +141,13 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
   await expect(page.getByTestId("board-col-waiting").getByTestId("queue-card")).toHaveCount(1);
 });
 
-test("people without visit access do not see the waiting room", async ({ page }) => {
+test("people without visit access see Today without the board", async ({ page }) => {
   const state = freshState();
   seed(state, ["staff.manage"]);
   await signIn(page, state);
-  await expect(page.getByRole("link", { name: "File d'attente", exact: true })).toHaveCount(0);
-  await page.goto("/visits");
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("today-no-board")).toBeVisible();
+  await expect(page.getByTestId("today-board")).toHaveCount(0);
+  await expect(page.getByTestId("today-backlog")).toHaveCount(0);
 });
 
 test("after registering, reception can check the new patient in straight away", async ({ page }) => {

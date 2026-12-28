@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, oldPharmacyVisit, passGate, pool, turnImagingOn } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -106,8 +106,8 @@ describe("ticket numbers", () => {
     const a = await c.arrive("Alpha");
     const b = await c.arrive("Bravo");
     const l = await c.service("Lima", "lab");
-    const p = await c.service("Papa", "pharmacy");
-    expect([a.service_label, b.service_label, l.service_label, p.service_label]).toEqual(["C-001", "C-002", "L-001", "P-001"]);
+    const p = await oldPharmacyVisit(c.org, c.facility, await c.patient("Papa"), c.reception.user);
+    expect([a.service_label, b.service_label, l.service_label, p.label]).toEqual(["C-001", "C-002", "L-001", "P-001"]);
     // Line number (per doctor) is still returned for older screens.
     expect(typeof a.line_number).toBe("number");
 
@@ -122,6 +122,7 @@ describe("ticket numbers", () => {
 describe("prices come from the service list", () => {
   it("refuses a non-urgent check-in without a price (NO_SERVICE_PRICE); urgent always goes through", async () => {
     const c = await clinic("Qf-Price");
+    await turnImagingOn(c.org);
     await expect(c.service("India", "imaging")).rejects.toThrow("NO_SERVICE_PRICE");
     const urgent = await c.service("Juliet", "imaging", true);
     expect(urgent.service_label).toBe("I-001");

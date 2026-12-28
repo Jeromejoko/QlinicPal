@@ -27,7 +27,7 @@ test("the owner sees the items in the order of a patient's day, then Reports and
   await expect(page.getByTestId("shell-clinic")).toHaveText("Clinique Espoir");
   // No clinic logo yet: the QlinicPal mark is shown instead.
   await expect(menu.getByTestId("brand-mark")).toBeVisible();
-  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients",
+  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "Patients",
     "Laboratoire", "Pharmacie", "Stock", "Finances", "Rapports"]);
   // The page you are on is marked.
   await expect(menu.getByRole("link", { name: "Aujourd'hui" })).toHaveAttribute("aria-current", "page");
@@ -51,7 +51,7 @@ test("the owner sees the items in the order of a patient's day, then Reports and
   await expect(page.getByLabel("Suivi à faire")).toHaveValue("14");
 
   await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
-  await expect(menu.getByRole("link", { name: "Queue" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Queue" })).toHaveCount(0);
   await expect(menu.getByRole("link", { name: "Today" })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Admin" })).toBeVisible();
 });
@@ -59,7 +59,7 @@ test("the owner sees the items in the order of a patient's day, then Reports and
 test("each role sees only its items", async ({ page }) => {
   await signIn(page, as(["patient.read", "patient.create", "queue.manage", "appointment.manage", "invoice.read"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
-  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "File d'attente", "Patients"]);
+  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "Patients"]);
   // A receptionist has no finance work: no Finance; Settings opens on the service price list, read-only.
   await menu.getByRole("button", { name: "Administration" }).click();
   await menu.getByRole("link", { name: "Paramètres" }).click();

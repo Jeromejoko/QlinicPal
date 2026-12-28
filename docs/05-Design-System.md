@@ -42,7 +42,15 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 
 ### Shapes and spacing
 - **Corners:** cards 20px (`rounded-card`); buttons and inputs 10px; chips fully rounded.
-- **Outlines:** cards have a 2px navy outline (`cardClass`); buttons and fields have 2px borders; a field's border turns navy on focus.
+- **Screen standard** (ADR 0012, `docs/design/screen-standard/`): Today and Laboratory follow it now, the other pages in their
+  phases; until then they keep the outlines and buttons below. On a page that follows it:
+  - borders are 1px `line` (`panelClass`; tickets have 14px corners), no blue button edge;
+  - **one solid button per screen** (`solid`); the button on a ticket is `soft`; everything else is `quiet`;
+  - **one ticket** (`TicketCard` in `src/features/board/Board.tsx`): number and time / patient / visit type or tests / at most
+    two labels / one button. The whole ticket opens its page, which has every other action;
+  - labels are grey for information, green for ready, red for urgent, critical and allergies. Urgent and Critical always show;
+  - on a phone, one step at a time, chosen with chips; a selected chip is soft, not solid.
+- **Outlines (pages not yet changed):** cards have a 2px navy outline (`cardClass`); buttons and fields have 2px borders; a field's border turns navy on focus.
 - **Spacing:** steps of 4px. Page padding is 28–32px. Gaps between sections are 24px.
 - **Buttons:**
   - primary: navy-blue fill, white text, a bright blue edge underneath that it presses into on hover and click
@@ -63,17 +71,14 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   used nowhere else, and the rule "tokens, never raw colours" applies to everything but the logo.
 - Always shown with the name "QlinicPal" next to it (sign-in pages; the menu when the clinic has no logo of its own),
   at 32px. The mark is decorative (`aria-hidden`); the name is the text.
-- The menu (UX restructure PR 5) has eight items in the order of a patient's day: **Today · Appointments · Queue ·
+- The menu (UX restructure PR 5) has seven items in the order of a patient's day: **Today · Appointments ·
   Patients** (tab Chronic follow-up) **· Laboratory** (worklist) **· Pharmacy · Stock** (On hand · Orders · Counts + More)
   **· Finance** (Cashier · Invoices & balances · Expenses & bills · Revenue) **· Reports** (owner and clinic admin only),
   then an **Admin** group (Staff, Settings), closed unless you are on one of its pages. Each person sees only the items their role allows. The selected
   item is navy with white text.
-- **Today** (landing page): a greeting banner on the soft brand colour (2px navy edge) with the bell and one primary
-  button; up to four number cards (2px navy edge, the comparison with yesterday in small muted text, ▲/▼ plus words, never
-  colour alone); then "Today's patients" (two thirds) beside "Recent activity" (one third), stacked on a phone. Status
-  chips use `Badge`: neutral for Expected and Waiting, brand for In consultation and At lab, danger for To pay, success
-  for Done. The bell is the one icon shown without a visible word (as people expect a bell); its button is named
-  "Notifications: {n}" for screen readers, and its count is white on danger red.
+- **Today** (landing page): the title, **Check in** (the one solid button), the small Backlog filter, one small line for what
+  needs action, then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
+  own five steps.
 - **Patient file** (UX restructure PR 7): the name, number and actions row (the first action is primary, the others
   secondary), the open-visit banner, then underlined tabs (Overview · Visits · Lab · Prescriptions · Billing) like the
   section tabs elsewhere; the chosen tab is in the address (`?tab=`).

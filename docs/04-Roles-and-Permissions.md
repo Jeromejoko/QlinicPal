@@ -406,6 +406,12 @@ dispensing with `pharmacy.dispense`): names, numbers and the kind of event, neve
 with several roles sees the union. "Needs action" reuses the approval counts of `dashboard_summary`. Read only; nothing
 is audited.
 
+**Since ADR 0012 (`screen-standard-phase-2.md`) Today is the board of the day** (the Queue before): seen by whoever works the
+board (`queue.manage`, `visit.assign`, `visit.checkin`, `payment.record`, `invoice.bill_later`, `visit.close_clinical`,
+`lab.worklist.read`, `pharmacy.dispense`), with only the buttons their permissions allow. Someone who may not take money
+reads "Waiting for payment". The page shows no revenue and no activity feed; `today_board` now only feeds the "Needs action"
+line. No permission key changed.
+
 ### 5s. Reports and date-range filters (09.06-09.13)
 **Rapports** shows figures for a period (at most one year, each site's own days) and one site or all the sites the
 person can access. Owners and clinic admins (`reports.operational.read` with `clinic.settings.manage`) read every
@@ -580,11 +586,16 @@ reception, cashier); **Emergency, pay later** whoever checks patients in (`visit
 `lab.walk_in` or `lab.payment.record`, with a reason; **Free** at once with `discount.approve` (owner, Discount approver:
 a change from ADR 0008, where a second person always approved), otherwise asked of a named approver by whoever checks
 patients in (or the lab, for a lab request) and decided with `decide_visit_waiver` by someone else. Already covered
-(nothing due, or settled elsewhere) is recorded by the database. `send_lab_to_payment` and going back from Payment to
-Requested need `lab.specimen.manage`, `lab.request`, `lab.walk_in` or the desk; `step_back` needs a reason and the rights
+(nothing due, or settled elsewhere) is recorded by the database. Since ADR 0012 a lab request is at To pay as soon as it is
+made: no one sends it there, and nothing goes back from To pay; `step_back` needs a reason and the rights
 of the move it makes (`move_visit_to`, `reject_lab_sample`). `payment_decisions` and `stage_moves` are not readable by
 staff directly. Audit: `payment.gate` (outcome, source, amount), `lab.send_to_payment`, `lab.step_back`.
 **Tests:** `tests/db/payment-gate.test.ts`.
+
+#### Results on the Laboratory board (ADR 0012)
+A result a doctor asked for leaves **Ready** when that doctor opens it (`get_lab_order`, `get_lab_report`, with the rights they
+already need); anyone else opening it changes nothing. "Given to patient" stays with the lab. Finance → Unpaid says what a
+bill is for as a kind (consultation, tests, medicines, other), never the test or the medicine: `list_unpaid_invoices`, same rights.
 
 #### Close consultation, follow-ups and backlogs (03.08d pull request 2)
 - **Close consultation** (`close_consultation`): `visit.close_clinical` (the doctor), on a consultation or follow-up that is
@@ -659,7 +670,7 @@ Queue flow (docs/feature-specs/queue-flow.md). One main button per queue column,
 - **Queue services** (docs/feature-specs/queue-services.md, 20270222000001): a walk-in for **Lab, Pharmacy or
   Imaging** (`check_in_service`) gets that service's own number of the day (L-001, P-001, I-001; Consultation C-001).
   The desk (`visit.checkin`, `payment.record` or `invoice.bill_later`) checks in for any service; the lab
-  (`lab.walk_in`) for Lab only; the pharmacy (`pharmacy.dispense`) for Pharmacy only. The service lists
+  (`lab.walk_in`) for Lab only. Since ADR 0012 nobody checks in for Pharmacy, and Imaging only where the clinic turned it on. The service lists
   (`service_queue`) are for everyone who works the board. **Done** (`finish_service_visit`): Pharmacy for the desk or
   `pharmacy.dispense`; Imaging for the desk, `triage.record` or `visit.close_clinical`; the lab finishes on its
   worklist. Turning services on or off and their letters (`set_queue_services`) needs `clinic.settings.manage`.

@@ -1,11 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { MoreMenu } from "@/components/ui/MoreMenu";
-import { patientName } from "@/features/patients/format";
-import { FlagBadge } from "@/features/lab/FlagBadge";
+import { titleCaseName } from "@/features/patients/format";
 import { needsDoctor } from "@/features/lab/lab-helpers";
 import { listLabWorklist, type Worklist, type WorklistOrder } from "@/features/lab/orders-api";
 import { errorMessageKey } from "@/lib/errors";
@@ -13,25 +9,25 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { useRefresh } from "@/lib/use-refresh";
-import { sendLabToPayment, stepBack } from "./api";
-import { StageBoard, TicketCard } from "./Board";
-import { BADGE_TONE, gateBadge, LAB_STAGES, labMainAction, labStageOf, labStepsBack, oneOf, GATE_OUTCOMES, urgentFirst,
-  type LabMain, type LabStage } from "./stages";
+import { useWait } from "@/features/today/format";
+import { openLabGate } from "./api";
+import { StageBoard, TicketCard, type TicketLabel } from "./Board";
+import { gateBadge, LAB_STAGES, labMainAction, labStageOf, oneOf, GATE_OUTCOMES, urgentFirst,
+  waitingMinutes, type LabMain, type LabStage } from "./stages";
 
 const GateDialog = lazy(() => import("./GateDialog").then((m) => ({ default: m.GateDialog })));
-const ReasonDialog = lazy(() => import("./ReasonDialog").then((m) => ({ default: m.ReasonDialog })));
 
 const REFRESH_MS = 5_000;
 const MAIN_LABEL: Record<LabMain, TranslationKey> = {
-  send: "lab.board.send", payment: "stage.paymentAction", sample: "lab.board.sample", result: "lab.board.result",
-  check: "lab.board.check", give: "lab.board.give",
+  payment: "stage.paymentAction", sample: "lab.board.sample", result: "lab.board.result",
+  check: "lab.board.check", open: "lab.board.openResult", give: "lab.board.give",
 };
 
 /**
- * The Laboratory board (03.08d), on /lab and on the Queue page's Laboratory tab: Requested → Payment → Take sample →
- * Enter result → Check result → Give result → Done, one main button per card and no drag. Taking the sample, entering,
- * checking and giving results happen on the request's page as before (doctor confirmation of abnormal results,
- * critical alerts, result versions, sample labels and reagents are unchanged). Urgent requests come first.
+ * The Laboratory board (docs/feature-specs/screen-standard-phase-2.md, ADR 0012): To pay → Take sample → Enter result →
+ * Check result → Ready, one button per ticket. Taking the sample, entering, checking and giving results happen on the
+ * request's page as before (doctor confirmation of abnormal results, critical alerts, result versions, sample labels
+ * and reagents are unchanged). A finished request is in History. Urgent requests come first.
  */
 export function LabBoard({ organizationId, siteId, timeZone, currency, has, say, waiting }: {
   organizationId: string; siteId: string; timeZone: string; currency: string; has: (p: string) => boolean;
@@ -42,6 +38,7 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
   const { t } = useI18n();
   const [list, setList] = useState<Worklist | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const latest = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -49,7 +46,7 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
     const request = ++latest.current;
     try {
       const w = await listLabWorklist(organizationId, siteId);
-      if (request === latest.current) { setList(w); setError(null); }
+      if (request === latest.current) { setList(w); setNow(Date.now()); setError(null); }
     } catch (caught) {
       if (request === latest.current) setError(errorMessageKey(caught));
     }
@@ -77,7 +74,7 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
           <Alert>{t("lab.board.updating")}</Alert>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {unknown.map((o) => (
-              <LabCard key={o.id} order={o} stage={null} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
+              <LabTicket key={o.id} order={o} stage={null} now={now} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
                 currency={currency} has={has} onChanged={changed} />
             ))}
           </div>
@@ -88,90 +85,68 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
         return {
           key: s, title: t(`lab.stage.${s}`), count: cards.length, empty: t(`lab.stageEmpty.${s}`),
           cards: cards.map((o) => (
-            <LabCard key={o.id} order={o} stage={s} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
+            <LabTicket key={o.id} order={o} stage={s} now={now} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
               currency={currency} has={has} onChanged={changed} />
           )),
-          footer: s === "done"
-            ? <Link to="/lab/history" className="text-sm font-semibold text-brand hover:underline" data-testid="lab-done-history">
-                {t("lab.board.history")}</Link> : undefined,
         };
       })} />
     </div>
   );
 }
 
-function LabCard({ order, stage, organizationId, siteId, timeZone, currency, has, onChanged }: {
-  order: WorklistOrder; stage: LabStage | null; organizationId: string; siteId: string; timeZone: string; currency: string;
+/** One request: its button, and everything else on its page (/lab/orders/<id>). */
+function LabTicket({ order, stage, now, organizationId, siteId, timeZone, currency, has, onChanged }: {
+  order: WorklistOrder; stage: LabStage | null; now: number; organizationId: string; siteId: string; timeZone: string; currency: string;
   has: (p: string) => boolean; onChanged: (text?: string, warn?: boolean) => void;
 }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const [dialog, setDialog] = useState<"gate" | "back" | null>(null);
+  const wait = useWait();
+  const [gate, setGate] = useState(false);
   const [busy, setBusy] = useState(false);
-  const name = patientName(order);
+  const name = titleCaseName(order);
+  const to = `/lab/orders/${order.id}`;
   const live = order.items.filter((i) => i.status !== "cancelled");
   const worst = live.some((i) => i.resultFlag === "critical") ? "critical" : live.some((i) => i.resultFlag === "abnormal") ? "abnormal" : null;
   const forDoctor = live.some((i) => i.status === "resulted" && needsDoctor(i.resultFlag));
-  const when = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone })
-    .format(new Date(order.createdAt));
+  const waited = waitingMinutes(order.createdAt, now);
+  // How long ago it was asked for; the day, once that is more than a day ago.
+  const when = waited < 24 * 60 ? wait(waited)
+    : new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { day: "numeric", month: "short", timeZone }).format(new Date(order.createdAt));
   const badge = gateBadge(oneOf(GATE_OUTCOMES, order.gateOutcome), order.waiver);
-  const main = stage && labMainAction(stage, order.waiver, has);
-  const open = () => { void navigate(`/lab/orders/${order.id}`); };
+  const main = stage && labMainAction(stage, order.waiver, has, order.forDoctor);
+  const label = !stage ? t("lab.board.open") : main ? t(MAIN_LABEL[main]) : null;
 
-  async function send() {
+  async function pay() {
     setBusy(true);
     try {
-      await sendLabToPayment(organizationId, order, newIdempotencyKey());
-      onChanged(t("lab.board.sentToPayment", { name }));
+      if (await openLabGate(organizationId, order, newIdempotencyKey())) setGate(true);
+      else onChanged();
     } catch (caught) {
       onChanged(t(errorMessageKey(caught)), true);
     }
     setBusy(false);
   }
-  const onMain = () => {
-    if (main === "send") void send();
-    else if (main === "payment") setDialog("gate");
-    else open();
-  };
-  const menu = [
-    { key: "open", label: t("lab.board.open"), onClick: open },
-    ...(stage && labStepsBack(stage) && (has("lab.specimen.manage") || has("lab.result.enter") || has("visit.checkin") || has("payment.record"))
-      ? [{ key: "back", label: t("stage.back"), onClick: () => setDialog("back") }] : []),
+  const labels: TicketLabel[] = [
+    ...(order.urgent ? [{ key: "urgent", text: t("labOrder.urgent"), tone: "alert", testId: "badge-urgent" } as const] : []),
+    ...(worst ? [{ key: "flag", text: t(`labResult.flag.${worst}`), tone: worst === "critical" ? "alert" : "info", testId: "lab-flag" } as const] : []),
+    ...(forDoctor ? [{ key: "doctor", text: t("lab.board.forDoctor"), tone: "info" } as const] : []),
+    ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: "info", testId: "gate-badge" } as const] : []),
   ];
 
   return (
     <>
-      <TicketCard testId="lab-order" code={order.serviceLabel ?? order.orderNumber} name={name}
-        nameTo={has("patient.read") ? `/patients/${order.patientId}` : null} urgent={order.urgent} done={stage === "done"} busy={busy}
-        lines={[[order.orderNumber, when].join(" · "), live.map((i) => i.testName).join(", ")]}
-        badges={<>
-          {order.urgent && <Badge tone="danger" data-testid="badge-urgent">{t("labOrder.urgent")}</Badge>}
-          {worst && <FlagBadge flag={worst} />}
-          {forDoctor && <Badge tone="warning">{t("labx.waitingDoctor")}</Badge>}
-          {badge && <Badge tone={BADGE_TONE[badge]} data-testid="gate-badge">{t(`gate.badge.${badge}`)}</Badge>}
-        </>}
-        menu={<MoreMenu label={t("queue.more", { name })} title={t("queue.moreShort")} items={menu} />}
-        action={!stage ? (
-          <Button size="sm" className="w-full" variant="secondary" onClick={open} data-testid="card-open">{t("lab.board.open")}</Button>
-        ) : main && (
-          <Button size="sm" className="w-full" disabled={busy} onClick={onMain} data-testid="card-main"
-            aria-label={`${t(MAIN_LABEL[main])} · ${name}`}>{t(MAIN_LABEL[main])}</Button>
-        )} />
+      <TicketCard testId="lab-order" code={order.serviceLabel ?? order.orderNumber} side={when} name={name} to={to} busy={busy}
+        detail={live.map((i) => i.testName).join(", ")} labels={labels}
+        waiting={stage === "payment" ? t("stage.waitingPayment") : null}
+        action={label ? { label, ariaLabel: `${label} · ${name}`, testId: stage ? "card-main" : "card-open",
+          onClick: () => { if (main === "payment") void pay(); else void navigate(to); } } : null} />
       <Suspense fallback={null}>
-        {dialog === "gate" && (
+        {gate && (
           <GateDialog name={name} target={{ visitId: order.visitId, labOrderId: order.id }} organizationId={organizationId} siteId={siteId}
             timeZone={timeZone} dueMinor={order.dueMinor} currency={order.bill?.currency ?? currency} has={has}
-            onClose={() => setDialog(null)}
-            onDecided={(r) => { setDialog(null); onChanged(r.requested ? t("gate.freeAsked", { name }) : t("gate.decided", { name })); }} />
-        )}
-        {dialog === "back" && (
-          <ReasonDialog title={t("stage.backTitle", { name })} help={t("stage.backHelp")} confirm={t("stage.back")}
-            onClose={() => setDialog(null)}
-            onSubmit={async (reason) => {
-              await stepBack(organizationId, { labOrderId: order.id, rowVersion: order.rowVersion }, reason, newIdempotencyKey());
-              setDialog(null);
-              onChanged(t("stage.wentBack", { name }));
-            }} />
+            onClose={() => { setGate(false); onChanged(); }}
+            onDecided={(r) => { setGate(false); onChanged(r.requested ? t("gate.freeAsked", { name }) : t("gate.decided", { name })); }} />
         )}
       </Suspense>
     </>

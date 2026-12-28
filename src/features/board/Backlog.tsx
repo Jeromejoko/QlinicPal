@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
+import { buttonClass } from "@/components/ui/styles";
 import { addDays, listFreeSlots, siteToday } from "@/features/appointments/api";
 import { titleCaseName } from "@/features/patients/format";
 import { FlowDialog } from "@/features/visits/FlowDialogs";
@@ -12,13 +13,12 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { listBacklog, scheduleFollowUp, sendLabToPayment, type Backlog, type BacklogItem } from "./api";
+import { listBacklog, scheduleFollowUp, type Backlog, type BacklogItem } from "./api";
 import type { BoardKind } from "./stages";
 
 /**
- * A board's backlog (03.08d): the tickets that are not on today's board, like a backlog beside a sprint. Consultations:
- * appointments after today. Follow-up: follow-ups To schedule (no day), with a later day or time, or overdue.
- * Laboratory: requests from earlier days never sent to payment. Read again every time the tab opens.
+ * Today's Backlog: what is not for today. Appointments after today; follow-ups to schedule (no day), with a later day or
+ * time, or overdue; lab requests of earlier days still to pay. Read again every time Backlog opens.
  */
 export function BacklogList({ board, organizationId, siteId, timeZone, has, onChanged }: {
   board: BoardKind; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
@@ -57,20 +57,10 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
   }
   const order = [...groups.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const mayPlan = has("appointment.manage") || has("visit.close_clinical");
-  const maySend = has("lab.specimen.manage") || has("lab.request") || has("visit.checkin") || has("payment.record");
-
-  async function send(item: BacklogItem) {
-    try {
-      await sendLabToPayment(organizationId, { id: item.id, rowVersion: item.rowVersion }, newIdempotencyKey());
-      onChanged(t("backlog.sent", { name: titleCaseName(item.patient) }));
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-    }
-    void read();
-  }
 
   return (
     <section className="flex flex-col gap-4" data-testid={`backlog-${board}`} aria-label={t(`backlog.title.${board}`)}>
+      <h2 className="-mb-2 text-lg font-bold">{t(`backlog.title.${board}`)}</h2>
       <p className="text-sm text-muted">{t(`backlog.help.${board}`)}</p>
       {list.items.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t("backlog.empty")}</p>}
       {order.map((g) => (
@@ -84,7 +74,7 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
               const f = item.followUp;
               return (
                 <li key={`${item.kind}-${item.id}`} data-testid="backlog-item"
-                  className={`flex flex-col gap-1 rounded-[10px] border-2 bg-surface px-3 py-2 ${item.urgent ? "border-danger" : "border-line"}`}>
+                  className={`flex flex-col gap-1 rounded-[14px] border border-line bg-surface p-3.5`}>
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate font-semibold" title={name}>
                       {has("patient.read") ? <Link to={`/patients/${item.patient.id}`} className="hover:underline">{name}</Link> : name}
@@ -106,15 +96,11 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
                   {f?.note && <span className="truncate text-sm text-muted" title={f.note}>{f.note}</span>}
                   <span className="mt-1 flex flex-wrap gap-2">
                     {f && f.when !== "time" && mayPlan && (
-                      <Button size="sm" variant="secondary" onClick={() => setScheduling(item)} data-testid="backlog-schedule">
+                      <Button size="sm" variant="soft" onClick={() => setScheduling(item)} data-testid="backlog-schedule">
                         {t("backlog.schedule")}</Button>
                     )}
                     {item.kind === "lab_order" && (
-                      <>
-                        {maySend && <Button size="sm" onClick={() => void send(item)} data-testid="backlog-send">{t("lab.board.send")}</Button>}
-                        <Link to={`/lab/orders/${item.id}`} className="min-h-9 content-center text-sm font-semibold text-brand hover:underline">
-                          {t("backlog.open")}</Link>
-                      </>
+                      <Link to={`/lab/orders/${item.id}`} className={buttonClass("soft")} data-testid="backlog-open">{t("backlog.open")}</Link>
                     )}
                   </span>
                 </li>

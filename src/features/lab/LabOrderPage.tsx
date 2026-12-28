@@ -1,11 +1,13 @@
 import { PageHeader } from "@/components/ui/PageHeader";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { MoreMenu } from "@/components/ui/MoreMenu";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
+import { openLabGate, stepBack } from "@/features/board/api";
+import { allowedOutcomes, labStageOf, labStepsBack, mayDecide } from "@/features/board/stages";
 import { patientAge, patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
@@ -16,11 +18,14 @@ import { ExtraUse } from "./ExtraUse";
 import { FlagBadge } from "./FlagBadge";
 import { ValuesTable } from "./ResultValues";
 import { CancelPanel, DeliverPanel, Lifecycle, PayPanel } from "./LabOrderPanels";
-import { needsDoctor, requesterLabel } from "./lab-helpers";
+import { needsDoctor, requesterLabel, useLabSite } from "./lab-helpers";
 import {
   collectLabSamples, enterLabResult, getLabOrder, rejectLabSample, validateLabResult,
   type ItemResult, type LabOrderDetail, type LabOrderItem, type Specimen,
 } from "./orders-api";
+
+const GateDialog = lazy(() => import("@/features/board/GateDialog").then((m) => ({ default: m.GateDialog })));
+const ReasonDialog = lazy(() => import("@/features/board/ReasonDialog").then((m) => ({ default: m.ReasonDialog })));
 
 const sampleKey = (type: string) => `lab.sample.${type}` as TranslationKey;
 
@@ -28,7 +33,9 @@ const sampleKey = (type: string) => `lab.sample.${type}` as TranslationKey;
 export function LabOrderPage() {
   const { orderId = "" } = useParams();
   const { t, locale } = useI18n();
-  const ready = useI18nArea("ops");
+  const ops = useI18nArea("ops");
+  const queue = useI18nArea("queue");
+  const ready = ops && queue;
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
   const canCollect = clinic?.permissions.has("lab.specimen.manage") ?? false;
@@ -39,6 +46,8 @@ export function LabOrderPage() {
   const seesWorklist = clinic?.permissions.has("lab.worklist.read") ?? false;
   const [order, setOrder] = useState<LabOrderDetail | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const { siteId: labSite } = useLabSite();
+  const [dialog, setDialog] = useState<"gate" | "back" | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
   useEffect(() => {
@@ -59,9 +68,26 @@ export function LabOrderPage() {
   const critical = order.items.some((i) => i.status !== "cancelled" && i.resultFlag === "critical");
   const canCancel = order.stage === "to_sample" && (canCollect || order.requestedByMe);
 
+  // The gate and "Back one step" of the Laboratory board's ticket: a ticket has one button, its page has the rest.
+  const has = (p: string) => clinic?.permissions.has(p) ?? false;
+  const boardStage = labStageOf(order.boardStage);
+  const mayGate = boardStage === "payment" && mayDecide(order.waiver, has, true);
+  const paysHere = order.payFirst && !!order.bill?.labVisit;
+  const canBack = !!boardStage && labStepsBack(boardStage)
+    && (has("lab.specimen.manage") || has("lab.result.enter") || has("visit.checkin") || has("payment.record"));
+  const reread = () => getLabOrder(organizationId, orderId).then((o) => { setOrder(o); setError(null); },
+    (caught: unknown) => setError(errorMessageKey(caught)));
+  const openGate = () => openLabGate(organizationId, order, newIdempotencyKey())
+    .then((due) => { if (due) setDialog("gate"); else void reread(); }, (caught: unknown) => setError(errorMessageKey(caught)));
+  const more = [
+    ...(canBack ? [{ key: "back", label: t("stage.back"), onClick: () => setDialog("back") }] : []),
+    ...(canCancel ? [{ key: "cancel", label: t("labx.cancelRequest"), danger: true, onClick: () => setCancelling(true) }] : []),
+  ];
+
   return (
     <>
       <div className="flex flex-col gap-5 print:hidden">
+        {error && <Alert>{t(error)}</Alert>}
         {seesWorklist || !isDoctor
           ? <Link to="/lab" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.tabWorklist")}</Link>
           : <Link to="/lab/confirm" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">← {t("labx.backToConfirm")}</Link>}
@@ -73,9 +99,9 @@ export function LabOrderPage() {
               {order.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
             </>
           )}
-          action={canCancel ? (
+          action={more.length > 0 ? (
             <MoreMenu label={t("labx.moreActions", { number: order.orderNumber })} title={t("labx.moreShort")}
-              items={[{ key: "cancel", label: t("labx.cancelRequest"), danger: true, onClick: () => setCancelling(true) }]} />
+              items={more} />
           ) : undefined}>
           <p className="flex w-full flex-wrap gap-x-2 text-sm text-muted">
             <span className="font-mono">{order.patientNumber}</span>
@@ -89,9 +115,13 @@ export function LabOrderPage() {
         <Lifecycle order={order} />
         {critical && <Alert>{t("labResult.criticalAlert")}</Alert>}
         <PayPanel organizationId={organizationId} order={order} onPaid={setOrder} />
+        {mayGate && (
+          <div><Button variant="soft" onClick={() => void openGate()} data-testid="lab-gate">
+            {t(allowedOutcomes(has, true).paid && !paysHere ? "stage.paymentAction" : "gate.others")}</Button></div>
+        )}
 
         {requested.length > 0 && (
-          <section aria-labelledby="collect-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
+          <section aria-labelledby="collect-title" className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4">
             <h2 id="collect-title" className="text-lg font-bold">{t("labSample.toCollect")}</h2>
             {canCollect && !order.payFirst
               ? <CollectForm organizationId={organizationId} order={order} items={requested} onSaved={setOrder} />
@@ -100,7 +130,7 @@ export function LabOrderPage() {
         )}
 
         {order.specimens.length > 0 && (
-          <section aria-labelledby="samples-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
+          <section aria-labelledby="samples-title" className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="samples-title" className="text-lg font-bold">{t("labSample.title")}</h2>
               {live.length > 0 && <Button variant="secondary" size="sm" onClick={() => window.print()}>{t("labSample.printLabels")}</Button>}
@@ -140,6 +170,23 @@ export function LabOrderPage() {
         )}
       </div>
       <Labels order={order} when={when} />
+      <Suspense fallback={null}>
+        {dialog === "gate" && (
+          <GateDialog name={patientName(order)} target={{ visitId: order.visitId, labOrderId: order.id }} organizationId={organizationId}
+            siteId={order.facilityId ?? labSite} timeZone={order.timezone} dueMinor={order.dueMinor}
+            currency={order.bill?.currency ?? clinic?.defaultCurrency ?? "XAF"} has={has} onClose={() => setDialog(null)}
+            onDecided={() => { setDialog(null); void reread(); }} />
+        )}
+        {dialog === "back" && (
+          <ReasonDialog title={t("stage.backTitle", { name: patientName(order) })} help={t("stage.backHelp")} confirm={t("stage.back")}
+            onClose={() => setDialog(null)}
+            onSubmit={async (reason) => {
+              await stepBack(organizationId, { labOrderId: order.id, rowVersion: order.rowVersion }, reason, newIdempotencyKey());
+              setDialog(null);
+              await reread();
+            }} />
+        )}
+      </Suspense>
     </>
   );
 }
@@ -276,7 +323,7 @@ function ResultBlock({ organizationId, item, result, canEnter, canValidate, isDo
   }
 
   return (
-    <article className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4" aria-label={item.testName} data-testid="lab-result">
+    <article className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4" aria-label={item.testName} data-testid="lab-result">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-bold">
           {item.testName}

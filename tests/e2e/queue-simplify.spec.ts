@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { openTicket, ticketAction } from "./today";
 
-// A simpler queue board (docs/feature-specs/03.08c-queue-simplify.md, 03.08d-payment-gate-and-boards.md): tickets show
-// their code, name, arrival and wait, sex · age and a few tags; every tag opens the right page; a failed step leaves the
-// card where it was, with a toast; a service with no price asks what to do; earlier days are off the board. Synthetic patients only.
+// A simpler queue board (docs/feature-specs/03.08c-queue-simplify.md, 03.08d-payment-gate-and-boards.md): a failed
+// step leaves the ticket where it was, with a toast; a service with no price asks what to do; earlier days are in Backlog. Synthetic patients only.
 const STAFF = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage",
   "payment.record", "invoice.read", "triage.record", "lab.worklist.read", "pharmacy.dispense", "clinic.settings.manage"];
 const siteDay = (n = 0) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
@@ -74,51 +74,40 @@ async function open(page: Page, state: MockState) {
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
-  await page.goto("/visits");
+  await page.goto("/today");
   await expect(page.getByTestId("queue-card").first()).toBeVisible();
 }
 const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
 const card = (page: Page, name: string) => page.getByTestId("queue-card").filter({ hasText: name });
-const TAGS = "[data-testid=gate-badge], [data-testid=tag-vitals], [data-testid=tag-lab], [data-testid=tag-pharmacy]";
 
-test("a ticket shows its code, name, arrival and wait, sex · age and its tags; one card per patient", async ({ page }) => {
+test("a ticket shows its number and time, name, visit type, at most two labels and one button; one ticket per patient", async ({ page }) => {
   const state = freshState();
   seed(state);
   await open(page, state);
-  // 03.08d: Expected, Payment, Waiting for doctor, With doctor, Done, each with its count.
   for (const [c, n] of [["expected", 1], ["payment", 0], ["waiting", 3], ["with_doctor", 1], ["done", 2]] as const) {
     await expect(page.getByTestId(`board-count-${c}`)).toHaveText(String(n));
   }
   const bello = card(page, "Bello Fictif");
   await expect(col(page, "waiting").getByTestId("queue-card").first()).toContainText("Bello Fictif");
   await expect(bello.getByTestId("queue-number")).toHaveText("C-002");
-  await expect(bello.getByTestId("card-meta").first()).toHaveText(/^Arrivé à \d\d:\d\d · \d+ min$/);
-  await expect(bello.getByTestId("card-meta").last()).toHaveText(/^F · \d+ ans · Dr Daniel$/);
-  await expect(bello.getByTestId("tag-vitals")).toHaveText("Constantes à prendre");
-  // The name, the tag, the "…" menu and one main button: nothing else on a ticket.
-  await expect(bello.getByRole("button")).toHaveCount(3);
-  await expect(bello.getByTestId("card-main")).toHaveText("Faire entrer");
+  await expect(bello.getByTestId("ticket-side")).toHaveText(/^\d+ min$/);
+  await expect(bello.getByTestId("card-meta")).toHaveText("Consultation · Dr Daniel");
+  await expect(bello.getByRole("button")).toHaveCount(1);
+  await expect(bello.getByTestId("card-main")).toHaveText("Commencer");
   // In order of arrival.
   await expect(col(page, "waiting").getByTestId("queue-card").nth(1)).toContainText("Chia Awa");
-  await expect(card(page, "Dibo Paul").getByTestId("tag-vitals")).toHaveText("Constantes ✓");
-  const achu = card(page, "Achu Kevin");
-  await expect(achu.getByTestId("card-meta").last()).toHaveText(/^H · \d+ ans · Dr Daniel$/);
-  await expect(achu.getByTestId("tag-vitals")).toHaveCount(0);
-  // No tags in Done.
-  await expect(card(page, "Gwan Tita").locator(TAGS)).toHaveCount(0);
-  await expect(card(page, "Fomba Ali").locator(TAGS)).toHaveCount(0);
-  for (const gone of ["1er dans la file", "À clôturer", "Pas de facture", "Orienter"]) {
-    await expect(page.getByTestId("board-columns")).not.toContainText(gone);
-  }
+  // Done: only Open, to its page.
+  await expect(card(page, "Gwan Tita").getByRole("button")).toHaveCount(0);
+  await expect(card(page, "Gwan Tita").getByTestId("card-open")).toHaveText("Ouvrir");
   // Achu has an appointment today but is already on the board: listed once. Haman, not yet arrived, is Expected.
   await expect(page.getByTestId("board-columns").getByText("Achu Kevin")).toHaveCount(1);
   await expect(page.getByTestId("booked-card")).toContainText("Haman Joel");
-  // An earlier day's visit is not on today's board; the lab walk-in is on the Laboratory tab.
+  // An earlier day's visit is not on today's board; the lab walk-in is on Laboratory.
   await expect(page.getByTestId("board-columns")).not.toContainText("Issa Fictive");
   await expect(page.getByTestId("board-columns")).not.toContainText("Ekane Rose");
 });
 
-test("every tag is a button to the right page; the bill is in the menu", async ({ page }) => {
+test("the ticket's page has the vital signs, the lab request, the medicines, the bill, the history and the patient file", async ({ page }) => {
   const state = freshState();
   seed(state);
   const achu = state.visits.find((v) => v.id === "v-1")!;
@@ -128,23 +117,24 @@ test("every tag is a button to the right page; the bill is in the menu", async (
     sent_to_payment_at: null, items: [{ id: "li-1", test_id: "lt-nfs", test_name: "NFS", note: null, status: "requested",
       price_minor: null, billing: "no_price", cancel_reason: null, row_version: 1 }] });
   await open(page, state);
-  // Vitals due: the vital-signs form.
-  await card(page, "Bello Fictif").getByTestId("tag-vitals").click();
+  await openTicket(page, card(page, "Dibo Paul"));
+  await expect(page.getByTestId("ticket-sheet")).toContainText("Constantes ✓");
+  await page.goto("/today");
+  await ticketAction(page, card(page, "Bello Fictif"), "vitals");
   await expect(page.getByTestId("vitals-dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  const goesTo = async (name: string, tag: string, url: RegExp) => {
-    await card(page, name).getByTestId(tag).click();
+  await expect(page.getByTestId("ticket-sheet")).toContainText(/F · \d+ ans/);
+  for (const [action, url] of [["pharmacy", /\/pharmacy\?tab=queue&note=n-1$/], ["lab", /\/lab\/orders\/lo-1$/],
+    ["bill", /\/finance\/invoices\/visits\/v-1$/], ["patient", /\/patients\/p-1$/]] as const) {
+    await page.goto("/today");
+    await openTicket(page, card(page, "Achu Kevin"));
+    await expect(page.getByTestId("ticket-sheet")).toContainText("Labo : À payer");
+    await page.getByTestId(`ticket-${action}`).click();
     await expect(page).toHaveURL(url);
-    await page.goto("/visits");
-    await expect(card(page, name)).toBeVisible();
-  };
-  await goesTo("Dibo Paul", "tag-vitals", /\/patients\/p-4#vitals$/);
-  await expect(card(page, "Achu Kevin").getByTestId("tag-lab")).toHaveText("Labo : Demandé");
-  await goesTo("Achu Kevin", "tag-pharmacy", /\/pharmacy\?tab=queue&note=n-1$/);
-  await goesTo("Achu Kevin", "tag-lab", /\/lab\/orders\/lo-1$/);
-  await card(page, "Achu Kevin").getByTestId("card-menu").click();
-  await page.getByTestId("menu-bill").click();
-  await expect(page).toHaveURL(/\/finance\/invoices\/visits\/v-1$/);
+  }
+  // A ticket that is not on today's board says so, with a way back.
+  await page.goto("/today/tickets/v-none");
+  await expect(page.getByTestId("ticket-gone")).toBeVisible();
 });
 
 test("a step that fails leaves the card where it was, with a short toast", async ({ page }) => {
@@ -158,17 +148,15 @@ test("a step that fails leaves the card where it was, with a short toast", async
   await expect(col(page, "waiting")).toContainText("Bello Fictif");
   await expect(toast).toBeHidden({ timeout: 5_000 });
   // A colleague changed Achu first: the server refuses, the board is read again and says so.
-  state.visits.find((v) => v.id === "v-1")!.row_version = 9;
-  await card(page, "Achu Kevin").getByTestId("card-menu").click();
-  await page.getByTestId("menu-back").click();
+  await ticketAction(page, card(page, "Achu Kevin"), "back");
   await page.getByTestId("reason-text").fill("Mauvais patient");
+  state.visits.find((v) => v.id === "v-1")!.row_version = 9;
   await page.getByTestId("reason-confirm").click();
   await expect(toast).toContainText("Un collègue a mis à jour ce patient");
-  await expect(col(page, "with_doctor")).toContainText("Achu Kevin");
+  await expect(page.getByTestId("ticket-step")).toContainText("Chez le médecin");
   // The same step works once the board is fresh.
   await expect(toast).toBeHidden({ timeout: 5_000 });
-  await card(page, "Achu Kevin").getByTestId("card-menu").click();
-  await page.getByTestId("menu-back").click();
+  await page.getByTestId("ticket-back").click();
   await page.getByTestId("reason-text").fill("Mauvais patient");
   await page.getByTestId("reason-confirm").click();
   await expect(col(page, "waiting")).toContainText("Achu Kevin");
@@ -207,18 +195,16 @@ test("Set price opens Settings → Services", async ({ page }) => {
   await expect(page).toHaveURL(/\/settings\/services$/);
 });
 
-test("visits left open from earlier days are listed apart and closed one by one; their bill stays due", async ({ page }) => {
+test("visits left open from earlier days are in Backlog and closed one by one; their bill stays due", async ({ page }) => {
   const state = freshState();
   seed(state);
   await open(page, state);
-  await page.getByTestId("earlier-open").click();
-  const dialog = page.getByTestId("earlier-dialog");
+  await page.getByTestId("today-backlog").click();
+  const dialog = page.getByTestId("backlog-earlier");
   await expect(dialog.getByTestId("earlier-visit")).toHaveCount(1);
   await expect(dialog.getByTestId("earlier-visit")).toContainText("Issa Fictive");
   await dialog.getByRole("button", { name: "Clôturer C-001 · Issa Fictive" }).click();
-  await expect(dialog).toContainText("Plus rien d'ouvert.");
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("earlier-open")).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
   // Not yet seen: cancelled as "left before being seen", never closed silently.
   expect(state.visits.find((v) => v.id === "v-9")).toMatchObject({ status: "cancelled", left_reason: "left_before_seen" });
   expect(state.rpcCalls.filter((c) => c.name === "close_earlier_visit")).toHaveLength(1);

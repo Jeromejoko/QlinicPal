@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
+import { ticketAction } from "./today";
 
 // Group B of billing: invoices (04.03/04.04), payments (04.05-04.08), receipts (04.12) and the payment gate (03.08d). Synthetic patients only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
@@ -151,7 +152,7 @@ test("a partial payment leaves a balance; too much or a stale invoice is refused
   await expect(page.getByText("Payée en partie")).toBeVisible();
 });
 
-/** The doctor takes the patient: the card's main button, Call in. */
+/** The doctor takes the patient: the ticket's button, Start. */
 async function callIn(page: Page, name: string) {
   await page.getByTestId("queue-card").filter({ hasText: name }).getByTestId("card-main").click();
 }
@@ -177,12 +178,13 @@ test("03.08d: nothing skips Payment; the doctor may only choose Pay later; one p
   issued(state, "v-2");
   withVitals(state, "v-1", "v-2");
   await signIn(page, state);
-  await page.goto("/visits");
-  const payment = page.getByRole("region", { name: /^Paiement/ });
+  await page.goto("/today");
+  const payment = page.getByRole("region", { name: /^À payer/ });
   const ngo = payment.getByTestId("queue-card").filter({ hasText: "Ngo Testa Hélène" });
-  // At Payment there is no Call in: the main button opens the gate, where a doctor may only choose Pay later.
-  await expect(ngo.getByTestId("card-main")).toHaveText("Paiement");
-  await ngo.getByTestId("card-main").click();
+  // At To pay a doctor reads "Waiting for payment"; on the ticket's page, the gate offers them only Pay later.
+  await expect(ngo.getByTestId("card-waiting")).toHaveText("En attente de paiement");
+  await expect(ngo.getByTestId("card-main")).toHaveCount(0);
+  await ticketAction(page, ngo, "gate");
   const gate = page.getByTestId("gate-dialog");
   await expect(gate.getByTestId("gate-pay_later")).toBeVisible();
   for (const o of ["paid", "free", "invoiced"]) await expect(gate.getByTestId(`gate-${o}`)).toHaveCount(0);
@@ -190,7 +192,7 @@ test("03.08d: nothing skips Payment; the doctor may only choose Pay later; one p
   await gate.getByTestId("gate-reason").fill("Douleur thoracique");
   await gate.getByTestId("gate-confirm").click();
   await expect(gate).toHaveCount(0);
-  const waiting = page.getByRole("region", { name: /^Attente du médecin/ });
+  const waiting = page.getByRole("region", { name: /^En attente/ });
   await expect(waiting.getByTestId("queue-card").filter({ hasText: "Ngo Testa" }).getByTestId("gate-badge")).toHaveText("Payer plus tard");
   expect(state.rpcCalls.find((c) => c.name === "record_payment_decision")!.body).toMatchObject({ p_visit_id: "v-1",
     p_outcome: "pay_later", p_reason: "Douleur thoracique" });
@@ -210,8 +212,8 @@ test("reception sees only the gate badge, never the invoices", async ({ page }) 
   state.visits = [visit("v-1", "p-1", 1, { gate_outcome: "invoiced" })];
   issued(state, "v-1");
   await signIn(page, state);
-  await page.goto("/visits");
-  await expect(page.getByRole("region", { name: /^Attente du médecin/ }).getByTestId("gate-badge")).toHaveText("Facturé");
+  await page.goto("/today");
+  await expect(page.getByRole("region", { name: /^En attente/ }).getByTestId("gate-badge")).toHaveText("Facturé");
   await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Caisse", exact: true })).toHaveCount(0);

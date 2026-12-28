@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  allowedOutcomes, gateBadge, labMainAction, labStageOf, labStepsBack, urgentFirst, visitMainAction, visitStageOf, visitStepsBack,
+  allowedOutcomes, gateBadge, LAB_STAGES, labMainAction, mayDecide, labStageOf, labStepsBack, urgentFirst, visitMainAction, visitStageOf, visitStepsBack,
   waitingMinutes,
 } from "@/features/board/stages";
 
@@ -38,6 +38,8 @@ describe("stages and badges", () => {
     expect(visitStageOf("after")).toBe("waiting");
     expect(labStageOf("cancelled")).toBe("done");
     expect(labStageOf("take_sample")).toBe("take_sample");
+    // A database older than ADR 0012 still says "requested": the request is to pay, as it would be there.
+    expect(labStageOf("requested")).toBe("payment");
     // Never guessed: a request with results was shown at Requested while the database was older than the app.
     expect(labStageOf(undefined)).toBeNull();
     expect(labStageOf("something_new")).toBeNull();
@@ -54,22 +56,30 @@ describe("stages and badges", () => {
 describe("one main button per card", () => {
   const card = (stage: "payment" | "waiting" | "with_doctor" | "done", waiver: string | null = null) =>
     ({ stage, service: "consultation", waiver, status: "checked_in" });
-  it("Payment, Call in, Close consultation", () => {
+  it("Take payment, Start, Finish; at To pay only for those who take money", () => {
     expect(visitMainAction(card("payment"), cashier)).toBe("payment");
-    // A doctor may send an emergency on, to pay later.
-    expect(visitMainAction(card("payment"), doctor)).toBe("payment");
-    expect(visitMainAction(card("payment"), roles("clinical.write"))).toBeNull();
+    // Reception and doctors read "Waiting for payment"; the ticket's page still offers invoice, free or an emergency.
+    for (const who of [reception, doctor]) {
+      expect(visitMainAction(card("payment"), who)).toBeNull();
+      expect(mayDecide(null, who, false)).toBe(true);
+    }
+    expect(mayDecide("pending", owner, false)).toBe(false);
+    expect(mayDecide(null, roles("clinical.write"), false)).toBe(false);
     expect(visitMainAction(card("payment", "pending"), cashier)).toBeNull();
     expect(visitMainAction(card("waiting"), doctor)).toBe("call_in");
     expect(visitMainAction(card("with_doctor"), doctor)).toBe("close");
     expect(visitMainAction(card("with_doctor"), reception)).toBeNull();
     expect(visitMainAction(card("done"), owner)).toBeNull();
   });
-  it("lab: Send to payment, Payment, then the request's page", () => {
-    expect(labMainAction("requested", null, lab)).toBe("send");
-    expect(labMainAction("payment", null, lab)).toBe("payment");
-    expect(labMainAction("payment", "pending", lab)).toBeNull();
+  it("lab: Take payment, then the request's page; a ready result is Open for the doctor's, Give result for a walk-in", () => {
+    expect(LAB_STAGES).toEqual(["payment", "take_sample", "enter_result", "check_result", "give_result"]);
+    expect(labMainAction("payment", null, labCashier)).toBe("payment");
+    expect(labMainAction("payment", null, lab)).toBeNull();
+    expect(mayDecide(null, lab, true)).toBe(true);
+    expect(labMainAction("payment", "pending", labCashier)).toBeNull();
     expect(labMainAction("take_sample", null, lab)).toBe("sample");
+    expect(labMainAction("give_result", null, lab, true)).toBe("open");
+    expect(labMainAction("give_result", null, lab, false)).toBe("give");
     expect(labMainAction("done", null, lab)).toBeNull();
   });
 });
@@ -82,7 +92,8 @@ describe("back one step", () => {
     expect(visitStepsBack({ ...base, stage: "done", status: "clinically_closed", leftReason: "finished", closedToday: true })).toBe(true);
     expect(visitStepsBack({ ...base, stage: "done", status: "clinically_closed", leftReason: "finished", closedToday: false })).toBe(false);
     expect(visitStepsBack({ ...base, stage: "done", status: "cancelled", leftReason: null, closedToday: true })).toBe(false);
-    expect(labStepsBack("payment")).toBe(true);
+    expect(labStepsBack("payment")).toBe(false);
+    expect(labStepsBack("enter_result")).toBe(true);
     expect(labStepsBack("take_sample")).toBe(false);
   });
 });

@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, MY_MEMBERSHIP, type MockState } from "./mock-supabase";
+import { openTicket, ticketAction } from "./today";
 
 // UAT batch 1, queue board (docs/feature-specs/uat-batch1-queue-board.md): Expected is the first column, always shown
 // (UAT-20); one main button per card (UAT-21); "Did not come, book again" (UAT-16); the doctor's own visits to close
-// (UAT-18); Today's Waiting now opens Waiting for doctor (UAT-23). Synthetic patients only.
+// (UAT-18); a link opens one step (UAT-23). Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const DOCTOR = ["patient.read", "queue.manage", "visit.assign", "visit.close_clinical", "clinical.write", "triage.record"];
 
@@ -50,14 +51,14 @@ async function signIn(page: Page, state: MockState) {
 const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
 const card = (page: Page, name: string) => page.getByTestId("queue-card").filter({ hasText: name });
 
-test("UAT-20 / UAT-21: Expected first, then the stages; Call in is the main button and moves the card", async ({ page }) => {
+test("UAT-20 / UAT-21: Expected first, then the stages; Start is the button and moves the card", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   const titles = page.getByTestId("board-columns").locator("h2");
-  await expect(titles).toHaveText([/^Attendus/, /^Paiement/, /^Attente du médecin/, /^Chez le médecin/, /^Terminé/]);
+  await expect(titles).toHaveText([/^Attendus/, /^À payer/, /^En attente/, /^Chez le médecin/, /^Terminé/]);
   await expect(col(page, "expected").getByTestId("booked-card")).toContainText("Bello Fictif");
   await expect(col(page, "waiting").getByTestId("queue-card")).toContainText("Mballa Fictive");
   await expect(page.getByTestId("board-count-done")).toHaveText("0");
@@ -65,16 +66,17 @@ test("UAT-20 / UAT-21: Expected first, then the stages; Call in is the main butt
   await card(page, "Mballa").getByTestId("card-main").click();
   await expect(col(page, "with_doctor")).toContainText("Mballa Fictive");
   expect(state.rpcCalls.filter((c) => c.name === "move_visit_to").map((c) => c.body.p_to)).toEqual(["with_doctor"]);
-  // Reception does not end a consultation: no main button on the With doctor card; "…" stays.
+  // Reception does not end a consultation: no button on the With doctor ticket; its page has the rest.
   await expect(card(page, "Mballa").getByTestId("card-main")).toHaveCount(0);
-  await expect(card(page, "Mballa").getByTestId("card-menu")).toBeVisible();
+  await openTicket(page, card(page, "Mballa"));
+  await expect(page.getByTestId("ticket-back")).toBeVisible();
 });
 
 test("UAT-20: Expected is shown even when no one is expected", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION, { appointments: false });
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await expect(col(page, "expected")).toContainText("Personne d'autre n'est attendu aujourd'hui.");
   await expect(page.getByTestId("board-count-expected")).toHaveText("0");
 });
@@ -83,46 +85,42 @@ test("UAT-16: Did not come offers to book the patient again", async ({ page }) =
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   const bello = col(page, "expected").getByTestId("booked-card").filter({ hasText: "Bello" });
-  await bello.getByTestId("card-menu").click();
-  await page.getByTestId("menu-no-show").click();
+  await ticketAction(page, bello, "no-show");
   await page.getByTestId("no-show-confirm").getByTestId("no-show-rebook").click();
   await expect(page).toHaveURL(/\/appointments\/book\?patient=p-3/);
   expect(state.rpcCalls.filter((c) => c.name === "mark_no_show").map((c) => c.body.p_appointment_id)).toEqual(["a-3"]);
   expect(state.appointments.find((a) => a.id === "a-3")!.status).toBe("no_show");
 });
 
-test("UAT-18: the doctor sees their own visits to close on Today and on the board, and closes one", async ({ page }) => {
+test("UAT-18: the doctor sees their own visits to close on Today, and closes one in Backlog", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
   const needs = page.getByTestId("today-needs").getByRole("link", { name: /Mes visites à clôturer/ });
   await expect(needs).toContainText("1");
   await needs.click();
-  const dialog = page.getByTestId("earlier-dialog");
-  await expect(dialog.getByRole("heading")).toHaveText("Mes visites à clôturer");
+  await expect(page).toHaveURL(/\/today\?view=backlog$/);
+  const dialog = page.getByTestId("backlog-earlier");
   await expect(dialog.getByTestId("earlier-visit")).toHaveCount(1);
   await expect(dialog.getByTestId("earlier-visit")).toContainText("Achu Kevin");
   await dialog.getByTestId("earlier-close").click();
-  await expect(dialog).toContainText("Plus rien d'ouvert.");
+  await expect(dialog).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "close_earlier_visit").map((c) => c.body.p_visit_id)).toEqual(["v-1"]);
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("earlier-mine")).toHaveCount(0);
-  // With the doctor today: Close consultation is the main button.
+  // With the doctor today: Finish is the button.
+  await page.getByTestId("today-backlog").click();
   await card(page, "Mballa").getByTestId("card-main").click();
-  await expect(col(page, "with_doctor").getByTestId("card-main")).toHaveText("Clôturer la consultation");
+  await expect(col(page, "with_doctor").getByTestId("card-main")).toHaveText("Terminer");
 });
 
-test("UAT-23: Waiting now counts Waiting for doctor and opens it on a phone", async ({ page }) => {
+test("UAT-23: a link to one step opens it on a phone", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await page.setViewportSize({ width: 375, height: 800 });
   await signIn(page, state);
-  const tile = page.getByTestId("tile-waiting");
-  await expect(tile).toContainText("1");
-  await tile.getByRole("link").click();
-  await expect(page).toHaveURL(/\/visits$/);
+  await page.goto("/visits?column=waiting");
+  await expect(page).toHaveURL(/\/today$/);
   await expect(page.getByTestId("board-tab-waiting")).toHaveAttribute("aria-selected", "true");
   await expect(col(page, "waiting")).toContainText("Mballa Fictive");
   await expect(col(page, "expected")).toBeHidden();

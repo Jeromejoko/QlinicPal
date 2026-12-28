@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const DB = "qlinicpal_upgrade";
 const GATE = "20270319000001";
+const STANDARD = "20270323000001";
 const DIR = "supabase/migrations";
 const admin = new URL(process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres@127.0.0.1:54329/postgres");
 const target = new URL(admin);
@@ -105,18 +106,38 @@ describe("updating a clinic whose lab requests are already under way", () => {
     const checked = await call<Order>(doctor, "validate_lab_result", [org, entered.items[0]!.id, entered.items[0]!.row_version, key()]);
 
     const before = await money();
-    await migrate(files.filter((f) => f >= GATE));
+    // The clinic had every check-in service on; pharmacy and imaging go off with the update, the rest is not touched.
+    const services = () => db.query<{ s: { service: string; enabled: boolean }[] }>("select queue_services as s from organizations where id = $1", [org])
+      .then((r) => r.rows[0]!.s.filter((s) => s.enabled).map((s) => s.service));
+    expect(await services()).toEqual(["consultation", "lab", "pharmacy", "imaging"]);
+    await migrate(files.filter((f) => f >= GATE && f < STANDARD));
+
+    // Two requests made while "Requested" existed: one waiting there, one whose bill was cancelled, so nothing is due.
+    const waiting = await request(false);
+    const old = await request(false);
+    expect((await db.query("select board_stage from lab_orders where id = any ($1)", [[waiting.id, old.id]])).rows)
+      .toEqual([{ board_stage: "requested" }, { board_stage: "requested" }]);
+    await db.query("update invoices set status = 'void', invoice_number = 'TEST-VOID-1', issued_at = now(), void_reason = 'Test fictif', voided_at = now() where visit_id = (select visit_id from lab_orders where id = $1)", [old.id]);
+    const beforeStandard = await money();
+    const orders = (await db.query<{ n: number }>("select count(*)::int as n from lab_orders")).rows[0]!.n;
+    await migrate(files.filter((f) => f >= STANDARD));
+    expect(await money()).toEqual(beforeStandard);
+    expect((await db.query<{ n: number }>("select count(*)::int as n from lab_orders")).rows[0]!.n).toBe(orders);
+    expect((await db.query("select 1 from lab_orders where board_stage = 'requested'")).rowCount).toBe(0);
+    expect(await services()).toEqual(["consultation", "lab"]);
     expect(await money()).toEqual(before);
 
     const list = await call<{ orders: Order[] }>(lab, "list_lab_worklist", [org, site]);
     const at = Object.fromEntries(list.orders.map((o) => [o.id, [o.board_stage, o.gate_outcome]]));
     expect(at).toEqual({
       [unpaid.id]: ["payment", null],
+      [waiting.id]: ["payment", null],
+      [old.id]: ["take_sample", "covered"],
       [sampled.id]: ["enter_result", "before_gate"],
       [critical.id]: ["check_result", "before_gate"],
       [checked.id]: ["give_result", "before_gate"],
     });
-    expect((await call<{ lab_open: number }>(reception, "reception_board", [org, site])).lab_open).toBe(4);
+    expect((await call<{ lab_open: number }>(reception, "reception_board", [org, site])).lab_open).toBe(6);
     for (const board of ["consultation", "follow_up"]) {
       expect(await call(reception, "list_backlog", [org, site, board])).toMatchObject({ board, items: [], count: 0 });
     }

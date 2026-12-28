@@ -148,7 +148,7 @@ test("the old register number finds the patient, however it is written", async (
 test("check-in: not found, add from register, and the patient is chosen", async ({ page }) => {
   const state = seed(RECEPTION);
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Trouver le patient").fill("Ewane Fictive");

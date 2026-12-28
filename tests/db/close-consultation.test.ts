@@ -67,6 +67,16 @@ async function clinic(label: string, followUpPrice = 3000) {
     await call(by.user, "select public.start_visit($1, $2, $3, $4) as r", [c.org, v.id, (await visitRow(v.id)).row_version, key()]);
     return v.id;
   };
+  // Paid at check-in with Mobile Money: a test asked later is a new bill, so it waits at To pay.
+  const seenPaid = async (family: string, by = doctor) => {
+    const card = await call<{ walk_in_id: string }>(reception.user, "select public.add_walk_in_card($1, $2, $3, $4) as r",
+      [c.org, c.facility, await patient(family), key()]);
+    const v = await arriveCard(card.walk_in_id, "none");
+    await call(cashier.user, `select public.record_payment_decision($1, $2, null, 'paid', 5000, 'mobile_money', 'mtn', 'MM-TEST-1',
+      null, null, null, null, null, $3) as r`, [c.org, v.id, key()]);
+    await call(by.user, "select public.start_visit($1, $2, $3, $4) as r", [c.org, v.id, (await visitRow(v.id)).row_version, key()]);
+    return v.id;
+  };
   const close = async (visit: string, o: { lab?: unknown; followUp?: unknown; user?: string; outcome?: string } = {}) =>
     call<Closed>(o.user ?? doctor.user, "select public.close_consultation($1, $2, $3, $4, $5, $6, $7) as r",
       [c.org, visit, (await visitRow(visit)).row_version, o.outcome ?? "home",
@@ -80,7 +90,7 @@ async function clinic(label: string, followUpPrice = 3000) {
     `select to_char((((now() at time zone f.timezone)::date + $2::int) + time '10:00') at time zone f.timezone at time zone 'UTC',
                     'YYYY-MM-DD"T"HH24:MI:SS"Z"') as t from facilities f where f.id = $1`, [c.facility, offset]).then((r) => r.t);
   const detail = (id: string) => call<Order>(lab.user, "select public.get_lab_order($1, $2) as r", [c.org, id]);
-  return { ...c, reception, cashier, nurse, doctor, doctor2, lab, lab2, hb, patient, arriveCard, seen, close, backlog, day,
+  return { ...c, reception, cashier, nurse, doctor, doctor2, lab, lab2, hb, patient, arriveCard, seen, seenPaid, close, backlog, day,
     at10, detail };
 }
 
@@ -94,18 +104,15 @@ describe("Close consultation", () => {
     expect(closed.left_queue_at).not.toBeNull();
     // The lab and the pharmacy see the ticket by the visit's own number (one number per visit, 03.08c).
     expect(closed.after_lab_label).toBe("C-001");
-    expect(closed.lab_orders).toMatchObject([{ board_stage: "requested" }]);
+    expect(closed.lab_orders).toHaveLength(1);
     const due = await one<{ n: string }>("select count(*) as n from invoices where visit_id = $1 and status in ('issued', 'partially_paid')",
       [v]);
     expect(Number(due.n)).toBeGreaterThan(0);
-    // The lab request is on the Laboratory board, at Requested, on its own.
+    // The lab request is on the Laboratory board, on its own. Its consultation was Pay later: it passed with the same payer.
     const w = await call<{ orders: { id: string; board_stage: string }[] }>(c.lab.user,
       "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
-    expect(w.orders.find((o) => o.id === closed.lab_orders[0]!.id)).toMatchObject({ board_stage: "requested" });
-    const send = await call<Order>(c.lab.user, "select public.send_lab_to_payment($1, $2, $3, $4) as r",
-      [c.org, closed.lab_orders[0]!.id, (await c.detail(closed.lab_orders[0]!.id)).row_version, key()]);
-    // Its consultation was Pay later: the lab request passes with the same payer.
-    expect(send.board_stage).toBe("take_sample");
+    expect(w.orders.find((o) => o.id === closed.lab_orders[0]!.id))
+      .toMatchObject({ board_stage: "take_sample", service_label: "C-001", for_doctor: true });
     // With doctor → Done is logged, with who.
     const moves = await asSuperuser<{ from_stage: string; to_stage: string; actor_user_id: string }>(
       "select from_stage, to_stage, actor_user_id from stage_moves where visit_id = $1 and lab_order_id is null order by occurred_at",
@@ -260,9 +267,8 @@ describe("follow-ups", () => {
     expect(f).toMatchObject({ lab_results_needed: true, lab_order_id: closed.lab_orders[0]!.id, lab_results: "not_ready" });
     // It can be scheduled and checked in while the results are not ready: nothing waits for them.
     expect((await c.backlog("follow_up")).items[0]).toMatchObject({ lab_results: "not_ready" });
-    // The lab works the request: sent (passes with the consultation's Pay later), sample, result, check by a colleague.
+    // The lab works the request: passed with the consultation's Pay later, sample, result, check by a colleague.
     const id = closed.lab_orders[0]!.id;
-    await call(c.lab.user, "select public.send_lab_to_payment($1, $2, $3, $4) as r", [c.org, id, (await c.detail(id)).row_version, key()]);
     let d = await call<Order>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
       [c.org, id, (await c.detail(id)).items.map((i) => i.id), key()]);
     d = await call<Order>(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
@@ -273,8 +279,60 @@ describe("follow-ups", () => {
   });
 });
 
+describe("the lab request of a consultation (screen standard, phase 2)", () => {
+  type Listed = { orders: (Order & { service_label: string; for_doctor: boolean; delivered_at: string | null })[] };
+  const worklist = (c: Awaited<ReturnType<typeof clinic>>) =>
+    call<Listed>(c.lab.user, "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]).then((w) => w.orders);
+  const stageOf = (id: string) => one<{ board_stage: string }>("select board_stage from lab_orders where id = $1", [id]).then((r) => r.board_stage);
+  const payments = (org: string) => one<{ n: string }>("select count(*) as n from payments where organization_id = $1", [org]).then((r) => Number(r.n));
+
+  it("starts at To pay under the consultation's number; Finance says the bill is for tests; paid, it moves on", async () => {
+    const c = await clinic("Std-ToPay");
+    const id = (await c.close(await c.seenPaid("Awa"), { lab: { test_ids: [c.hb], urgent: true } })).lab_orders[0]!.id;
+    expect(await worklist(c)).toMatchObject([{ id, board_stage: "payment", service_label: "C-001", for_doctor: true }]);
+    const unpaid = await asUser<{ bill_for: string[]; due_minor: string }>(c.cashier.user,
+      "select bill_for, due_minor from public.list_unpaid_invoices($1)", [c.org]);
+    expect(unpaid.rows.map((r) => r.bill_for)).toEqual([["tests"]]);
+    // Urgent is never stuck: whoever may check in lets it through with a reason, the bill stays due.
+    await call(c.reception.user, `select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null,
+      'Urgence vitale', null, null, null, null, $3) as r`, [c.org, id, key()]);
+    expect(await stageOf(id)).toBe("take_sample");
+    expect(await payments(c.org)).toBe(1);
+  });
+
+  it("leaves the board when the doctor who asked opens the result; nobody else's opening counts; once only", async () => {
+    const c = await clinic("Std-Opened");
+    const id = (await c.close(await c.seen("Bih"), { lab: { test_ids: [c.hb], urgent: false } })).lab_orders[0]!.id;
+    const open = (user: string, fn = "get_lab_report") => call(user, `select public.${fn}($1, $2) as r`, [c.org, id]);
+    // Opened before the result is ready: nothing happens.
+    await open(c.doctor.user, "get_lab_order");
+    let d = await call<Order>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
+      [c.org, id, (await c.detail(id)).items.map((i) => i.id), key()]);
+    d = await call<Order>(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
+      [c.org, d.items[0]!.id, d.items[0]!.row_version, JSON.stringify({ hb: 13.2 }), key()]);
+    await open(c.doctor.user, "get_lab_order");
+    expect(await stageOf(id)).toBe("check_result");
+    await call(c.lab2.user, "select public.validate_lab_result($1, $2, $3, $4) as r", [c.org, d.items[0]!.id, d.items[0]!.row_version, key()]);
+    for (const who of [c.lab.user, c.doctor2.user, c.nurse.user]) await open(who);
+    await open(c.lab.user, "get_lab_order");
+    expect(await stageOf(id)).toBe("give_result");
+
+    await open(c.doctor.user);
+    expect(await stageOf(id)).toBe("done");
+    await open(c.doctor.user);
+    expect(await worklist(c)).toEqual([]);
+    const log = await asSuperuser<{ method: string; delivered_by: string }>("select method, delivered_by from lab_deliveries where order_id = $1", [id]);
+    expect(log.rows).toEqual([{ method: "opened", delivered_by: c.doctor.user }]);
+    const audit = await asSuperuser<{ summary: { method: string } }>(
+      "select summary from audit_events where organization_id = $1 and action = 'patient.lab_deliver'", [c.org]);
+    expect(audit.rows.map((r) => r.summary.method)).toEqual(["opened"]);
+    // The lab may still hand over the paper.
+    await call(c.lab.user, "select public.record_lab_delivery($1, $2, 'given', $3) as r", [c.org, id, key()]);
+  });
+});
+
 describe("backlogs", () => {
-  it("consultations to come, lab requests not sent from earlier days; who may read them; other clinics see nothing", async () => {
+  it("consultations to come, lab requests not paid from earlier days; who may read them; other clinics see nothing", async () => {
     const c = await clinic("Backlog-Lists");
     const p = await c.patient("Ines");
     const at = await c.at10(4);
@@ -289,13 +347,13 @@ describe("backlogs", () => {
     expect(items[0]!.doctor_name).toEqual(expect.any(String));
     expect((await c.backlog("follow_up")).items).toEqual([]);
 
-    // A lab request left at Requested yesterday is in the Laboratory backlog; today's is on the board.
-    const v = await c.seen("Jade");
+    // A lab request left at To pay yesterday is in the Laboratory backlog; today's is on the board.
+    const v = await c.seenPaid("Jade");
     const closed = await c.close(v, { lab: { test_ids: [c.hb], urgent: false } });
     expect((await c.backlog("lab", c.lab.user)).items).toEqual([]);
     await asSuperuser("update lab_orders set created_at = created_at - interval '1 day' where id = $1", [closed.lab_orders[0]!.id]);
     expect((await c.backlog("lab", c.lab.user)).items).toMatchObject([{ kind: "lab_order", id: closed.lab_orders[0]!.id,
-      board_stage: "requested" }]);
+      board_stage: "payment" }]);
 
     await expect(c.backlog("lab", c.reception.user)).rejects.toThrow("PERMISSION_DENIED");
     await expect(c.backlog("pharmacy")).rejects.toThrow("INVALID_REQUEST");

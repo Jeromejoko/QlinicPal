@@ -1,37 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { bookedKey, boardColumns, mayArrive, payChoices, settleOf, toReceptionBoard } from "@/features/visits/board";
-import { mayTake, primaryAction, type FlowEntry } from "@/features/visits/flow";
-import { toPayTag, type Journey } from "@/features/visits/journey";
+import { toPayTag } from "@/features/visits/journey";
 
-// Reception queue (docs/feature-specs/reception-queue.md): the main button, arrival options, the board's columns.
+// Reception queue (docs/feature-specs/reception-queue.md): arrival options, the board's columns.
 // Synthetic data only.
-const entry = (over: Partial<FlowEntry>): FlowEntry => ({
-  id: "v", rowVersion: 1, status: "checked_in", visitType: "consultation", journey: "waiting_doctor", earlier: false,
-  patientName: "FICTIF Test", patientId: "p", ticketNumber: 1, payTag: null, dueMinor: 0, currency: "XAF", hasVitals: false,
-  paymentRequired: false, ...over,
-});
 const has = (perms: string[]) => (p: string) => perms.includes(p);
-
-describe("the main button", () => {
-  it("is Call in while waiting, Send on with the doctor, nothing after the visit", () => {
-    const cases: [Journey, string | null][] = [["waiting_nurse", "start"], ["waiting_doctor", "start"], ["being_seen", "endVisit"],
-      ["after_doctor", null], ["done", null], ["expected", null]];
-    for (const [journey, action] of cases) expect(primaryAction(entry({ journey }))).toBe(action);
-  });
-
-  it("sends to the doctor from the desk, the nurse or the doctor; a nurse ends procedure and lab-only visits", () => {
-    const nurse = has(["queue.manage", "triage.record"]);
-    const doctor = has(["visit.close_clinical"]);
-    const reception = has(["queue.manage", "visit.checkin"]);
-    const cashier = has(["payment.record"]);
-    const lab = has(["lab.worklist.read"]);
-    expect([doctor, nurse, reception, cashier, lab].map((who) => mayTake("start", entry({}), who)))
-      .toEqual([true, true, true, true, false]);
-    expect(mayTake("endVisit", entry({}), nurse)).toBe(false);
-    expect(mayTake("endVisit", entry({ visitType: "procedure" }), nurse)).toBe(true);
-    expect(mayTake("endVisit", entry({}), doctor)).toBe(true);
-  });
-});
 
 describe("arrival (queue-arrival-controls.md)", () => {
   it("offers Pay now to the cashier, Invoice with the right, Waive and Unpaid to anyone at the desk; never blocks", () => {

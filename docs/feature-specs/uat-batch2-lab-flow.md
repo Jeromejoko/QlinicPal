@@ -1,5 +1,10 @@
 # UAT batch 2: the lab flow (UAT-40, 42, 43, 44, 45, 46, 49, 56)
 
+> **Update (screen standard, phase 2, 28 December 2026):** the steps are To pay → Take sample → Enter result → Check result →
+> Ready. UAT-43: a result a doctor asked for also leaves the worklist when that doctor opens it. UAT-44: an urgent request
+> is first in its step; it passes To pay with "Emergency, pay later" and a reason (ADR 0011). See
+> `screen-standard-phase-2.md`.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Source: the UAT tab of the backlog
 sheet. UAT-46 was decided by the product owner on 23 December 2026: **the lab technician confirms normal results; only
 a doctor confirms abnormal ones.** Doctors could only read lab results before; they now get the right to confirm.

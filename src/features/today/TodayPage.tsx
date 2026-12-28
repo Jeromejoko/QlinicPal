@@ -1,0 +1,186 @@
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { AreaTexts } from "@/components/AreaTexts";
+import { Alert } from "@/components/ui/Alert";
+import { SelectField } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { buttonClass } from "@/components/ui/styles";
+import { BacklogList } from "@/features/board/Backlog";
+import { StageBoard, TicketCard } from "@/features/board/Board";
+import { oneOf, urgentFirst, VISIT_STAGES, type VisitStage } from "@/features/board/stages";
+import { bookedKey, mayArrive, type VisitCard } from "@/features/visits/board";
+import { mayCheckIn } from "@/features/visits/services";
+import { useI18n } from "@/lib/i18n/context";
+import { EarlierVisits } from "./EarlierVisits";
+import { NeedsLine } from "./NeedsLine";
+import { dueKey, ticketPath, type OnChanged, type TicketView } from "./ticket-view";
+import { DueTicket, ExpectedTicket, VisitTicket } from "./tickets";
+import { ToastBar } from "./ToastBar";
+import { useToday } from "./use-today";
+
+const WalkInDialog = lazy(() => import("@/features/visits/ArrivalDialog").then((m) => ({ default: m.WalkInDialog })));
+
+/** Older links: ?column=checked_in opened "Waiting for doctor". */
+const LEGACY_COLUMN: Record<string, VisitStage> = { checked_in: "waiting", after: "done" };
+
+/**
+ * Today (docs/feature-specs/screen-standard-phase-2.md, ADR 0012), in place of the Queue: every patient of the day on one
+ * board, Expected → To pay → Waiting → With doctor → Done. A follow-up is a visit type written on its ticket. Lab-only
+ * patients are on Laboratory. A ticket has one button; tapping it opens its page with every other action. The server
+ * checks the order of the steps and who may move a ticket. `?view=backlog` shows what is not for today;
+ * `?arrive=walk-in`, `?focus=<appointment id>` and `?column=<step>` (a phone) are read once.
+ */
+export function TodayPage() {
+  return <AreaTexts areas={TODAY_AREAS}><Today /></AreaTexts>;
+}
+const TODAY_AREAS = ["ops", "queue"] as const;
+
+function Today() {
+  const { t } = useI18n();
+  const today = useToday();
+  const { organizationId, has, canSee, sites, siteId, chooseSite, board, dueToday, error, toast, say, refresh, ctx, timeZone } = today;
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const backlog = params.get("view") === "backlog";
+  const [stage, setStage] = useState<string | null>(() => {
+    const c = params.get("column") ?? "";
+    return LEGACY_COLUMN[c] ?? oneOf(VISIT_STAGES, c);
+  });
+  const [walkIn, setWalkIn] = useState(false);
+  const [focused, setFocused] = useState<string | null>(null);
+
+  // What a ticket's page did, said here once it is back.
+  const notice = (location.state as { notice?: string } | null)?.notice;
+  useEffect(() => {
+    if (!notice) return;
+    say(notice);
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [notice, say, navigate, location.pathname, location.search]);
+
+  // "Check in" from another page, or a booked patient to show (an older "?arrive=<id>" link too).
+  const wanted = params.get("focus") ?? params.get("arrive");
+  useEffect(() => {
+    if (!wanted || !board) return;
+    const booked = board.booked.find((b) => b.appointmentId === wanted);
+    const visit = [...board.visits, ...board.done].find((v) => v.appointmentId === wanted);
+    /* eslint-disable react-hooks/set-state-in-effect -- does what the link asked for, once */
+    if (wanted === "walk-in") setWalkIn(true);
+    else if (booked || visit) {
+      setStage(booked ? "expected" : visit!.stage);
+      setFocused(booked ? bookedKey(booked) : visit!.id);
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+    setParams((p) => { p.delete("arrive"); p.delete("focus"); return p; }, { replace: true });
+  }, [wanted, board, setParams]);
+  useEffect(() => {
+    if (!params.has("column")) return;
+    setParams((p) => { p.delete("column"); return p; }, { replace: true });
+  }, [params, setParams]);
+
+  const changed = useCallback<OnChanged>((conflict, text) => {
+    if (conflict) say(t("queue.changed"), "warn");
+    else if (text) say(text);
+    void refresh();
+  }, [refresh, say, t]);
+
+  const mayAdd = !!siteId && (mayArrive(has) || (board?.services ?? []).some((s) => s.service !== "consultation" && mayCheckIn(s.service, has)));
+  const show = (v: TicketView) => <BoardTicket view={v} focused={focused === v.key} />;
+
+  // Lab-only patients are followed on Laboratory: nobody is on both.
+  const visits = [...(board?.visits ?? []), ...(board?.done ?? [])].filter((v) => v.board !== "lab");
+  const at = (s: VisitStage) => urgentFirst(visits.filter((v) => v.stage === s), (v) => v.priority === "urgent",
+    (v) => (s === "done" ? v.leftAt ?? v.checkedInAt : v.checkedInAt));
+  const cards = (list: VisitCard[]) => list.map((card) => (
+    <VisitTicket key={card.id} card={card} ctx={ctx} onChanged={changed}>{show}</VisitTicket>
+  ));
+  const booked = urgentFirst(board?.booked ?? [], () => false, (b) => b.startsAt);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <PageHeader title={t("nav.today")}
+        action={mayAdd ? <button type="button" onClick={() => setWalkIn(true)} data-testid="board-check-in" className={buttonClass("solid")}>
+          {t("board.next")}</button> : null}>
+        {(canSee || (sites && sites.length > 1)) && (
+          <>
+            {sites && sites.length > 1 && (
+              <div className="w-full sm:w-56">
+                <SelectField label={t("checkin.site")} value={siteId} onChange={(e) => chooseSite(e.target.value)}>
+                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </SelectField>
+              </div>
+            )}
+            {canSee && (
+              <button type="button" aria-pressed={backlog} data-testid="today-backlog"
+                onClick={() => setParams((p) => { if (backlog) p.delete("view"); else p.set("view", "backlog"); return p; }, { replace: true })}
+                className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
+                  backlog ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink hover:border-line-strong"}`}>
+                {t("queue.view.backlog")}
+              </button>
+            )}
+          </>
+        )}
+      </PageHeader>
+      {organizationId && siteId && <NeedsLine key={siteId} organizationId={organizationId} siteId={siteId}
+        confirmsLab={has("lab.result.confirm_abnormal")} />}
+      {error && <Alert>{t(error)}</Alert>}
+      {!canSee ? <p className="text-muted" data-testid="today-no-board">{t("today.noBoard")}</p>
+        : !board && !error && <p className="text-muted">{t("common.loading")}</p>}
+      {canSee && board && (backlog ? (
+        <div className="flex flex-col gap-8">
+          {board.earlier.length > 0 && (
+            <EarlierVisits organizationId={organizationId} visits={board.earlier} mayClose={has("queue.manage") || has("visit.assign")}
+              onChanged={() => void refresh()} />
+          )}
+          {(["follow_up", "consultation", ...(has("lab.worklist.read") ? ["lab" as const] : [])] as const).map((k) => (
+            <BacklogList key={`${k}-${siteId}`} board={k} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
+              onChanged={(text) => changed(false, text)} />
+          ))}
+        </div>
+      ) : (
+        <StageBoard label={t("nav.today")} testId="today-board" chosen={stage} onChoose={setStage}
+          stages={VISIT_STAGES.map((s) => s === "expected"
+            ? {
+              key: s, title: t("stage.expected"), count: booked.length + dueToday.length, empty: t("board.emptyExpected"),
+              cards: <>
+                {booked.map((card) => <ExpectedTicket key={bookedKey(card)} card={card} ctx={ctx} onChanged={changed}>{show}</ExpectedTicket>)}
+                {dueToday.map((item) => <DueTicket key={dueKey(item)} item={item} ctx={ctx} onChanged={changed}>{show}</DueTicket>)}
+              </>,
+            }
+            : { key: s, title: t(`stage.${s}`), count: at(s).length, empty: t(`stage.empty.${s}`), cards: cards(at(s)) })} />
+      ))}
+      <ToastBar toast={toast} />
+      <Suspense fallback={null}>
+        {walkIn && organizationId && siteId && (
+          <WalkInDialog organizationId={organizationId} siteId={siteId} has={has} services={board?.services}
+            onClose={() => setWalkIn(false)}
+            onAdded={(name, sent) => {
+              setWalkIn(false);
+              if (sent) say(t("svc.sent", { number: sent.label, name, service: t(`svc.name.${sent.service}`) }));
+              else {
+                setStage("expected");
+                say(t("board.added", { name }));
+              }
+              void refresh();
+            }} />
+        )}
+      </Suspense>
+    </div>
+  );
+}
+
+/** A ticket on the board, scrolled into view once when a link asked for it. */
+function BoardTicket({ view: v, focused }: { view: TicketView; focused: boolean }): ReactNode {
+  const { t } = useI18n();
+  const id = `card-${v.key}`;
+  const open = t("lab.board.open");
+  useEffect(() => { if (focused) document.getElementById(id)?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [focused, id]);
+  return (
+    <>
+      <TicketCard id={id} testId={v.testId} code={v.codeTestId ? <span data-testid={v.codeTestId}>{v.code}</span> : v.code} side={v.side}
+        name={v.name} to={ticketPath(v.key)} detail={v.detail} labels={v.labels} action={v.main ?? (v.done ? { label: open, to: ticketPath(v.key), testId: "card-open", ariaLabel: `${open} · ${v.name}` } : null)} waiting={v.waiting} done={v.done}
+        busy={v.busy} focused={focused} />
+      {v.dialogs}
+    </>
+  );
+}

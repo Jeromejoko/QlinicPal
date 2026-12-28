@@ -1,5 +1,9 @@
 # Today v2 — one header, number tiles, today's patients, needs action, live activity
 
+> **Update (screen standard, phase 2, 28 December 2026):** this page is replaced. Today is the board of the day; the number cards,
+> greeting, clock, patient list and activity feed are gone, "Needs action" is one small line. See
+> `screen-standard-phase-2.md` and ADR 0012.
+
 > **Update (greeting actions, 17 Dec 2026):** the header has three buttons, right-aligned: *Register a patient*
 > (outline, `patient.create`), *Book appointment* (outline, `appointment.manage`, the same booking page as before) and
 > *Check a patient in* (primary, `visit.checkin`); each is hidden without its permission. Below the md breakpoint they

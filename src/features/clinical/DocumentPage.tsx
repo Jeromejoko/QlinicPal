@@ -34,7 +34,7 @@ export function DocumentPage() {
   }, [organizationId, noteId, kind, index, allowed]);
 
   const back = `/visits/${visitId}/notes`;
-  if (clinic && !allowed) return <Navigate to="/visits" replace />;
+  if (clinic && !allowed) return <Navigate to="/today" replace />;
   if (error || !kind) {
     return (
       <div className="flex flex-col gap-4">

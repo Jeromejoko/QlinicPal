@@ -34,7 +34,7 @@ async function signIn(page: Page, state: MockState, language: "fr" | "en" = "fr"
 }
 
 async function openCheckIn(page: Page) {
-  await page.goto("/visits");
+  await page.goto("/today");
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
   await expect(dialog.getByLabel("Trouver le patient")).toBeVisible();
@@ -84,9 +84,9 @@ test("UAT-01, 03, 06, 07: one full-width search field, a quiet + New patient row
   await expect(cancel).toBeVisible();
   expect((await box(cancel)).x + (await box(cancel)).width).toBeGreaterThan((await box(dialog)).x + (await box(dialog)).width - 40);
   await expect(dialog.getByRole("button", { name: "Annuler" })).toHaveCount(1);
-  // UAT-07: the 4 services on one row, in equal widths.
+  // UAT-07: the services on one row, in equal widths.
   const services = await dialog.getByTestId("service-grid").locator("label").all();
-  expect(services).toHaveLength(4);
+  expect(services).toHaveLength(2);
   const sizes = await Promise.all(services.map(box));
   expect(new Set(sizes.map((s) => Math.round(s.y))).size).toBe(1);
   expect(Math.max(...sizes.map((s) => s.width)) - Math.min(...sizes.map((s) => s.width))).toBeLessThan(2);
@@ -157,9 +157,9 @@ test("UAT-08, 09: at 375 px and in French nothing is cut off, no sideways scroll
   seed(state);
   await signIn(page, state);
   const dialog = await openCheckIn(page);
-  // UAT-07 on a phone: 2 × 2.
+  // UAT-07 on a phone: two on a row (Consultation and Laboratory: ADR 0012).
   const services = await Promise.all((await dialog.getByTestId("service-grid").locator("label").all()).map(box));
-  expect(new Set(services.map((s) => Math.round(s.y))).size).toBe(2);
+  expect(new Set(services.map((s) => Math.round(s.y))).size).toBe(1);
   await oneLineNames(dialog);
   await fits(page, dialog);
   for (const state of ["Grace", "zzqx"]) {
@@ -176,7 +176,7 @@ test("UAT-09: in English the same dialog", async ({ page }) => {
   const state = freshState();
   seed(state);
   await signIn(page, state, "en");
-  await page.goto("/visits");
+  await page.goto("/today");
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Find the patient").fill("zzqx");

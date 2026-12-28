@@ -1,18 +1,17 @@
 /**
- * The three boards of the Queue page (docs/feature-specs/03.08d-payment-gate-and-boards.md): Consultations and Follow-up
- * share the visit stages, Laboratory has its own; the stages come from the server (private.visit_stage,
- * private.lab_board_stage). Pure rules, unit-tested (tests/unit/board-stages.test.ts).
+ * The steps of Today and Laboratory (docs/feature-specs/screen-standard-phase-2.md), in one place; they come from the
+ * server (private.visit_stage, private.lab_board_stage), which enforces them. Pure rules, unit-tested (tests/unit/board-stages.test.ts).
  */
 
 export const BOARDS = ["consultation", "follow_up", "lab"] as const;
 export type BoardKind = (typeof BOARDS)[number];
 
-/** Consultations and Follow-up: Expected → Payment → Waiting for doctor → With doctor → Done. */
+/** Today: Expected → To pay → Waiting → With doctor → Done. */
 export const VISIT_STAGES = ["expected", "payment", "waiting", "with_doctor", "done"] as const;
 export type VisitStage = (typeof VISIT_STAGES)[number];
-/** Laboratory: Requested → Payment → Take sample → Enter result → Check result → Give result → Done. */
-export const LAB_STAGES = ["requested", "payment", "take_sample", "enter_result", "check_result", "give_result", "done"] as const;
-export type LabStage = (typeof LAB_STAGES)[number];
+/** Laboratory: To pay → Take sample → Enter result → Check result → Ready. Then the request is in History. */
+export const LAB_STAGES = ["payment", "take_sample", "enter_result", "check_result", "give_result"] as const;
+export type LabStage = (typeof LAB_STAGES)[number] | "done";
 
 export const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null =>
   ((list as readonly unknown[]).includes(v) ? v as T : null);
@@ -20,9 +19,11 @@ export const oneOf = <T extends string>(list: readonly T[], v: unknown): T | nul
 /** A visit's stage as the server gives it ("payment", "waiting"…); anything unknown reads as Waiting. */
 export const visitStageOf = (v: unknown): Exclude<VisitStage, "expected"> =>
   oneOf(["payment", "waiting", "with_doctor", "done"] as const, v) ?? "waiting";
-/** A lab request's stage; cancelled requests count as Done. Null when the server gives none this app knows: never
- *  guessed, since a request with results shown at Requested would ask for payment again. */
-export const labStageOf = (v: unknown): LabStage | null => (v === "cancelled" ? "done" : oneOf(LAB_STAGES, v));
+/** A lab request's stage; cancelled requests count as Done. "requested" is To pay on a database older than ADR 0012.
+ *  Null when the server gives none this app knows: never guessed, since a request with results shown at the first step
+ *  would ask for payment again. */
+export const labStageOf = (v: unknown): LabStage | null =>
+  (v === "done" || v === "cancelled" ? "done" : v === "requested" ? "payment" : oneOf(LAB_STAGES, v));
 
 /** The decision at the payment gate, as the server stores it. */
 export const GATE_OUTCOMES = ["paid", "free", "invoiced", "pay_later", "covered", "before_gate"] as const;
@@ -41,7 +42,7 @@ export function gateBadge(outcome: GateOutcome | null, waiver: string | null = n
   return outcome;
 }
 
-/** The badge's colour (design tokens via Badge tones). */
+/** The badge's colour on the bill page (design tokens via Badge tones). */
 export const BADGE_TONE = { paid: "success", free: "neutral", invoiced: "brand", pay_later: "warning", free_requested: "warning" } as const;
 
 /**
@@ -60,7 +61,14 @@ export function allowedOutcomes(has: (p: string) => boolean, lab: boolean): Reco
   };
 }
 
-/** The one main button of a visit card, by stage; null when this person has none here. */
+/** Whether this person may choose something at the gate now (the ticket's page offers what the button does not). */
+export function mayDecide(waiver: string | null, has: (p: string) => boolean, lab: boolean): boolean {
+  const a = allowedOutcomes(has, lab);
+  return waiver !== "pending" && (a.paid || a.free || a.invoiced || a.pay_later);
+}
+
+/** The one main button of a visit card, by stage; null when this person has none here. At To pay it is for those who
+ *  take money; the others see "Waiting for payment" (Free, invoice and emergency are on the ticket's page). */
 export type VisitMain = "payment" | "call_in" | "close" | "finish";
 export function visitMainAction(c: { stage: VisitStage; service: string; waiver: string | null; status: string },
   has: (p: string) => boolean): VisitMain | null {
@@ -69,10 +77,8 @@ export function visitMainAction(c: { stage: VisitStage; service: string; waiver:
     return c.stage === "done" ? null : (has("queue.manage") || has("visit.checkin") || has("pharmacy.dispense")) ? "finish" : null;
   }
   switch (c.stage) {
-    case "payment": {
-      const a = allowedOutcomes(has, false);
-      return c.waiver === "pending" ? null : (a.paid || a.free || a.invoiced || a.pay_later) ? "payment" : null;
-    }
+    case "payment":
+      return c.waiver !== "pending" && allowedOutcomes(has, false).paid ? "payment" : null;
     case "waiting":
       return has("visit.close_clinical") || has("queue.manage") || has("visit.assign") || has("triage.record")
         || has("visit.checkin") ? "call_in" : null;
@@ -83,23 +89,18 @@ export function visitMainAction(c: { stage: VisitStage; service: string; waiver:
   }
 }
 
-/** The one main button of a lab card, by stage. Take sample to Give result open the request's page. */
-export type LabMain = "send" | "payment" | "sample" | "result" | "check" | "give";
-export function labMainAction(stage: LabStage, waiver: string | null, has: (p: string) => boolean): LabMain | null {
+/** The one main button of a lab ticket, by step. Take sample to Ready open the request's page. A ready result a doctor
+ *  asked for goes to that doctor ("Open"); a walk-in's is given to the patient. */
+export type LabMain = "payment" | "sample" | "result" | "check" | "open" | "give";
+export function labMainAction(stage: LabStage, waiver: string | null, has: (p: string) => boolean, forDoctor = false): LabMain | null {
   switch (stage) {
-    case "requested":
-      return has("lab.specimen.manage") || has("lab.request") || has("visit.checkin") || has("payment.record")
-        || has("invoice.bill_later") ? "send" : null;
-    case "payment": {
-      if (waiver === "pending") return null;
-      const a = allowedOutcomes(has, true);
-      return a.paid || a.free || a.invoiced || a.pay_later ? "payment" : null;
-    }
+    case "payment":
+      return waiver !== "pending" && allowedOutcomes(has, true).paid ? "payment" : null;
     // The request's page does the work (and checks who may): the button opens it.
     case "take_sample": return has("lab.worklist.read") ? "sample" : null;
     case "enter_result": return has("lab.worklist.read") ? "result" : null;
     case "check_result": return has("lab.worklist.read") ? "check" : null;
-    case "give_result": return has("lab.worklist.read") ? "give" : null;
+    case "give_result": return !has("lab.worklist.read") ? null : forDoctor ? "open" : "give";
     default: return null;
   }
 }
@@ -109,7 +110,7 @@ export const visitStepsBack = (c: { stage: VisitStage; service: string; status: 
   closedToday: boolean }) =>
   c.service === "consultation" && (c.stage === "with_doctor"
     || (c.stage === "done" && c.status === "clinically_closed" && c.leftReason === "finished" && c.closedToday));
-export const labStepsBack = (stage: LabStage) => stage === "payment" || stage === "enter_result";
+export const labStepsBack = (stage: LabStage) => stage === "enter_result";
 
 /** Urgent first, then by time (oldest first): the order of every column. */
 export function urgentFirst<T>(cards: T[], urgent: (c: T) => boolean, at: (c: T) => string): T[] {

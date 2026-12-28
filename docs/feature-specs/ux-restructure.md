@@ -1,5 +1,8 @@
 # UX restructure (product owner review of the preview, December 2026)
 
+> **Update (screen standard, phase 2, 28 December 2026):** Queue is no longer in the menu: it is Today (ADR 0012). The menu itself
+> changes in phase 5.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Visual style: ADR 0005 (the Lovable
 prototype `Jeromejoko/qlinicpal-health-os`, look only). Every PR keeps permissions, RLS, audit logging, MFA and the
 tests; old addresses redirect; every string is in English and French; each PR has a preview link and a test checklist.

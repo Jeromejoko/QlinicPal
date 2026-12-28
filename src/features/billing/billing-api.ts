@@ -287,7 +287,11 @@ export interface UnpaidInvoice {
   payerKind: "patient" | "insurer" | "employer" | "family" | null; payerName: string | null; dueOn: string | null;
   /** 03.08d: how the bill passed the payment gate (Billed to invoice, Emergency pay later…) and the reason given. */
   gateOutcome: GateOutcome | null; gateReason: string | null;
+  /** What the bill is for (screen standard, phase 2); empty on a database older than the app. */
+  billFor: BillFor[];
 }
+const BILL_FOR = ["consultation", "tests", "medicines", "other"] as const;
+export type BillFor = (typeof BILL_FOR)[number];
 
 /** 04.09: every invoice still owed at one site, or at every site the person works at, oldest first. */
 export async function listUnpaidInvoices(organizationId: string, facilityId: string | null = null): Promise<UnpaidInvoice[]> {
@@ -303,6 +307,7 @@ export async function listUnpaidInvoices(organizationId: string, facilityId: str
     patient: r.patient_id == null ? null
       : { id: String(r.patient_id), patientNumber: String(r.patient_number), familyName: String(r.family_name), givenNames: String(r.given_names) },
     totalMinor: Number(r.total_minor), paidMinor: Number(r.paid_minor), dueMinor: Number(r.due_minor), currency: r.currency as CurrencyCode,
+    billFor: BILL_FOR.filter((k) => ((r.bill_for as unknown as string[] | null | undefined) ?? []).includes(k)),
     payerKind: (r.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: r.payer_name == null ? null : String(r.payer_name),
     dueOn: r.due_on == null ? null : String(r.due_on),
     gateOutcome: oneOf(GATE_OUTCOMES, r.gate_outcome), gateReason: r.gate_reason == null ? null : String(r.gate_reason),

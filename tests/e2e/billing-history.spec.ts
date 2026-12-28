@@ -127,7 +127,7 @@ test("the patient record links to the billing history only for billing staff", a
   expect(state.rpcCalls.some((c) => c.name === "get_patient_billing")).toBe(false);
 });
 
-test("UAT-12 / UAT-14: an open visit bill is owed in Unpaid, and Today's To pay splits today from older bills", async ({ page }) => {
+test("UAT-12 / UAT-14: an open visit bill is owed in Unpaid, an open bill is marked, and the list follows a payment", async ({ page }) => {
   const state = freshState();
   seed(state, CASHIER);
   state.visits = [visit("v-1", "p-1", 1, { ticket_date: "2026-11-20", status: "clinically_closed" }), visit("v-3", "p-2", 3)];
@@ -138,14 +138,13 @@ test("UAT-12 / UAT-14: an open visit bill is owed in Unpaid, and Today's To pay 
     items: [{ id: "it-g", service_id: "svc-2", description: "Goutte épaisse", unit_price_minor: 1500, quantity: 1, line_total_minor: 1500 }] });
   await signIn(page, state);
 
-  const tile = page.getByTestId("tile-toPay");
-  await expect(tile).toContainText("2");
-  await expect(tile).toContainText(/6\s500\sFCFA · 1 aujourd'hui, 1 plus anciennes \(5\s000\sFCFA\)/);
-  await tile.click();
-  await expect(page).toHaveURL(/\/finance\/invoices\?view=unpaid$/);
+  await page.goto("/finance/invoices?view=unpaid");
   const rows = page.getByTestId("unpaid-invoice");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toContainText("MBALLA Paul");
+  // What each bill is for (screen standard, phase 2).
+  await expect(rows.nth(0).getByTestId("unpaid-for")).toHaveText("Consultation");
+  await expect(rows.nth(1).getByTestId("unpaid-for")).toHaveText("Autre");
   await expect(rows.nth(1).getByTestId("unpaid-bill-open")).toHaveText("Facture ouverte");
   await expect(rows.nth(1)).toContainText("ouverte aujourd'hui");
   await expect(rows.nth(1)).toContainText(/1\s500\sFCFA/);

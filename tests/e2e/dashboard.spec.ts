@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Today v2 (docs/feature-specs/today-v2.md): Today per role (09.01-09.05). Synthetic data only.
+// Today is the board of the day (docs/feature-specs/screen-standard-phase-2.md, ADR 0012); the setup list is in Settings.
+// Synthetic data only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage", "invoice.read"];
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "stock.read"];
 const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "finance.reports.read", "stock.read",
@@ -55,227 +56,92 @@ const day = (state: MockState) => {
     appointment_type: "consultation", note: null, status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 });
 };
 
-test("reception: header, the tiles they may see, every patient of the day in time order with wait and next step, activity", async ({ page }) => {
+const names = (page: Page, step: string) => page.getByTestId(`board-col-${step}`).getByTestId("card-name");
+
+test("reception: Today is the board of the day, with Check in as the one solid button; nothing else on the page", async ({ page }) => {
   const state = as(RECEPTION);
   day(state);
   await fixClock(page, state);
   await signIn(page, state);
   await expect(page).toHaveURL(/\/today$/);
-
-  // Header: the clinic and the site from their records, the greeting by first name, the site's time, the two actions.
-  const header = page.getByTestId("today-header");
-  await expect(header.getByTestId("today-clinic")).toHaveText(state.org.name);
-  await expect(header.getByTestId("today-branch")).toHaveText(state.facility.name);
-  await expect(header.getByTestId("today-greeting")).toHaveText("Bonjour, Aline");
-  await expect(header.getByTestId("today-clock")).toHaveText("10:00");
-  await expect(header.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  await expect(header.getByRole("link", { name: "Enregistrer un patient" })).toHaveAttribute("href", "/patients/new");
-  await expect(page.getByTestId("today-bell")).toHaveCount(0);
-
-  // Tiles: patients, waiting, to pay; never revenue for the front desk.
-  await expect(page.getByTestId("tile-patients")).toHaveText("Patients2 / 1vus / attendus aujourd'hui");
-  await expect(page.getByTestId("tile-waiting")).toHaveText("En attente3Attente la plus longue : 75 min");
-  await expect(page.getByTestId("tile-toPay")).toBeVisible();
-  await expect(page.getByTestId("tile-revenue")).toHaveCount(0);
-
-  // The day in time order: the finished first visit (#1) stays first; the 09:00 appointment comes before 09:12.
-  const rows = page.getByTestId("today-row");
-  await expect(rows).toHaveCount(6);
-  await expect(page.getByTestId("today-ticket")).toHaveText(["#1", "#2", "#4", "", "#3", "#5"]);
-  await expect(rows.nth(0)).toContainText("MBALLA FICTIF");
-  await expect(rows.nth(0)).toContainText("Terminé");
-  await expect(rows.nth(3)).toContainText("EKANI FICTIF");
-  await expect(rows.nth(3)).toContainText("Réservé");
-  // Wait: minutes since check-in while waiting; amber over 30, red over 60.
-  await expect(rows.nth(2).getByTestId("today-wait")).toHaveText("75 min");
-  await expect(rows.nth(2).getByTestId("today-wait")).toHaveClass(/text-danger/);
-  await expect(rows.nth(4).getByTestId("today-wait")).toHaveText("48 min");
-  await expect(rows.nth(4).getByTestId("today-wait")).toHaveClass(/text-warning/);
-  await expect(rows.nth(5).getByTestId("today-wait")).toHaveClass(/text-muted/);
-  await expect(rows.nth(1).getByTestId("today-wait")).toHaveText("");
-  // One next step per row, shown only to who may take it: a booked patient arrives by paying (reception-queue.md);
-  // the desk calls a waiting patient in (03.08-queue-fixes.md); Send on is the doctor's.
-  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Faire entrer");
-  await expect(rows.nth(3).getByRole("link", { name: "Ouvrir dans la file" })).toHaveAttribute("href", "/visits?focus=a-1");
-  await expect(rows.nth(1).getByTestId("flow-next")).toHaveCount(0);
-  await expect(rows.nth(0).getByTestId("flow-next")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Patients du jour" }).getByRole("link", { name: "Voir tout le planning" })).toBeVisible();
-
-  // Activity: today's events, newest first.
-  const activity = page.getByTestId("today-activity").getByRole("listitem");
-  await expect(activity.first()).toHaveText("09:58BELLO FICTIVE Test est arrivé(e)");
-  await expect(page.getByTestId("today-activity")).toContainText("MBALLA FICTIF Test : visite terminée");
-  await expect(page.getByTestId("today-needs")).toContainText("Tout est à jour");
+  await expect(names(page, "expected")).toHaveText(["Ekani Fictif Test"]);
+  // Urgent first, then in order of arrival.
+  await expect(names(page, "waiting")).toHaveText(["Essomba Fictif Test", "Atangana Fictif Test", "Bello Fictive Test"]);
+  await expect(page.getByTestId("board-col-waiting").getByTestId("ticket-side")).toHaveText(["48 min", "1 h 15", "2 min"]);
+  await expect(names(page, "with_doctor")).toHaveText(["Ngo Fictive Test"]);
+  await expect(names(page, "done")).toHaveText(["Mballa Fictif Test"]);
+  // One solid button: Check in. The tickets' buttons are soft.
+  await expect(page.getByTestId("board-check-in")).toHaveClass(/(^|\s)bg-brand(\s|$)/);
+  await expect(page.getByTestId("board-columns").locator("button.bg-brand")).toHaveCount(0);
+  // ADR 0012: no number cards, greeting, clock, activity, Register or Book on Today.
+  const main = page.getByRole("main");
+  await expect(main).not.toContainText(/Bonjour|Activité|Attente la plus longue/);
+  await expect(main.getByRole("link", { name: /Enregistrer un patient|Prendre rendez-vous/ })).toHaveCount(0);
+  await expect(page.getByTestId("today-needs")).toHaveCount(0);
 });
 
-test("a doctor: Dr and the family name, Close consultation and Call in (to themselves), lab results to review", async ({ page }) => {
+test("a doctor: Finish and Start on the board; what needs action is one small line", async ({ page }) => {
   const state = as(["patient.read", "clinical.read", "clinical.write", "queue.manage", "visit.close_clinical"],
     { clinical: { my_lab_ready: 2 } });
   state.roleKey = "doctor";
   day(state);
   await fixClock(page, state);
   await signIn(page, state);
-  await expect(page.getByTestId("today-greeting")).toHaveText("Bonjour, Dr Mbarga");
-  const rows = page.getByTestId("today-row");
-  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Clôturer la consultation");
-  await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Faire entrer");
-  await expect(page.getByTestId("tile-waiting")).toBeVisible();
-  await expect(page.getByTestId("tile-toPay")).toHaveCount(0);
-  await expect(page.getByTestId("today-needs").getByRole("link", { name: /Résultats de labo à lire/ })).toContainText("2");
-  // Call in from Today names no doctor: the server takes the doctor pressing it.
-  await rows.nth(2).getByTestId("flow-next").click();
-  await expect.poll(() => state.visits.find((v) => v.id === "v-4")!.status).toBe("in_care");
-  const call = state.rpcCalls.find((c) => c.name === "start_visit")!.body;
-  expect(call).toMatchObject({ p_visit_id: "v-4" });
-  expect(call.p_doctor_membership_id ?? null).toBeNull();
-  expect(state.visits.find((v) => v.id === "v-4")!.with_membership_id).toBe("m-owner");
+  await expect(page.getByTestId("board-col-with_doctor").getByTestId("card-main")).toHaveText("Terminer");
+  await expect(page.getByTestId("board-col-waiting").getByTestId("card-main").first()).toHaveText("Commencer");
+  await expect(page.getByTestId("board-check-in")).toHaveCount(0);
+  await expect(page.getByTestId("need-labReview")).toHaveText("Résultats de labo à lire 2");
 });
 
-test("the lab: its tile and its open requests; no finance and no patient list", async ({ page }) => {
+test("the lab follows the day's patients without buttons; the storekeeper has no board, and Today says so", async ({ page }) => {
   const state = as(LAB);
   day(state);
   await fixClock(page, state);
   await signIn(page, state);
-  await expect(page.getByTestId("tile-lab")).toHaveText("Résultats de labo en attente0");
-  await expect(page.getByTestId("tile-toPay")).toHaveCount(0);
-  await expect(page.getByTestId("tile-revenue")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Patients du jour" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Demandes d'examens" })).toContainText("Aucune demande en cours sur ce site.");
-  await page.getByTestId("tile-lab").click();
-  await expect(page).toHaveURL(/\/lab$/);
+  await expect(page.getByTestId("today-board")).toBeVisible();
+  await expect(page.getByTestId("today-board").getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("board-check-in")).toHaveCount(0);
+  state.permissions = ["stock.read"];
+  await page.reload();
+  await expect(page.getByTestId("today-no-board")).toBeVisible();
+  await expect(page.getByTestId("today-board")).toHaveCount(0);
 });
 
-test("the owner: revenue split cash / mobile money, stock in red, what needs action with links", async ({ page }) => {
+test("the owner: what needs action, with links; no revenue on Today", async ({ page }) => {
   const state = as([...OWNER, "invoice.read"], { management: { stock: { low: 3, expiring: 0 } }, approvals: { expenses: 2 } });
   day(state);
-  state.receipts.push({ id: "r-1", receipt_number: "ESP-REC-2026-000001", invoice_id: "i-x", total_minor: 5000, received_at: at("08:30"),
-    parts: [{ method: "cash", provider: null, reference: null, amount_minor: 3000 },
-      { method: "mobile_money", provider: "mtn", reference: "MP2612110001", amount_minor: 2000 }], invoice_after: {} });
   await fixClock(page, state);
   await signIn(page, state);
-  await expect(page.getByTestId("tile-revenue")).toContainText(/5\s000\sFCFA/);
-  await expect(page.getByTestId("tile-revenue")).toContainText(/Espèces 3\s000\sFCFA · Mobile 2\s000\sFCFA/);
-  await expect(page.getByTestId("tile-stock").locator(".text-danger")).toHaveText("3");
   const needs = page.getByTestId("today-needs");
   await expect(needs.getByRole("link", { name: /Stock sous le minimum/ })).toContainText("3");
+  await expect(page.getByRole("main")).not.toContainText("FCFA");
   await needs.getByRole("link", { name: /Dépenses à approuver/ }).click();
   await expect(page).toHaveURL(/\/finance\/expenses$/);
 });
 
-test("phone (375 px): the tiles sit two per row and the patients become cards", async ({ page }) => {
+test("phone (375 px): one step at a time, no sideways scrolling, on the board and on a ticket's page", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const state = as(RECEPTION);
   day(state);
   await fixClock(page, state);
   await signIn(page, state);
-  const tiles = page.getByTestId("today-numbers").getByRole("listitem");
-  const [a, b, c] = await Promise.all([0, 1, 2].map((i) => tiles.nth(i).boundingBox()));
-  expect(Math.round(a!.y)).toBe(Math.round(b!.y));
-  expect(c!.y).toBeGreaterThan(a!.y);
-  expect(a!.width).toBeLessThan(375 / 2);
-  // No sideways scrolling.
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await expect(page.getByTestId("today-row").first()).toContainText("MBALLA FICTIF");
+  await page.getByTestId("board-tab-waiting").click();
+  await expect(names(page, "waiting").first()).toBeVisible();
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+  expect(await width()).toBeLessThanOrEqual(375);
+  await names(page, "waiting").first().click();
+  await expect(page.getByTestId("ticket-sheet")).toBeVisible();
+  expect(await width()).toBeLessThanOrEqual(375);
 });
 
-test("ADR 0006: the owner also runs the front desk: register a patient and check one in from Today", async ({ page }) => {
-  await signIn(page, as([...OWNER, "patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage"]));
-  const main = page.getByRole("main");
-  // Checking in is the main (filled) button; registering stays secondary (backlog task 3).
-  const checkIn = main.getByRole("link", { name: "Enregistrer une arrivée" });
-  await expect(checkIn).toHaveAttribute("href", "/visits?arrive=walk-in");
-  await expect(checkIn).toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  await expect(main.getByRole("link", { name: "Enregistrer un patient" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  await main.getByRole("link", { name: "Enregistrer un patient" }).click();
-  await expect(page).toHaveURL(/\/patients\/new$/);
-});
-
-test("ADR 0006: without the front-desk permissions the owner's Today has no action buttons", async ({ page }) => {
-  await signIn(page, as(OWNER));
-  const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "Voir les rapports" })).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Enregistrer un patient" })).toHaveCount(0);
-  await expect(main.getByRole("link", { name: "Enregistrer une arrivée" })).toHaveCount(0);
-});
-
-// Greeting actions (UAT-38): Check in on the greeting's line, on the right; Register and Book on the line below.
-// The patients card keeps only "View full schedule".
-const ACTIONS = ["Enregistrer un patient", "Prendre rendez-vous"];
-/** The links of the header, in reading order: the main button first, then the line below. */
-const headerLinks = (page: Page) => page.getByTestId("today-header").getByTestId("page-header").getByRole("link");
-
-test("greeting actions: Check in on the greeting's line, Register and Book below; Book opens the booking flow; the patients card has no Book button", async ({ page }) => {
-  const state = as(RECEPTION);
-  day(state);
-  await fixClock(page, state);
+test("ADR 0006: the owner also runs the front desk: Check in is there with its permission, and only then", async ({ page }) => {
+  const state = as(OWNER);
   await signIn(page, state);
-  const actions = page.getByTestId("today-actions");
-  await expect(actions.getByRole("link")).toHaveText(ACTIONS);
-  await expect(actions.getByRole("link", { name: "Enregistrer un patient" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  await expect(actions.getByRole("link", { name: "Prendre rendez-vous" })).not.toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  const main = page.getByTestId("page-action").getByRole("link", { name: "Enregistrer une arrivée" });
-  await expect(main).toHaveClass(/(^|\s)bg-brand(\s|$)/);
-  // Right-aligned on the greeting's line: it ends where the header's content ends.
-  const header = (await page.getByTestId("today-header").boundingBox())!;
-  const last = (await main.boundingBox())!;
-  expect(Math.abs(header.x + header.width - 2 * 2 - 20 - (last.x + last.width))).toBeLessThanOrEqual(2);
-  const greeting = (await page.getByTestId("today-greeting").boundingBox())!;
-  expect(Math.abs(last.y + last.height / 2 - (greeting.y + greeting.height / 2))).toBeLessThan(24);
-  expect((await actions.boundingBox())!.y).toBeGreaterThan(last.y + last.height - 1);
-
-  const patients = page.getByRole("region", { name: "Patients du jour" });
-  await expect(patients.getByRole("link", { name: "Prendre rendez-vous" })).toHaveCount(0);
-  await expect(patients.getByRole("link", { name: "Voir tout le planning" })).toHaveAttribute("href", "/appointments");
-
-  await actions.getByRole("link", { name: "Prendre rendez-vous" }).click();
-  await expect(page).toHaveURL(/\/appointments\/book$/);
-  await expect(page.getByRole("form", { name: "Prendre rendez-vous" })).toBeVisible();
-});
-
-test("greeting actions: no patient yet, the sentence links to booking and to check-in", async ({ page }) => {
-  await signIn(page, as(RECEPTION));
-  const empty = page.getByTestId("today-patients-empty");
-  await expect(empty).toHaveText("Aucun patient pour l'instant aujourd'hui. Prenez un rendez-vous ou enregistrez l'arrivée d'un patient sans rendez-vous.");
-  await expect(empty.getByRole("link", { name: "enregistrez l'arrivée d'un patient sans rendez-vous" })).toHaveAttribute("href", "/visits?arrive=walk-in");
-  await empty.getByRole("link", { name: "Prenez un rendez-vous" }).click();
-  await expect(page).toHaveURL(/\/appointments\/book$/);
-});
-
-test("greeting actions in English: the three labels and the empty sentence", async ({ page }) => {
-  await mockSupabase(page, as(RECEPTION));
-  await page.goto("/sign-in");
-  await page.getByRole("group", { name: "Langue" }).getByRole("button", { name: "English" }).click();
-  await page.getByLabel("Email", { exact: true }).fill("aline@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("correct-horse");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(headerLinks(page)).toHaveText(["Check a patient in", "Register a patient", "Book appointment"]);
-  await expect(page.getByTestId("today-patients-empty")).toHaveText("No patient yet today. Book an appointment or check a walk-in in.");
-});
-
-test("greeting actions: each button only with its permission", async ({ page }) => {
-  // Check-in only: one button, and the empty sentence offers only check-in.
-  await signIn(page, as(["patient.read", "visit.checkin", "queue.manage"]));
-  await expect(headerLinks(page)).toHaveText(["Enregistrer une arrivée"]);
-  await expect(page.getByTestId("today-actions")).toHaveCount(0);
-  await expect(page.getByTestId("today-patients-empty")).toHaveText(
-    "Aucun patient pour l'instant aujourd'hui. Enregistrez l'arrivée d'un patient sans rendez-vous.");
-});
-
-test("greeting actions: the lab technician sees none of the three", async ({ page }) => {
-  await signIn(page, as(LAB));
-  await expect(headerLinks(page)).toHaveCount(0);
-});
-
-test("greeting actions at 375 px: Check in still on the greeting's line, the two others below", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  await signIn(page, as(RECEPTION));
-  const main = (await page.getByTestId("page-action").getByRole("link", { name: "Enregistrer une arrivée" }).boundingBox())!;
-  const greeting = (await page.getByTestId("today-greeting").boundingBox())!;
-  expect(main.x).toBeGreaterThan(greeting.x);
-  expect(main.x + main.width).toBeLessThanOrEqual(375);
-  const actions = page.getByTestId("today-actions");
-  for (const name of ACTIONS) expect((await actions.getByRole("link", { name }).boundingBox())!.y).toBeGreaterThan(main.y + main.height - 1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await expect(page.getByTestId("board-check-in")).toHaveCount(0);
+  state.permissions = [...OWNER, "patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage"];
+  await page.reload();
+  await page.getByTestId("board-check-in").click();
+  await expect(page.getByTestId("walk-in-dialog")).toBeVisible();
 });
 
 test("01.02: the owner sees what is left to set up, follows a step, and can hide the list", async ({ page }) => {
@@ -283,6 +149,9 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   state.setup = { done: ["prices"] };
   state.facility.phone = "+237 600 000 000";
   await signIn(page, state);
+  // In Settings, no longer on Today (ADR 0012).
+  await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
+  await page.goto("/settings");
   const list = page.getByTestId("setup-checklist");
   // Folded into one small button until clicked (backlog task 5).
   await expect(list.getByRole("heading", { name: "Configurez votre clinique" })).toHaveCount(0);
@@ -296,7 +165,7 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   await list.getByRole("link", { name: /Définir les horaires des médecins/ }).click();
   await expect(page).toHaveURL(/\/staff$/);
 
-  await page.getByRole("link", { name: "Aujourd'hui" }).first().click();
+  await page.goto("/settings");
   await page.getByTestId("setup-checklist").getByRole("button", { name: "Terminer la configuration · 3/9" }).click();
   await page.getByTestId("setup-checklist").getByRole("button", { name: "Replier" }).click();
   await expect(page.getByRole("heading", { name: "Configurez votre clinique" })).toHaveCount(0);
@@ -305,7 +174,7 @@ test("01.02: the owner sees what is left to set up, follows a step, and can hide
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "dismiss_setup_checklist")).toHaveLength(1);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("queue-services-form")).toBeVisible();
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
 });
 
@@ -314,6 +183,7 @@ test("01.02: the setup list is hidden once everything is done", async ({ page })
   state.setup = { done: ["clinic_details", "departments", "prices", "medicine_prices", "reagents", "team", "opening_hours", "first_patient", "first_visit"] };
   const answered = page.waitForResponse((r) => r.url().endsWith("/rpc/setup_progress"));
   await signIn(page, state);
+  await page.goto("/settings");
   await answered;
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
 });
@@ -321,8 +191,6 @@ test("01.02: the setup list is hidden once everything is done", async ({ page })
 test("01.02: the setup list is never shown to roles that cannot manage the clinic", async ({ page }) => {
   await signIn(page, as(RECEPTION, { reception: { waiting_triage: 0, waiting_doctor: 0, urgent_waiting: 0, in_care: 0, new_patients: 0,
     appointments: { to_come: 0, late: 0, arrived: 0, no_show: 0, cancelled: 0 } } }));
-  await expect(page.getByRole("region", { name: "Patients du jour" })).toBeVisible();
-  // The tiles show even at 0.
-  await expect(page.getByTestId("tile-waiting")).toContainText("0");
+  await expect(page.getByTestId("today-board")).toBeVisible();
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
 });

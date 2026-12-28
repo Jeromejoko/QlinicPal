@@ -45,7 +45,7 @@ for (const width of [1280, 375]) {
     state.permissions = OWNER;
     await signIn(page, state);
     await page.setViewportSize({ width, height: 900 });
-    for (const path of ["/today", "/appointments", "/visits", "/patients", "/lab", "/pharmacy", "/stock", "/finance", "/reports", "/staff", "/settings"]) {
+    for (const path of ["/today", "/appointments", "/today?view=backlog", "/patients", "/lab", "/pharmacy", "/stock", "/finance", "/reports", "/staff", "/settings"]) {
       await page.goto(path);
       await checkHeader(page, width);
     }
@@ -56,11 +56,11 @@ test("UAT-38: the main buttons named in the test notes sit on the title's line, 
   const state = freshState();
   state.permissions = OWNER;
   await signIn(page, state);
-  for (const [path, name] of [["/lab", "+ Nouvelle demande"], ["/patients", "Enregistrer un patient"], ["/visits", "Enregistrer une arrivée"],
-    ["/today", "Enregistrer une arrivée"], ["/staff", "Ajouter un membre"]] as const) {
+  for (const [path, name] of [["/lab", "+ Nouvelle demande"], ["/patients", "Enregistrer un patient"],
+    ["/today", "Enregistrer l'arrivée"], ["/staff", "Ajouter un membre"]] as const) {
     await page.goto(path);
     const action = page.getByTestId("page-action");
-    await expect(action.getByRole(name.startsWith("+") || path === "/patients" || path === "/today" ? "link" : "button", { name })).toBeVisible();
+    await expect(action.getByRole(name.startsWith("+") || path === "/patients" ? "link" : "button", { name })).toBeVisible();
     // Patients: the only button on the title's line (it was last of four).
     await expect(action.locator("a, button")).toHaveCount(1);
   }

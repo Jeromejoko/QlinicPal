@@ -136,6 +136,19 @@ Pull requests [#165](https://github.com/Jeromejoko/QlinicPal/pull/165) (payment 
 If a screen shows an error, promote the previous Vercel deployment only if the database was not migrated; otherwise fix
 forward with a new migration (never edit an applied one; restore the backup only as a last resort).
 
+## 1d. Screen standard ⏳ one production database update after each phase that has one
+Brief: `docs/design/screen-standard/README.md`. The app works before and after each update, so there is no hurry between the
+two.
+
+- **Phase 1**: `20270322000001`.
+- **Phase 2** (Today and Laboratory, ADR 0012): `20270323000001_today_and_laboratory.sql`, after phase 1's.
+
+1. **Backup first**, then **Actions → Apply database migrations → Run workflow → production**, and approve.
+2. **Check.** Laboratory has five steps and no request at Requested; Check in offers Consultation and Laboratory; Finance →
+   Unpaid says what each bill is for.
+3. **Tell the staff**: the Queue is now Today; the other actions of a ticket are on its page; Pharmacy is no longer a
+   check-in (use the counter sale). A clinic that does imaging turns it on in **Settings → Check-in services**.
+
 ## 2. Web app and database at the same version
 The web app on Vercel and the database are updated separately. While the database is behind, the newest screens
 (today: the simpler queue board, and discarding a batch, stopping a reading and other conditions in register import)

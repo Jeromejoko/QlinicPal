@@ -37,13 +37,14 @@ under **Administration**, at the bottom of the menu.
    WhatsApp a été fermé sans envoyer, **Annuler**. / **Appointments → Reminders to send** (several times a day):
    **Send on WhatsApp** opens WhatsApp with the message written, send it; for patients without WhatsApp, call, then
    **Called** or **No answer**. If WhatsApp was closed without sending, **Undo**.
-4. Sans rendez-vous : **Visites → Nouvelle arrivée** ou depuis la fiche patient, **Enregistrer l'arrivée** ; priorité
+4. Sans rendez-vous : **Aujourd'hui → Enregistrer l'arrivée** ou depuis la fiche patient, **Enregistrer l'arrivée** ; priorité
    *urgent* si besoin.
    / Walk-in: from the patient record, check in; priority *urgent* when needed.
-5. **Visites** : la file d'attente du jour, avec le ticket de chaque patient. / Today's queue, with each ticket.
+5. **Aujourd'hui** : tous les patients du jour, un ticket chacun, un bouton par ticket ; touchez le ticket pour les autres
+   actions. / **Today**: every patient of the day, one ticket and one button each; tap a ticket for the other actions.
 
 ## Infirmier / Nurse
-1. **Visites** : appelez le patient, saisissez les constantes, puis envoyez-le au médecin.
+1. **Aujourd'hui** : appelez le patient, saisissez les constantes, puis envoyez-le au médecin.
    / Call the patient, record vital signs, then send them to the doctor.
 2. Une erreur dans des constantes : barrez-les avec un motif, puis saisissez les bonnes (rien n'est effacé).
    / A mistake in vital signs: strike them with a reason, then enter the right ones (nothing is erased).
@@ -65,7 +66,7 @@ under **Administration**, at the bottom of the menu.
    Sales → Hand over. Unpaid on the same day: Cancel the sale.
 
 ## Médecin / Doctor
-1. **Visites** : appelez le patient (une consultation non payée ne peut pas être appelée, sauf urgence).
+1. **Aujourd'hui** : appelez le patient (une consultation non payée ne peut pas être appelée, sauf urgence).
    / Call the patient (an unpaid consultation cannot be called, except emergencies).
 2. Écrivez la note : le brouillon s'enregistre tout seul. Ajoutez diagnostic, ordonnance, demandes d'examens ou
    d'orientation. / Write the note: the draft saves itself. Add diagnosis, prescription, lab or referral requests.

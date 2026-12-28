@@ -16,7 +16,7 @@ import {
 } from "./orders-api";
 
 /**
- * UAT-40: the same steps as the worklist (Waiting for payment, Take sample, Enter result, Check result, Give result),
+ * UAT-40: the same steps as the worklist (To pay, Take sample, Enter result, Check result, Ready),
  * then "Given to patient" once handed over (UAT-43).
  */
 export function Lifecycle({ order }: { order: LabOrderDetail }) {
@@ -27,7 +27,7 @@ export function Lifecycle({ order }: { order: LabOrderDetail }) {
   const at = LAB_STEPS.indexOf(step);
   const pill = (done: boolean, current: boolean) => done
     ? "rounded-full bg-success-soft px-2.5 py-1 font-semibold text-success"
-    : current ? "rounded-full border-2 border-ink px-2.5 py-1 font-semibold text-ink" : "rounded-full border border-line px-2.5 py-1 text-muted";
+    : current ? "rounded-full border border-ink px-2.5 py-1 font-semibold text-ink" : "rounded-full border border-line px-2.5 py-1 text-muted";
   return (
     <ol aria-label={t("labx.lifecycle")} className="flex flex-wrap gap-x-1 gap-y-2 text-sm" data-testid="lab-lifecycle">
       {LAB_STEPS.map((s, n) => {
@@ -92,7 +92,7 @@ export function PayPanel({ organizationId, order, onPaid }: {
 
   if (receipt) {
     return (
-      <section aria-labelledby="pay-title" className="flex flex-col gap-2 rounded-card border-2 border-success bg-surface p-4" role="status">
+      <section aria-labelledby="pay-title" className="flex flex-col gap-2 rounded-[14px] border border-success bg-surface p-4" role="status">
         <h2 id="pay-title" className="text-lg font-bold">{t("labx.payTitle")}</h2>
         <p className="font-semibold text-success">{t("labx.paidReceipt", { number: receipt.number ?? "" })}</p>
         {receipt.id && (
@@ -106,7 +106,7 @@ export function PayPanel({ organizationId, order, onPaid }: {
   if (!order.payFirst) return null;
 
   return (
-    <section aria-labelledby="pay-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
+    <section aria-labelledby="pay-title" className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4">
       <h2 id="pay-title" className="text-lg font-bold">{t("labx.payTitle")}</h2>
       {bill && bill.dueMinor > 0 && <p className="text-lg font-bold" data-testid="lab-due">{t("labx.due", { amount })}</p>}
       {canTake && bill?.labVisit ? (
@@ -162,7 +162,7 @@ export function CancelPanel({ organizationId, order, onCancelled, onClose }: {
 
   return (
     <form onSubmit={(e) => void submit(e)} aria-label={t("labx.cancelTitle", { number: order.orderNumber })}
-      className="flex flex-col gap-3 rounded-card border-2 border-danger bg-surface p-4">
+      className="flex flex-col gap-3 rounded-[14px] border border-danger bg-surface p-4">
       <h2 className="text-lg font-bold">{t("labx.cancelTitle", { number: order.orderNumber })}</h2>
       <p className="text-sm text-muted">{t("labx.cancelHint")}</p>
       <TextField label={t("labx.cancelReason")} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
@@ -204,7 +204,7 @@ export function DeliverPanel({ organizationId, order, when, onDelivered }: {
   // One main button: "Given to patient" for the lab while it is not handed over; otherwise printing is the main one.
   const giveIsMain = canGive && !given;
   return (
-    <section aria-labelledby="deliver-title" className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4">
+    <section aria-labelledby="deliver-title" className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4">
       <h2 id="deliver-title" className="text-lg font-bold">{t("labx.deliverTitle")}</h2>
       {!given && <p className="text-sm text-muted">{t("labx.deliverHint")}</p>}
       <div className="flex flex-wrap items-center gap-2">

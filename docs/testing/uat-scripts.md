@@ -40,13 +40,13 @@ Amounts in XAF. / Montants en XAF.
 |---|---|---|---|
 | 1.1 | Reception | **Patients → Nouveau**: register the test patient. / Enregistrez la patiente de test. | A patient number is given. Searching "Ngono" finds her. / Un numéro patient est attribué ; la recherche la trouve. |
 | 1.2 | Reception | **Rendez-vous**: book the next free slot with Dr Daniel, consultation. | The appointment shows in the day. / Le rendez-vous apparaît dans la journée. |
-| 1.3 | Reception | When she arrives, check her in: priority normal, waiting for triage. / À son arrivée, enregistrez-la : priorité normale, en attente de triage. | **Visites**: she has a ticket number and waits for triage. / Elle a un ticket et attend le triage. |
+| 1.3 | Reception | When she arrives, check her in: priority normal, waiting for triage. / À son arrivée, enregistrez-la : priorité normale, en attente de triage. | **Aujourd'hui**: she has a ticket number and waits for triage. / Elle a un ticket et attend le triage. |
 
 ## 2. Nurse / Infirmier
 
 | # | Who | Do / Faire | Expected / Attendu |
 |---|---|---|---|
-| 2.1 | Nurse | **Visites**: call her. Record T 39.2 °C, pulse 104, BP 118/76, weight 62 kg, height 165 cm. | The measures are saved and shown on her visit. / Les mesures sont enregistrées et visibles sur sa visite. |
+| 2.1 | Nurse | **Aujourd'hui**: call her. Record T 39.2 °C, pulse 104, BP 118/76, weight 62 kg, height 165 cm. | The measures are saved and shown on her visit. / Les mesures sont enregistrées et visibles sur sa visite. |
 | 2.2 | Nurse | Send her to the doctor. / Envoyez-la au médecin. | She waits for the doctor. / Elle attend le médecin. |
 | 2.3 | Doctor | Try to call her now. / Essayez de l'appeler maintenant. | **Refused: the consultation is not paid.** (Urgent patients are never blocked.) / **Refusé : consultation non payée.** (Les urgences ne sont jamais bloquées.) |
 

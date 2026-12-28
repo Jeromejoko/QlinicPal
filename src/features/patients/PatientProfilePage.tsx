@@ -310,7 +310,7 @@ export function PatientProfilePage() {
                 {" · "}{t("visit.since", { time: dateTime.format(new Date(record.activeVisit.checkedInAt)) })}
                 {record.activeVisit.priority === "urgent" && <> {" "}<Badge tone="danger">{t("queue.urgent")}</Badge></>}
               </span>
-              <Link to="/visits" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("visit.openQueue")}</Link>
+              <Link to="/today" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("visit.openQueue")}</Link>
             </div>
           ) : editing === "checkin" && organizationId ? (
             <Card className="flex flex-col gap-4 p-5">

@@ -82,6 +82,9 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
     const demo = await seedDemoClinic(local, { tag: `g${Date.now().toString(36)}` });
     const org = demo.organizationId;
     const facility = demo.facilityId;
+    // Its own name: the check below counts by clinic, and the first demo clinic has a request waiting at To pay.
+    const clinicName = `${demo.clinicName} (avant)`;
+    await asSuperuser("update organizations set name = $2 where id = $1", [org, clinicName]);
     // What 20270319000001 did to rows made before the gate: outcome 'before_gate' (its decisions, append-only, stay).
     // The same flags as the migration's Part 7, in one transaction.
     const client = await pool.connect();
@@ -122,7 +125,7 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
     const { readFileSync } = await import("node:fs");
     const check = await asSuperuser<{ clinic: string; kind: string; stage: string; gate: string; tickets: number }>(
       readFileSync("scripts/gate-check.sql", "utf8"));
-    const ours = check.rows.filter((r) => r.clinic === demo.clinicName);
+    const ours = check.rows.filter((r) => r.clinic === clinicName);
     expect(ours.length).toBeGreaterThan(0);
     expect(ours.every((r) => r.stage !== "payment")).toBe(true);
   });

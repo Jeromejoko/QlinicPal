@@ -52,7 +52,7 @@ export function SetupChecklist({ organizationId, compact = false }: { organizati
   if (!open) return <div data-testid="setup-checklist">{toggle}</div>;
 
   return (
-    <section id="setup-panel" aria-labelledby="setup-title" data-testid="setup-checklist" className="rounded-card border-2 border-ink bg-surface p-5">
+    <section id="setup-panel" aria-labelledby="setup-title" data-testid="setup-checklist" className="rounded-[14px] border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="setup-title" className="text-lg font-bold">{t("setup.title")}</h2>

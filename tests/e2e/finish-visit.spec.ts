@@ -24,7 +24,7 @@ function seed(state: MockState, permissions: string[]) {
     blocks: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, start: "08:00", end: "12:00" })) });
 }
 
-/** The doctor's main button on the With doctor card: Close consultation. */
+/** The doctor's button on the With doctor ticket: Finish. */
 async function closeConsultation(page: Page) {
   await page.getByTestId("board-col-with_doctor").getByTestId("queue-card").getByTestId("card-main").click();
   return page.getByTestId("close-dialog");
@@ -40,13 +40,13 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("Close consultation with a follow-up at a free time: Done at once, the ticket stays C-001, the appointment is booked", async ({ page }) => {
+test("Finish with a follow-up at a free time: Done at once, the ticket stays C-001, the appointment is booked", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   const form = await closeConsultation(page);
-  await expect(form).toContainText("Clôturer la consultation de Atangana Fictive");
+  await expect(form).toContainText("Terminer la consultation de Atangana Fictive");
   await form.getByTestId("close-follow-up").check();
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
   const times = form.getByTestId("follow-up-times");
@@ -66,11 +66,11 @@ test("Close consultation with a follow-up at a free time: Done at once, the tick
   expect(state.visits[0]!.left_queue_at).toBeTruthy();
 });
 
-test("a follow-up with a day but no time waits in the Follow-up backlog for reception", async ({ page }) => {
+test("a follow-up with a day but no time waits in Backlog for reception", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   const form = await closeConsultation(page);
   await form.getByTestId("close-follow-up").check();
   await form.getByLabel("Date du suivi").fill(day(30));
@@ -83,7 +83,6 @@ test("a follow-up with a day but no time waits in the Follow-up backlog for rece
 
   state.permissions = RECEPTION;
   await page.reload();
-  await page.getByTestId("queue-tab-follow_up").click();
-  await page.getByTestId("queue-view-backlog").click();
+  await page.getByTestId("today-backlog").click();
   await expect(page.getByTestId("backlog-follow_up").getByTestId("backlog-item")).toContainText("Atangana Fictive");
 });

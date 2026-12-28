@@ -158,7 +158,7 @@ test.describe("phone list", () => {
     await expect(page.getByTestId("patient-appointments")).toContainText("Annulé");
   });
 
-  test("Open in queue shows the Expected row on the board; Check in makes the arrival", async ({ page }) => {
+  test("Open Today shows the Expected ticket on the board; Check in makes the arrival", async ({ page }) => {
     const state = freshState();
     seed(state, [...RECEPTION, "payment.record", "invoice.read"]);
     withHours(state);
@@ -168,10 +168,10 @@ test.describe("phone list", () => {
     await page.getByTestId("calendar-appointment").click();
     const panel = page.getByTestId("appointment-panel");
     await expect(panel).toContainText("Note : Vient avec sa mère");
-    // Queue arrival controls: "Open in queue" jumps to the card on the board; Move and Cancel stay.
+    // Queue arrival controls: "Open Today" jumps to the ticket on the board; Move and Cancel stay.
     await expect(panel.getByRole("button", { name: "Déplacer" })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Annuler le rendez-vous" })).toBeVisible();
-    await panel.getByRole("link", { name: "Ouvrir dans la file" }).click();
+    await panel.getByRole("link", { name: "Ouvrir Aujourd'hui" }).click();
     const booked = page.getByTestId("booked-card").filter({ hasText: "Ngo Testa Hélène" });
     await expect(booked).toHaveClass(/ring-brand/);
     await booked.getByTestId("booked-next").click();
@@ -220,13 +220,14 @@ test("a cashier has no appointments menu and is sent away", async ({ page }) => 
   await expect(page).toHaveURL(/\/today$/);
 });
 
-test("UX plan PR 1: 'Prendre rendez-vous' is one click away on the dashboard, in Appointments and in the patient file", async ({ page }) => {
+test("UX plan PR 1: 'Prendre rendez-vous' is one click away in Appointments and in the patient file", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   withHours(state);
   await signIn(page, state);
-  // Dashboard → booking page, the patient is chosen there.
-  await page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" }).click();
+  // Appointments → booking page, the patient is chosen there (no longer on Today: ADR 0012).
+  await page.goto("/appointments");
+  await page.getByRole("main").getByRole("link", { name: "Nouveau rendez-vous" }).click();
   await expect(page).toHaveURL(/\/appointments\/book$/);
   const form = page.getByRole("form", { name: "Prendre rendez-vous" });
   await form.getByLabel("Trouver le patient").fill("Mballa");
@@ -236,11 +237,6 @@ test("UX plan PR 1: 'Prendre rendez-vous' is one click away on the dashboard, in
   await form.getByRole("button", { name: "Réserver" }).click();
   await expect(page.getByTestId("calendar-appointment")).toContainText("MBALLA Paul");
   expect(state.rpcCalls.find((c) => c.name === "book_appointment")!.body).toMatchObject({ p_patient_id: "p-2", p_starts_at: at(day(3), "11:00") });
-
-  // Appointments has the same flow behind "＋ Nouveau" at the top.
-  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rendez-vous", exact: true }).click();
-  await page.getByRole("main").getByRole("link", { name: "Nouveau rendez-vous" }).click();
-  await expect(page).toHaveURL(/\/appointments\/book$/);
 
   // The patient file: the patient is already chosen.
   await page.goto("/patients/p-1");

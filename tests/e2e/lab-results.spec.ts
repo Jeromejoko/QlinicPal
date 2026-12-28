@@ -49,7 +49,7 @@ test("the lab takes samples, prints labels, enters a critical result, corrects i
   await signIn(page, state);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Laboratoire", exact: true }).click();
   // The lab board card: its main button opens the request at Take sample.
-  await page.getByTestId("lab-order").filter({ hasText: "KIN-LAB-2026-000001" }).getByTestId("card-main").click();
+  await page.getByTestId("lab-order").filter({ hasText: "Ngo Testa Hélène" }).getByTestId("card-main").click();
   await expect(page.getByRole("heading", { name: "NGO TESTA Hélène", level: 1 })).toBeVisible();
   await expect(page.getByTestId("lab-order-number")).toHaveText("KIN-LAB-2026-000001");
   expect(state.access.map((a) => a.action)).toContain("patient.lab_open");
@@ -110,7 +110,7 @@ test("the lab takes samples, prints labels, enters a critical result, corrects i
   await expect(page.getByTestId("lab-labels")).not.toContainText("KIN-S-2026-000002");
 
   // Back on the lab board the card shows the worst flag, and lists its tests.
-  await page.getByRole("link", { name: "← Liste de travail" }).click();
+  await page.getByRole("link", { name: "← Demandes" }).click();
   const order = page.getByTestId("lab-order");
   await expect(order).toContainText("Anormal");
   await expect(order).toContainText("ECBU");

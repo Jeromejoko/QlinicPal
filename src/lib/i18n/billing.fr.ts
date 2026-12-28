@@ -1,6 +1,10 @@
 import type { BillingKey } from "./billing.en";
 
 export const billingFr: Record<BillingKey, string> = {
+  "unpaid.for.consultation": "Consultation",
+  "unpaid.for.tests": "Examens",
+  "unpaid.for.medicines": "Médicaments",
+  "unpaid.for.other": "Autre",
   "checkInBilling.title": "Facturé à l'arrivée",
   "checkInBilling.intro": "Pour chaque type de visite, la prestation ajoutée à la facture du patient à son arrivée. Les examens et les médicaments s'ajoutent quand ils sont demandés ou remis.",
   "checkInBilling.none": "Rien (la caisse l'ajoute)",

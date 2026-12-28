@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { ticketAction } from "./today";
 
 // Group 6: vital signs, allergies, medicines and medical history. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -32,9 +33,9 @@ test("the nurse records vital signs from the waiting room and sees high marks an
   seed(state, NURSE);
   Object.assign(state.visits[0]!, { status: "checked_in", called_at: null, with_name: null });
   await signIn(page, state);
-  await page.goto("/visits");
-  // "Vitals due" is an optional button on waiting cards; it never blocks the doctor (03.08-queue-fixes.md).
-  await page.getByTestId("tag-vitals").click();
+  await page.goto("/today");
+  // Taking vital signs is on the ticket's page; it never blocks the doctor (03.08-queue-fixes.md).
+  await ticketAction(page, page.getByTestId("queue-card"), "vitals");
   const form = page.getByRole("form", { name: "Saisir les signes vitaux" });
   await expect(form).toContainText("ticket 7");
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
@@ -49,7 +50,7 @@ test("the nurse records vital signs from the waiting room and sees high marks an
   await form.getByRole("button", { name: "Enregistrer les mesures" }).click();
   // Saving does not move the patient; the measures are in their record.
   await expect(form).toHaveCount(0);
-  await expect(page.getByTestId("queue-card")).toHaveCount(1);
+  await expect(page.getByTestId("ticket-step")).toContainText("En attente");
   await page.goto("/patients/p-1");
 
   const set = page.getByTestId("vitals-set");
@@ -122,7 +123,7 @@ test("reception does not see the clinical information or the vital signs button"
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await expect(page.getByText("NGO TESTA Hélène")).toBeVisible();
   await expect(page.getByRole("link", { name: "Signes vitaux" })).toHaveCount(0);
   await page.goto("/patients/p-1");

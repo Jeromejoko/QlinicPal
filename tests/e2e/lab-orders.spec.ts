@@ -106,10 +106,10 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   await request.getByRole("button", { name: "Enregistrer la demande (1 examen(s))" }).click();
 
   const order = page.getByTestId("lab-order");
-  await expect(order).toContainText("KIN-LAB-2026-000001");
-  // The lab board card (03.08d): patient, tests, request time, Urgent; the prescriber is on the request page.
+  // The ticket: number, patient, tests, Urgent; the prescriber and the long request number are on its page.
+  await expect(order).not.toContainText("KIN-LAB");
   await expect(order.getByTestId("badge-urgent")).toHaveText("Urgent");
-  await expect(order.getByTestId("card-name")).toHaveText("ESSOMBA FICTIF Paul");
+  await expect(order.getByTestId("card-name")).toHaveText("Essomba Fictif Paul");
   await expect(order.getByTestId("card-meta").last()).toHaveText("Test de grossesse");
   await expect(page.getByTestId("lab-waiting")).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "create_lab_order")!.body).toMatchObject({

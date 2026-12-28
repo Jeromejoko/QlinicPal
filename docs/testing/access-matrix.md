@@ -54,7 +54,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `cash_flow` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `check_in_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `check_in_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
-| `check_in_service` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `check_in_service` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `check_patient_import` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `claim_import_page` |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |  |

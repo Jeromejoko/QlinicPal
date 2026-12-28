@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { openTicket, ticketAction } from "./today";
 
 // Reception queue (docs/feature-specs/reception-queue.md, 03.08c-queue-simplify.md, 03.08d-payment-gate-and-boards.md):
-// an Expected row has Check in (and Emergency check-in, Vital signs in its "…" menu); Check in gives the ticket (C-001)
-// that never changes and the patient goes to Payment, where the gate decides (Paid, Free, Billed to invoice, Pay later).
+// an Expected row has Check in (and Emergency check-in, Vital signs on its page); Check in gives the ticket (C-001)
+// that never changes and the patient goes to To pay, where the gate decides (Paid, Free, Billed to invoice, Pay later).
 // Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const CASHIER = [...RECEPTION, "invoice.read", "payment.record"];
@@ -56,17 +57,12 @@ const card = (page: Page, name: string) => page.getByTestId("queue-card").filter
 /** The Expected list under Checked in: appointments and walk-ins not yet arrived. */
 const expected = (page: Page) => col(page, "expected").getByTestId("booked-card");
 const toast = (page: Page) => page.getByTestId("board-toast");
-/** Opens a card's "…" menu and picks an item. */
-async function menu(scope: ReturnType<Page["getByTestId"]>, page: Page, item: string) {
-  await scope.getByTestId("card-menu").click();
-  await page.getByTestId(`menu-${item}`).click();
-}
 
 test("a booked patient: Check in gives ticket C-001 at Payment, then the cashier takes the payment there", async ({ page }) => {
   const state = freshState();
   seed(state, CASHIER);
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   const booked = expected(page);
   await expect(booked).toHaveCount(1);
   await expect(booked.getByTestId("card-name")).toHaveText("Achu Kevin");
@@ -99,14 +95,15 @@ test("Check in owes the bill at once; a Free asked of an approver waits at Payme
   const state = freshState();
   seed(state, [...RECEPTION, "invoice.bill_later"]);
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await expected(page).getByTestId("booked-next").click();
   const achu = col(page, "payment").getByTestId("queue-card").filter({ hasText: "Achu" });
   await expect(achu).toBeVisible();
   // The bill is a debt in Finance at once.
   expect(state.invoices.find((i) => i.visit_id === "v-1")!.status).toBe("issued");
 
-  await achu.getByTestId("card-main").click();
+  await expect(achu.getByTestId("card-waiting")).toHaveText("En attente de paiement");
+  await ticketAction(page, achu, "gate");
   const gate = page.getByTestId("gate-dialog");
   // Pay now is the cashier's; reception sees who to ask.
   await expect(gate.getByTestId("gate-paid")).toHaveCount(0);
@@ -132,12 +129,13 @@ test("Check in owes the bill at once; a Free asked of an approver waits at Payme
   await expect(col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Achu" }).getByTestId("gate-badge")).toHaveText("Gratuit");
 });
 
-test("a walk-in from Today's Check a patient in is Expected; Check in, then Billed to the insurer at Payment", async ({ page }) => {
+test("a walk-in is Expected; Check in, then Billed to the insurer at Payment", async ({ page }) => {
   const state = freshState();
   seed(state, ADMIN);
   await signIn(page, state);
-  await page.getByRole("link", { name: "Enregistrer une arrivée" }).first().click();
-  await expect(page).toHaveURL(/\/visits$/);
+  // An older link that opened the check-in still does.
+  await page.goto("/visits?arrive=walk-in");
+  await expect(page).toHaveURL(/\/today$/);
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Trouver le patient").fill("Bello");
   await dialog.getByRole("option", { name: /BELLO Fictif/ }).click();
@@ -147,7 +145,7 @@ test("a walk-in from Today's Check a patient in is Expected; Check in, then Bill
   await expect(walkIn.getByTestId("walk-in-chip")).toHaveText("Sans rendez-vous");
   await walkIn.getByTestId("booked-next").click();
   const bello = col(page, "payment").getByTestId("queue-card").filter({ hasText: "Bello" });
-  await bello.getByTestId("card-main").click();
+  await ticketAction(page, bello, "gate");
   const gate = page.getByTestId("gate-dialog");
   await gate.getByTestId("gate-invoiced").click();
   await gate.getByLabel("Qui paie").selectOption("insurer");
@@ -168,7 +166,7 @@ test("a new walk-in is quick-registered; vitals taken before Check in are saved 
   state.appointments = [];
   visit(state, 2, { line_number: 1, service_label: "C-001" });
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Trouver le patient").fill("Ewane Fictive");
@@ -178,16 +176,20 @@ test("a new walk-in is quick-registered; vitals taken before Check in are saved 
   const walkIn = expected(page);
   await expect(walkIn).toContainText("Ewane");
   // Vitals never block: the menu opens the quick form, and nothing is saved before Check in.
-  await menu(walkIn, page, "vitals");
+  await ticketAction(page, walkIn, "vitals");
   const vitals = page.getByTestId("vitals-dialog");
   await vitals.getByLabel(/^Température/).fill("37,8");
   await vitals.getByRole("button", { name: "Enregistrer" }).click();
   await expect(vitals).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name === "record_vital_signs")).toBe(false);
+  await expect(page.getByTestId("ticket-sheet")).toContainText("Signes vitaux prêts");
+  // Kept until Check in, also when that is pressed back on the board.
+  await page.getByRole("link", { name: "← Aujourd'hui" }).click();
   await walkIn.getByTestId("booked-next").click();
   const ewane = card(page, "Ewane");
   await expect(ewane.getByTestId("queue-number")).toHaveText("C-002");
-  await expect(ewane.getByTestId("tag-vitals")).toHaveText("Constantes ✓");
+  await openTicket(page, ewane);
+  await expect(page.getByTestId("ticket-sheet")).toContainText("Constantes ✓");
   expect(state.rpcCalls.find((c) => c.name === "record_vital_signs")!.body).toMatchObject({ p_measures: { temperature: 37.8 } });
 });
 
@@ -196,7 +198,7 @@ test("+ New patient in Check-in: registered without a search, with an age, and c
   seed(state, RECEPTION);
   state.appointments = [];
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByTestId("new-patient").click();
@@ -215,31 +217,32 @@ test("a walk-in who left before Check in is removed from Expected", async ({ pag
   state.appointments = [];
   state.walkIns = [{ id: "wi-1", patient_id: "p-3", created_at: ago(5), visit_id: null, removed: false }];
   await signIn(page, state);
-  await page.goto("/visits");
-  await menu(expected(page), page, "remove");
+  await page.goto("/today");
+  await ticketAction(page, expected(page), "remove");
   await expect(expected(page)).toHaveCount(0);
   expect(state.walkIns[0]!.removed).toBe(true);
 });
 
-test("Open in queue from Today shows the patient's card", async ({ page }) => {
+test("Open Today from an appointment shows the patient's card", async ({ page }) => {
   const state = freshState();
   seed(state, CASHIER);
   await signIn(page, state);
-  await page.goto("/visits?focus=a-1");
-  await expect(page).toHaveURL(/\/visits$/);
+  await page.goto("/today?focus=a-1");
+  await expect(page).toHaveURL(/\/today$/);
   await expect(expected(page)).toHaveClass(/ring-brand/);
 });
 
-test("a doctor has no Check in; a patient not yet paid waits at Payment", async ({ page }) => {
+test("a doctor has no Check in; the vital signs still to take are on the ticket's page, and Start is the button", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   state.appointments = [];
   visit(state, 2, { line_number: 1, service_label: "C-001" });
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await expect(page.getByTestId("board-check-in")).toHaveCount(0);
-  await expect(card(page, "Mballa").getByTestId("tag-vitals")).toHaveText("Constantes à prendre");
-  await expect(col(page, "waiting").getByTestId("card-main")).toHaveText("Faire entrer");
+  await expect(col(page, "waiting").getByTestId("card-main")).toHaveText("Commencer");
+  await openTicket(page, card(page, "Mballa"));
+  await expect(page.getByTestId("ticket-sheet")).toContainText("Constantes à prendre");
 });
 
 test("in English, and on a phone the stages are tabs", async ({ page }) => {
@@ -248,15 +251,15 @@ test("in English, and on a phone the stages are tabs", async ({ page }) => {
   visit(state, 2, {});
   await page.setViewportSize({ width: 375, height: 800 });
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
-  const tabs = page.getByTestId("consultation-board").getByRole("tab");
-  await expect(tabs).toHaveText([/^Expected/, /^Payment/, /^Waiting for doctor/, /^With doctor/, /^Done/]);
+  const tabs = page.getByTestId("today-board").getByRole("tab");
+  await expect(tabs).toHaveText([/^Expected/, /^To pay/, /^Waiting/, /^With doctor/, /^Done/]);
   await expect(page.getByTestId("board-count-expected")).toHaveText("1");
   await expect(page.getByTestId("booked-card").getByTestId("booked-next")).toHaveText("Check in");
   await page.getByTestId("board-tab-waiting").click();
   await expect(col(page, "waiting")).toBeVisible();
   await expect(col(page, "waiting")).toContainText("Mballa Fictive");
-  await expect(col(page, "waiting").getByTestId("card-main")).toHaveText("Call in");
+  await expect(col(page, "waiting").getByTestId("card-main")).toHaveText("Start");
   await expect(col(page, "expected")).toBeHidden();
 });

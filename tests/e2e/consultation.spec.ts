@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { ticketAction } from "./today";
 
 // Group 7: consultation page, notes, signing and amendments. Synthetic patients only.
 function seed(state: MockState, permissions: string[]) {
@@ -43,10 +44,9 @@ test("the doctor opens the consultation from the waiting room, writes, saves and
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
-  await page.goto("/visits");
-  // The consultation notes are in the card's "…" menu while the patient is with the doctor.
-  await page.getByTestId("card-menu").click();
-  await page.getByTestId("menu-notes").click();
+  await page.goto("/today");
+  // The consultation notes are on the ticket's page while the patient is with the doctor.
+  await ticketAction(page, page.getByTestId("queue-card"), "notes");
   await expect(page.getByRole("heading", { name: "NGO TESTA Hélène" })).toBeVisible();
   await expect(page.getByTestId("clinical-card")).toContainText("Pénicilline");
   const form = page.getByRole("form", { name: "Consultation" });
@@ -112,7 +112,7 @@ test("a nurse reads the doctor's signed note and writes a nursing note", async (
   seed(state, CLINICAL);
   state.notes.push(signed("Mal de tête"));
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await expect(page.getByRole("link", { name: "Consultation" })).toHaveCount(0);
   await page.goto("/visits/v-1/notes");
   const note = page.getByTestId("signed-note");
@@ -135,6 +135,6 @@ test("reception cannot open the consultation page", async ({ page }) => {
   seed(state, ["patient.read", "queue.manage", "visit.assign", "visit.checkin"]);
   await signIn(page, state);
   await page.goto("/visits/v-1/notes");
-  await expect(page).toHaveURL(/\/visits$/);
+  await expect(page).toHaveURL(/\/today$/);
   expect(state.rpcCalls.some((c) => c.name === "open_visit_notes")).toBe(false);
 });

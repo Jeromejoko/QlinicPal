@@ -135,7 +135,7 @@ export interface MockState {
     prescriber: string | null; requested_by_me: boolean; created_at: string; row_version: number;
     delivered_at?: string | null; cancelled_at?: string | null;
     /** 03.08d: the gate (undefined: a request from before the gate) and when it was sent to payment. */
-    gate_outcome?: string | null; sent_to_payment_at?: string | null; waiver?: string | null;
+    gate_outcome?: string | null; sent_to_payment_at?: string | null; before_adr_0012?: boolean; waiver?: string | null;
     deliveries?: { method: string; status: string; delivered_at: string; delivered_by_name: string }[];
     items: { id: string; test_id: string; test_name: string; note: string | null; status: string; price_minor: number | null;
       billing: string; cancel_reason: string | null; row_version: number; specimen_id?: string | null; specimen_number?: string | null;
@@ -1047,7 +1047,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const urgent = o.urgent || v?.priority === "urgent";
         return { ...o, urgent, stage: labStage(o), delivered_at: o.delivered_at ?? null,
           // 03.08d: the board stage and the gate (a request from before the gate has passed it).
-          board_stage: mockLabBoardStage(o), gate_outcome: o.gate_outcome === undefined ? "before_gate" : o.gate_outcome,
+          board_stage: mockLabBoardStage(o), for_doctor: v?.visit_type !== "lab_only", gate_outcome: o.gate_outcome === undefined ? "before_gate" : o.gate_outcome,
           waiver: o.waiver ?? null, due_minor: unpaid(o).reduce((sum, i) => sum + (i.price_minor ?? 0), 0),
           pay_first: !urgent && billingInUse(state) && unpaid(o).length > 0,
           bill: { lab_visit: v?.visit_type === "lab_only", state: unpaid(o).length ? "to_pay" : "paid",
@@ -1066,6 +1066,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
               specimen_id: null, specimen_number: null, result_flag: null, result_version: 0, validated_version: 0 };
           }) };
         state.labOrders.push(o);
+        mockLabRequested(state, o);
         return o;
       };
       if (name === "list_lab_worklist") {
@@ -1076,7 +1077,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const orders = state.labOrders.filter((o) => labStage(o) !== "cancelled" && !o.delivered_at)
           .map(enrich).sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.created_at.localeCompare(b.created_at))
           .map((o) => ({ ...o, requested_by_me: null, ...labPatient(visitOf(o.visit_id).patient_id),
-            service_label: visitOf(o.visit_id).after_lab_label ?? (visitOf(o.visit_id).service === "lab" ? visitOf(o.visit_id).service_label : null) ?? null }));
+            service_label: mockLabel(visitOf(o.visit_id)) }));
         const counts = Object.fromEntries(["to_sample", "in_progress", "to_validate", "done"]
           .map((k) => [k, orders.filter((o) => o.stage === k).length]));
         const waiting = state.visits.filter((v) => v.visit_type === "lab_only" && ["checked_in", "in_care"].includes(v.status)
@@ -1134,6 +1135,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const o = state.labOrders.find((x) => x.id === body.p_order_id);
         if (!o) return fail("NOT_FOUND");
         state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_open", section: "lab", fields: [] });
+        mockResultOpened(state, o);
         return json(route, labDetail(o));
       }
       if (name === "record_lab_extra_use") {
@@ -1246,6 +1248,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (!o) return fail("NOT_FOUND");
         const v = state.visits.find((x) => x.id === o.visit_id)!;
         state.access.unshift({ occurred_at: new Date(nowMs()).toISOString(), actor_name: "Aline Mbarga", action: "patient.lab_report", section: "lab", fields: [] });
+        mockResultOpened(state, o);
         return json(route, { ...o, ...labPatient(v.patient_id), results: validatedOf(o), clinic: { name: state.org.name },
           site: { name: state.facility.name, address: null, phone: null, timezone: state.facility.timezone },
           pending: o.items.filter((i) => !(i.validated_version ?? 0) && i.status !== "cancelled").map((i) => i.test_name),
@@ -1512,13 +1515,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const has = (...k: string[]) => k.some((x) => perms.includes(x));
         const desk = has("visit.checkin", "payment.record", "invoice.bill_later");
         const services = state.org.queue_services ?? ["consultation", "lab", "pharmacy", "imaging"]
-          .map((service, n) => ({ service, prefix: "CLPI"[n]!, enabled: true }));
+          .map((service, n) => ({ service, prefix: "CLPI"[n]!, enabled: n < 2 }));
         const kind = (v: MockState["visits"][number]) => v.service ?? (v.visit_type === "lab_only" ? "lab" : "consultation");
         if (name === "set_queue_services") {
           if (!has("clinic.settings.manage")) return fail("PERMISSION_DENIED");
           if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
           const list = (body.p_services as { service: string; prefix: string; enabled: boolean }[]).map((s) => ({
-            service: s.service, prefix: String(s.prefix).trim().toUpperCase(), enabled: s.service === "consultation" || s.enabled !== false }));
+            service: s.service, prefix: String(s.prefix).trim().toUpperCase(), enabled: s.service === "consultation" || (s.service !== "pharmacy" && s.enabled !== false) }));
           if (list.length !== 4 || list.some((s) => !/^[A-Z]{1,3}$/.test(s.prefix)) || new Set(list.map((s) => s.prefix)).size !== 4) {
             return fail("INVALID_SERVICES");
           }
@@ -1528,11 +1531,11 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         }
         if (name === "check_in_service") {
           const service = String(body.p_service);
-          if (!(desk || (service === "lab" && has("lab.walk_in")) || (service === "pharmacy" && has("pharmacy.dispense")))) {
+          if (!(desk || (service === "lab" && has("lab.walk_in")))) {
             return fail("PERMISSION_DENIED");
           }
           const setting = services.find((s) => s.service === service);
-          if (!setting?.enabled) return fail("SERVICE_OFF");
+          if (!setting?.enabled || service === "pharmacy") return fail("SERVICE_OFF");
           if (state.visits.some((v) => v.patient_id === body.p_patient_id && ["checked_in", "in_care"].includes(v.status))) {
             return fail("ALREADY_CHECKED_IN");
           }
@@ -1865,7 +1868,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         // UAT-12: open (draft) visit bills are owed too, flagged bill_open (private.owed_bills).
         const rows = mockOwedBills(state)
           .sort((a, b) => String(a.issued_at ?? a.created_at).localeCompare(String(b.issued_at ?? b.created_at)));
-        return json(route, rows.map((i) => ({ ...unpaidRow(i), bill_open: i.status === "draft",
+        return json(route, rows.map((i) => ({ ...unpaidRow(i), bill_open: i.status === "draft", bill_for: mockBillFor(state, i),
           issued_at: i.issued_at ?? i.created_at, paid_minor: i.status === "draft" ? 0 : i.paid_minor,
           due_minor: i.status === "draft" ? i.total_minor : i.total_minor - i.paid_minor })));
         function unpaidRow(i: MockState["invoices"][number]) {
@@ -2853,6 +2856,30 @@ function mockGateAuto(state: MockState, v: MockState["visits"][number]) {
     Object.assign(v, { gate_outcome: "covered", gate_at: new Date(nowMs()).toISOString() });
   }
 }
+/** A new lab request goes straight to To pay (private.lab_request_gate), or on when nothing is due or its visit is billed later. */
+function mockLabRequested(state: MockState, o: MockState["labOrders"][number]) {
+  const due = o.items.filter((i) => i.status !== "cancelled" && ["draft", "to_pay"].includes(i.billing));
+  const v = state.visits.find((x) => x.id === o.visit_id);
+  o.sent_to_payment_at = new Date(nowMs()).toISOString();
+  if (due.length > 0 && !["invoiced", "pay_later"].includes(v?.gate_outcome ?? "")) return;
+  for (const i of due) i.billing = "invoiced";
+  o.gate_outcome = "covered";
+}
+/** A doctor's own result, all confirmed: opening it takes it off Ready (private.lab_result_opened). */
+function mockResultOpened(state: MockState, o: MockState["labOrders"][number]) {
+  const v = state.visits.find((x) => x.id === o.visit_id);
+  if (o.delivered_at || !o.requested_by_me || !(state.permissions ?? []).includes("lab.request")
+    || v?.visit_type === "lab_only" || mockLabBoardStage(o) !== "give_result") return;
+  const at = new Date(nowMs()).toISOString();
+  o.delivered_at = at;
+  (o.deliveries ??= []).push({ method: "opened", status: "done", delivered_at: at, delivered_by_name: "Aline Mbarga" });
+}
+/** What a bill is for (list_unpaid_invoices.bill_for): the kinds of its lines. */
+function mockBillFor(state: MockState, i: MockState["invoices"][number]): string[] {
+  const tests = new Set(state.labTests.map((x) => x.name));
+  const kinds = new Set<string>(i.items.map((l) => (tests.has(l.description) ? "tests" : /consult/i.test(l.description) ? "consultation" : "other")));
+  return ["consultation", "tests", "medicines", "other"].filter((k) => kinds.has(k));
+}
 /** The board stage of a lab request (lab_orders.board_stage). A request from before the gate has passed it. */
 function mockLabBoardStage(o: MockState["labOrders"][number]): string {
   const live = o.items.filter((i) => i.status !== "cancelled").map((i) => i.status);
@@ -2860,7 +2887,8 @@ function mockLabBoardStage(o: MockState["labOrders"][number]): string {
   if (o.delivered_at) return "done";
   if (live.includes("requested")) {
     if (o.gate_outcome !== null) return "take_sample";
-    return o.sent_to_payment_at ? "payment" : "requested";
+    // `before_adr_0012`: a database older than the app still keeps new requests at "requested".
+    return o.before_adr_0012 && !o.sent_to_payment_at ? "requested" : "payment";
   }
   if (live.includes("collected")) return "enter_result";
   if (live.includes("resulted")) return "check_result";
@@ -3404,8 +3432,8 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
       if (!may("lab.specimen.manage", "lab.result.enter")) return fail("PERMISSION_DENIED");
       if (o.row_version !== body.p_row_version) return fail("CONFLICT");
       const st = mockLabBoardStage(o);
-      if (st === "payment" && !o.gate_outcome) o.sent_to_payment_at = null;
-      else return fail("INVALID_TRANSITION");
+      if (st !== "enter_result") return fail("INVALID_TRANSITION");
+      for (const i of o.items.filter((x) => x.status === "collected")) Object.assign(i, { status: "requested", specimen_id: null, specimen_number: null });
       o.row_version += 1;
       return json({ lab_order_id: o.id, row_version: o.row_version, board_stage: mockLabBoardStage(o) });
     }
@@ -3454,6 +3482,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
             result_flag: null, result_version: 0, validated_version: 0 };
         }) };
       state.labOrders.push(order);
+      mockLabRequested(state, order);
     }
     let followUp = null;
     if (fu) {
@@ -3511,7 +3540,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     const dueToday: Record<string, unknown>[] = [];
     if (board === "lab") {
       if (perms && !perms.includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
-      for (const o of state.labOrders.filter((x) => mockLabBoardStage(x) === "requested")) {
+      for (const o of state.labOrders.filter((x) => mockLabBoardStage(x) === "payment")) {
         const day = localDate(o.created_at);
         if (day === today) continue;
         items.push({ kind: "lab_order", id: o.id, row_version: o.row_version, day, overdue: day < today, order_number: o.order_number,

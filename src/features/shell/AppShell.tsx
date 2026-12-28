@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import {
   CalendarDays, ChartColumn, ChevronDown, FlaskConical, LayoutDashboard, Package, Pill, Search, Settings, ShieldCheck,
-  Stethoscope, UserCog, Users, Wallet, type LucideIcon,
+  UserCog, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
 import { Button } from "@/components/ui/Button";
@@ -33,9 +33,6 @@ type Item = {
 const MAIN: Item[] = [
   { key: "nav.today", path: "/today", icon: LayoutDashboard },
   { key: "nav.appointments", path: "/appointments", icon: CalendarDays, permissions: ["appointment.manage", "visit.assign"] },
-  { key: "menu.visits", path: "/visits", icon: Stethoscope,
-    permissions: ["queue.manage", "visit.assign", "visit.checkin", "payment.record", "invoice.bill_later", "visit.close_clinical",
-      "lab.worklist.read", "pharmacy.dispense"] },
   // Chronic follow-up is a tab of Patients.
   { key: "nav.patients", path: "/patients", icon: Users, permissions: ["patient.read", "patient.create"] },
   // Laboratory (lab redesign): worklist, test catalogue and history. Lab prices alone opens the catalogue tab.

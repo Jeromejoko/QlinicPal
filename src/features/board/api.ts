@@ -49,10 +49,15 @@ export async function recordPaymentDecision(organizationId: string, target: { vi
   };
 }
 
-/** Requested → Payment (a lab request). */
-export const sendLabToPayment = (organizationId: string, order: { id: string; rowVersion: number }, idempotencyKey: string) =>
-  rpc<Raw>("send_lab_to_payment", { p_organization_id: organizationId, p_lab_order_id: order.id, p_row_version: order.rowVersion,
-    p_idempotency_key: idempotencyKey });
+/** Before the payment gate of a lab request. A database older than ADR 0012 keeps new requests at "requested": they are
+ *  sent to payment first. Returns whether something is still to decide. (TD-314: remove once production is updated.) */
+export async function openLabGate(organizationId: string, order: { id: string; rowVersion: number; boardStage: string | null },
+  idempotencyKey: string): Promise<boolean> {
+  if (order.boardStage !== "requested") return true;
+  const r = await rpc<Raw>("send_lab_to_payment", { p_organization_id: organizationId, p_lab_order_id: order.id,
+    p_row_version: order.rowVersion, p_idempotency_key: idempotencyKey });
+  return (r.board_stage ?? "payment") === "payment";
+}
 
 /** Back one step, with a reason: a visit (With doctor → Waiting, Done today → With doctor) or a lab request. */
 export const stepBack = (organizationId: string, target: { visitId?: string; labOrderId?: string; rowVersion: number },

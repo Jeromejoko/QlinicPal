@@ -148,7 +148,8 @@ test("in English: the register button and the form", async ({ page }) => {
   await page.getByLabel("Email", { exact: true }).fill("aline@example.test");
   await page.getByLabel("Password", { exact: true }).fill("correct-horse");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByTestId("today-actions").getByRole("link", { name: "Book appointment" }).click();
+  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  await page.goto("/appointments/book");
   const form = page.getByRole("form", { name: "Book an appointment" });
   await form.getByLabel("Find the patient").fill("Fouda");
   await form.getByRole("button", { name: "Register 'Fouda' as new patient" }).click();

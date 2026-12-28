@@ -1,5 +1,8 @@
 # UAT batch 1, part 2: the queue board (UAT-16 to UAT-21, UAT-23)
 
+> **Update (screen standard, phase 2, 28 December 2026):** the board is on Today, and visits of earlier days are in Backlog.
+> See `screen-standard-phase-2.md`.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Source: the UAT tab of the backlog
 sheet, written on 22 December 2026 from the live app. Decisions taken with the product owner on 22 December 2026 (the
 "recommendations"); they change 03.08b, 03.08c and today-v2 where noted below.

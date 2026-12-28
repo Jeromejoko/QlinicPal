@@ -105,12 +105,12 @@ test("UAT-44 / UAT-45: an urgent request is tagged, with the patient as headline
   await signIn(page, state);
   await page.goto("/lab");
   // UAT-40 / 03.08d: the lab board's steps, in order, each with its count.
-  await expect(page.getByTestId("lab-board").locator("h2")).toHaveText([/^Demandé/, /^Paiement/, /^Prélèvement/,
-    /^Saisie du résultat/, /^Vérification/, /^Remise du résultat/, /^Terminé/]);
+  await expect(page.getByTestId("lab-board").locator("h2")).toHaveText([/^À payer/, /^Prélèvement/,
+    /^Saisie du résultat/, /^Vérification/, /^Prêt/]);
   await expect(page.getByTestId("board-count-payment")).toHaveText("0");
   await expect(page.getByTestId("board-count-take_sample")).toHaveText("1");
   const card = page.getByTestId("board-col-take_sample").getByTestId("lab-order");
-  await expect(card.getByTestId("card-name")).toHaveText("FICTIF Paul");
+  await expect(card.getByTestId("card-name")).toHaveText("Fictif Paul");
   await expect(card.getByTestId("badge-urgent")).toHaveText("Urgent");
   await card.getByTestId("card-main").click();
   await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("Prélever");

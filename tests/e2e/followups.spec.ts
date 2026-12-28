@@ -40,7 +40,7 @@ test("the doctor closes a consultation with its outcome and asks for a follow-up
   seed(state, DOCTOR);
   visit(state, "p-1").rx_note_id = "note-1";
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   // The main button of a With doctor card: Close consultation.
   await page.getByRole("region", { name: /Chez le médecin/ }).getByTestId("card-main").click();
   const form = page.getByTestId("close-dialog");

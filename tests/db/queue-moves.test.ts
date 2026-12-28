@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, makeLabTestFree, passGate, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, makeLabTestFree, oldPharmacyVisit, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -203,12 +203,11 @@ describe("one ticket format", () => {
        values ($1, $2, $3, $4, now(), now() + interval '20 minutes', 'consultation') returning id, row_version`,
       [c.org, c.facility, p, c.doctor.membership]);
     labels.push((await c.arrive("Bravo", { id: appt.rows[0]!.id, version: appt.rows[0]!.row_version })).service_label);
-    // Lab and pharmacy walk-ins.
-    for (const s of ["lab", "pharmacy"]) {
-      labels.push((await call<{ service_label: string }>(c.reception.user,
-        "select public.check_in_service($1, $2, $3, $4, false, $5) as r", [c.org, c.facility, await c.patient(`S-${s}`), s, key()]))
-        .service_label);
-    }
+    // A lab walk-in, and a pharmacy one from before check-in stopped offering it.
+    labels.push((await call<{ service_label: string }>(c.reception.user,
+      "select public.check_in_service($1, $2, $3, 'lab', false, $4) as r", [c.org, c.facility, await c.patient("S-lab"), key()]))
+      .service_label);
+    labels.push((await oldPharmacyVisit(c.org, c.facility, await c.patient("S-pharmacy"), c.reception.user)).label);
     // The older check-in command and the lab's own walk-in request.
     const old = await call<{ id: string }>(c.owner,
       "select public.check_in_patient($1, $2, $3, 'consultation', 'normal', 'doctor', null, null, $4) as r",

@@ -22,6 +22,7 @@ import { amountInput, parseAmount } from "@/features/billing/amount";
 import { settingsHome } from "@/features/finance/access";
 import type { CurrencyCode } from "@/lib/money";
 import { CURRENCIES, TIMEZONES, timezoneLabel } from "./options";
+import { SetupChecklist } from "@/features/dashboard/SetupChecklist";
 import { SettingsTabs } from "./SettingsTabs";
 import { getMessageSender, SUPPORT_EMAIL, type MessageSender } from "@/features/patients/messages-api";
 import { MessageLog } from "@/features/messages/MessageLog";
@@ -73,6 +74,7 @@ export function SettingsPage() {
       {error && <Alert>{t(error)}</Alert>}
       {saved && <Alert tone="info">{t("settings.saved")}</Alert>}
       {!data && !error && <p className="text-muted">{t("common.loading")}</p>}
+      {organizationId && <SetupChecklist organizationId={organizationId} />}
       {data && (
         <>
           <ClinicSection key={`clinic-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
@@ -376,10 +378,11 @@ function QueueServicesSection({ clinic, onSaved }: { clinic: ClinicProfile; onSa
                   onChange={(e) => change(n, { prefix: e.target.value.toUpperCase() })} />
               </div>
               <label className="flex min-h-11 items-center gap-2 text-[15px]">
-                <input type="checkbox" className="size-5 accent-brand" checked={s.enabled} disabled={s.service === "consultation"}
+                <input type="checkbox" className="size-5 accent-brand" checked={s.enabled} disabled={s.service === "consultation" || s.service === "pharmacy"}
                   onChange={(e) => change(n, { enabled: e.target.checked })} />
                 {t("svc.on")}
               </label>
+              {s.service === "pharmacy" && <p className="w-full text-sm text-muted">{t("svc.pharmacyHint")}</p>}
             </li>
           ))}
         </ul>

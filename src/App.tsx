@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from "react-router";
 import { AreaTexts } from "@/components/AreaTexts";
 import { Card } from "@/components/ui/Card";
 import { LanguageSelect } from "@/components/ui/LanguageSelect";
@@ -72,7 +72,6 @@ const MergePage = lazy(() => import("@/features/patients/MergePages").then((m) =
 const PatientProfilePage = lazy(() => import("@/features/patients/PatientProfilePage").then((m) => ({ default: m.PatientProfilePage })));
 const RecordPrintPage = lazy(() => import("@/features/patients/RecordPrintPage").then((m) => ({ default: m.RecordPrintPage })));
 const FhirExportPage = lazy(() => import("@/features/interop/FhirExportPage").then((m) => ({ default: m.FhirExportPage })));
-const QueuePage = lazy(() => import("@/features/visits/QueuePage").then((m) => ({ default: m.QueuePage })));
 const ConsultationPage = lazy(() => import("@/features/clinical/ConsultationPage").then((m) => ({ default: m.ConsultationPage })));
 const PrescriptionPage = lazy(() => import("@/features/clinical/PrescriptionPage").then((m) => ({ default: m.PrescriptionPage })));
 const DocumentPage = lazy(() => import("@/features/clinical/DocumentPage").then((m) => ({ default: m.DocumentPage })));
@@ -88,7 +87,8 @@ const AppointmentSettingsPage = lazy(() => import("@/features/settings/SettingsP
 const RolesPage = lazy(() => import("@/features/staff/RolesPage").then((m) => ({ default: m.RolesPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
 const StaffPersonPage = lazy(() => import("@/features/staff/StaffPersonPage").then((m) => ({ default: m.StaffPersonPage })));
-const TodayPage = lazy(() => import("@/features/dashboard/TodayPage").then((m) => ({ default: m.TodayPage })));
+const TodayPage = lazy(() => import("@/features/today/TodayPage").then((m) => ({ default: m.TodayPage })));
+const TicketPage = lazy(() => import("@/features/today/TicketPage").then((m) => ({ default: m.TicketPage })));
 const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
 const GovRoutes = lazy(() => import("@/features/dhis2/routes").then((m) => ({ default: m.GovRoutes })));
 const OperationalReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
@@ -114,6 +114,7 @@ export default function App() {
               <Route element={<WithClinic />}>
                 <Route element={<AppShell />}>
                   <Route path="/today" element={<TodayPage />} />
+                  <Route path="/today/tickets/:ticketKey" element={<TicketPage />} />
                   <Route path="/dashboard" element={<Navigate to="/today" replace />} />
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
@@ -130,7 +131,7 @@ export default function App() {
                   <Route path="/patients/:patientId" element={<PatientProfilePage />} />
                   <Route path="/patients/:patientId/print" element={<RecordPrintPage />} />
                   <Route path="/patients/:patientId/fhir" element={<AreaTexts areas="fhir"><FhirExportPage /></AreaTexts>} />
-                  <Route path="/visits" element={<QueuePage />} />
+                  <Route path="/visits" element={<OldQueueLink />} />
                   <Route path="/chronic" element={<Navigate to="/patients?followup=14" replace />} />
                   <Route path="/lab" element={<LabWorklistPage />} />
                   <Route path="/lab/new" element={<LabWalkInPage />} />
@@ -271,4 +272,14 @@ function NotConfigured() {
       </main>
     </div>
   );
+}
+
+/** The Queue became Today (ADR 0012): saved links and emails still open the right place. */
+function OldQueueLink() {
+  const [old] = useSearchParams();
+  if (old.get("tab") === "lab") return <Navigate to="/lab" replace />;
+  const to = new URLSearchParams();
+  for (const k of ["focus", "arrive", "column"]) if (old.get(k)) to.set(k, old.get(k)!);
+  if (old.get("view") === "backlog" || old.has("earlier")) to.set("view", "backlog");
+  return <Navigate to={{ pathname: "/today", search: to.toString() }} replace />;
 }

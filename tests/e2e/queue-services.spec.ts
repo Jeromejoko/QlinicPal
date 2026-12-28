@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Queue services (docs/feature-specs/queue-services.md): a walk-in for Lab, Pharmacy or Imaging gets its own number of
-// the day (L-001, P-001…): a lab walk-in goes to the Laboratory board, a pharmacy one waits on the Consultations board
-// with its Pharmacy tag and is finished by hand (03.08d, TD-302); Settings turns services on or off and sets their letters.
+// Check-in services (docs/feature-specs/queue-services.md, ADR 0012): Consultation and Laboratory, Imaging when the clinic
+// turns it on, never Pharmacy (a counter sale). A lab walk-in goes to Laboratory with its own number (L-001). Tickets of
+// Pharmacy from before still open and are finished by hand (TD-302); Settings turns services on or off and sets their letters.
 // Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign"];
 const PHARMACIST = ["patient.read", "pharmacy.dispense", "stock.read"];
@@ -38,55 +38,55 @@ async function checkIn(page: Page, search: string, choose: RegExp, service: stri
   await expect(dialog).toHaveCount(0);
 }
 
-test("reception sends walk-ins straight to Lab and Pharmacy, each with its own number 1; Pharmacy is finished by hand", async ({ page }) => {
+test("reception sends a walk-in straight to the lab; Pharmacy and Imaging are not offered; an older Pharmacy ticket is finished", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
+  state.visits.push({ id: "v-ph", patient_id: "p-2", ticket_number: 1, visit_type: "pharmacy_only", priority: "normal",
+    status: "checked_in", waiting_for: "pharmacy", checked_in_at: new Date(CLINIC_MORNING_MS - 6 * 60_000).toISOString(), called_at: null,
+    row_version: 1, with_name: null, department_id: null, assigned_membership_id: null, service: "pharmacy", service_label: "P-001" });
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
 
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
-  // Consultation is chosen first; the other services the clinic has on are offered with their letters.
+  // Consultation is chosen first, then the lab.
   await expect(dialog.getByTestId("service-consultation")).toBeChecked();
   await expect(dialog.getByTestId("service-choice")).toContainText("Laboratoire");
-  await expect(dialog.getByTestId("service-choice")).toContainText("Pharmacie");
-  await expect(dialog.getByTestId("service-choice")).toContainText("Imagerie");
+  await expect(dialog.getByTestId("service-pharmacy")).toHaveCount(0);
+  await expect(dialog.getByTestId("service-imaging")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Annuler" }).click();
 
   await checkIn(page, "Kouam", /KOUAM Fictif/, "lab");
   await expect(page.getByTestId("board-toast")).toHaveText("L-001 : KOUAM Fictif va en Laboratoire.");
   expect(state.rpcCalls.find((c) => c.name === "check_in_service")!.body).toMatchObject({ p_service: "lab", p_urgent: false });
-  // Not a consultation: it is on the Laboratory board (which reception may not open), not here.
-  await expect(page.getByTestId("consultation-board")).not.toContainText("Kouam");
-  await page.getByTestId("queue-tab-lab").click();
-  await expect(page.getByText("Le tableau du laboratoire est réservé")).toBeVisible();
-  await page.getByTestId("queue-tab-consultation").click();
+  // Not a consultation: it is on Laboratory (which reception may not open), not here.
+  await expect(page.getByTestId("today-board")).not.toContainText("Kouam");
 
-  await checkIn(page, "Njoya", /NJOYA Fictive/, "pharmacy");
   const pharmacy = page.getByTestId("board-col-waiting").getByTestId("queue-card").filter({ hasText: "Njoya" });
   await expect(pharmacy.getByTestId("queue-number")).toHaveText("P-001");
-  await expect(pharmacy.getByTestId("tag-pharmacy")).toHaveText("Pharmacie");
-  // No payment gate for a pharmacy walk-in (TD-302), no vitals: the desk finishes it here.
-  await expect(pharmacy.getByTestId("tag-vitals")).toHaveCount(0);
-  await expect(pharmacy.getByTestId("card-main")).toHaveText("Clôturer");
+  await expect(pharmacy.getByTestId("card-meta")).toHaveText("Pharmacie");
+  // No payment gate for a pharmacy walk-in (TD-302): the desk finishes it here.
+  await expect(pharmacy.getByTestId("card-main")).toHaveText("Terminer");
   await pharmacy.getByTestId("card-main").click();
   await expect(page.getByTestId("board-col-done").getByTestId("queue-card").filter({ hasText: "Njoya" })).toBeVisible();
   expect(state.rpcCalls.find((c) => c.name === "finish_service_visit")!.body).toMatchObject({ p_row_version: 1 });
   expect(state.visits.find((v) => v.service_label === "P-001")!.status).toBe("clinically_closed");
 });
 
-test("a consultation walk-in is Expected until Check in; a turned-off service is not offered", async ({ page }) => {
+test("a consultation walk-in is Expected until Check in; Imaging is offered once the clinic turns it on, Pharmacy never", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   state.org.queue_services = [
     { service: "consultation", prefix: "C", enabled: true }, { service: "lab", prefix: "L", enabled: true },
-    { service: "pharmacy", prefix: "P", enabled: true }, { service: "imaging", prefix: "I", enabled: false },
+    { service: "pharmacy", prefix: "P", enabled: true }, { service: "imaging", prefix: "I", enabled: true },
   ];
   await signIn(page, state);
-  await page.goto("/visits");
+  await page.goto("/today");
   await page.getByTestId("board-check-in").click();
   const dialog = page.getByTestId("walk-in-dialog");
-  await expect(dialog.getByTestId("service-imaging")).toHaveCount(0);
+  await expect(dialog.getByTestId("service-imaging")).toHaveCount(1);
+  // Even while the database still has Pharmacy on (before its update).
+  await expect(dialog.getByTestId("service-pharmacy")).toHaveCount(0);
   await dialog.getByLabel("Trouver le patient").fill("Essomba");
   await dialog.getByRole("option", { name: /ESSOMBA Fictif/ }).click();
   // Not arrived yet: Expected, without a ticket.
@@ -96,7 +96,7 @@ test("a consultation walk-in is Expected until Check in; a turned-off service is
   expect(state.rpcCalls.some((c) => c.name === "check_in_service")).toBe(false);
 });
 
-test("the pharmacist sees the Pharmacy list on the Pharmacy page and presses Done", async ({ page }) => {
+test("the pharmacist sees the older Pharmacy tickets on the Pharmacy page and presses Done", async ({ page }) => {
   const state = freshState();
   seed(state, PHARMACIST);
   state.stockSetup = { categories: [], items: [], departments: [], suppliers: [],
@@ -115,7 +115,7 @@ test("the pharmacist sees the Pharmacy list on the Pharmacy page and presses Don
   expect(state.rpcCalls.find((c) => c.name === "finish_service_visit")!.body).toMatchObject({ p_visit_id: "v-ph", p_row_version: 1 });
 });
 
-test("Settings turns a service off and changes a letter; letters must differ", async ({ page }) => {
+test("Settings turns Imaging on and changes a letter; letters must differ", async ({ page }) => {
   const state = freshState();
   seed(state, ADMIN);
   await signIn(page, state);
@@ -128,12 +128,15 @@ test("Settings turns a service off and changes a letter; letters must differ", a
   expect(state.rpcCalls.some((c) => c.name === "set_queue_services")).toBe(false);
 
   await form.getByTestId("queue-service-lab").getByLabel("Lettre").fill("lb");
-  await form.getByTestId("queue-service-imaging").getByRole("checkbox").uncheck();
+  // Imaging is off until turned on here; Pharmacy cannot be.
+  await expect(form.getByTestId("queue-service-pharmacy").getByRole("checkbox")).toBeDisabled();
+  await expect(form.getByTestId("queue-service-imaging").getByRole("checkbox")).not.toBeChecked();
+  await form.getByTestId("queue-service-imaging").getByRole("checkbox").check();
   await form.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByText("Modifications enregistrées.")).toBeVisible();
   expect(state.org.queue_services).toEqual([
     { service: "consultation", prefix: "C", enabled: true }, { service: "lab", prefix: "LB", enabled: true },
-    { service: "pharmacy", prefix: "P", enabled: true }, { service: "imaging", prefix: "I", enabled: false },
+    { service: "pharmacy", prefix: "P", enabled: false }, { service: "imaging", prefix: "I", enabled: true },
   ]);
   await expect(page.getByTestId("queue-service-lab").getByLabel("Lettre")).toHaveValue("LB");
 });

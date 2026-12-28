@@ -92,7 +92,7 @@ export function ConsultationPage() {
     if (can && !page.notes.some((n) => n.isMine && n.kind === startKind)) void begin(startKind);
   });
 
-  if (clinic && !allowed) return <Navigate to="/visits" replace />;
+  if (clinic && !allowed) return <Navigate to="/today" replace />;
   if (error && !page) return <Alert>{t(error === "error.NOT_FOUND" ? "notes.notFound" : error)}</Alert>;
   if (!page || !organizationId) return <p className="text-muted">{t("common.loading")}</p>;
 
@@ -108,7 +108,7 @@ export function ConsultationPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={<Link to={`/patients/${patient.id}`} className="hover:underline">{patientName(patient)}</Link>}
         back={(
-          <Link to={active ? "/visits" : `/patients/${patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
+          <Link to={active ? "/today" : `/patients/${patient.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
             ← {t(active ? "notes.backQueue" : "notes.backRecord")}
           </Link>
         )}>

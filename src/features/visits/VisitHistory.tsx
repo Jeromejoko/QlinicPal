@@ -69,7 +69,7 @@ export function VisitHistory({ organizationId, patientId }: { organizationId: st
       {error && <p className="text-danger">{t(error)}</p>}
       {reopened && (
         <p role="status" className="text-[15px]">
-          {t("pastVisits.reopened")} <Link to="/visits" className="font-semibold underline">{t("visit.openQueue")}</Link>
+          {t("pastVisits.reopened")} <Link to="/today" className="font-semibold underline">{t("visit.openQueue")}</Link>
         </p>
       )}
       {!rows && !error && <p className="text-muted">{t("common.loading")}</p>}

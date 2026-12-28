@@ -107,6 +107,18 @@ export async function addStaff(actor: string, org: string, roles: string[], name
   return { user, membership: rows[0]!.r.membership_id };
 }
 
+/** Imaging check-in is off for every clinic until Settings turns it on (ADR 0012). */
+export const turnImagingOn = (org: string) => asSuperuser(
+  `update organizations set queue_services = (select jsonb_agg(case when e ->> 'service' = 'imaging' then e || '{"enabled": true}' else e end order by n)
+     from jsonb_array_elements(queue_services) with ordinality x(e, n)) where id = $1`, [org]);
+
+/** A pharmacy visit as made before check-in stopped offering it (P-001): still opened and finished. */
+export const oldPharmacyVisit = (org: string, facility: string, patient: string, by: string) => asSuperuser<{ id: string; label: string }>(
+  `insert into visits (organization_id, facility_id, patient_id, ticket_number, ticket_date, visit_type, priority, waiting_for, service, created_by)
+   select $1, $2, $3, private.next_number($1, $2, 'visit_ticket', d.today::text), d.today, 'pharmacy_only', 'normal', 'pharmacy', 'pharmacy', $4
+   from (select (now() at time zone 'Africa/Douala')::date as today) d
+   returning id, service_prefix || '-' || lpad(service_number::text, 3, '0') as label`, [org, facility, patient, by]).then((r) => r.rows[0]!);
+
 /** Run SQL as the Supabase service role, which only server functions hold. */
 export async function asServiceRole<T extends pg.QueryResultRow = pg.QueryResultRow>(
   sql: string,

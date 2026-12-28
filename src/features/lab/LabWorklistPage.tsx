@@ -16,6 +16,7 @@ import { canSetLabPrices, listLabTests, type LabTest } from "./api";
 import { FlagBadge } from "./FlagBadge";
 import { LabTabs } from "./LabTabs";
 import { LabBoard } from "@/features/board/LabBoard";
+import { ToastBar } from "@/features/today/ToastBar";
 import { needsDoctor, requesterLabel, useLabSite } from "./lab-helpers";
 import { createLabOrder, type LabPatient, type WaitingVisit, type WorklistOrder } from "./orders-api";
 
@@ -34,9 +35,8 @@ export function SitePicker({ sites, siteId, choose }: { sites: Site[] | null; si
 }
 
 /**
- * 06.05, lab redesign and 03.08d: the site's requests on the Laboratory board (the same board as the Queue page's
- * Laboratory tab: Requested → Payment → Take sample → Enter result → Check result → Give result → Done), and "lab only"
- * visits checked in at reception that still wait for a request.
+ * The site's requests on the Laboratory board (To pay → Take sample → Enter result → Check result → Ready) and, above it,
+ * "lab only" patients checked in at reception who still wait for a request.
  */
 export function LabWorklistPage() {
   const { t } = useI18n();
@@ -80,10 +80,10 @@ export function LabWorklistPage() {
               <h2 id="waiting-title" className="text-lg font-bold">{t("worklist.waiting")}</h2>
               <ul className="flex flex-col gap-2">
                 {list.waiting.map((v) => (
-                  <li key={v.visitId} className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4" data-testid="lab-waiting">
+                  <li key={v.visitId} className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-3.5" data-testid="lab-waiting">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <PatientLine patient={v} extra={v.serviceLabel ?? t("queue.ticket", { n: v.ticketNumber })} urgent={v.priority === "urgent"} />
-                      {entering !== v.visitId && <Button size="sm" onClick={() => setEntering(v.visitId)}>{t("worklist.enter")}</Button>}
+                      {entering !== v.visitId && <Button size="sm" variant="soft" onClick={() => setEntering(v.visitId)}>{t("worklist.enter")}</Button>}
                     </div>
                     {entering === v.visitId && (
                       <RequestForm organizationId={organizationId} visit={v} tests={tests} onCancel={() => setEntering(null)}
@@ -95,15 +95,7 @@ export function LabWorklistPage() {
             </section>
           )} />
       )}
-      {toast && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 p-4">
-          <div key={toast.at} role="status" data-testid="board-toast"
-            className={`mx-auto max-w-md rounded-[10px] border-2 px-4 py-3 text-[15px] shadow-lg ${
-              toast.tone === "warn" ? "border-danger bg-danger-soft text-danger" : "border-ink bg-surface text-ink"}`}>
-            {toast.text}
-          </div>
-        </div>
-      )}
+      <ToastBar toast={toast} />
     </div>
   );
 }
@@ -116,7 +108,7 @@ export function LabRequestCard({ order, timezone, extra }: { order: WorklistOrde
   const live = order.items.filter((i) => i.status !== "cancelled");
   const forDoctor = live.some((i) => i.status === "resulted" && needsDoctor(i.resultFlag));
   return (
-    <div className="relative flex flex-col gap-2 rounded-card border-2 border-ink bg-surface p-4 hover:bg-brand-soft/40" data-testid="lab-order">
+    <div className="relative flex flex-col gap-2 rounded-[14px] border border-line bg-surface p-4 hover:border-line-strong" data-testid="lab-order">
       {/* UAT-45: the patient is the headline; the request number is small. The whole card opens the request. */}
       <div className="flex flex-wrap items-center gap-2">
         <Link to={`/lab/orders/${order.id}`} aria-label={t("labx.openRequest", { number: order.orderNumber })}

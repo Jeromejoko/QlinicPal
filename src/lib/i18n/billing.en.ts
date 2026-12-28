@@ -4,6 +4,10 @@
  * must exist for every key (tests/unit/i18n.test.ts).
  */
 export const billingEn = {
+  "unpaid.for.consultation": "Consultation",
+  "unpaid.for.tests": "Tests",
+  "unpaid.for.medicines": "Medicines",
+  "unpaid.for.other": "Other",
   "checkInBilling.title": "Billed at check-in",
   "checkInBilling.intro": "For each type of visit, the service added to the patient's bill when they are checked in. Lab tests and medicines are added when they are ordered or given out.",
   "checkInBilling.none": "Nothing (the cashier adds it)",

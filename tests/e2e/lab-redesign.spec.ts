@@ -78,7 +78,7 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
     p_new_patient: { family_name: "Mvondo", given_names: "Cyrille", sex: "male", estimated_age_years: 41, phone: "+237699000042" } });
   expect(state.visits.at(-1)).toMatchObject({ visit_type: "lab_only", waiting_for: "lab" });
   // UAT-40: the same steps as the worklist; it waits for payment.
-  await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("En attente de paiement");
+  await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("À payer");
   await expect(page.getByTestId("lab-due")).toContainText("5 000 FCFA");
   await expect(page.getByRole("form", { name: "Prélèvements à faire" })).toHaveCount(0);
   const pay = page.getByRole("form", { name: "Paiement" });
@@ -112,7 +112,7 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
 
   // Done: give the results (UAT-43, UAT-49). No SMS or WhatsApp; printing is logged but is not a handover.
   const deliver = page.getByRole("region", { name: "Remettre les résultats" });
-  await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("Remettre le résultat");
+  await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("Prêt");
   await expect(deliver.getByRole("button", { name: /SMS|WhatsApp/ })).toHaveCount(0);
   await deliver.getByRole("link", { name: "Imprimer le compte rendu" }).click();
   const report = page.getByTestId("lab-report");
@@ -212,15 +212,14 @@ test("a doctor-ordered request shows who asked, and waits for the cashier before
       cancel_reason: null, row_version: 1 }] }];
   await signIn(page, state);
   await page.goto("/lab");
-  // UAT-41 / 03.08d: not paid yet, so it is Requested, not in Take sample.
+  // UAT-41 / ADR 0012: not paid yet, so it is at To pay, not in Take sample; the lab reads that it waits for payment.
   await expect(page.getByTestId("board-count-take_sample")).toHaveText("0");
-  const card = page.getByTestId("board-col-requested").getByTestId("lab-order");
-  // UAT-45: the patient's name is the headline; the request number is on the line below.
-  await expect(card.getByTestId("card-name")).toHaveText("NGO TESTA Hélène");
-  await expect(card.getByTestId("card-meta").first()).toContainText("KIN-LAB-2026-000001");
-  // "Open request" in the menu opens the request.
-  await card.getByTestId("card-menu").click();
-  await page.getByTestId("menu-open").click();
+  const card = page.getByTestId("board-col-payment").getByTestId("lab-order");
+  // UAT-45: the patient's name is the headline; tapping it opens the request.
+  await expect(card.getByTestId("card-name")).toHaveText("Ngo Testa Hélène");
+  await expect(card.getByTestId("card-waiting")).toHaveText("En attente de paiement");
+  await expect(card.getByTestId("card-main")).toHaveCount(0);
+  await card.getByTestId("card-name").click();
   await expect(page.getByRole("heading", { name: "NGO TESTA Hélène", level: 1 })).toBeVisible();
   // UAT-42: no payment right, so it says it waits for the cashier.
   await expect(page.getByText("En attente de la caisse", { exact: false })).toBeVisible();

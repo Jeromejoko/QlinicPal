@@ -18,6 +18,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `accounts_payable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `accounts_receivable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `add_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `add_follow_up_card` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `add_import_page` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `add_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `add_medicine` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |  |
@@ -27,7 +28,6 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `add_staff_member` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `add_time_off` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `add_walk_in_card` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `advance_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `apply_discount` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `approve_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `archive_health_report_form` |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -57,13 +57,12 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `check_in_service` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `check_patient_import` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `claim_import_page` |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
-| `clear_visit_tag` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |  |
+| `close_consultation` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `close_earlier_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `close_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `close_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | Checks the visit's state before the permission; the day's visit is already closed, so every role stops at the state check. Who may close: `followups-closure.test.ts`. |
 | `collect_lab_samples` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
-| `complete_after_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `confirm_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `confirm_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `confirm_no_known_allergies` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -93,7 +92,6 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `dispense_prescription` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `end_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `end_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
-| `end_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `enrol_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `enter_lab_result` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `export_finance` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -105,7 +103,6 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `find_segment_patients` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `finish_service_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `finish_visit` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
 | `get_day_calendar` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -140,6 +137,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `leave_queue` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `link_item_service` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `list_adjustments` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
+| `list_backlog` | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `list_batch_recipients` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_billing_visits` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
 | `list_calendar_range` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -222,6 +220,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `record_lab_delivery` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `record_lab_extra_use` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `record_payment` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
+| `record_payment_decision` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `record_receipt_shared` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `record_report_export` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `record_vital_signs` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -262,11 +261,12 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `save_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `save_stock_location` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `save_supplier` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `schedule_follow_up` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `search_lab_patients` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `search_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `search_upcoming_appointments` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `send_lab_to_payment` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `send_news` |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `send_visit_on` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `service_queue` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `set_appointment_payment` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `set_appointment_slot_minutes` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
@@ -284,7 +284,6 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_member_status` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_message_sender` |  |  |  |  |  |  |  |  |  |  |  |  | Nobody signed in: the service key only (QlinicPal staff). `message-consent.test.ts`. |
-| `set_next_stop` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `set_opening_hours` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_patient_emergency_contacts` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `set_patient_insurance` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
@@ -305,7 +304,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `start_patient_bill` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `start_stock_count` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `start_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `step_back_visit` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
+| `step_back` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `stock_alerts` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `stock_consumption` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `stock_on_hand` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
@@ -321,7 +320,6 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `undo_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `undo_message_sent` |  |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder marked today; the day has none. Reception, nurses and doctors: `message-sending.test.ts`. |
 | `update_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
-| `update_billing_settings` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `update_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `update_clinic_profile` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `update_department` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |

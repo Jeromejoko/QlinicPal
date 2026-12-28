@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -33,7 +33,7 @@ async function clinic(label: string) {
   };
   const callIn = async (visit: string, membership: string) =>
     call(reception.user, "select public.move_visit_to($1, $2, $3, 'with_doctor', $4, 'menu', $5) as r",
-      [c.org, visit, await version(visit), membership, key()]);
+      [c.org, visit, await passGate(visit).then(() => version(visit)), membership, key()]);
   const earlier = (user: string) => call<{ earlier: Earlier[] }>(user, "select public.reception_board($1, $2) as r",
     [c.org, c.facility]).then((b) => b.earlier);
   const close = async (user: string, visit: string) =>

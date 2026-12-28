@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Finish visit (docs/feature-specs/finish-visit.md, 03.08-queue-fixes.md): "Send on" picks Pharmacy from the signed
-// note, the ticket stays C-001 after the doctor, the follow-up is booked at a free time with the doctor, and the card
-// leaves the board on its own once the medicine is given (03.08c-queue-simplify.md). Synthetic patients only.
+// Finish visit (docs/feature-specs/finish-visit.md, 03.08d-payment-gate-and-boards.md): Close consultation sends the
+// visit to Done at once, the ticket stays C-001, and a follow-up is booked at a free time with the doctor, or waits in
+// the Follow-up backlog with only a day. Synthetic patients only.
 const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical", "clinical.write", "triage.record"];
 const RECEPTION = ["patient.read", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const ago = (minutes: number) => new Date(CLINIC_MORNING_MS - minutes * 60_000).toISOString();
@@ -12,7 +12,6 @@ const day = (n: number) => new Date(CLINIC_MORNING_MS + 3_600_000 + n * 86_400_0
 function seed(state: MockState, permissions: string[]) {
   state.hasClinic = true;
   state.permissions = permissions;
-  state.org.payment_timing = "after_visit";
   state.appointments = [];
   state.patients = [{ id: "p-1", patient_number: "ESP-000001", family_name: "ATANGANA", given_names: "Fictive", sex: "female",
     date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, 1).toISOString(),
@@ -25,11 +24,10 @@ function seed(state: MockState, permissions: string[]) {
     blocks: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ day: d, start: "08:00", end: "12:00" })) });
 }
 
-/** The card's "…" → Move to… → a column (the new board has no main button: 03.08c-queue-simplify.md). */
-async function moveTo(page: Page, column: string, to: string) {
-  await page.getByTestId(`board-col-${column}`).getByTestId("queue-card").getByTestId("card-menu").click();
-  await page.getByTestId("menu-move-to").click();
-  await page.getByTestId("move-to-dialog").getByTestId(`move-to-${to}`).click();
+/** The doctor's main button on the With doctor card: Close consultation. */
+async function closeConsultation(page: Page) {
+  await page.getByTestId("board-col-with_doctor").getByTestId("queue-card").getByTestId("card-main").click();
+  return page.getByTestId("close-dialog");
 }
 
 async function signIn(page: Page, state: MockState) {
@@ -42,66 +40,50 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("the doctor sends on to the Pharmacy: the ticket stays C-001, and a follow-up is booked at a free time", async ({ page }) => {
+test("Close consultation with a follow-up at a free time: Done at once, the ticket stays C-001, the appointment is booked", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/visits");
-  await moveTo(page, "with_doctor", "after");
-  const form = page.getByTestId("end-dialog");
-  await expect(form).toContainText("Orienter · ATANGANA Fictive");
-  // The signed note has a prescription: Pharmacy is picked; no tests asked: Lab is off.
-  await expect(form.getByTestId("stop-pharmacy")).toBeChecked();
-  await expect(form.getByTestId("stop-lab")).toBeDisabled();
-  await expect(form).toContainText("Aucun examen demandé");
-  await form.getByTestId("end-followup").check();
+  const form = await closeConsultation(page);
+  await expect(form).toContainText("Clôturer la consultation de Atangana Fictive");
+  await form.getByTestId("close-follow-up").check();
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
   const times = form.getByTestId("follow-up-times");
   await expect(times.getByRole("button", { name: "Sans heure : l'accueil réserve" })).toHaveAttribute("aria-pressed", "true");
   await times.getByRole("button", { name: "09:30" }).click();
   await form.getByLabel("Motif (pour l'accueil)").fill("Contrôle");
-  await form.getByTestId("end-confirm").click();
+  await form.getByTestId("close-confirm").click();
+  await expect(form).toHaveCount(0);
 
   const at = new Date(`${day(14)}T09:30:00+01:00`).toISOString();
-  expect(state.rpcCalls.find((c) => c.name === "send_visit_on")!.body).toMatchObject({ p_visit_id: "v-1", p_next_stop: "pharmacy",
-    p_follow_up_on: day(14), p_follow_up_at: at, p_follow_up_note: "Contrôle" });
+  expect(state.rpcCalls.find((c) => c.name === "close_consultation")!.body).toMatchObject({ p_visit_id: "v-1", p_lab: null,
+    p_follow_up: { on: day(14), at, note: "Contrôle" } });
   expect(state.appointments).toMatchObject([{ appointment_type: "follow_up", membership_id: "m-doctor", starts_at: at,
     status: "booked" }]);
-
-  const after = page.getByTestId("board-col-after").getByTestId("queue-card");
-  await expect(after.getByTestId("queue-number")).toHaveText("C-001");
-  await expect(after.getByTestId("tag-pharmacy")).toHaveText("Pharmacie");
-  // The medicine is not given yet: moving the card to Done is refused, it snaps back with a toast.
-  await moveTo(page, "after", "done");
-  await expect(page.getByTestId("board-toast")).toContainText("Atangana Fictive non déplacé");
-  await expect(page.getByTestId("board-col-after").getByTestId("queue-card")).toHaveCount(1);
-  expect(state.visits[0]!.left_queue_at ?? null).toBeNull();
-  // The Pharmacy tag opens the prescription at the pharmacy.
-  await after.getByTestId("tag-pharmacy").click();
-  await expect(page).toHaveURL(/\/pharmacy\?tab=queue&note=note-1$/);
+  const done = page.getByTestId("board-col-done").getByTestId("queue-card");
+  await expect(done.getByTestId("queue-number")).toHaveText("C-001");
+  expect(state.visits[0]!.left_queue_at).toBeTruthy();
 });
 
-test("without a time the follow-up waits for reception; the card leaves on its own once the medicine is given", async ({ page }) => {
+test("a follow-up with a day but no time waits in the Follow-up backlog for reception", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/visits");
-  await moveTo(page, "with_doctor", "after");
-  const form = page.getByTestId("end-dialog");
-  await form.getByTestId("end-followup").check();
+  const form = await closeConsultation(page);
+  await form.getByTestId("close-follow-up").check();
   await form.getByLabel("Date du suivi").fill(day(30));
   await expect(form.getByTestId("follow-up-times")).toBeVisible();
-  await form.getByTestId("end-confirm").click();
-  await expect(page.getByTestId("board-col-after").getByTestId("tag-pharmacy")).toBeVisible();
-  expect(state.rpcCalls.find((c) => c.name === "send_visit_on")!.body).toMatchObject({ p_follow_up_on: day(30), p_follow_up_at: null });
+  await form.getByTestId("close-confirm").click();
+  await expect(form).toHaveCount(0);
+  expect(state.rpcCalls.find((c) => c.name === "close_consultation")!.body).toMatchObject({ p_follow_up: { on: day(30), at: null } });
   expect(state.appointments).toEqual([]);
   expect(state.followUps).toMatchObject([{ due_on: day(30), appointment_id: null }]);
 
-  // The pharmacy gives the medicine out and nothing is due: the card goes to Done by itself.
-  state.visits[0]!.rx_given = true;
   state.permissions = RECEPTION;
   await page.reload();
-  await expect(page.getByTestId("board-col-after").getByTestId("queue-card")).toHaveCount(0);
-  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
-  expect(state.visits[0]!.left_reason).toBe("finished");
+  await page.getByTestId("queue-tab-follow_up").click();
+  await page.getByTestId("queue-view-backlog").click();
+  await expect(page.getByTestId("backlog-follow_up").getByTestId("backlog-item")).toContainText("Atangana Fictive");
 });

@@ -35,39 +35,31 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-test("the doctor ends a visit with its outcome, sends the patient to the pharmacy and asks for a follow-up", async ({ page }) => {
+test("the doctor closes a consultation with its outcome and asks for a follow-up in 2 weeks", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   visit(state, "p-1").rx_note_id = "note-1";
   await signIn(page, state);
   await page.goto("/visits");
-  // No main button on the card (03.08c): "…" → Move to… → After consultation opens Send on.
-  await page.getByRole("region", { name: /Avec le médecin/ }).getByTestId("card-menu").click();
-  await page.getByTestId("menu-move-to").click();
-  await page.getByTestId("move-to-dialog").getByTestId("move-to-after").click();
-  const form = page.getByTestId("end-dialog");
+  // The main button of a With doctor card: Close consultation.
+  await page.getByRole("region", { name: /Chez le médecin/ }).getByTestId("card-main").click();
+  const form = page.getByTestId("close-dialog");
   await form.getByLabel("Issue").selectOption("referred");
-  await form.getByTestId("stop-pharmacy").check();
-  await form.getByTestId("end-followup").check();
-  // A follow-up needs a target date (reception-queue.md).
-  await form.getByTestId("end-confirm").click();
-  await expect(form).toBeVisible();
-  expect(state.rpcCalls.some((c) => c.name === "send_visit_on")).toBe(false);
+  await form.getByTestId("close-follow-up").check();
+  // The quick picks fill the day; without a day the follow-up waits in the backlog as To schedule.
   await form.getByRole("button", { name: "Dans 3 mois" }).click();
   await expect(form.getByLabel("Date du suivi")).toHaveValue(day(91));
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
   await expect(form.getByLabel("Date du suivi")).toHaveValue(day(14));
   await form.getByLabel("Motif (pour l'accueil)").fill("Contrôle tension");
-  await form.getByTestId("end-confirm").click();
+  await form.getByTestId("close-confirm").click();
 
-  // After consultation shows the Pharmacy tag; the follow-up is already in the list, so it has no chip.
-  await expect(page.getByRole("region", { name: /Avec le médecin/ })).not.toContainText("Ngo Testa Hélène");
-  const after = page.getByRole("region", { name: /Après consultation/ });
-  await expect(after).toContainText("Ngo Testa Hélène");
-  await expect(after.getByTestId("tag-pharmacy")).toHaveText("Pharmacie");
-  expect(state.rpcCalls.find((c) => c.name === "send_visit_on")!.body).toMatchObject({
-    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_next_stop: "pharmacy", p_follow_up_on: day(14),
-    p_follow_up_at: null, p_follow_up_note: "Contrôle tension",
+  // Done at once.
+  await expect(page.getByRole("region", { name: /Chez le médecin/ })).not.toContainText("Ngo Testa Hélène");
+  await expect(page.getByRole("region", { name: /^Terminé/ })).toContainText("Ngo Testa Hélène");
+  expect(state.rpcCalls.find((c) => c.name === "close_consultation")!.body).toMatchObject({
+    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_lab: null,
+    p_follow_up: { on: day(14), at: null, note: "Contrôle tension" },
   });
   expect(state.followUps).toHaveLength(1);
 });

@@ -1,6 +1,5 @@
-import { useRefresh } from "@/lib/use-refresh";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -16,16 +15,11 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { canSetLabPrices, listLabTests, type LabTest } from "./api";
 import { FlagBadge } from "./FlagBadge";
 import { LabTabs } from "./LabTabs";
-import { LAB_STEPS, labStepOf, needsDoctor, requesterLabel, useLabSite, type LabStep } from "./lab-helpers";
-import { createLabOrder, listLabWorklist, type LabPatient, type WaitingVisit, type Worklist, type WorklistOrder } from "./orders-api";
+import { LabBoard } from "@/features/board/LabBoard";
+import { needsDoctor, requesterLabel, useLabSite } from "./lab-helpers";
+import { createLabOrder, type LabPatient, type WaitingVisit, type WorklistOrder } from "./orders-api";
 
-/** UAT-13 / UAT-41: read again every 5 seconds and when the tab comes back, so a payment shows without a reload. */
-const REFRESH_MS = 5_000;
 
-/** UAT-40 / UAT-41: the same steps as the request page (lab-helpers). */
-const STAGES = LAB_STEPS;
-type Stage = LabStep;
-const stageOfCard = (o: WorklistOrder): Stage => labStepOf(o) as Stage;
 
 export function SitePicker({ sites, siteId, choose }: { sites: Site[] | null; siteId: string; choose: (id: string) => void }) {
   const { t } = useI18n();
@@ -39,60 +33,49 @@ export function SitePicker({ sites, siteId, choose }: { sites: Site[] | null; si
   );
 }
 
-/** 06.05 + lab redesign: the site's requests by stage (to sample, in progress, to validate, done), with counts, and
- * "lab only" visits checked in at reception that still wait for a request. */
+/**
+ * 06.05, lab redesign and 03.08d: the site's requests on the Laboratory board (the same board as the Queue page's
+ * Laboratory tab: Requested → Payment → Take sample → Enter result → Check result → Give result → Done), and "lab only"
+ * visits checked in at reception that still wait for a request.
+ */
 export function LabWorklistPage() {
   const { t } = useI18n();
   const ready = useI18nArea("ops");
+  const queue = useI18nArea("queue");
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
   const allowed = clinic?.permissions.has("lab.worklist.read") ?? false;
+  const has = useCallback((p: string) => clinic?.permissions.has(p) ?? false, [clinic]);
   const { sites, siteId, choose, timezone, error: siteError } = useLabSite();
-  const [params, setParams] = useSearchParams();
-  const stage: Stage = (STAGES as readonly string[]).includes(params.get("stage") ?? "") ? params.get("stage") as Stage : "to_sample";
-  const [list, setList] = useState<Worklist | null>(null);
   const [tests, setTests] = useState<LabTest[]>([]);
-  const [error, setError] = useState<TranslationKey | null>(null);
   const [entering, setEntering] = useState<string | null>(null);
-  const latest = useRef(0);
+  const [toast, setToast] = useState<{ text: string; tone: "ok" | "warn"; at: number } | null>(null);
 
   useEffect(() => {
     if (!organizationId || !allowed) return;
     listLabTests(organizationId).then(setTests, () => setTests([]));
   }, [organizationId, allowed]);
-
-  const refresh = useCallback(async () => {
-    if (!organizationId || !siteId) return;
-    const request = ++latest.current;
-    try {
-      const w = await listLabWorklist(organizationId, siteId);
-      if (request === latest.current) { setList(w); setError(null); }
-    } catch (caught) {
-      if (request === latest.current) setError(errorMessageKey(caught));
-    }
-  }, [organizationId, siteId]);
-
-  const read = useCallback(() => void refresh(), [refresh]);
-  useRefresh(read, REFRESH_MS);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3_000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const say = useCallback((text: string, tone: "ok" | "warn" = "ok") => setToast({ text, tone, at: Date.now() }), []);
 
   // Catalogue keepers and lab price setters without the worklist go to the catalogue.
   if (clinic && !allowed) {
     return <Navigate to={clinic.permissions.has("lab.catalog.manage") || canSetLabPrices(clinic.permissions) ? "/lab/catalog" : "/today"} replace />;
   }
-  if (!ready) return null;
-  const shown = (list?.orders ?? []).filter((o) => stageOfCard(o) === stage);
-  const counts = Object.fromEntries(STAGES.map((s) => [s, (list?.orders ?? []).filter((o) => stageOfCard(o) === s).length]));
-  const shownError = error ?? siteError;
+  if (!ready || !queue) return null;
 
   return (
     <div className="flex flex-col gap-5">
       <LabTabs />
       <SitePicker sites={sites} siteId={siteId} choose={choose} />
-      {shownError && <Alert>{t(shownError)}</Alert>}
-      {!list && !shownError && <p className="text-muted">{t("common.loading")}</p>}
-      {list && organizationId && (
-        <>
-          {list.waiting.length > 0 && (
+      {siteError && <Alert>{t(siteError)}</Alert>}
+      {organizationId && siteId && (
+        <LabBoard organizationId={organizationId} siteId={siteId} timeZone={timezone} currency={clinic?.defaultCurrency ?? "XAF"} has={has}
+          say={say} waiting={(list, refresh) => list.waiting.length > 0 && (
             <section aria-labelledby="waiting-title" className="flex flex-col gap-2">
               <h2 id="waiting-title" className="text-lg font-bold">{t("worklist.waiting")}</h2>
               <ul className="flex flex-col gap-2">
@@ -104,30 +87,22 @@ export function LabWorklistPage() {
                     </div>
                     {entering === v.visitId && (
                       <RequestForm organizationId={organizationId} visit={v} tests={tests} onCancel={() => setEntering(null)}
-                        onSaved={() => { setEntering(null); void refresh(); }} />
+                        onSaved={() => { setEntering(null); refresh(); }} />
                     )}
                   </li>
                 ))}
               </ul>
             </section>
-          )}
-          <div role="tablist" aria-label={t("labx.tabWorklist")} className="flex flex-wrap gap-2">
-            {STAGES.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={s === stage}
-                className={`min-h-11 rounded-full border-2 px-4 text-[15px] font-semibold ${
-                  s === stage ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-ink"}`}
-                onClick={() => setParams(s === "to_sample" ? {} : { stage: s }, { replace: true })}>
-                {t("labx.stageTab", { stage: t(`labx.stage.${s}`), count: s === "to_pay" || s === "to_sample" ? counts[s] ?? 0 : list.counts[s] })}
-              </button>
-            ))}
+          )} />
+      )}
+      {toast && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 p-4">
+          <div key={toast.at} role="status" data-testid="board-toast"
+            className={`mx-auto max-w-md rounded-[10px] border-2 px-4 py-3 text-[15px] shadow-lg ${
+              toast.tone === "warn" ? "border-danger bg-danger-soft text-danger" : "border-ink bg-surface text-ink"}`}>
+            {toast.text}
           </div>
-          <section role="tabpanel" aria-label={t(`labx.stage.${stage}`)} className="flex flex-col gap-2">
-            {shown.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("labx.stageEmpty")}</p>}
-            <ul className="flex flex-col gap-2">
-              {shown.map((o) => <li key={o.id}><LabRequestCard order={o} timezone={timezone} /></li>)}
-            </ul>
-          </section>
-        </>
+        </div>
       )}
     </div>
   );

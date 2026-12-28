@@ -108,8 +108,8 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
     let w = await worklist(c.lab.user, c);
     expect(w.counts).toEqual({ to_sample: 1, in_progress: 0, to_validate: 0, done: 0 });
 
-    // Pay first: no sample before payment. The lab technician without the payments role cannot take it.
-    await expect(collect(c.lab.user, c, d)).rejects.toThrow("NOT_PAID");
+    // Pay first: no sample before the payment gate (03.08d). The lab technician without the payments role cannot take it.
+    await expect(collect(c.lab.user, c, d)).rejects.toThrow("PAYMENT_REQUIRED");
     await expect(pay(c.lab.user, c, d, 5500)).rejects.toThrow("PERMISSION_DENIED");
     await expect(pay(c.labCash.user, c, d, 6000)).rejects.toThrow("AMOUNT_TOO_HIGH");
     const paid = await pay(c.labCash.user, c, d, 5500);
@@ -202,10 +202,14 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
     expect(dob.patient_created).toBe(true);
   });
 
-  it("an urgent request is sampled before payment; a whole request is cancelled with a reason and its visit closes", async () => {
+  it("an urgent request is sampled once Emergency, pay later is recorded; a whole request is cancelled with a reason and its visit closes", async () => {
     const c = await clinic("LabUrgentCancel");
     const urgent = await walkIn(c.lab.user, c, { newPatient: AMINA, tests: [c.tests.hb], urgent: true });
-    expect(urgent.pay_first).toBe(false);
+    // 03.08d: urgent is not let through on its own; the lab records Emergency, pay later with a reason.
+    expect(urgent.pay_first).toBe(true);
+    await call(c.lab.user,
+      "select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null, 'Urgence vitale', null, null, null, null, $3) as r",
+      [c.org, urgent.id, key()]);
     expect((await collect(c.lab.user, c, urgent)).stage).toBe("in_progress");
     // Sampled: the request can no longer be cancelled.
     await expect(cancelOrder(c.lab.user, c, await detail(c.lab.user, c, urgent.id), "Erreur")).rejects.toThrow("INVALID_TRANSITION");
@@ -222,7 +226,7 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
     expect((await worklist(c.lab.user, c)).orders.map((o) => o.id)).toEqual([urgent.id]);
   });
 
-  it("a doctor-ordered request follows the same lifecycle; its payment stays with the main cashier", async () => {
+  it("a doctor-ordered request follows the same lifecycle; the old lab payment command keeps to lab-only visits", async () => {
     const c = await clinic("LabDoctorOrdered");
     const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
     const patient = await call<{ patient_id: string }>(c.reception.user,
@@ -235,11 +239,11 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
       [c.org, v.id, [c.tests.hb], key()]);
     let d = await detail(c.lab.user, c, o.id);
     expect(d).toMatchObject({ stage: "to_sample", pay_first: true, bill: { lab_visit: false } });
-    await expect(collect(c.lab.user, c, d)).rejects.toThrow("NOT_PAID");
+    await expect(collect(c.lab.user, c, d)).rejects.toThrow("PAYMENT_REQUIRED");
     // Not a lab-only visit: the lab's payments role does not take it.
     await expect(pay(c.labCash.user, c, d, 3000)).rejects.toThrow("NOT_LAB_VISIT");
 
-    // The main cashier issues and takes the bill as before.
+    // The main cashier issues and takes the bill as before: the money settled passes the request's gate.
     const inv = await asSuperuser<{ id: string; row_version: number }>(
       "select id, row_version from public.invoices where visit_id = $1 and status = 'draft'", [v.id]).then((r) => r.rows[0]!);
     const issued = await call<{ row_version: number; total_minor: number }>(cashier.user,

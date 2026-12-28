@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, clinicDay, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, clinicDay, createClinic, key, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -23,7 +23,8 @@ const FREE = { name: "Test sans prix", section: "other", sample_type: "urine", p
 const call = <T>(user: string, sql: string, args: unknown[]) => asUser<{ r: T }>(user, sql, args).then((r) => r.rows[0]!.r);
 const detail = (user: string, org: string, id: string) => call<Detail>(user, "select public.get_lab_order($1, $2) as r", [org, id]);
 const collect = (user: string, org: string, d: Detail) =>
-  call<Detail>(user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [org, d.id, d.items.map((i) => i.id), key()]);
+  passLabGate(d.id).then(() => call<Detail>(user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
+    [org, d.id, d.items.map((i) => i.id), key()]));
 const enter = (user: string, org: string, item: Item, values: unknown, reason: string | null = null) =>
   call<Detail>(user, "select public.enter_lab_result($1, $2, $3, $4, null, $5, $6) as r",
     [org, item.id, item.row_version, JSON.stringify(values), reason, key()]);
@@ -44,7 +45,6 @@ const byName = (d: { items: Item[] }, name: string) => d.items.find((i) => i.tes
 async function clinic(label: string) {
   const c = await createClinic(label);
   // These tests are about validation, not the pay-first rule (lab-redesign.test.ts): each order is paid at once.
-  await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");

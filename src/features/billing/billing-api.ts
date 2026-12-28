@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
+import { GATE_OUTCOMES, oneOf, type GateOutcome } from "@/features/board/stages";
 export { canViewBilling } from "@/features/finance/access";
 
 /** 04.03-04.08, 04.12: invoices of a visit, payments and receipts. */
@@ -122,7 +123,33 @@ export interface VisitBilling {
   discountThreshold: { percent: number; fixedMinor: number | null };
   invoices: Invoice[];
   receipts: { id: string; receiptNumber: string; totalMinor: number; receivedAt: string; reversed: boolean; invoiceIds: string[] }[];
+  /** 03.08d: how the visit, and each of its lab requests, passed the payment gate; the visit's own first. */
+  decisions: GateDecision[];
 }
+
+/** One decision at the payment gate, as Finance shows it (who decided and when). */
+export interface GateDecision {
+  id: string;
+  labOrderId: string | null; labOrderNumber: string | null;
+  outcome: GateOutcome;
+  source: string;
+  reason: string | null;
+  payerKind: UnpaidInvoice["payerKind"]; payerName: string | null; dueOn: string | null;
+  amountMinor: number | null; method: string | null;
+  decidedAt: string; decidedByName: string | null; requestedByName: string | null;
+}
+
+type GateDecisionJson = { id: string; lab_order_id: string | null; lab_order_number: string | null; outcome: string; source: string;
+  reason: string | null; payer_kind: string | null; payer_name: string | null; due_on: string | null; amount_minor: number | null;
+  method: string | null; decided_at: string; decided_by_name: string | null; requested_by_name: string | null };
+
+const toGateDecision = (d: GateDecisionJson): GateDecision => ({
+  id: d.id, labOrderId: d.lab_order_id, labOrderNumber: d.lab_order_number,
+  outcome: oneOf(GATE_OUTCOMES, d.outcome) ?? "before_gate", source: d.source, reason: d.reason,
+  payerKind: (d.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: d.payer_name, dueOn: d.due_on,
+  amountMinor: d.amount_minor == null ? null : Number(d.amount_minor), method: d.method,
+  decidedAt: d.decided_at, decidedByName: d.decided_by_name, requestedByName: d.requested_by_name,
+});
 
 export async function getVisitBilling(organizationId: string, visitId: string): Promise<VisitBilling> {
   const { data, error } = await getSupabase().rpc("get_visit_billing", { p_organization_id: organizationId, p_visit_id: visitId });
@@ -133,6 +160,7 @@ export async function getVisitBilling(organizationId: string, visitId: string): 
     billing_state: BillingState; payment_required: boolean; currency: CurrencyCode; other_due_minor: number; invoices: InvoiceJson[];
     discount_threshold?: { percent: number; fixed_minor: number | null };
     receipts: { id: string; receipt_number: string; total_minor: number; received_at: string; reversed?: boolean; invoice_ids?: string[] | null }[];
+    decisions?: GateDecisionJson[];
   };
   return {
     visit: { id: r.visit.id, ticketNumber: r.visit.ticket_number, ticketDate: r.visit.ticket_date, status: r.visit.status,
@@ -144,6 +172,7 @@ export async function getVisitBilling(organizationId: string, visitId: string): 
       fixedMinor: r.discount_threshold?.fixed_minor == null ? null : Number(r.discount_threshold.fixed_minor) },
     receipts: r.receipts.map((x) => ({ id: x.id, receiptNumber: x.receipt_number, totalMinor: Number(x.total_minor), receivedAt: x.received_at,
       reversed: !!x.reversed, invoiceIds: x.invoice_ids ?? [] })),
+    decisions: (r.decisions ?? []).map(toGateDecision),
   };
 }
 
@@ -242,15 +271,6 @@ export async function recordReceiptShared(organizationId: string, receiptId: str
   if (error) throw error;
 }
 
-export type PaymentTiming = "before_doctor" | "after_visit";
-
-export async function updateBillingSettings(organizationId: string, rowVersion: number, timing: PaymentTiming, idempotencyKey: string) {
-  const { data, error } = await getSupabase().rpc("update_billing_settings", {
-    p_organization_id: organizationId, p_row_version: rowVersion, p_payment_timing: timing, p_idempotency_key: idempotencyKey,
-  });
-  if (error) throw error;
-  return data as { payment_timing: PaymentTiming; row_version: number };
-}
 
 /** At most this many unpaid invoices are shown; the server sends one more to tell that there are more. */
 export const UNPAID_LIMIT = 500;
@@ -265,6 +285,8 @@ export interface UnpaidInvoice {
   totalMinor: number; paidMinor: number; dueMinor: number; currency: CurrencyCode;
   /** Queue flow: billed to pay later ("Invoiced"): who pays and by when. */
   payerKind: "patient" | "insurer" | "employer" | "family" | null; payerName: string | null; dueOn: string | null;
+  /** 03.08d: how the bill passed the payment gate (Billed to invoice, Emergency pay later…) and the reason given. */
+  gateOutcome: GateOutcome | null; gateReason: string | null;
 }
 
 /** 04.09: every invoice still owed at one site, or at every site the person works at, oldest first. */
@@ -283,6 +305,7 @@ export async function listUnpaidInvoices(organizationId: string, facilityId: str
     totalMinor: Number(r.total_minor), paidMinor: Number(r.paid_minor), dueMinor: Number(r.due_minor), currency: r.currency as CurrencyCode,
     payerKind: (r.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: r.payer_name == null ? null : String(r.payer_name),
     dueOn: r.due_on == null ? null : String(r.due_on),
+    gateOutcome: oneOf(GATE_OUTCOMES, r.gate_outcome), gateReason: r.gate_reason == null ? null : String(r.gate_reason),
   }));
 }
 

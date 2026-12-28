@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool, makeLabTestFree } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, makeLabTestFree, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -136,6 +136,7 @@ describe("lab reagents (08.09)", () => {
     interface Item { id: string; row_version: number; status: string }
     const detail = () => call<{ items: Item[] }>(c.lab.user, "select public.get_lab_order($1, $2) as r", [c.org, order.id]);
     let d = await detail();
+    await passLabGate(order.id);
     await call(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [c.org, order.id, d.items.map((i) => i.id), key()]);
     d = await detail();
     const enter = (it: Item, v: number) => call<{ items: Item[] }>(c.lab.user,

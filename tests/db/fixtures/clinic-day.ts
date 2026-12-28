@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key } from "../helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passLabGate } from "../helpers";
 
 /*
  * Epic 10: one clinic day, through the real server commands, each step by the role that does it at Kintsugi:
@@ -114,6 +114,8 @@ export async function runClinicDay(label = "Clinic-Day") {
   // ── Laboratory: sample, result, validation ──
   const [order] = await call<J[]>(lab.user, "select public.list_visit_lab_orders($1, $2) as r", [org, visitId]);
   let detail = await call<J & { items: J[] }>(lab.user, "select public.get_lab_order($1, $2) as r", [org, order!.id]);
+  // 03.08d: the urgent smear is taken first and paid at the cashier afterwards (below).
+  await passLabGate(order!.id);
   detail = await call(lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [org, detail.id, detail.items.map((i) => i.id), key()]);
   detail = await call(lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
     [org, detail.items[0]!.id, detail.items[0]!.row_version, JSON.stringify({ result: "Positif", density: 12000 }), key()]);

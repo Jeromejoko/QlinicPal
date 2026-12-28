@@ -267,6 +267,12 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
       requests: [{ category: "lab", test: "Goutte épaisse", urgent: true, note: null, test_id: ge.id }] }), p_idempotency_key: key() });
   const [order1] = await db.call<Row[]>(as("lab"), "list_visit_lab_orders", { p_organization_id: org, p_visit_id: v1.id });
   let lab1 = await db.call<Row & { items: Row[] }>(as("lab"), "get_lab_order", { p_organization_id: org, p_order_id: order1!.id });
+  // The payment gate (03.08d): the lab sends the request to payment; the cashier takes MTN Mobile Money before the sample.
+  await db.call(as("lab"), "send_lab_to_payment", { p_organization_id: org, p_lab_order_id: lab1.id,
+    p_row_version: lab1.row_version, p_idempotency_key: key() });
+  await db.call(as("cashier"), "record_payment_decision", { p_organization_id: org, p_visit_id: null, p_lab_order_id: lab1.id,
+    p_outcome: "paid", p_amount_minor: 2000, p_method: "mobile_money", p_provider: "mtn", p_reference: "MP2612120001",
+    p_reason: null, p_approver: null, p_payer_kind: null, p_payer_name: null, p_due_on: null, p_idempotency_key: key() });
   lab1 = await db.call(as("lab"), "collect_lab_samples", { p_organization_id: org, p_order_id: lab1.id,
     p_item_ids: lab1.items.map((i) => i.id), p_idempotency_key: key() });
   lab1 = await db.call(as("lab"), "enter_lab_result", { p_organization_id: org, p_item_id: lab1.items[0]!.id,
@@ -275,20 +281,11 @@ export async function seedDemoClinic(db: Driver, opts: { tag?: string; clinicNam
   // A positive smear is not normal: the doctor confirms it (UAT-46).
   await db.call(as("doctor"), "validate_lab_result", { p_organization_id: org, p_item_id: lab1.items[0]!.id,
     p_row_version: lab1.items[0]!.row_version, p_idempotency_key: key() });
-  // The lab bill is paid by MTN Mobile Money.
-  const billing1 = await db.call<{ invoices: Row[] }>(as("cashier"), "get_visit_billing", { p_organization_id: org, p_visit_id: v1.id });
-  const draft = billing1.invoices.find((i) => i.status === "draft");
-  if (draft) {
-    const issued = await db.call(as("cashier"), "issue_invoice", { p_organization_id: org, p_invoice_id: draft.id,
-      p_row_version: draft.row_version, p_idempotency_key: key() });
-    await db.call(as("cashier"), "record_payment", { p_organization_id: org, p_invoice_id: issued.id, p_row_version: issued.row_version,
-      p_parts: json([{ method: "mobile_money", provider: "mtn", reference: "MP2612120001", amount_minor: 2000 }]), p_idempotency_key: key() });
-  }
   await db.call(as("doctor"), "close_visit", { p_organization_id: org, p_visit_id: v1.id, p_row_version: (await visitNow(v1.id)).row_version,
     p_outcome: "home", p_follow_up_on: day(14), p_follow_up_membership_id: members.doctor, p_follow_up_note: "Contrôle goutte épaisse",
     p_idempotency_key: key() });
 
-  // 2. Paul: seen by the doctor, a fasting glucose requested; the lab has the sample to take.
+  // 2. Paul: seen by the doctor, a fasting glucose requested; the request waits in the lab's Requested column.
   let v2 = await checkIn(patients[1]!, "triage");
   v2 = await move("nurse", v2, "call");
   await vitals(v2, { temperature: 37.1, pulse: 82, systolic: 142, diastolic: 91, weight: 88, height: 175 });

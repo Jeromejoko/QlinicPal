@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -23,8 +23,8 @@ const version = (visit: string) =>
   asSuperuser<{ row_version: number }>("select row_version from visits where id = $1", [visit]).then((r) => r.rows[0]!.row_version);
 const visitRow = (visit: string) =>
   asSuperuser<{ status: string; left_queue_at: string | null; left_reason: string | null; pay_choice: string; next_stop: string | null;
-    cancel_reason: string | null }>(
-    "select status, left_queue_at, left_reason, pay_choice, next_stop, cancel_reason from visits where id = $1", [visit])
+    cancel_reason: string | null; gate_outcome: string | null }>(
+    "select status, left_queue_at, left_reason, pay_choice, next_stop, cancel_reason, gate_outcome from visits where id = $1", [visit])
     .then((r) => r.rows[0]!);
 const bills = (visit: string) =>
   asSuperuser<{ id: string; status: string; total_minor: string; discount_minor: string; lines: string }>(
@@ -69,16 +69,16 @@ async function clinic(label: string) {
   const service = async (family: string, s: string, urgent = false) =>
     call<{ id: string; service_label: string }>(reception.user, "select public.check_in_service($1, $2, $3, $4, $5, $6) as r",
       [c.org, c.facility, await patient(family), s, urgent, key()]);
-  const start = async (user: string, visit: string, doctorMembership: string | null = null) =>
-    call<{ status: string }>(user, "select public.start_visit($1, $2, $3, $4, $5) as r",
+  // The payment gate is tested in payment-gate.test.ts; here it is passed first, leaving the bills as they are.
+  const start = async (user: string, visit: string, doctorMembership: string | null = null) => {
+    await passGate(visit);
+    return call<{ status: string }>(user, "select public.start_visit($1, $2, $3, $4, $5) as r",
       [c.org, visit, await version(visit), key(), doctorMembership]);
-  const sendOn = async (user: string, visit: string, stop: string) =>
-    call<{ next_stop: string | null; left_queue_at: string | null }>(user,
-      "select public.send_visit_on($1, $2, $3, 'home', $4, null, null, null, $5) as r",
-      [c.org, visit, await version(visit), stop, key()]);
-  const finish = async (user: string, visit: string) =>
-    call<{ left_queue_at: string | null }>(user, "select public.complete_after_visit($1, $2, $3, $4) as r",
-      [c.org, visit, await version(visit), key()]);
+  };
+  /** Close consultation (03.08d): the visit goes to Done at once, whatever is still due. */
+  const close = async (user: string, visit: string) =>
+    call<{ stage: string; left_queue_at: string | null }>(user,
+      "select public.close_consultation($1, $2, $3, 'home', null, null, $4) as r", [c.org, visit, await version(visit), key()]);
   const left = async (user: string, visit: string, reason: string) =>
     call<{ left_queue_at: string | null }>(user, "select public.patient_left($1, $2, $3, $4, $5) as r",
       [c.org, visit, await version(visit), reason, key()]);
@@ -96,7 +96,7 @@ async function clinic(label: string) {
     asSuperuser<{ id: string; status: string; receipt_id: string | null }>(
       "select id, status, receipt_id from visit_waivers where visit_id = $1 order by requested_at desc limit 1", [visit])
       .then((r) => r.rows[0]!);
-  return { ...c, reception, cashier, doctor, doctor2, nurse, lab, store, patient, arrive, service, start, sendOn, finish,
+  return { ...c, reception, cashier, doctor, doctor2, nurse, lab, store, patient, arrive, service, start, close,
     left, pay, openRegister, waive, decide, waiverOf };
 }
 
@@ -113,9 +113,9 @@ describe("ticket numbers", () => {
 
     await c.start(c.doctor.user, a.id);
     expect((await board(c.reception.user, c.org, c.facility)).visits.find((v) => v.visit_id === a.id)!.service_label).toBe("C-001");
-    await c.sendOn(c.doctor.user, a.id, "cashier");
-    const after = (await board(c.reception.user, c.org, c.facility)).visits.find((v) => v.visit_id === a.id)!;
-    expect(after).toMatchObject({ column: "after", service_label: "C-001", next_stop: "cashier" });
+    await c.close(c.doctor.user, a.id);
+    const done = (await board(c.reception.user, c.org, c.facility)).done.find((v) => v.visit_id === a.id)!;
+    expect(done).toMatchObject({ column: "done", service_label: "C-001" });
   });
 });
 
@@ -165,7 +165,7 @@ describe("one patient per doctor", () => {
     // Another doctor is free; once Dr Tchoua sends C-001 on, they can call the next one.
     await c.start(c.nurse.user, b.id, c.doctor2.membership);
     const c3 = await c.arrive("Charlie");
-    await c.sendOn(c.doctor.user, a.id, "cashier");
+    await c.close(c.doctor.user, a.id);
     expect((await c.start(c.doctor.user, c3.id)).status).toBe("in_care");
   });
 });
@@ -179,8 +179,9 @@ describe("waivers", () => {
       .rejects.toThrow("WAIVER_APPROVER_REQUIRED");
     await expect(c.arrive("Alpha4", { settle: "waive", reason: "Indigent patient", approver: c.cashier.user }))
       .rejects.toThrow("NOT_AN_APPROVER");
-    await expect(c.arrive("Alpha5", { settle: "waive", reason: "Indigent patient", approver: c.owner, by: c.owner }))
-      .rejects.toThrow("SELF_APPROVAL");
+    // 03.08d (ADR 0011): a discount approver's own Free is recorded at once, with no second person.
+    expect(await c.arrive("Alpha5", { settle: "waive", reason: "Indigent patient", approver: c.owner, by: c.owner }))
+      .toMatchObject({ pay_choice: "waived", gate_outcome: "free" });
     // The list of approvers never holds the person asking.
     const approvers = await call<{ user_id: string }[]>(c.reception.user, "select public.list_waiver_approvers($1, $2) as r",
       [c.org, c.facility]);
@@ -194,8 +195,9 @@ describe("waivers", () => {
     expect(v.pay_choice).toBe("waived");
     let card = (await board(c.reception.user, c.org, c.facility)).visits[0]!;
     expect(card).toMatchObject({ waiver: "pending", settled: false });
-    // A pending waiver does not stop the doctor, but no money can be taken meanwhile.
-    await c.start(c.doctor.user, v.id);
+    // 03.08d: a pending waiver holds the card at Payment (the doctor waits), and no money can be taken meanwhile.
+    await expect(call(c.doctor.user, "select public.start_visit($1, $2, $3, $4) as r", [c.org, v.id, await version(v.id), key()]))
+      .rejects.toThrow("PAYMENT_REQUIRED");
     await expect(c.pay(v.id)).rejects.toThrow("WAIVER_PENDING");
     // Finance → Approvals lists it for the approver only.
     const pending = await call<{ waiver_id: string; reason: string }[]>(c.owner, "select public.list_pending_waivers($1) as r", [c.org]);
@@ -206,6 +208,8 @@ describe("waivers", () => {
     await expect(c.decide(c.reception.user, w.id, true)).rejects.toThrow("PERMISSION_DENIED");
     await c.decide(c.owner, w.id, true);
     await expect(c.decide(c.owner, w.id, true)).rejects.toThrow("ALREADY_DECIDED");
+    expect(await visitRow(v.id)).toMatchObject({ gate_outcome: "free" });
+    await c.start(c.doctor.user, v.id);
 
     const done = await c.waiverOf(v.id);
     expect(done.status).toBe("approved");
@@ -218,7 +222,7 @@ describe("waivers", () => {
     card = (await board(c.reception.user, c.org, c.facility)).visits[0]!;
     expect(card).toMatchObject({ waiver: "approved", settled: true });
     // Done straight away: nothing is due.
-    expect((await c.sendOn(c.doctor.user, v.id, "done")).left_queue_at).not.toBeNull();
+    expect((await c.close(c.doctor.user, v.id)).left_queue_at).not.toBeNull();
     expect((await board(c.reception.user, c.org, c.facility)).done).toMatchObject([{ visit_id: v.id, left_reason: "finished" }]);
   });
 
@@ -251,7 +255,7 @@ describe("pay before service", () => {
     };
     const v = await c.service("Lima", "lab");
     const collect = await order(v.id, false);
-    await expect(collect()).rejects.toThrow("NOT_PAID");
+    await expect(collect()).rejects.toThrow("PAYMENT_REQUIRED");
     const finishWalkIn = async () => call<{ left_queue_at: string | null }>(c.lab.user,
       "select public.finish_service_visit($1, $2, $3, $4) as r", [c.org, v.id, await version(v.id), key()]);
     await expect(finishWalkIn()).rejects.toThrow("NOT_SETTLED");
@@ -260,8 +264,15 @@ describe("pay before service", () => {
     // The lab walk-in's Finish on the board (finish_service_visit) once paid.
     expect((await finishWalkIn()).left_queue_at).not.toBeNull();
 
+    // 03.08d: urgent is not let through on its own; Emergency, pay later is recorded with a reason, then the sample.
     const u = await c.service("Uniform", "lab", true);
-    await (await order(u.id, true))();
+    const urgent = await order(u.id, true);
+    await expect(urgent()).rejects.toThrow("PAYMENT_REQUIRED");
+    const uo = await asSuperuser<{ id: string }>("select id from lab_orders where visit_id = $1", [u.id]).then((r) => r.rows[0]!.id);
+    await call(c.lab.user,
+      "select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null, 'Urgence vitale', null, null, null, null, $3) as r",
+      [c.org, uo, key()]);
+    await urgent();
   });
 
   it("pharmacy: bill the medicine first, give it out once paid (urgent visits: pharmacy-dispensing.test.ts)", async () => {
@@ -292,7 +303,7 @@ describe("pay before service", () => {
       "select public.start_note($1, $2, 'consultation', $3) as r", [c.org, v.id, key()]);
     const note = (await call<{ id: string }>(c.doctor.user, "select public.sign_note($1, $2, $3, $4, $5) as r",
       [c.org, started.id, started.row_version, JSON.stringify({ ...NOTE, prescriptions: [AMOX, PARA] }), key()])).id;
-    expect((await c.sendOn(c.doctor.user, v.id, "pharmacy")).next_stop).toBe("pharmacy");
+    await c.close(c.doctor.user, v.id);
 
     const dispense = (lines: unknown[]) => call(c.store.user, "select public.dispense_prescription($1, $2, $3, $4, null, $5) as r",
       [c.org, note, pharmacy, JSON.stringify(lines), key()]);
@@ -309,13 +320,10 @@ describe("pay before service", () => {
     // Billed but unpaid: refused, and the card says Unpaid — send to cashier.
     await expect(dispense([{ index: 0, outcome: "full", item_id: amox, quantity: 15 }])).rejects.toThrow("NOT_PAID");
     await expect(dispense([{ index: 0, outcome: "full", item_id: amox, quantity: 16 }])).rejects.toThrow("MORE_THAN_BILLED");
-    expect((await board(c.reception.user, c.org, c.facility)).visits[0]).toMatchObject({ next_stop: "pharmacy", settled: false });
     await c.pay(v.id);
     await dispense([{ index: 0, outcome: "full", item_id: amox, quantity: 15 }, { index: 1, outcome: "full", item_id: para, quantity: 10 }]);
     // The medicine is not billed twice.
     expect((await bills(v.id)).filter((x) => x.total_minor === "2250")).toHaveLength(1);
-    // 03.08c: paid and given out, the card goes to Done by itself.
-    expect((await board(c.reception.user, c.org, c.facility)).visits.find((x) => x.visit_id === v.id)).toBeUndefined();
   });
 });
 
@@ -336,29 +344,15 @@ describe("receipts and Done", () => {
     expect(receipt).toMatchObject({ visit_id: v.id, ticket: "C-001", waiver: null });
   });
 
-  it("a visit reaches Done only when settled; Send on → Done goes to the cashier while money is due", async () => {
+  it("Close consultation reaches Done at once, money due or not; the bill stays due in Finance (03.08d)", async () => {
     const c = await clinic("Qf-Done");
     const v = await c.arrive("Alpha");
     await c.start(c.doctor.user, v.id);
-    await expect(c.sendOn(c.doctor.user, v.id, "lab")).rejects.toThrow("NO_LAB_ORDER");
-    const sent = await c.sendOn(c.doctor.user, v.id, "done");
-    expect(sent).toMatchObject({ next_stop: "cashier", left_queue_at: null });
-    expect((await board(c.reception.user, c.org, c.facility)).visits[0]).toMatchObject({ column: "after", next_stop: "cashier" });
-    await expect(c.finish(c.reception.user, v.id)).rejects.toThrow("NOT_SETTLED");
-    // Move it to another stop and back.
-    await call(c.reception.user, "select public.set_next_stop($1, $2, $3, 'imaging', $4) as r", [c.org, v.id, await version(v.id), key()]);
-    expect((await visitRow(v.id)).next_stop).toBe("imaging");
-    await c.pay(v.id);
-    await c.finish(c.reception.user, v.id);
+    expect((await c.close(c.doctor.user, v.id)).left_queue_at).not.toBeNull();
     const bd = await board(c.reception.user, c.org, c.facility);
     expect(bd.visits).toEqual([]);
-    expect(bd.done).toMatchObject([{ visit_id: v.id, column: "done", left_reason: "finished", service_label: "C-001" }]);
-
-    // Invoiced (bill later) counts as settled.
-    const inv = await c.arrive("Bravo", { settle: "bill" });
-    expect(inv.pay_choice).toBe("invoiced");
-    await c.start(c.doctor.user, inv.id);
-    expect((await c.sendOn(c.doctor.user, inv.id, "done")).left_queue_at).not.toBeNull();
+    expect(bd.done).toMatchObject([{ visit_id: v.id, column: "done", service_label: "C-001" }]);
+    expect((await bills(v.id)).map((x) => x.status)).toEqual(["issued"]);
   });
 
   it("Patient left asks for a reason and saves it: left before being seen, finished, referred", async () => {
@@ -371,14 +365,15 @@ describe("receipts and Done", () => {
     expect(await visitRow(gone.id)).toMatchObject({ status: "cancelled", left_reason: "left_before_seen",
       cancel_reason: "left_without_being_seen" });
 
-    // Referred elsewhere with money due: leaves the board, the bill stays due in Finance.
+    // Referred elsewhere with money due (03.08d: the doctor closes the consultation as referred): leaves the board,
+    // the bill stays due in Finance.
     const ref = await c.arrive("Bravo");
     await c.start(c.doctor.user, ref.id);
-    await c.sendOn(c.doctor.user, ref.id, "done");
-    expect((await c.left(c.reception.user, ref.id, "referred")).left_queue_at).not.toBeNull();
-    expect(await visitRow(ref.id)).toMatchObject({ status: "clinically_closed", left_reason: "referred" });
+    await call(c.doctor.user, "select public.close_consultation($1, $2, $3, 'referred', null, null, $4) as r",
+      [c.org, ref.id, await version(ref.id), key()]);
+    expect(await visitRow(ref.id)).toMatchObject({ status: "clinically_closed", left_reason: "finished" });
     expect((await bills(ref.id)).map((x) => x.status)).toEqual(["issued"]);
     const bd = await board(c.reception.user, c.org, c.facility);
-    expect(bd.done.map((d) => d.left_reason).sort()).toEqual(["left_before_seen", "referred"]);
+    expect(bd.done.map((d) => d.left_reason).sort()).toEqual(["finished", "left_before_seen"]);
   });
 });

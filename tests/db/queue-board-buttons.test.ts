@@ -24,7 +24,6 @@ const send = async (user: string, org: string, visit: string) =>
 
 async function clinic(label: string) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Owona");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
@@ -66,7 +65,7 @@ describe("Send to doctor", () => {
     // Twice is refused: the patient is already with the doctor.
     await expect(send(c.reception.user, c.org, a)).rejects.toThrow("INVALID_TRANSITION");
     const end = async (visit: string) => asUser(c.doctor.user,
-      "select public.finish_visit($1, $2, $3, 'home', false, false, null, null, null, null, $4)", [c.org, visit, await version(visit), key()]);
+      "select public.close_consultation($1, $2, $3, 'home', null, null, $4)", [c.org, visit, await version(visit), key()]);
     await end(a);
 
     expect(await send(c.nurse.user, c.org, b)).toMatchObject({ status: "in_care", with_membership_id: c.doctor.membership });

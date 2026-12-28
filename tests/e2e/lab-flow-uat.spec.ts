@@ -58,7 +58,6 @@ async function signIn(page: Page, state: MockState) {
 test("UAT-46 / UAT-56: the doctor is told in the bell and on Today, opens the result and confirms it", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR, "doctor");
-  state.org.payment_timing = "before_doctor";
   const at = new Date(CLINIC_MORNING_MS).toISOString();
   state.notices = { clinician: true, timezone: "Africa/Douala", unseen: 1, latest_id: null, morning_summary: true, appointments: [],
     notices: [], lab_to_confirm: 1,
@@ -99,23 +98,21 @@ test("UAT-46 / UAT-56: the doctor is told in the bell and on Today, opens the re
   await expect(page.getByTestId("lab-confirm-empty")).toBeVisible();
 });
 
-test("UAT-44 / UAT-45: an urgent visit's request goes to Take sample, first and tagged, with the patient as headline", async ({ page }) => {
+test("UAT-44 / UAT-45: an urgent request is tagged, with the patient as headline; its main button opens Take sample", async ({ page }) => {
   const state = freshState();
   seed(state, LAB, "lab_technician");
-  state.org.payment_timing = "before_doctor";
   state.labOrders[0]!.items[0]!.result_flag = "normal";
   await signIn(page, state);
   await page.goto("/lab");
-  // UAT-40: the steps, in order, with the same names as on the request page.
-  await expect(page.getByRole("tab")).toHaveText([/^En attente de paiement/, /^Prélever/, /^Saisir le résultat/, /^Vérifier le résultat/,
-    /^Remettre le résultat/]);
-  await expect(page.getByRole("tab", { name: "En attente de paiement (0)" })).toBeVisible();
-  await page.getByRole("tab", { name: "Prélever (1)" }).click();
-  const card = page.getByTestId("lab-order");
-  await expect(card.getByTestId("lab-order-patient")).toHaveText("FICTIF Paul");
-  await expect(card).toContainText("Urgent");
-  await expect(card).not.toContainText("En attente de paiement");
-  await card.click();
+  // UAT-40 / 03.08d: the lab board's steps, in order, each with its count.
+  await expect(page.getByTestId("lab-board").locator("h2")).toHaveText([/^Demandé/, /^Paiement/, /^Prélèvement/,
+    /^Saisie du résultat/, /^Vérification/, /^Remise du résultat/, /^Terminé/]);
+  await expect(page.getByTestId("board-count-payment")).toHaveText("0");
+  await expect(page.getByTestId("board-count-take_sample")).toHaveText("1");
+  const card = page.getByTestId("board-col-take_sample").getByTestId("lab-order");
+  await expect(card.getByTestId("card-name")).toHaveText("FICTIF Paul");
+  await expect(card.getByTestId("badge-urgent")).toHaveText("Urgent");
+  await card.getByTestId("card-main").click();
   await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("Prélever");
   await expect(page.getByRole("form", { name: "Prélèvements à faire" })).toBeVisible();
 });

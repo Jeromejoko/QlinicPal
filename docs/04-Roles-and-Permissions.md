@@ -29,7 +29,7 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 | **Pharmacist** | Pharmacy staff (backlog 14 Dec 2026, task 10) | Gives out prescriptions and sells at the counter (`pharmacy.dispense`), adds, prices and receives medicines only (`stock.items.medicine`, `medicine.price.manage`, `stock.movement.post`; task 13). **Does not take money**, even for counter sales: the cashier does (separation of duties, product owner 14 Dec 2026). No consultation notes, lab results, bills, finance, expenses, stock counts or adjustments, or reports. |
 | **Discount approver** | Added on top of someone's job, e.g. a senior nurse or the cashier | Approves discounts above the clinic limit (`discount.approve`) and sees billing to judge them (`invoice.read`). Not cancellations or refunds, not the limit itself. Only owners give it. |
 | **Refund approver** | Added on top of someone's job, e.g. a manager or senior nurse | Approves cancelled invoices, refunds and receipt reversals (`invoice.void`, `refund.issue`) and sees billing (`invoice.read`). Not discounts, not the limit. Only owners give it. Lets a one-owner clinic get the owner's own requests approved. |
-| **Lab payments** (*Encaissement labo*) | Added on top of someone's job, usually a lab technician (lab redesign) | Takes payment for "lab only" visits, so every walk-in (`lab.payment.record`), with their own cash register (`cash_session.open`, `cash_session.close`) and receipts (`receipt.print`). Lab lines on a consultation bill stay with the cashier. Only owners give it. |
+| **Lab payments** (*Encaissement labo*) | Added on top of someone's job, usually a lab technician (lab redesign) | Takes payment for "lab only" visits, so every walk-in (`lab.payment.record`), with their own cash register (`cash_session.open`, `cash_session.close`) and receipts (`receipt.print`). Since the payment gate (03.08d) it also takes payment for any lab request at its gate. Only owners give it. |
 | **Lab prices** (*Tarifs du labo*) | Added on top of someone's job (lab redesign) | Sets the price of lab tests only (`lab.price.manage`). Not other prices, not the catalogue. Only owners give it. |
 | **Register import** (*Import des registres*) | Added on top of someone's job, e.g. a nurse or records clerk (TD-242) | Imports paper registers in bulk and checks photo rows, opening their page images (`patient.import_bulk`, `patient.import_review`, `patient.create`, `patient.read`). No patient files (`patient.documents.read`), clinical notes, staff or settings. Only owners give it. |
 
@@ -569,6 +569,32 @@ ticket; the patient's name only for the same site). `close_stale_visits` (servic
 to close (`close_earlier_visit`, `queue.manage` or `visit.assign`, audit `by` = desk, doctor or end_of_day). Audit: `visit.moved` (ticket, from, to, via), `clinic.queue_stale_hours`.
 **Tests:** `tests/db/queue-moves.test.ts`, `tests/e2e/queue-moves.spec.ts`.
 
+### 5z-quinquies. One payment gate before the doctor and the sample (03.08d, ADR 0011)
+Spec: `docs/feature-specs/03.08d-payment-gate-and-boards.md`. No new permission keys. Every consultation, follow-up and
+lab request passes a gate; database triggers refuse a consultation reaching the doctor (`PAYMENT_REQUIRED`) and a sample
+being taken without a decision, whatever the command, and the decision columns change only through a decision.
+`record_payment_decision` needs membership of the site and, by outcome: **Paid** `payment.record` (owner, cashier), or
+`lab.payment.record` for a lab request (Lab payments add-on); **Billed to invoice** `invoice.bill_later` (owner, admin,
+reception, cashier); **Emergency, pay later** whoever checks patients in (`visit.checkin`, `payment.record`,
+`invoice.bill_later`), `triage.record` or `visit.close_clinical`, or for a lab request `lab.specimen.manage`,
+`lab.walk_in` or `lab.payment.record`, with a reason; **Free** at once with `discount.approve` (owner, Discount approver:
+a change from ADR 0008, where a second person always approved), otherwise asked of a named approver by whoever checks
+patients in (or the lab, for a lab request) and decided with `decide_visit_waiver` by someone else. Already covered
+(nothing due, or settled elsewhere) is recorded by the database. `send_lab_to_payment` and going back from Payment to
+Requested need `lab.specimen.manage`, `lab.request`, `lab.walk_in` or the desk; `step_back` needs a reason and the rights
+of the move it makes (`move_visit_to`, `reject_lab_sample`). `payment_decisions` and `stage_moves` are not readable by
+staff directly. Audit: `payment.gate` (outcome, source, amount), `lab.send_to_payment`, `lab.step_back`.
+**Tests:** `tests/db/payment-gate.test.ts`.
+
+#### Close consultation, follow-ups and backlogs (03.08d pull request 2)
+- **Close consultation** (`close_consultation`): `visit.close_clinical` (the doctor), on a consultation or follow-up that is
+  With doctor. It may open a lab request (as `create_lab_order`, `lab.request`) and a follow-up.
+- **Schedule a follow-up** (`schedule_follow_up`): `appointment.manage` (reception, owner, admin) or `visit.close_clinical`.
+- **A follow-up's card** (`add_follow_up_card`): whoever checks patients in (`visit.checkin`, `payment.record`,
+  `invoice.bill_later`).
+- **Backlogs** (`list_backlog`): consultations and follow-ups for whoever sees appointments (`appointment.manage`,
+  `visit.assign`); the lab's for `lab.worklist.read`.
+
 ### 5z-ter. Queue v2: one visit status, "after the doctor", leaving the queue, the nightly close
 Spec: `docs/feature-specs/queue-v2.md`. The queue (`list_queue`) and Today (`today_board`) keep their rights and now
 carry the same visit status (`private.visit_journey`). The queue also shows patients after the doctor: the ids of the open
@@ -589,7 +615,7 @@ care is never blocked). Audit: `visit.left_queue` (reason), `visit.closed` with 
 | D9 | Lab results validated by a **second** technician | **Off by default** | Clinic setting (Settings → Laboratory, built in 06.11) |
 | D10 | Nurses can issue prescriptions | **No** in the MVP | Possible once clinics can edit roles (after the pilot) |
 | D11 | *Accountant* role (read-only finance, exports, no patient data) | **Yes**: add it if Kintsugi uses an outside accountant | Can be added at any time |
-| D12 | When patients pay for a consultation | **Before seeing the doctor** by default; each clinic chooses (before, or at the end of the visit) | Clinic setting, built with billing (Epic 04). Urgent patients are never held up by payment |
+| D12 | When patients pay for a consultation (**replaced by ADR 0011, 27 December 2026**: every consultation passes the payment gate; a clinic paid after the visit records Billed to invoice, patient) | **Before seeing the doctor** by default; each clinic chooses (before, or at the end of the visit) | Clinic setting, built with billing (Epic 04). Urgent patients are never held up by payment |
 
 Every settings change is audited.
 

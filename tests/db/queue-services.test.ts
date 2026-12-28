@@ -25,7 +25,6 @@ const board = (user: string, org: string, facility: string) =>
 
 async function clinic(label: string) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const pharmacist = await addStaff(c.owner, c.org, ["pharmacist"], "Paul Pharma");
   const lab = await addStaff(c.owner, c.org, ["lab_technician"], "Luc Labo");

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -23,7 +23,8 @@ const TEXT = { name: "Aspect des urines", section: "other", sample_type: "urine"
 const call = <T>(user: string, sql: string, args: unknown[]) => asUser<{ r: T }>(user, sql, args).then((r) => r.rows[0]!.r);
 const detail = (user: string, org: string, id: string) => call<Detail>(user, "select public.get_lab_order($1, $2) as r", [org, id]);
 const collect = (user: string, org: string, d: Detail) =>
-  call<Detail>(user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [org, d.id, d.items.map((i) => i.id), key()]);
+  passLabGate(d.id).then(() => call<Detail>(user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
+    [org, d.id, d.items.map((i) => i.id), key()]));
 const enter = (user: string, org: string, item: Item, values: unknown) =>
   call<Detail>(user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
     [org, item.id, item.row_version, JSON.stringify(values), key()]);
@@ -35,7 +36,6 @@ const byName = (d: { items: Item[] }, name: string) => d.items.find((i) => i.tes
 
 async function clinic(label: string) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
@@ -173,19 +173,24 @@ describe("UAT batch 2: handover and shares (UAT-43, UAT-49, UAT-56)", () => {
     expect(JSON.stringify(n)).not.toMatch(/Positif|Glyc|Goutte|(?<!\d)0\.9/);
   });
 
-  it("an urgent unpaid request goes straight to sampling, first on the list, and its bill stays owed (UAT-44)", async () => {
+  it("an urgent unpaid request is first on the list and sampled once Emergency, pay later is recorded; its bill stays owed (UAT-44, 03.08d)", async () => {
     const c = await clinic("LabFlow-Urgent");
-    await asSuperuser("update public.organizations set payment_timing = 'before_doctor' where id = $1", [c.org]);
     const plain = await c.order([c.tests.glu], { pay: false });
     const urgent = await c.order([c.tests.ge], { pay: false, urgent: true });
     expect((await detail(c.lab.user, c.org, plain.id)).pay_first).toBe(true);
-    const u = await detail(c.lab.user, c.org, urgent.id);
-    expect(u).toMatchObject({ pay_first: false, stage: "to_sample" });
-    // An ordinary request for an urgent visit is urgent too: not held for payment, tagged, before the others.
+    // 03.08d: urgent is not let through on its own; the lab records Emergency, pay later with a reason (below).
+    let u = await detail(c.lab.user, c.org, urgent.id);
+    expect(u).toMatchObject({ pay_first: true, stage: "to_sample" });
+    // An ordinary request for an urgent visit is urgent too: tagged, before the others.
     const forUrgentVisit = await c.order([c.tests.text], { pay: false, urgentVisit: true });
-    expect((await detail(c.lab.user, c.org, forUrgentVisit.id)).pay_first).toBe(false);
+    expect((await detail(c.lab.user, c.org, forUrgentVisit.id)).pay_first).toBe(true);
     const list = await call<{ orders: { id: string; urgent: boolean }[] }>(c.lab.user, "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
     expect(list.orders.map((o) => [o.id, o.urgent])).toEqual([[urgent.id, true], [forUrgentVisit.id, true], [plain.id, false]]);
+    await call(c.lab.user,
+      "select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null, 'Urgence vitale', null, null, null, null, $3) as r",
+      [c.org, urgent.id, key()]);
+    u = await detail(c.lab.user, c.org, urgent.id);
+    expect(u.pay_first).toBe(false);
     await collect(c.lab.user, c.org, u);
     const owed = await asSuperuser<{ n: string }>(
       "select count(*) as n from private.owed_bills($1, $2) b join invoices i on i.id = b.invoice_id where i.visit_id = $3", [c.org, c.facility, urgent.visit]);

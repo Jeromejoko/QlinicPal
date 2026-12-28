@@ -89,12 +89,3 @@ export async function takeVisitPayment(organizationId: string, visitId: string, 
 
 export const PAYER_KINDS = ["patient", "insurer", "employer", "family"] as const;
 export type PayerKind = (typeof PAYER_KINDS)[number];
-/** Queue flow: put what the visit owes on an invoice, to pay later (Finance → Unpaid). */
-export async function billVisitLater(organizationId: string, visitId: string, payerKind: PayerKind, payerName: string | null,
-  dueOn: string | null, idempotencyKey: string) {
-  const data = await rpc<{ bills: number; flow: Record<string, unknown> }>("bill_visit_later", {
-    p_organization_id: organizationId, p_visit_id: visitId, p_payer_kind: payerKind, p_payer_name: payerName, p_due_on: dueOn,
-    p_idempotency_key: idempotencyKey,
-  });
-  return toFlow(data.flow);
-}

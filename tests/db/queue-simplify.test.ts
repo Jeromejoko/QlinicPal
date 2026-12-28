@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, createClinic, key, passGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -43,7 +43,7 @@ async function clinic(label: string) {
   const board = () => call<Board>(reception.user, "select public.reception_board($1, $2) as r", [c.org, c.facility]);
   const moveTo = async (user: string, visit: string, to: string, doctorMembership: string | null = null) =>
     call<{ column: string }>(user, "select public.move_visit_to($1, $2, $3, $4, $5, 'drag', $6) as r",
-      [c.org, visit, await version(visit), to, doctorMembership, key()]);
+      [c.org, visit, await passGate(visit).then(() => version(visit)), to, doctorMembership, key()]);
   const pay = (visit: string) => call(cashier.user,
     "select public.take_visit_payment($1, $2, 'mobile_money', 'mtn', 'MM-TEST-1', $3) as r", [c.org, visit, key()]);
   return { ...c, reception, cashier, doctor, nurse, lab, patient, walkIn, arrive, lab1, board, moveTo, pay };
@@ -124,36 +124,8 @@ describe("tickets", () => {
   });
 });
 
-describe("Done by itself", () => {
-  it("a consultation with nothing ordered stays After consultation while unpaid, then goes to Done once paid", async () => {
-    const c = await clinic("Qs3-Auto");
-    const a = await c.arrive("Alpha");
-    await c.moveTo(c.reception.user, a.id, "with_doctor", c.doctor.membership);
-    await call(c.doctor.user, "select public.send_visit_on($1, $2, $3, 'home', 'done', null, null, null, $4) as r",
-      [c.org, a.id, await version(a.id), key()]);
-    let b = await c.board();
-    expect(b.visits.find((v) => v.visit_id === a.id)).toMatchObject({ column: "after" });
-    await c.pay(a.id);
-    b = await c.board();
-    expect(b.visits.find((v) => v.visit_id === a.id)).toBeUndefined();
-    expect(b.done.find((v) => v.visit_id === a.id)).toMatchObject({ column: "done" });
-    const ev = await asSuperuser<{ details: { auto: boolean } }>(
-      "select details from queue_events where visit_id = $1 and event = 'closed' order by id desc limit 1", [a.id]);
-    expect(ev.rows[0]!.details).toEqual({ auto: true });
-    const audit = await asSuperuser("select 1 from audit_events where entity_id = $1 and action = 'visit.auto_done'", [a.id]);
-    expect(audit.rowCount).toBe(1);
-  });
-
-  it("Imaging (nothing to track) is finished by hand, even when paid", async () => {
-    const c = await clinic("Qs3-Hold");
-    const a = await c.arrive("Alpha");
-    await c.moveTo(c.reception.user, a.id, "with_doctor", c.doctor.membership);
-    await call(c.doctor.user, "select public.send_visit_on($1, $2, $3, 'home', 'imaging', null, null, null, $4) as r",
-      [c.org, a.id, await version(a.id), key()]);
-    await c.pay(a.id);
-    expect((await c.board()).visits.find((v) => v.visit_id === a.id)).toMatchObject({ column: "after" });
-  });
-});
+// "Done by itself" (After consultation until paid) is retired: Close consultation goes to Done at once (03.08d,
+// close-consultation.test.ts).
 
 describe("earlier days", () => {
   it("are off today's board, listed apart, and closed by someone who manages the queue; bills stay due", async () => {

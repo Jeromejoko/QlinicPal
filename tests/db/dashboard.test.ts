@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asUser, createClinic, key, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -85,6 +85,7 @@ describe("role dashboards (09.01-09.05)", () => {
       [c.org, visit, tests, key()]);
     let d = await call<Detail>(c.lab.user, "select public.get_lab_order($1, $2) as r", [c.org, order.id]);
     expect((await summary(c.lab.user, c.org)).lab).toMatchObject({ waiting_sample: 3, waiting_result: 0, urgent_open: 3 });
+    await passLabGate(d.id);
     d = await call<Detail>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
       [c.org, d.id, d.items.slice(0, 2).map((i) => i.id), key()]);
     const first = d.items.find((i) => i.test_name === "Test A")!;

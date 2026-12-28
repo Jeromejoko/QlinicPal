@@ -1,14 +1,16 @@
 import { Link, NavLink, useLocation } from "react-router";
+import { Count } from "@/components/ui/Count";
+import { pageCount, useMenuCounts } from "@/features/shell/menu-counts";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import { financeSections } from "./sections";
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${
+  `-mb-px flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[15px] ${
     isActive ? "border-brand font-semibold text-brand-hover" : "border-transparent text-muted hover:text-ink"
   }`;
 const subClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-10 shrink-0 items-center rounded-lg px-4 text-[15px] font-semibold ${
+  `flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-4 text-[15px] font-semibold ${
     isActive ? "bg-brand-soft text-brand-hover" : "text-muted hover:bg-canvas"
   }`;
 
@@ -21,6 +23,7 @@ export function FinanceTabs() {
   const { t } = useI18n();
   const { clinic } = useClinic();
   const { pathname } = useLocation();
+  const { counts } = useMenuCounts();
   const sections = financeSections(clinic?.permissions);
   const current = sections.find((s) => s.prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`)));
   return (
@@ -29,7 +32,7 @@ export function FinanceTabs() {
         {sections.map((s) => (
           <NavLink key={s.key} to={s.pages[0]?.to ?? "/finance"} className={() => tabClass({ isActive: s === current })}
             aria-current={s === current ? "page" : undefined}>
-            {t(s.label)}
+            {t(s.label)}<Count n={s.pages.reduce((sum, p) => sum + pageCount(counts, p.to), 0)} />
           </NavLink>
         ))}
       </nav>
@@ -37,7 +40,9 @@ export function FinanceTabs() {
         <div className="flex flex-wrap items-center gap-2">
           {current.pages.length > 1 && (
             <nav aria-label={t(current.label)} className="flex flex-wrap gap-2">
-              {current.pages.map((p) => <NavLink key={p.to} to={p.to} end className={subClass}>{t(p.label)}</NavLink>)}
+              {current.pages.map((p) => <NavLink key={p.to} to={p.to} end className={subClass}>
+                {t(p.label)}<Count n={pageCount(counts, p.to)} />
+              </NavLink>)}
             </nav>
           )}
           {/* The price list moved to Settings; cashiers still reach it from here. */}

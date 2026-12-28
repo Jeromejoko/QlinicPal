@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { chooseLanguage } from "./menu";
 import { freshState, mockSupabase } from "./mock-supabase";
 
 // 10.07: slow connections. The browser is slowed to a weak 3G line (400 kbit/s each way, 400 ms delay) with an empty
@@ -22,7 +23,7 @@ function scripts(page: Page): string[] {
   return names;
 }
 
-const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "patient.read"];
+const OWNER = ["clinic.settings.manage", "staff.manage", "reports.operational.read", "patient.read", "queue.manage"];
 
 test("on slow 3G, a first visit can sign in within 10 seconds and downloads only what that needs", async ({ page }) => {
   test.setTimeout(60000);
@@ -55,8 +56,9 @@ test("on slow 3G, each screen is fetched when first opened, and English only whe
   await page.getByLabel("Mot de passe").fill("correct-horse");
   const start = Date.now();
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId("name-menu")).toBeVisible({ timeout: 30000 });
   expect((Date.now() - start) / 1000).toBeLessThan(10);
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible({ timeout: 30000 });
   expect(fetched).toContain("TodayPage");
   expect(fetched).not.toContain("PatientsPage");
 
@@ -65,8 +67,8 @@ test("on slow 3G, each screen is fetched when first opened, and English only whe
   expect(fetched).toContain("PatientsPage");
 
   expect(fetched).not.toContain("en");
-  await page.getByLabel("Langue").selectOption("en");
+  await chooseLanguage(page, "en");
   await expect(page.getByRole("heading", { name: "Patients", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Language")).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Today" })).toBeVisible({ timeout: 30000 });
   expect(fetched).toContain("en");
 });

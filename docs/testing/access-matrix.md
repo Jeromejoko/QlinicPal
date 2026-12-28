@@ -199,6 +199,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `mark_message_sent` |  |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder due; the day has none (no patient agreed to messages). Reception, nurses and doctors: `message-sending.test.ts`. |
 | `mark_no_show` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `mark_notices_seen` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `menu_counts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `move_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `move_visit_to` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import { ChevronDown } from "lucide-react";
+import { Count } from "@/components/ui/Count";
+import { pageCount, useMenuCounts } from "@/features/shell/menu-counts";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
@@ -40,6 +42,7 @@ export function StockTabs() {
   const { clinic } = useClinic();
   const { pathname } = useLocation();
   const { main, more } = stockTabs(clinic?.permissions);
+  const { counts } = useMenuCounts();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const current = more.find((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`));
@@ -57,13 +60,16 @@ export function StockTabs() {
   return (
     <nav aria-label={t("nav.stock")} className="flex w-full flex-wrap items-end gap-1 border-b border-line print:hidden">
       {main.map((tab) => (
-        <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => tabClass(isActive)}>{t(tab.label)}</NavLink>
+        <NavLink key={tab.to} to={tab.to} end={tab.end} className={({ isActive }) => tabClass(isActive)}>
+          {t(tab.label)}<Count n={pageCount(counts, tab.to)} />
+        </NavLink>
       ))}
       {more.length > 0 && (
         <div ref={box} className="relative">
           {/* The page you are on, when it is one of the others, is named on the button. */}
           <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)} className={tabClass(!!current)}>
             {current ? `${t("stock.tabMore")} · ${t(current.label)}` : t("stock.tabMore")}
+            <Count n={more.reduce((sum, tab) => sum + pageCount(counts, tab.to), 0)} />
             <ChevronDown aria-hidden className="size-4" />
           </button>
           {open && (
@@ -73,7 +79,7 @@ export function StockTabs() {
                   <NavLink to={tab.to} onClick={() => setOpen(false)}
                     className={({ isActive }) => `flex min-h-11 items-center rounded-[10px] px-3 text-[15px] ${
                       isActive ? "bg-brand-soft font-semibold text-brand-hover" : "text-ink hover:bg-canvas"}`}>
-                    {t(tab.label)}
+                    {t(tab.label)}<Count n={pageCount(counts, tab.to)} className="ml-auto pl-3" />
                   </NavLink>
                 </li>
               ))}

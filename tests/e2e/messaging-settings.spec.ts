@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // Backlog task 17: Settings → Messages (sending settings, test message, message log). Fake sends, synthetic numbers.
 async function openMessages(page: Page, state: MockState) {
@@ -9,7 +8,6 @@ async function openMessages(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Messages" }).click();
   await expect(page.getByRole("heading", { name: "Envoi de SMS et WhatsApp" })).toBeVisible();
@@ -81,7 +79,7 @@ test("people who do not manage the clinic settings have no Messages tab", async 
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await page.goto("/settings/messages");
   await expect(page.getByRole("heading", { name: "Envoi de SMS et WhatsApp" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Messages", exact: true })).toHaveCount(0);

@@ -20,7 +20,7 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
   await page.getByRole("button", { name: "Créer la clinique" }).click();
 
   // The clinic is created through the database command, with a request key; the owner goes on to add staff.
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ajouter un membre" })).toBeVisible();
   const create = state.rpcCalls.find((c) => c.name === "create_organization");
   expect(create?.body).toMatchObject({
     p_name: "Clinique Espoir", p_slug: "clinique-espoir", p_facility_name: "Clinique Espoir", p_facility_code: "ESP", p_locale: "fr-CM",
@@ -71,14 +71,15 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
 test("people land on the dashboard; on a phone the menu is one compact row", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
+  state.permissions = ["clinic.settings.manage", "staff.manage", "queue.manage"];
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByRole("button", { name: "Administration" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Clinique" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Aujourd'hui", exact: true })).toHaveAttribute("aria-current", "page");
 
   // On a phone the menu is one compact row, so the page itself starts on the first screen.
@@ -97,7 +98,7 @@ test("a web name already used by another clinic gets a number, without asking", 
   await page.getByRole("button", { name: "Se connecter" }).click();
   await page.getByLabel("Nom de la clinique").fill("Clinique Espoir");
   await page.getByRole("button", { name: "Créer la clinique" }).click();
-  await expect(page.getByRole("heading", { name: "Personnel" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ajouter un membre" })).toBeVisible();
   const slugs = state.rpcCalls.filter((c) => c.name === "create_organization").map((c) => String(c.body.p_slug));
   expect(slugs[0]).toBe("clinique-espoir");
   expect(slugs.at(-1)).toMatch(/^clinique-espoir-\d{4}$/);
@@ -115,7 +116,7 @@ test("TD-201: before the error texts arrive, a refusal shows the generic message
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await page.goto("/staff");
   state.failNextRoleChange = "LAST_OWNER";
   await page.getByRole("row", { name: /Aline Mbarga/ }).getByRole("button", { name: "Modifier les rôles" }).click();

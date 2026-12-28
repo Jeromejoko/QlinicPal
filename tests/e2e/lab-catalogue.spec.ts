@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // Group 11: laboratory test catalogue, prices and reference ranges (06.01, 06.02, 06.09). No patient data.
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "lab.catalog.manage"];
@@ -24,14 +23,13 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 test("the lab adds the thick blood smear from the starter list, changes a range and links its price", async ({ page }) => {
   const state = freshState();
   seed(state, LAB);
   await signIn(page, state);
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Examens de laboratoire" }).click();
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();
@@ -126,11 +124,11 @@ test("a doctor sees the catalogue read-only", async ({ page }) => {
     service_id: "s-ge", archived: false, row_version: 1,
     parameters: [{ key: "result", name: "Résultat", kind: "choice", choices: ["Négatif", "Positif"], abnormal: ["Positif"] }] }];
   await signIn(page, state);
-  // No Laboratory menu (no worklist); Settings opens on the catalogue, read-only.
+  // No Laboratory menu (no worklist); the catalogue, read-only, is under their name.
   await expect(page.getByRole("link", { name: "Laboratoire", exact: true })).toHaveCount(0);
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Examens de laboratoire"]);
+  await page.getByTestId("name-menu").click();
+  await page.getByRole("link", { name: "Examens de laboratoire" }).click();
+  await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Examens de laboratoire", "Personnel"]);
   await expect(page.getByText("Seuls le laboratoire, le propriétaire et l'administrateur les modifient.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Ajouter depuis la liste de départ" })).toHaveCount(0);
   await expect(page.getByTestId("lab-test")).toContainText("2 000 FCFA");

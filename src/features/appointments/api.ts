@@ -23,7 +23,7 @@ export type TimeOffReason = (typeof TIME_OFF_REASONS)[number];
 export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /** Reading the calendar: reception, nurses, doctors, and the owner (read only). */
-export const canSeeAppointments = (p: Set<string> | undefined) => !!p && (p.has("appointment.manage") || p.has("visit.assign"));
+export { canSeeAppointments } from "./access";
 
 export interface Appointment {
   id: string;

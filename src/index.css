@@ -10,7 +10,9 @@
   --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
 
   --color-canvas: #fbfdfe;      /* page background */
-  --color-surface: #ffffff;     /* cards, menu, tables */
+  --color-menu: #f4f7fa;        /* side menu (screen standard, phase 5) */
+  --color-menu-selected: #e1e8f1; /* the page you are on (muted text 5.3:1) */
+  --color-surface: #ffffff;     /* cards, tables */
   --color-line: #d7dfe8;        /* borders */
   --color-line-soft: #eaf1f8;   /* row dividers */
   --color-line-strong: #7d8aa1; /* input and secondary button borders */
@@ -18,7 +20,7 @@
   --color-muted: #515e75;       /* secondary text (6.5:1 on white) */
   --color-brand: #072c99;       /* links, selected items, logo */
   --color-brand-hover: #051f70;
-  --color-brand-soft: #e8eefc;  /* selected menu item, role chips */
+  --color-brand-soft: #e8eefc;  /* soft buttons, role chips */
   --color-accent: #0095f9;      /* shapes only: button edge, progress bars */
   --color-success-soft: #dcfce7;
   --color-success: #166534;

@@ -25,6 +25,8 @@ export function SettingsTabs() {
     ...(opsText && canManageGovReports(clinic?.permissions) ? [{ to: "/settings/government", label: t("gov.tab") }] : []),
     ...(canSeePrices(clinic?.permissions) ? [{ to: "/settings/services", label: t("billing.tabServices") }] : []),
     ...(canSeeLabTests(clinic?.permissions) ? [{ to: "/settings/lab-tests", label: t("lab.tabTests") }] : []),
+    // Screen standard, phase 5: Staff is a part of Settings. Everyone may read who works here, as before.
+    { to: "/staff", label: t("nav.staff") },
   ];
   return (
     <nav aria-label={t("settings.title")} className="flex w-full gap-1 overflow-x-auto border-b border-line">

@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // Synthetic patients only.
 async function signInAsReception(page: Page, state: MockState) {
@@ -12,7 +11,7 @@ async function signInAsReception(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
 }
 
@@ -108,7 +107,6 @@ test("an owner sets what registration requires, and the form follows", async ({ 
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
 
   const section = page.locator("div.rounded-card").filter({ has: page.getByRole("heading", { name: "Enregistrement des patients" }) });
@@ -142,10 +140,10 @@ test("people without patient access do not see Patients", async ({ page }) => {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await expect(page.getByRole("link", { name: "Patients", exact: true })).toHaveCount(0);
   await page.goto("/patients/new");
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/staff$/);
 });
 
 // 02.03 / 02.04: directory and search. Synthetic patients only.
@@ -258,7 +256,7 @@ test("an owner sees who opened the record", async ({ page }) => {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await page.goto("/patients/p-1");
   await openAccess(page);
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toBeVisible();
@@ -390,7 +388,7 @@ test("people who may not change records see no edit buttons; owners see what was
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await page.goto("/patients/p-1?tab=details");
   await expect(page.getByRole("heading", { name: "Identité", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Modifier" })).toHaveCount(0);

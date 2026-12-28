@@ -4,17 +4,19 @@ import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 // 10.06: what staff see when the connection drops, and that pressing again is safe. Synthetic data only.
 async function signIn(page: Page, state: MockState) {
   state.hasClinic = true;
-  state.permissions = ["patient.read", "patient.create", "patient.update", "reports.operational.read"];
+  state.permissions = ["queue.manage", "patient.read", "patient.create", "patient.update", "reports.operational.read"];
   await mockSupabase(page, state);
   await page.goto("/sign-in");
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 test("losing the connection is said at once, and a screen that cannot be downloaded offers a reload", async ({ page, context }) => {
-  await signIn(page, freshState());
+  const state = freshState();
+  await signIn(page, state);
+  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
   const banner = page.getByText("Pas de connexion Internet. Rien ne peut être enregistré avant son retour.", { exact: false });
   await expect(banner).toHaveCount(0);
 
@@ -24,7 +26,7 @@ test("losing the connection is said at once, and a screen that cannot be downloa
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Cet écran n'a pas pu être téléchargé." })).toBeVisible();
   // The menu still works.
-  await expect(page.getByRole("link", { name: "Aujourd'hui", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true })).toBeVisible();
 
   await context.setOffline(false);
   await expect(banner).toHaveCount(0);

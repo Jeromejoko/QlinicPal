@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 async function signIn(page: Page) {
   await page.goto("/sign-in");
@@ -14,9 +13,9 @@ test("an owner invites a staff member by email, then cancels another invitation"
   state.hasClinic = true;
   await mockSupabase(page, state);
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Personnel", exact: true }).click();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
+  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
+  await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Personnel" }).click();
 
   await page.getByRole("button", { name: "Ajouter un membre" }).click();
   const dialog = page.getByRole("dialog", { name: "Inviter un membre du personnel" });
@@ -76,7 +75,7 @@ test("an invited person accepts an invitation and lands in the clinic", async ({
   await expect(card).toContainText("Infirmier");
   await card.getByRole("button", { name: "Accepter" }).click();
 
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   expect(state.rpcCalls.filter((c) => c.name !== "list_schedules").at(-1)).toMatchObject({ name: "respond_to_invitation", body: { p_membership_id: "m-inv", p_accept: true } });
 });
 

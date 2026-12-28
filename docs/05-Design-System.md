@@ -17,13 +17,15 @@ The tokens live in `src/index.css` (`@theme`). The building blocks live in `src/
 | Token | Hex | Use |
 |---|---|---|
 | `canvas` | #FBFDFE | Page background |
-| `surface` | #FFFFFF | Cards, menu, tables, inputs |
+| `menu` | #F4F7FA | Side menu |
+| `menu-selected` | #E1E8F1 | Selected menu item |
+| `surface` | #FFFFFF | Cards, tables, inputs |
 | `line` / `line-soft` | #D7DFE8 / #EAF1F8 | Borders between areas, row dividers |
 | `line-strong` | #7D8AA1 | Field borders (3.5:1 on white) |
 | `ink` | #0C142D | Main text, card outlines |
 | `muted` | #515E75 | Secondary text and labels (6.5:1) |
 | `brand` / `brand-hover` | #072C99 / #051F70 | Primary buttons, links, selected items, logo (11.5:1) |
-| `brand-soft` | #E8EEFC | Selected menu item, role chips |
+| `brand-soft` | #E8EEFC | Soft buttons, role chips |
 | `accent` | #0095F9 | **Shapes only**: the primary button's edge, progress bars. Never text (3.2:1). |
 | `success` on `success-soft` | #166534 on #DCFCE7 | "Active" status |
 | `danger` on `danger-soft` | #B91C1C on #FEF2F2 | Errors, "Suspended" warnings |
@@ -65,7 +67,8 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   All are at least 44px tall, or 36px for actions inside table rows, with the row providing the larger tap area.
 
 ### Layout
-- Side menu on the left (240px, 2px navy edge) and content on the right. On a phone, the menu is one swipeable row above the content.
+- **Every new or changed screen follows the screen standard** (`docs/design/screen-standard/README.md`).
+- Side menu on the left (240px, `menu` background, 1px `line` edge) and content on the right. On a phone, the menu is one swipeable row above the content.
 - The top of the menu shows the clinic: its logo (or the QlinicPal mark) and its name.
 
 ### Logo
@@ -74,13 +77,11 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   used nowhere else, and the rule "tokens, never raw colours" applies to everything but the logo.
 - Always shown with the name "QlinicPal" next to it (sign-in pages; the menu when the clinic has no logo of its own),
   at 32px. The mark is decorative (`aria-hidden`); the name is the text.
-- The menu (UX restructure PR 5) has seven items in the order of a patient's day: **Today · Appointments ·
-  Patients** (tab Chronic follow-up) **· Laboratory** (worklist) **· Pharmacy · Stock** (On hand · Orders · Counts + More)
-  **· Finance** (Cashier · Invoices & balances · Expenses & bills · Revenue) **· Reports** (owner and clinic admin only),
-  then an **Admin** group (Staff, Settings), closed unless you are on one of its pages. Each person sees only the items their role allows. The selected
-  item is navy with white text.
-- **Today** (landing page): the title, **Check in** (the one solid button), the small Backlog filter, one small line for what
-  needs action, then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
+- **The menu** (ADR 0015) has two groups. **Patients**: Today · Appointments · Patients · Laboratory · Pharmacy. **Clinic**: Stock ·
+  Finance · Reports · Settings (with Staff). Each person sees only their own pages and starts on the first. The selected item is
+  `menu-selected` with the same dark text. A small `Count` beside an item or a tab says how many wait for this person; zero is not shown.
+- **Today**: the title, **Check in** (the one solid button), the small Backlog filter (with a doctor's consultations of earlier
+  days), then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
   own five steps.
 - **Pharmacy** (ADR 0014) has the same board: To pay · To give · Done, with **New sale** as the solid button.
 - **Patient's page** (ADR 0014): the name, then sex, age and phone; **Book** as a link, **Check in** (or **Open visit**) solid, and ⋯.
@@ -88,4 +89,4 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   other parts have their own title, a link back to the patient, and the allergies in red above (`?tab=`).
 - Icons: `lucide-react`, 16px, next to the label, never instead of it (decorative, hidden from screen readers).
 - The header holds a quick patient search (for people who may read patients; not on the patient list itself, which has
-  its own), the language, the person's name (My account) and Sign out.
+  its own), the bell, and the person's name: it opens My account, the lists they may only read, Language and Sign out.

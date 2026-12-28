@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 
-/** Opens the Admin group of the menu (Staff, Settings) when it is closed (UX restructure PR 5). */
-export async function openAdmin(page: Page) {
-  const toggle = page.getByRole("navigation", { name: "QlinicPal" }).getByRole("button", { name: "Administration" });
-  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+/** Changes the app's language: it is under the person's name (screen standard, phase 5). */
+export async function chooseLanguage(page: Page, locale: "fr" | "en") {
+  await page.getByTestId("name-menu").click();
+  await page.getByRole("combobox", { name: /^(Langue|Language)$/ }).selectOption(locale);
+  await page.keyboard.press("Escape");
 }

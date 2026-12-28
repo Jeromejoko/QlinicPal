@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listBacklog, type BacklogItem } from "@/features/board/api";
 import { titleCaseName } from "@/features/patients/format";
+import { canSeeToday } from "@/features/shell/menu";
 import { loadSites, type Site } from "@/features/visits/api";
 import { busyDetail, loadReceptionBoard, type ReceptionBoard } from "@/features/visits/board";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
@@ -17,10 +18,6 @@ const REFRESH_MS = 5_000;
 /** How long a toast stays. */
 const TOAST_MS = 3_000;
 
-/** Who sees today's tickets (the server's private.can_work_board). */
-const BOARD_PERMISSIONS = ["queue.manage", "visit.assign", "visit.checkin", "payment.record", "invoice.bill_later",
-  "visit.close_clinical", "lab.worklist.read", "pharmacy.dispense"];
-
 export interface Toast { text: string; tone: "ok" | "warn"; at: number }
 
 /** Today's tickets at the site this device works at, for the board and for a ticket's page. */
@@ -29,7 +26,7 @@ export function useToday() {
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId ?? "";
   const has = useCallback((p: string) => clinic?.permissions.has(p) ?? false, [clinic]);
-  const canSee = BOARD_PERMISSIONS.some(has);
+  const canSee = canSeeToday(clinic?.permissions);
   const mayPlan = has("appointment.manage") || has("visit.assign");
   const me = useMemo(() => (clinic ? { membershipId: clinic.membershipId, isDoctor: clinic.roleKeys.includes("doctor") } : null), [clinic]);
   const [sites, setSites] = useState<Site[] | null>(null);

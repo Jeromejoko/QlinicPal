@@ -14,7 +14,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByRole("button", { name: "Se connecter" }).click();
 }
 
-const dashboard = (page: Page) => expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+const dashboard = (page: Page) => expect(page.getByTestId("name-menu")).toBeVisible();
 
 test("by default the owner signs in with a password only: no authenticator app is asked for", async ({ page }) => {
   const state = freshState();
@@ -41,7 +41,7 @@ test("in a clinic that requires it, the owner sets up an authenticator app at th
   await page.getByLabel("Code à 6 chiffres").fill("000000");
   await confirm.click();
   await expect(page.getByRole("alert")).toContainText("Ce code n'est pas bon");
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toHaveCount(0);
+  await expect(page.getByTestId("name-menu")).toHaveCount(0);
 
   await page.getByLabel("Code à 6 chiffres").fill(TOTP_CODE);
   await confirm.click();
@@ -50,7 +50,8 @@ test("in a clinic that requires it, the owner sets up an authenticator app at th
 
   // The next sign-in asks only for the code.
   state.aal = "aal1";
-  await page.getByRole("button", { name: "Se déconnecter" }).first().click();
+  await page.getByTestId("name-menu").click();
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
@@ -111,7 +112,8 @@ test("anyone can turn the authenticator app on in My account; sign-in then asks 
   await signIn(page, state);
   await dashboard(page);
 
-  await page.getByRole("link", { name: "Aline Mbarga" }).click();
+  await page.getByTestId("name-menu").click();
+  await page.getByRole("link", { name: "Mon compte" }).click();
   await expect(page.getByRole("heading", { name: "Mon compte" })).toBeVisible();
   await expect(page.getByTestId("authenticator-status")).toHaveText("Désactivée : vous vous connectez avec votre mot de passe seulement.");
   expect(state.factors ?? []).toEqual([]); // nothing is set up before the person asks
@@ -123,7 +125,8 @@ test("anyone can turn the authenticator app on in My account; sign-in then asks 
 
   // The next sign-in asks for the code, though the clinic does not require it.
   state.aal = "aal1";
-  await page.getByRole("button", { name: "Se déconnecter" }).first().click();
+  await page.getByTestId("name-menu").click();
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();

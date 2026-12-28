@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { chooseLanguage } from "./menu";
 
 // UX restructure PR 2: Finance holds Billing, Cashier, Finance and Expenses in four tabs. Synthetic data only.
 const OWNER = ["clinic.settings.manage", "invoice.read", "invoice.void", "discount.approve", "cash_session.open",
@@ -11,7 +12,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 test("Finance shows Cashier, Invoices & balances, Expenses & bills and Revenue, each with its pages", async ({ page }) => {
@@ -40,7 +41,7 @@ test("Finance shows Cashier, Invoices & balances, Expenses & bills and Revenue, 
   await expect(page.getByRole("navigation", { name: "Recettes" }).getByRole("link")).toHaveText(["Rapports", "Transactions", "Recettes du laboratoire"]);
   await expect(tabs.getByText("Recettes")).toHaveAttribute("aria-current", "page");
 
-  await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
+  await chooseLanguage(page, "en");
   await expect(page.getByRole("navigation", { name: "Finance" }).getByRole("link"))
     .toHaveText(["Cashier", "Invoices & balances", "Expenses & bills", "Revenue"]);
 });

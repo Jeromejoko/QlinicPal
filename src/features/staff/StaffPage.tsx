@@ -14,6 +14,7 @@ import { notBookableIds } from "./bookable";
 import { loadStaff, setMemberStatus, type InviteDelivery, type Specialty, type StaffMember } from "./api";
 import { EditRolesDialog } from "./EditRolesDialog";
 import { InviteDialog } from "./InviteDialog";
+import { SettingsTabs } from "@/features/settings/SettingsTabs";
 import { roleLabel } from "./roleLabel";
 
 const STATUS_TONE = { active: "success", invited: "brand", suspended: "danger", removed: "neutral" } as const;
@@ -86,8 +87,9 @@ export function StaffPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* UAT-38: Add on the title's line; the roles grid (backlog task 23) on the line below. */}
-      <PageHeader title={t("staff.title")}
+      <PageHeader title={t("settings.title")}
         action={canManage ? <Button onClick={() => { setNotice(null); setInviting(true); }}>{t("staff.add")}</Button> : null}>
+        <SettingsTabs />
         {canManage && opsReady && (
           <Link to="/staff/roles" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-brand-hover underline underline-offset-2">{t("roles.link")}</Link>
         )}

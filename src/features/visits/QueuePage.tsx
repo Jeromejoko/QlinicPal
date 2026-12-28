@@ -214,8 +214,8 @@ function QueueBoard() {
   const mine = board?.earlier.filter((e) => e.mine) ?? [];
   const ctx: CardContext = { organizationId: organizationId ?? "", siteId, timeZone, currency: board?.currency ?? "", has, me,
     inRoom: board?.inRoom ?? [], now, today: board?.today ?? "", billingInUse: board?.billingInUse ?? false, say, reasonOf };
-  // Counts on the tabs: what is still open today on each board.
-  const openOn = (k: BoardKind) => !board ? 0 : k === "lab" ? board.visits.filter((v) => visitTab(v) === "lab").length
+  // Counts on the tabs: what is still open today on each board; Laboratory: every request its board lists (server).
+  const openOn = (k: BoardKind): number | null => !board ? null : k === "lab" ? board.labOpen
     : board.booked.filter((b) => bookedBoard(b) === k).length + board.visits.filter((v) => visitTab(v) === k).length
       + (k === "follow_up" ? dueToday.length : 0);
 
@@ -250,7 +250,7 @@ function QueueBoard() {
                   data-testid={`queue-tab-${k}`}
                   className={`-mb-px min-h-11 border-b-4 px-3 text-[15px] font-semibold ${
                     k === tab ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"}`}>
-                  {t(`queue.tab.${k}`)} <span className="text-[13px] font-medium text-muted">· {openOn(k)}</span>
+                  {t(`queue.tab.${k}`)}{openOn(k) !== null && <> <span className="text-[13px] font-medium text-muted">· {openOn(k)}</span></>}
                 </button>
               ))}
             </div>

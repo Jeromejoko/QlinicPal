@@ -304,4 +304,25 @@ describe("backlogs", () => {
       .rejects.toThrow(/PERMISSION_DENIED|NOT_A_MEMBER|FORBIDDEN/);
     expect((await other.backlog("consultation")).items).toEqual([]);
   });
+
+  it("the Laboratory tab counts every request on its board: a doctor's, an earlier day's, never another clinic's", async () => {
+    const c = await clinic("Lab-Count");
+    const count = (x: typeof c) => call<{ lab_open: number }>(x.reception.user, "select public.reception_board($1, $2) as r", [x.org, x.facility])
+      .then((b) => b.lab_open);
+    expect(await count(c)).toBe(0);
+    const ask = async (family: string) => (await c.close(await c.seen(family), { lab: { test_ids: [c.hb], urgent: false } })).lab_orders[0]!.id;
+    const today = await ask("Kemi");
+    const earlier = await ask("Lina");
+    await asSuperuser("update lab_orders set created_at = created_at - interval '1 day' where id = $1", [earlier]);
+    expect(await count(c)).toBe(2);
+    const listed = await call<{ orders: Order[] }>(c.lab.user, "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
+    expect(listed.orders.map((o) => o.id).sort()).toEqual([today, earlier].sort());
+    // A cancelled request leaves the board and the count.
+    const o = await c.detail(today);
+    await call(c.lab.user, "select public.cancel_lab_order($1, $2, $3, $4, $5) as r", [c.org, o.id, o.row_version, "Demande en double", key()]);
+    expect(await count(c)).toBe(1);
+    const other = await clinic("Lab-Count-Other");
+    expect(await count(other)).toBe(0);
+    await expect(call(other.reception.user, "select public.reception_board($1, $2) as r", [c.org, c.facility])).rejects.toThrow();
+  });
 });

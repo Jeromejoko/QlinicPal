@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Consultation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}a{color:#072C99}a:hover{color:#0C142D}</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 800px; background: #FBFDFE; color: #0C142D; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 0 190px; background: #F4F7FA"><dc-import name="Sidebar" current="Today" hint-size="100%,560px"></dc-import></div>
+<main style="box-sizing: border-box; flex: 999 1 560px; min-width: 0; padding: 32px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 30px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em">Amina Bello</h1>
+<div style="font-size: 15px; line-height: 22px; color: #55617A">C-012 · Consultation · Female, 42 years</div>
+</div>
+<a href="Finish.dc.html" style="box-sizing: border-box; height: 44px; padding: 0 24px; border-radius: 10px; background: #072C99; color: #ffffff; font-size: 15px; line-height: 44px; font-weight: 600; text-decoration: none">Finish</a>
+</div>
+<div style="margin-top: 32px; display: flex; flex-wrap: wrap; gap: 56px">
+<div style="flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<label style="display: block; font-size: 16px; line-height: 24px; font-weight: 700">Why they came<textarea rows="2" style="box-sizing: border-box; display: block; width: 100%; margin-top: 8px; padding: 12px 14px; border: 1px solid #B4C0CF; border-radius: 10px; background: #ffffff; color: #0C142D; font: inherit; font-size: 15px; font-weight: 400; resize: vertical">Tired for two weeks.</textarea></label>
+<label style="display: block; font-size: 16px; line-height: 24px; font-weight: 700">What you found<textarea rows="3" style="box-sizing: border-box; display: block; width: 100%; margin-top: 8px; padding: 12px 14px; border: 1px solid #B4C0CF; border-radius: 10px; background: #ffffff; color: #0C142D; font: inherit; font-size: 15px; font-weight: 400; resize: vertical"></textarea></label>
+<label style="display: block; font-size: 16px; line-height: 24px; font-weight: 700">Diagnosis<input type="text" style="box-sizing: border-box; display: block; width: 100%; height: 46px; margin-top: 8px; padding: 0 14px; border: 1px solid #B4C0CF; border-radius: 10px; background: #ffffff; color: #0C142D; font: inherit; font-size: 15px; font-weight: 400"></label>
+<div style="border-top: 1px solid #D7DFE8">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; border-bottom: 1px solid #D7DFE8"><div><div style="font-size: 16px; line-height: 24px; font-weight: 700">Tests</div><div style="font-size: 15px; line-height: 22px; color: #3D4860">Fasting blood sugar: 0.92 g/L <span style="margin-left: 6px; padding: 2px 8px; border-radius: 12px; background: #E3F5EA; color: #14653A; font-size: 12px; font-weight: 600">Results ready</span></div></div><button type="button" style="height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #E8EEFB; color: #072C99; font: inherit; font-size: 14px; font-weight: 600">Add test</button></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; border-bottom: 1px solid #D7DFE8"><div><div style="font-size: 16px; line-height: 24px; font-weight: 700">Medicines</div><div style="font-size: 15px; line-height: 22px; color: #3D4860">None yet</div></div><button type="button" style="height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #E8EEFB; color: #072C99; font: inherit; font-size: 14px; font-weight: 600">Add medicine</button></div>
+</div>
+</div>
+<aside style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 28px">
+<div><h2 style="margin: 0 0 8px; font-size: 18px; line-height: 26px; font-weight: 700">Allergies</h2><span style="display: inline-block; padding: 0 10px; border-radius: 12px; background: #FDECEC; color: #A31621; font-size: 14px; line-height: 26px; font-weight: 600">Penicillin</span></div>
+<div><h2 style="margin: 0 0 6px; font-size: 18px; line-height: 26px; font-weight: 700">Vitals</h2><div style="display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; font-size: 15px; line-height: 22px; color: #3D4860"><span>Blood pressure</span><strong style="font-weight: 600; color: #0C142D">124/80</strong><span>Temperature</span><strong style="font-weight: 600; color: #0C142D">36.8 °C</strong><span>Weight</span><strong style="font-weight: 600; color: #0C142D">68 kg</strong></div></div>
+<div><h2 style="margin: 0 0 6px; font-size: 18px; line-height: 26px; font-weight: 700">Last visit</h2><div style="font-size: 15px; line-height: 22px; color: #3D4860">30 November, follow-up. Feeling better. No new medicine.</div><a href="Patient.dc.html" style="display: inline-block; padding: 11px 0; font-size: 15px; line-height: 22px; font-weight: 600; text-decoration: none">See all visits</a></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

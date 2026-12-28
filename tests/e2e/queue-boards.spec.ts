@@ -425,3 +425,47 @@ test("Call in: a busy doctor refuses a second patient, with who is in the room; 
   await expect(page.getByTestId("history-dialog").getByTestId("history-move")).toHaveCount(1);
   await expect(page.getByTestId("history-dialog").getByTestId("history-move").first()).toContainText("par Aline Mbarga");
 });
+
+/** A lab request asked for in the consultation of patient 2, with a result entered. */
+const resulted = (state: MockState) => state.labOrders.push({ id: "lo-1", order_number: "KIN-LAB-2026-000001", visit_id: "v-2",
+  source: "consultation", urgent: false, clinical_info: null, prescriber: null, requested_by_me: false, created_at: ago(30), row_version: 1,
+  items: [{ id: "li-1-1", test_id: "lt-nfs", test_name: "NFS", note: null, status: "resulted", result_flag: "critical", result_version: 1,
+    price_minor: 3000, billing: "paid", cancel_reason: null, row_version: 1 }] });
+
+test("the Laboratory tab counts every request listed, also those a doctor asked for", async ({ page }) => {
+  const state = freshState();
+  seed(state, [...DESK, "lab.worklist.read"]);
+  visit(state, 2, { status: "clinically_closed", outcome: "home", closed_at: ago(30), left_queue_at: ago(30) });
+  resulted(state);
+  await signIn(page, state);
+  await page.goto("/visits");
+  await expect(page.getByTestId("queue-tab-lab")).toHaveText("Laboratoire · 1");
+  await page.getByTestId("queue-tab-lab").click();
+  await expect(page.getByTestId("lab-order")).toHaveCount(1);
+  await expect(page.getByTestId("board-col-check_result").getByTestId("lab-order")).toHaveCount(1);
+});
+
+test("a database older than the app: no guessed lab step, no payment button, the request still opens", async ({ page }) => {
+  const state = freshState();
+  seed(state, LAB);
+  visit(state, 2, { status: "clinically_closed", outcome: "home", closed_at: ago(30), left_queue_at: ago(30) });
+  resulted(state);
+  await signIn(page, state);
+  // As before 20270319000001: the worklist gives no board_stage.
+  await page.route(/\/rpc\/list_lab_worklist$/, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const strip = (o: Record<string, unknown>) => { const { board_stage: _b, ...rest } = o; void _b; return rest; };
+    const patient = { patient_id: "p-2", patient_number: "ESP-000002", family_name: "MBALLA", given_names: "Fictive", sex: "female",
+      date_of_birth: "1990-01-01", dob_is_estimated: false };
+    return route.fulfill({ json: { waiting: [],
+      orders: state.labOrders.map((o) => ({ ...strip({ ...o }), ...patient, stage: "to_validate" })) } });
+  });
+  await page.goto("/lab");
+  const updating = page.getByTestId("lab-updating");
+  await expect(updating).toContainText("QlinicPal est en cours de mise à jour");
+  await expect(updating.getByTestId("lab-order")).toContainText("MBALLA Fictive");
+  await expect(page.getByTestId("board-count-requested")).toHaveText("0");
+  await expect(page.getByRole("button", { name: /Envoyer au paiement/ })).toHaveCount(0);
+  await updating.getByTestId("card-open").click();
+  await expect(page).toHaveURL(/\/lab\/orders\/lo-1$/);
+});

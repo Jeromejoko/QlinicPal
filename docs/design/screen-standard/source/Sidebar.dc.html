@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Main" style="box-sizing: border-box; width: 100%; padding: 28px 16px; background: #F4F7FA; color: #0C142D; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 24px">
+<div style="padding: 0 12px; font-size: 18px; line-height: 24px; font-weight: 700">QlinicPal</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="padding: 0 12px 6px; font-size: 13px; line-height: 18px; color: #55617A">{{g.t}}</div>
+<sc-for list="{{g.items}}" as="n" hint-placeholder-count="4">
+<a href="{{n.href}}" style="display: flex; justify-content: space-between; padding: 12px; border-radius: 10px; font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none; color: #0C142D; background: {{n.bg}}"><span>{{n.t}}</span><span style="color: #55617A">{{n.c}}</span></a>
+</sc-for>
+</div>
+</sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"current":{"editor":"text","default":"Today"},"$preview":{"width":220,"height":600}}'>
+class Component extends DCLogic {
+renderVals() {
+const cur = this.props.current ?? 'Today';
+const to = { Today: 'Queue', Patients: 'Patient', Laboratory: 'Laboratory', Pharmacy: 'Pharmacy' };
+const mk = (a) => a.map(([t, c]) => ({ t, c: c || '', href: to[t] ? to[t] + '.dc.html' : '#', bg: t === cur ? '#E1E8F1' : 'transparent' }));
+return { groups: [
+{ t: 'Patients', items: mk([['Today'], ['Appointments'], ['Patients'], ['Laboratory'], ['Pharmacy']]) },
+{ t: 'Clinic', items: mk([['Stock', '1'], ['Finance', '3'], ['Reports'], ['Settings']]) }
+] };
+}
+}
+</script>
+</body>
+</html>

@@ -50,8 +50,9 @@ export interface LabOrder {
   /** Samples wait for payment (the clinic asks patients to pay first; never for urgent requests). */
   payFirst: boolean;
   bill: LabBill | null;
-  /** 03.08d: the Laboratory board's stage, the payment gate's decision, a pending Free request and what is due. */
-  boardStage: string;
+  /** 03.08d: the Laboratory board's stage, the payment gate's decision, a pending Free request and what is due.
+   *  A null stage: the database is older than this app (never guessed). */
+  boardStage: string | null;
   gateOutcome: string | null;
   waiver: string | null;
   dueMinor: number;
@@ -100,7 +101,7 @@ export const toOrder = (o: OrderJson): LabOrder => ({
   results: (o.results ?? []).map(toValidated),
   stage: o.stage ?? stageOf(o.items.map((i) => i.status)), deliveredAt: o.delivered_at ?? null, payFirst: o.pay_first ?? false,
   bill: o.bill ? { labVisit: o.bill.lab_visit, state: o.bill.state, dueMinor: Number(o.bill.due_minor), currency: o.bill.currency } : null,
-  boardStage: o.board_stage ?? "requested", gateOutcome: o.gate_outcome ?? null, waiver: o.waiver ?? null,
+  boardStage: o.board_stage ?? null, gateOutcome: o.gate_outcome ?? null, waiver: o.waiver ?? null,
   dueMinor: Number(o.due_minor ?? 0),
 });
 

@@ -65,11 +65,24 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
   if (error) return <Alert>{t(error)}</Alert>;
   if (!list) return <p className="text-muted">{t("common.loading")}</p>;
   const by = (s: LabStage) => urgentFirst(list.orders.filter((o) => labStageOf(o.boardStage) === s), (o) => o.urgent, (o) => o.createdAt);
+  // No stage from the server (the app is newer than the database): listed apart, to open, never on a guessed stage.
+  const unknown = list.orders.filter((o) => labStageOf(o.boardStage) === null);
   const changed = (text?: string, warn = false) => { if (text) say(text, warn ? "warn" : "ok"); void refresh(); };
 
   return (
     <div className="flex flex-col gap-5">
       {waiting?.(list, again)}
+      {unknown.length > 0 && (
+        <section className="flex flex-col gap-3" data-testid="lab-updating">
+          <Alert>{t("lab.board.updating")}</Alert>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {unknown.map((o) => (
+              <LabCard key={o.id} order={o} stage={null} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
+                currency={currency} has={has} onChanged={changed} />
+            ))}
+          </div>
+        </section>
+      )}
       <StageBoard label={t("lab.board.title")} testId="lab-board" stages={LAB_STAGES.map((s) => {
         const cards = by(s);
         return {
@@ -88,7 +101,7 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
 }
 
 function LabCard({ order, stage, organizationId, siteId, timeZone, currency, has, onChanged }: {
-  order: WorklistOrder; stage: LabStage; organizationId: string; siteId: string; timeZone: string; currency: string;
+  order: WorklistOrder; stage: LabStage | null; organizationId: string; siteId: string; timeZone: string; currency: string;
   has: (p: string) => boolean; onChanged: (text?: string, warn?: boolean) => void;
 }) {
   const { t, locale } = useI18n();
@@ -102,7 +115,7 @@ function LabCard({ order, stage, organizationId, siteId, timeZone, currency, has
   const when = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone })
     .format(new Date(order.createdAt));
   const badge = gateBadge(oneOf(GATE_OUTCOMES, order.gateOutcome), order.waiver);
-  const main = labMainAction(stage, order.waiver, has);
+  const main = stage && labMainAction(stage, order.waiver, has);
   const open = () => { void navigate(`/lab/orders/${order.id}`); };
 
   async function send() {
@@ -122,7 +135,7 @@ function LabCard({ order, stage, organizationId, siteId, timeZone, currency, has
   };
   const menu = [
     { key: "open", label: t("lab.board.open"), onClick: open },
-    ...(labStepsBack(stage) && (has("lab.specimen.manage") || has("lab.result.enter") || has("visit.checkin") || has("payment.record"))
+    ...(stage && labStepsBack(stage) && (has("lab.specimen.manage") || has("lab.result.enter") || has("visit.checkin") || has("payment.record"))
       ? [{ key: "back", label: t("stage.back"), onClick: () => setDialog("back") }] : []),
   ];
 
@@ -138,7 +151,9 @@ function LabCard({ order, stage, organizationId, siteId, timeZone, currency, has
           {badge && <Badge tone={BADGE_TONE[badge]} data-testid="gate-badge">{t(`gate.badge.${badge}`)}</Badge>}
         </>}
         menu={<MoreMenu label={t("queue.more", { name })} title={t("queue.moreShort")} items={menu} />}
-        action={main && (
+        action={!stage ? (
+          <Button size="sm" className="w-full" variant="secondary" onClick={open} data-testid="card-open">{t("lab.board.open")}</Button>
+        ) : main && (
           <Button size="sm" className="w-full" disabled={busy} onClick={onMain} data-testid="card-main"
             aria-label={`${t(MAIN_LABEL[main])} · ${name}`}>{t(MAIN_LABEL[main])}</Button>
         )} />

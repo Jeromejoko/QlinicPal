@@ -241,6 +241,7 @@ test("opening a patient from the list shows the record and keeps the search for 
   await expect(page.getByRole("heading", { name: "Qui a ouvert ce dossier" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" })).toHaveCount(0);
 
+  await page.getByRole("link", { name: /^← (?!Retour)/ }).click();
   await page.getByRole("link", { name: "← Retour aux patients" }).click();
   await expect(page.getByRole("searchbox", { name: "Rechercher un patient" })).toHaveValue("ebode");
   await expect(page.getByRole("heading", { name: "1 patient" })).toBeVisible();
@@ -288,8 +289,11 @@ test("after registering, the new record can be opened directly", async ({ page }
 });
 
 // UAT-37: identity, contact and the rest are on the Details tab; UAT-36: the access history opens from ⋯.
-const openDetails = (page: Page) => page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
+const openDetails = (page: Page) => page.getByTestId("patient-links").getByRole("link", { name: "Informations personnelles" }).click();
 async function openAccess(page: Page) {
+  // ⋯ is on the patient's page, not on its other parts.
+  const back = page.getByRole("link", { name: /^← (?!Retour)/ });
+  if (await back.count()) await back.click();
   await page.getByRole("button", { name: "Plus d'actions" }).click();
   await page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" }).click();
 }

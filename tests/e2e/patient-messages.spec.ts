@@ -54,7 +54,7 @@ test("registration asks for consent: the consent text names QlinicPal, the Whats
   await expect(page.getByText("son choix pour les messages n'a pas été enregistré")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Ouvrir le dossier" }).click();
-  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
+  await page.getByTestId("patient-links").getByRole("link", { name: "Informations personnelles" }).click();
   const section = page.getByTestId("patient-messages");
   await expect(section.getByTestId("messaging-status")).toHaveText("Accepte · WhatsApp");
   await expect(section).toContainText("+237 677 00 11 22");
@@ -84,10 +84,12 @@ test("on the patient file: not asked yet, then no WhatsApp (call), then refused;
   const consentCalls = () => state.rpcCalls.filter((c) => c.name === "set_patient_messaging");
   expect(consentCalls().at(-1)).toMatchObject({ name: "set_patient_messaging",
     body: { p_row_version: 1, p_consent: "yes", p_channel: "none", p_whatsapp_phone: null, p_language: "en" } });
+  await page.getByRole("link", { name: /^← (?!Retour)/ }).click();
   await page.getByRole("button", { name: "Plus d'actions" }).click();
   await page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" }).click();
   await expect(page.getByText("a modifié l'accord pour les messages")).toBeVisible();
 
+  await page.goto("/patients/p-1?tab=details");
   await section.getByRole("button", { name: "Modifier" }).click();
   await page.getByRole("radio", { name: "Non", exact: true }).check();
   await section.getByRole("button", { name: "Enregistrer" }).click();

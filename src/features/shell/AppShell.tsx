@@ -37,9 +37,9 @@ const MAIN: Item[] = [
   { key: "nav.patients", path: "/patients", icon: Users, permissions: ["patient.read", "patient.create"] },
   // Laboratory (lab redesign): worklist, test catalogue and history. Lab prices alone opens the catalogue tab.
   { key: "nav.lab", path: "/lab", icon: FlaskConical, permissions: ["lab.worklist.read", "lab.walk_in", "lab.price.manage"] },
-  // Prescriptions to give out (11.01) and the stock at the pharmacy (PR 4); Stock is the inventory.
-  { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, permissions: ["stock.read", "pharmacy.dispense", "stock.items.medicine"] },
-  { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage"] },
+  // The pharmacy's board, for those who give medicine out; prices and stock are on Stock (ADR 0014).
+  { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, permissions: ["pharmacy.dispense"] },
+  { key: "menu.stock", path: "/stock", icon: Package, permissions: ["stock.read", "stock.movement.post", "procurement.manage", "stock.items.medicine"] },
   // Billing, Cashier, Finance and Expenses (PR 2): shown when one of its parts is open to the person.
   { key: "menu.finance", path: "/finance", icon: Wallet, show: (p) => financeHome(p) !== null },
   // Reports for the people who run the clinic (owner, clinic admin). Others with a report about their own work can

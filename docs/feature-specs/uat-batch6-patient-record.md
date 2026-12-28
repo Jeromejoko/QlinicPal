@@ -1,5 +1,7 @@
 # UAT batch 6: the patient record and messages (UAT-32 to UAT-37)
 
+*Since ADR 0014 (`screen-standard-phase-4.md`): there are no tabs. Allergies stand beside the visits; appointments, medical history and personal details have a link each.*
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Source: the UAT tab of the backlog
 sheet (rows 33 to 38). Changes 02.05 (patient record), 05.01 (allergies), 11.03 (message consent), backlog tasks 20
 (news consent) and 22 (segments and News).

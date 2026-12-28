@@ -50,7 +50,9 @@ test("reception checks a patient in from the record and sees them in the waiting
   });
   await expect(page.getByRole("button", { name: "Enregistrer l'arrivée" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Ouvrir Aujourd'hui" }).click();
+  // The main button is now the visit's ticket.
+  await expect(page.getByTestId("patient-open-visit")).toHaveAttribute("href", /^\/today\/tickets\//);
+  await page.goto("/today");
   // Checked in, the patient stops at To pay; a follow-up is on the same board, its visit type on the ticket.
   const payment = page.getByRole("region", { name: /^À payer/ });
   await expect(payment.getByTestId("card-name")).toHaveText("Ngo Testa Hélène");

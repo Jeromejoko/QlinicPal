@@ -111,7 +111,7 @@ test("the pharmacist sees the older Pharmacy tickets on the Pharmacy page and pr
   await expect(list.getByTestId("service-number")).toHaveText("P-004");
   await expect(list).toContainText("NJOYA Fictive");
   await list.getByTestId("service-done").click();
-  await expect(list).toContainText("Personne en attente.");
+  await expect(list).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "finish_service_visit")!.body).toMatchObject({ p_visit_id: "v-ph", p_row_version: 1 });
 });
 

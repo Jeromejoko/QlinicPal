@@ -88,10 +88,12 @@ test("a doctor views a file (the opening is logged) and removes one added to the
   await first.getByRole("button", { name: "Voir" }).click();
   await fileRequest;
   await (await popup).close();
+  await page.getByRole("link", { name: /^← (?!Retour)/ }).click();
   await page.getByRole("button", { name: "Plus d'actions" }).click();
   await page.getByTestId("menu-access").click();
   await expect(page.getByText("a consulté un fichier (Résultat extérieur)")).toBeVisible();
 
+  await page.goto("/patients/p-1?tab=details");
   const second = box.getByTestId("attachment").filter({ hasText: "CNI d'un autre patient" });
   await second.getByRole("button", { name: "Retirer" }).click();
   await second.getByRole("button", { name: "Retirer le fichier" }).click();
@@ -150,7 +152,7 @@ test("a doctor reviews possible duplicates, marks one pair as different people a
   });
   await page.getByRole("link", { name: "Ouvrir le dossier gardé" }).click();
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
-  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" }).click();
+  await page.getByTestId("patient-links").getByRole("link", { name: "Informations personnelles" }).click();
   await expect(page.getByTestId("attachment")).toContainText("Lettre");
 
   // The merged record says where to go and can no longer be used.

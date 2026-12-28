@@ -124,7 +124,7 @@ test("the ticket's page has the vital signs, the lab request, the medicines, the
   await expect(page.getByTestId("vitals-dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("ticket-sheet")).toContainText(/F · \d+ ans/);
-  for (const [action, url] of [["pharmacy", /\/pharmacy\?tab=queue&note=n-1$/], ["lab", /\/lab\/orders\/lo-1$/],
+  for (const [action, url] of [["pharmacy", /\/pharmacy\/rx\/n-1$/], ["lab", /\/lab\/orders\/lo-1$/],
     ["bill", /\/finance\/invoices\/visits\/v-1$/], ["patient", /\/patients\/p-1$/]] as const) {
     await page.goto("/today");
     await openTicket(page, card(page, "Achu Kevin"));

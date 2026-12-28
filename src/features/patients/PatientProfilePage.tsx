@@ -5,6 +5,8 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { buttonClass } from "@/components/ui/styles";
+import { textLink } from "@/features/clinical/parts";
+import { PatientLinks, PatientSide } from "./PatientSide";
 import { Card } from "@/components/ui/Card";
 import { MoreMenu } from "@/components/ui/MoreMenu";
 import { RecordSection } from "@/components/ui/RecordSection";
@@ -49,10 +51,17 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 type Editing = null | "details" | "contacts" | "insurance" | "messages" | "checkin";
-/** UX restructure PR 7: the parts of the patient file. UAT-37: Overview is medical information and appointments; Details
- * is everything else about the person. */
-const TABS = ["overview", "details", "visits", "lab", "prescriptions", "billing"] as const;
-type Tab = (typeof TABS)[number];
+/**
+ * Screen standard, phase 4 (ADR 0014): the page is the patient's visits, with allergies, medicines and the next appointment
+ * beside them. The rest is one link away; the addresses are those of the tabs it had before ("visits" and "overview" are the
+ * page itself).
+ */
+const VIEWS = ["details", "billing", "lab", "prescriptions", "medical", "appointments"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_TITLE: Record<View, TranslationKey> = {
+  details: "rec.personalDetails", billing: "rec.bills", lab: "rec.allResults", prescriptions: "rec.allPrescriptions",
+  medical: "rec.medicalHistory", appointments: "rec.allAppointments",
+};
 
 /** A patient's record (02.05), with editing (02.06), emergency contacts (02.07) and insurance (02.08). */
 export function PatientProfilePage() {
@@ -74,7 +83,7 @@ export function PatientProfilePage() {
   const [access, setAccess] = useState<AccessEntry[] | null>(null);
   // UAT-36: the access history opens from the ⋯ menu, not at the bottom of the page.
   const [showAccess, setShowAccess] = useState(false);
-  // UAT-35: the medical information, loaded once for the allergies shown on every tab.
+  // UAT-35: the medical information, loaded once for the allergies, medicines and visits.
   const [clinical, setClinical] = useState<{ id: string; clinical: Clinical | null; error: TranslationKey | null } | null>(null);
   const navigate = useNavigate();
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -92,7 +101,7 @@ export function PatientProfilePage() {
     const r = await openPatientRecord(organizationId, id);
     if (opened.current !== id) return; // another patient was opened meanwhile
     setRecord(r);
-    // UAT-35: the medical information once (an audited opening), for the allergies on every tab and the Overview.
+    // UAT-35: the medical information once (an audited opening), for the allergies, medicines and visits.
     if (canReadClinical(clinic?.permissions)) {
       getPatientClinical(organizationId, id).then((c) => { if (opened.current === id) setClinical({ id, clinical: c, error: null }); },
         (caught: unknown) => { if (opened.current === id) setClinical({ id, clinical: null, error: errorMessageKey(caught) }); });
@@ -146,27 +155,22 @@ export function PatientProfilePage() {
   }
 
   const p = clinic?.permissions;
-  const tabs = TABS.filter((x) => x === "overview" || x === "visits" || (x === "details" && !!opsText)
-    || (x === "lab" && !!p?.has("lab.result.read") && canReadClinical(p))
-    || (x === "prescriptions" && canReadClinical(p))
+  const clinician = canReadClinical(p);
+  const views = VIEWS.filter((x) => x === "details" || (x === "lab" && !!p?.has("lab.result.read") && clinician)
+    || ((x === "prescriptions" || x === "medical") && clinician)
+    || (x === "appointments" && record?.status !== "merged" && canSeeAppointments(p))
     || (x === "billing" && canViewBilling(p)));
-  const asked = params.get("tab") as Tab | null;
-  const tab: Tab = editing === "details" && tabs.includes("details") ? "details" : asked && tabs.includes(asked) ? asked : "overview";
+  const asked = location.hash === "#vitals" ? "medical" : params.get("tab") as View | null;
+  const view: View | null = editing === "details" ? "details" : asked && views.includes(asked) ? asked : null;
   const visit = record?.activeVisit ?? null;
-  // Decision 4: lab test, prescription and bill belong to a visit; without an open one, the button asks for a check-in.
-  // Backlog task 9: "New bill" goes on the open visit; without one it starts a bill for the patient (certificate, copy...).
-  const actions: { label: TranslationKey; to: string | null }[] = record ? [
-    ...(p?.has("appointment.manage") ? [{ label: "book.button" as const,
-      to: bookUrl({ id: record.id, name: patientName(record), patientNumber: record.patientNumber }) }] : []),
-    ...(p?.has("lab.request") ? [{ label: "file.action.lab" as const, to: visit ? `/visits/${visit.id}/notes` : null }] : []),
-    ...(p?.has("prescription.create") ? [{ label: "file.action.prescribe" as const, to: visit ? `/visits/${visit.id}/notes` : null }] : []),
-    ...(p?.has("invoice.create") ? [{ label: "file.action.bill" as const,
-      to: newBillPath(record.id, visit?.id ?? null) }] : []),
-  ] : [];
-  function needVisit() {
-    setNotice("file.needVisit");
-    if (canCheckIn && record?.status !== "merged") setEditing("checkin");
-  }
+  // Tests and medicines are asked for in the consultation: whoever writes there opens it; the others open the ticket.
+  const writesThere = clinician && (!!p?.has("visit.close_clinical") || !!p?.has("lab.request") || !!p?.has("prescription.create"));
+  const visitPath = !visit ? null : writesThere ? `/visits/${visit.id}/notes`
+    : new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(visit.checkedInAt)) === today ? `/today/tickets/${visit.id}`
+      : "/today?view=backlog";
+  // A medical change returns the card without the visits' lines: those read when the page opened are kept.
+  const keepClinical = (c: Clinical) => setClinical((old) => ({ id: patientId, error: null,
+    clinical: { ...c, visits: c.visits ?? old?.clinical?.visits } }));
 
   const editButton = (section: Exclude<Editing, null>) =>
     editable && editing === null ? (
@@ -174,10 +178,10 @@ export function PatientProfilePage() {
         {t("edit.edit")}
       </Button>
     ) : null;
-  // UAT-35: allergies on file, in red at the top of every tab, for nurses and doctors.
+  // UAT-35: allergies on file, in red at the top of every other part of the file, for nurses and doctors.
   const allergies = clinical?.id === patientId ? (clinical.clinical?.items ?? []).filter((i) => i.kind === "allergy") : [];
   // UAT-36: the rarer actions, in ⋯.
-  const menu = record && opsText ? [
+  const menu = record ? [
     ...(record.status !== "merged" && canExportRecord(clinic?.permissions)
       ? [{ key: "print", label: t("rp.button"), onClick: () => navigate(`/patients/${record.id}/print`) }] : []),
     ...(record.status !== "merged" && canExportFhir(clinic?.permissions)
@@ -241,42 +245,50 @@ export function PatientProfilePage() {
     return t("profile.action.other");
   };
 
+  if (!opsText) return <p className="text-muted">{t("common.loading")}</p>;
+  // Reception flow A: no address = "Incomplete".
+  const incomplete = record?.status === "active" && !record.addressText?.trim() && (
+    <span title={t("incomplete.why")}><Badge tone="warning" data-testid="profile-incomplete">{t("incomplete.badge")}</Badge></span>
+  );
+  const backClass = "inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand hover:underline";
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <Link to={back} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand-hover underline">← {t("profile.back")}</Link>
+    <div className={`flex flex-col gap-6 ${view ? "max-w-4xl" : "max-w-5xl"}`}>
+      {(!record || !view) && <Link to={back} className={backClass}>← {t("profile.back")}</Link>}
       {error && <Alert>{t(error === "error.NOT_FOUND" ? "profile.notFound" : error)}</Alert>}
       {!record && !error && <p className="text-muted">{t("common.loading")}</p>}
       {record && (
         <>
-          <PageHeader title={patientName(record)}
-            badges={(record.status !== "active" || record.registeredAtLab || (opsText && record.status === "active" && !record.addressText?.trim())) && (
-              <>
+          {view ? (
+            <PageHeader title={t(VIEW_TITLE[view])} badges={view === "details" && incomplete}
+              back={<Link to="?" state={location.state} onClick={() => setEditing(null)} className={backClass}>← {patientName(record)}</Link>}
+              action={view === "billing" && record.status === "active" && p?.has("invoice.create")
+                ? <Link to={newBillPath(record.id, visit?.id ?? null)} className={buttonClass("solid")}>{t("file.action.bill")}</Link> : null} />
+          ) : (
+            <PageHeader title={patientName(record)}
+              action={(
+                <>
+                  {record.status === "active" && p?.has("appointment.manage") && (
+                    <Link to={bookUrl({ id: record.id, name: patientName(record), patientNumber: record.patientNumber })}
+                      className={`${textLink} px-2 whitespace-nowrap`} data-testid="patient-book">{t("rec.book")}</Link>
+                  )}
+                  {visitPath ? <Link to={visitPath} className={buttonClass("solid")} data-testid="patient-open-visit">{t("rec.openVisit")}</Link>
+                    : canCheckIn && record.status !== "merged" && editing !== "checkin" && (
+                      <Button variant="solid" onClick={() => { setNotice(null); setEditing("checkin"); }}>{t("checkin.button")}</Button>
+                    )}
+                  <MoreMenu label={t("rec.more")} title={t("rec.more")} items={menu} />
+                </>
+              )}>
+              <p className="w-full text-muted">
+                {[t(`patients.sex.${record.sex}`), patientAge(t, record), record.phone ? formatPhone(record.phone) : null].filter(Boolean).join(" · ")}
+              </p>
+              <p className="flex w-full flex-wrap items-center gap-2 text-sm text-muted">
+                <span className="font-mono" data-testid="profile-number">{record.patientNumber}</span>
                 {record.status !== "active" && <Badge tone="danger">{t(`profile.status.${record.status}`)}</Badge>}
                 {record.registeredAtLab && <Badge tone="neutral">{t("profile.registeredAtLab")}</Badge>}
-                {/* Reception flow A: no address = "Incomplete". */}
-                {opsText && record.status === "active" && !record.addressText?.trim() && (
-                  <span title={t("incomplete.why")}><Badge tone="warning" data-testid="profile-incomplete">{t("incomplete.badge")}</Badge></span>
-                )}
-              </>
-            )}
-            action={<MoreMenu label={t("rec.more")} title={t("rec.more")} items={menu} />}>
-            <p className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-muted">
-              <span className="font-mono text-[15px] font-semibold text-ink" data-testid="profile-number">{record.patientNumber}</span>
-              <span>{t(`patients.sex.${record.sex}`)}</span>
-              <span>{patientAge(t, record)}</span>
-              {record.phone && <span>{formatPhone(record.phone)}</span>}
-            </p>
-            {/* UX restructure PR 7: the actions on this patient. Lab test, Prescribe and Bill open the current visit. */}
-            {record.status === "active" && actions.length > 0 && (
-              <div className="flex flex-wrap gap-3 pt-1" data-testid="patient-actions">
-                {actions.map((a, i) => (a.to ? (
-                  <Link key={a.label} to={a.to} className={buttonClass(i === 0 ? "primary" : "secondary")}>{t(a.label)}</Link>
-                ) : (
-                  <Button key={a.label} variant={i === 0 ? "primary" : "secondary"} onClick={needVisit}>{t(a.label)}</Button>
-                )))}
-              </div>
-            )}
-          </PageHeader>
+                {incomplete}
+              </p>
+            </PageHeader>
+          )}
 
           {showAccess && (
             <RecordSection title={t("profile.access")} data-testid="access-history"
@@ -297,22 +309,20 @@ export function PatientProfilePage() {
           )}
 
           {notice && (
-            <div role="status" className={`rounded-lg px-4 py-3 text-[15px] ${notice === "edit.conflict" || notice === "file.needVisit" ? "bg-danger-soft text-danger" : "bg-success-soft text-success"}`}>
+            <div role="status" className={`rounded-lg px-4 py-3 text-[15px] ${notice === "edit.conflict" ? "bg-danger-soft text-danger" : "bg-success-soft text-success"}`}>
               {t(notice)}
             </div>
           )}
-          {record.activeVisit ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-4 py-3" data-testid="active-visit">
-              <span className="text-[15px]">
-                <span className="font-semibold">{t("visit.ticket", { n: record.activeVisit.ticketNumber })}</span>
-                {" · "}{t(record.activeVisit.status === "in_care" ? "visit.inCare" : record.activeVisit.waitingFor === "doctor" ? "visit.waitingDoctor" : record.activeVisit.waitingFor === "lab" ? "visit.waitingLab" : "visit.waitingNurse")}
-                {" · "}{record.activeVisit.facilityName}
-                {" · "}{t("visit.since", { time: dateTime.format(new Date(record.activeVisit.checkedInAt)) })}
-                {record.activeVisit.priority === "urgent" && <> {" "}<Badge tone="danger">{t("queue.urgent")}</Badge></>}
+          {!view && record.activeVisit ? (
+            <p className="flex flex-wrap items-center gap-x-2 text-[15px]" data-testid="active-visit">
+              <span className="text-muted">
+                <span className="font-semibold text-ink">{t("visit.ticket", { n: record.activeVisit.ticketNumber })}</span>{" · "}
+                {[t(record.activeVisit.status === "in_care" ? "visit.inCare" : record.activeVisit.waitingFor === "doctor" ? "visit.waitingDoctor" : record.activeVisit.waitingFor === "lab" ? "visit.waitingLab" : "visit.waitingNurse"),
+                  record.activeVisit.facilityName, t("visit.since", { time: dateTime.format(new Date(record.activeVisit.checkedInAt)) })].join(" · ")}
               </span>
-              <Link to="/today" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("visit.openQueue")}</Link>
-            </div>
-          ) : editing === "checkin" && organizationId ? (
+              {record.activeVisit.priority === "urgent" && <Badge tone="danger">{t("queue.urgent")}</Badge>}
+            </p>
+          ) : !view && editing === "checkin" && organizationId ? (
             <Card className="flex flex-col gap-4 p-5">
               <h2 className="text-lg font-bold">{t("checkin.title")}</h2>
               <CheckInForm organizationId={organizationId} patientId={record.id}
@@ -324,18 +334,14 @@ export function PatientProfilePage() {
                 }}
                 onCancel={() => { setEditing(null); setParams({}, { replace: true }); }} />
             </Card>
-          ) : canCheckIn && record.status !== "merged" && editing === null ? (
-            <div>
-              <Button onClick={() => { setNotice(null); setEditing("checkin"); }}>{t("checkin.button")}</Button>
-            </div>
           ) : null}
 
           {record.status === "merged" && record.mergedIntoNumber && (
             <Alert>{t("profile.mergedInto", { number: record.mergedIntoNumber })}</Alert>
           )}
 
-          {/* UAT-35: just above the tabs, so it heads every tab. */}
-          {opsText && allergies.length > 0 && (
+          {/* UAT-35: heads every other part of the file; the page itself has them beside the visits. */}
+          {view && allergies.length > 0 && (
             <p role="note" className="rounded-lg border-2 border-danger bg-danger-soft px-4 py-2.5 text-[15px] font-semibold text-danger"
               data-testid="allergy-banner">
               {t("rec.allergies", { list: allergies.map((a) => a.severity === "severe" ? `${a.label} (${t("severity.severe")})` : a.label).join(", ") })}
@@ -343,48 +349,52 @@ export function PatientProfilePage() {
           )}
 
           {/* Never silent: no banner must mean no allergy on file, not a failed download. */}
-          {opsText && clinical?.id === patientId && clinical.error && (
+          {view && clinical?.id === patientId && clinical.error && (
             <div data-testid="allergies-unknown"><Alert>{t("rec.allergiesUnknown")}</Alert></div>
           )}
 
-          {tabs.length > 1 && editing === null && (
-            <nav aria-label={t("file.tabs")} className="flex gap-1 overflow-x-auto border-b border-line print:hidden">
-              {tabs.map((x) => (
-                <Link key={x} to={x === "overview" ? "?" : `?tab=${x}`} replace state={location.state}
-                  aria-current={x === tab ? "page" : undefined}
-                  className={`-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-[15px] ${
-                    x === tab ? "border-brand font-semibold text-brand-hover" : "border-transparent text-muted hover:text-ink"}`}>
-                  {x === "details" ? t("rec.tabDetails") : t(`file.tab.${x}`)}
-                </Link>
-              ))}
-            </nav>
+          {!view && organizationId && (
+            <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-[auto_1fr]">
+              {/* On a phone the allergies come first, the links last. */}
+              <div className="lg:col-start-2">
+                <PatientSide key={record.id} organizationId={organizationId} patientId={record.id}
+                  medical={clinician ? { clinical: clinical?.id === patientId ? clinical.clinical : null, error: clinical?.id === patientId ? clinical.error : null,
+                    canWrite: record.status !== "merged" && !!p?.has("clinical.write"), onChange: keepClinical } : null}
+                  appointments={views.includes("appointments")} />
+              </div>
+              {/* Read again after a check-in, so the new visit is in the list. */}
+              <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                <VisitHistory key={`${record.id}-${visit?.id ?? ""}`} organizationId={organizationId} patientId={record.id}
+                  summaries={clinician && clinical?.id === patientId ? clinical.clinical?.visits : undefined} />
+              </div>
+              <div className="lg:col-start-2">
+                <PatientLinks links={(["lab", "prescriptions", "medical", "details", "billing"] as const).filter((x) => views.includes(x))
+                  .map((x) => ({ view: x, label: VIEW_TITLE[x] }))} />
+              </div>
+            </div>
           )}
 
-          {tab === "overview" && (
-            <>
-            {organizationId && canReadClinical(clinic?.permissions) && editing === null && (
-              <ClinicalCard key={record.id} organizationId={organizationId} patientId={record.id}
-                ageYears={record.dateOfBirth ? ageInYears(record.dateOfBirth) : null}
-                activeVisit={record.status !== "merged" && record.activeVisit
-                  ? { id: record.activeVisit.id, ticketNumber: record.activeVisit.ticketNumber } : null}
-                canWrite={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)}
-                canRecordVitals={clinic?.permissions.has("triage.record") ?? false}
-                canManageChronic={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)
-                  && (clinic?.permissions.has("visit.close_clinical") ?? false)}
-                startOnVitals={location.hash === "#vitals"}
-                loaded={clinical?.id === record.id ? clinical : { clinical: null, error: null }}
-                onLoaded={(c) => setClinical({ id: record.id, clinical: c, error: null })} />
-            )}
-
-            {record.status !== "merged" && organizationId && canSeeAppointments(clinic?.permissions) && editing === null && (
-              <PatientAppointments organizationId={organizationId} canBook={clinic?.permissions.has("appointment.manage") ?? false}
-                patient={{ id: record.id, name: patientName(record), patientNumber: record.patientNumber,
-                  familyName: record.familyName, givenNames: record.givenNames, phone: record.phone ?? null }} />
-            )}
-            </>
+          {view === "medical" && organizationId && (
+            <ClinicalCard key={record.id} organizationId={organizationId} patientId={record.id}
+              ageYears={record.dateOfBirth ? ageInYears(record.dateOfBirth) : null}
+              activeVisit={record.status !== "merged" && record.activeVisit
+                ? { id: record.activeVisit.id, ticketNumber: record.activeVisit.ticketNumber } : null}
+              canWrite={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)}
+              canRecordVitals={clinic?.permissions.has("triage.record") ?? false}
+              canManageChronic={record.status !== "merged" && (clinic?.permissions.has("clinical.write") ?? false)
+                && (clinic?.permissions.has("visit.close_clinical") ?? false)}
+              startOnVitals={location.hash === "#vitals"}
+              loaded={clinical?.id === record.id ? clinical : { clinical: null, error: null }}
+              onLoaded={keepClinical} />
           )}
 
-          {tab === "details" && (
+          {view === "appointments" && organizationId && (
+            <PatientAppointments organizationId={organizationId} canBook={clinic?.permissions.has("appointment.manage") ?? false}
+              patient={{ id: record.id, name: patientName(record), patientNumber: record.patientNumber,
+                familyName: record.familyName, givenNames: record.givenNames, phone: record.phone ?? null }} />
+          )}
+
+          {view === "details" && (
             <>
             {editing === "details" ? (
               <Card className="flex flex-col gap-4 p-5">
@@ -523,17 +533,15 @@ export function PatientProfilePage() {
             </>
           )}
 
-          {tab === "visits" && organizationId && editing === null && <VisitHistory organizationId={organizationId} patientId={record.id} />}
-
-          {tab === "lab" && organizationId && editing === null && (
+          {view === "lab" && organizationId && (
             <PatientLabResults organizationId={organizationId} patientId={record.id} onOpened={refreshAccess} />
           )}
 
-          {tab === "prescriptions" && organizationId && editing === null && (
+          {view === "prescriptions" && organizationId && (
             <PatientPrescriptions organizationId={organizationId} patientId={record.id} onOpened={refreshAccess} />
           )}
 
-          {tab === "billing" && organizationId && editing === null && (
+          {view === "billing" && organizationId && (
             <PatientBillingPanel organizationId={organizationId} patientId={record.id} onOpened={refreshAccess} />
           )}
         </>

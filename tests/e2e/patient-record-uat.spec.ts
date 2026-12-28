@@ -28,7 +28,7 @@ async function signIn(page: Page, state: MockState) {
   await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
 }
 
-const details = (page: Page) => page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Détails" });
+const details = (page: Page) => page.getByTestId("patient-links").getByRole("link", { name: "Informations personnelles" });
 const middle = async (l: Locator) => { const b = (await l.boundingBox())!; return b.y + b.height / 2; };
 
 test("UAT-32, 33: one question on the record, then Send message to that patient: count first, warning, and the message is listed", async ({ page }) => {
@@ -114,12 +114,12 @@ test("UAT-34: every section is one row (title, status, action), an empty one tak
   }
 });
 
-test("UAT-35: allergies come first, not asked in red with both actions on the right; once added, they show on every tab", async ({ page }) => {
+test("UAT-35: allergies come first, not asked in red with both actions on the right; once added, they show on every part of the file", async ({ page }) => {
   const state = freshState();
   seed(state, NURSE);
   state.clinical["p-1"] = { vitals: [], items: [], no_known_allergies: null };
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=medical");
   const card = page.getByTestId("clinical-card");
   const allergies = card.getByTestId("allergies");
   // The first part of the medical information.
@@ -143,13 +143,15 @@ test("UAT-35: allergies come first, not asked in red with both actions on the ri
   await expect(allergies.getByTestId("item-allergy")).toContainText("Pénicilline");
   const banner = page.getByTestId("allergy-banner");
   await expect(banner).toHaveText("Allergies : Pénicilline (Grave)");
-  for (const tab of ["Détails", "Visites"]) {
-    await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: tab }).click();
-    await expect(banner).toBeVisible();
-  }
+  await page.goto("/patients/p-1?tab=details");
+  await expect(banner).toBeVisible();
+  // On the page itself they are beside the visits, in red.
+  await page.goto("/patients/p-1");
+  await expect(page.getByTestId("side-allergies")).toContainText("Pénicilline (Grave)");
+  await expect(banner).toHaveCount(0);
 });
 
-test("the allergies could not be loaded: every tab says so instead of showing nothing", async ({ page }) => {
+test("the allergies could not be loaded: every part of the file says so instead of showing nothing", async ({ page }) => {
   const state = freshState();
   seed(state, NURSE);
   await signIn(page, state);
@@ -215,8 +217,8 @@ test("UAT-36: Access history and Merge are in ⋯ for the owner; the receptionis
   await page.getByRole("menuitem", { name: "Qui a ouvert ce dossier" }).click();
   const history = page.getByTestId("access-history");
   await expect(history).toContainText("Paul Fictif");
-  // At the top of the record, above the tabs.
-  expect((await history.boundingBox())!.y).toBeLessThan((await page.getByRole("navigation", { name: "Dossier du patient" }).boundingBox())!.y);
+  // At the top of the record, above the visits.
+  expect((await history.boundingBox())!.y).toBeLessThan((await page.getByTestId("visit-history").boundingBox())!.y);
   await history.getByRole("button", { name: "Fermer" }).click();
   await expect(history).toHaveCount(0);
   await page.getByRole("button", { name: "Plus d'actions" }).click();
@@ -241,15 +243,17 @@ test("UAT-36: the receptionist's ⋯ has no access history and no merge", async 
   expect(state.rpcCalls.some((c) => c.name === "list_patient_access")).toBe(false);
 });
 
-test("UAT-37: Overview holds the medical information and appointments; Details holds the rest", async ({ page }) => {
+test("UAT-37: the page holds the visits and what stands beside them; Personal details holds the rest", async ({ page }) => {
   const state = freshState();
   seed(state, [...NURSE, "appointment.manage", "patient.documents.read"]);
   state.clinical["p-1"] = { vitals: [], items: [], no_known_allergies: null };
   await signIn(page, state);
   await page.goto("/patients/p-1");
   const main = page.getByRole("main");
-  await expect(page.getByTestId("clinical-card")).toBeVisible();
-  await expect(page.getByTestId("patient-appointments")).toBeVisible();
+  await expect(page.getByTestId("visit-history")).toBeVisible();
+  await expect(page.getByTestId("side-allergies")).toContainText("Pas encore demandé");
+  await expect(page.getByTestId("side-medicines")).toContainText("Aucun en ce moment");
+  await expect(page.getByTestId("side-appointment")).toContainText("Aucun prévu");
   for (const gone of ["Identité", "Coordonnées", "Personnes à prévenir", "Assurance", "Messages au patient"]) {
     await expect(main.getByRole("heading", { name: gone, exact: true })).toHaveCount(0);
   }

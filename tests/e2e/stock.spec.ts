@@ -181,7 +181,7 @@ test("backlog task 12: a new medicine is added in Pharmacy → Stock, where its 
   await form.getByLabel("Catégorie").selectOption("Médicaments");
   await expect(form.getByRole("status")).toContainText("Un médicament doit avoir un prix de vente");
   await expect(form.getByRole("button", { name: "Enregistrer l'article" })).toBeDisabled();
-  await expect(form.getByRole("link", { name: "Pharmacie" })).toHaveAttribute("href", "/pharmacy?tab=stock");
+  await expect(form.getByRole("link", { name: "Stock" })).toHaveAttribute("href", "/stock");
   // Other categories are saved here as before.
   await form.getByLabel("Catégorie").selectOption("Consommables");
   await expect(form.getByRole("button", { name: "Enregistrer l'article" })).toBeEnabled();

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { errorMessageKey } from "@/lib/errors";
-import { canReadClinical } from "@/features/clinical/api";
+import { canReadClinical, type VisitSummary } from "@/features/clinical/api";
+import { textLink } from "@/features/clinical/parts";
+import { drName } from "@/lib/doctor";
 import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
@@ -15,9 +17,16 @@ const FOLLOW_UP_TONE: Record<FollowUpStatus, "brand" | "neutral" | "success" | "
   to_book: "danger", booked: "brand", done: "success", closed: "neutral",
 };
 
-/** 02.11: the patient's visits, newest first. No clinical content. */
-export function VisitHistory({ organizationId, patientId }: { organizationId: string; patientId: string }) {
+/**
+ * 02.11: the patient's visits, newest first (screen standard, phase 4): the date, the type and the doctor. Nurses and doctors
+ * also read one line, from the signed note and the checked results (`summaries`); the others see nothing medical. Pressing a
+ * visit opens the rest of it. Texts of the "ops" area, loaded by the page.
+ */
+export function VisitHistory({ organizationId, patientId, summaries }: {
+  organizationId: string; patientId: string; summaries?: Record<string, VisitSummary>;
+}) {
   const { t, locale } = useI18n();
+  const [open, setOpen] = useState<string | null>(null);
   const { clinic } = useClinic();
   const canNotes = canReadClinical(clinic?.permissions);
   const [rows, setRows] = useState<PastVisit[] | null>(null);
@@ -63,54 +72,87 @@ export function VisitHistory({ organizationId, patientId }: { organizationId: st
     return { label: t("pastVisits.active"), tone: "brand" };
   };
 
+  const line = (v: PastVisit) => {
+    const c = summaries?.[v.id];
+    if (!c) return "";
+    const dot = (x: string) => `${x.replace(/[.\s]+$/, "")}.`;
+    return [
+      c.diagnoses.length > 0 ? dot(c.diagnoses.join(", ")) : c.complaint ? dot(c.complaint) : null,
+      c.tests.length > 0 ? dot(c.tests.map((x) => t("rec.line.result", { name: x.name,
+        result: t(x.flag === "normal" || x.flag === "abnormal" || x.flag === "critical" ? `rec.line.${x.flag}` : "rec.line.ready") })).join(", ")) : null,
+      c.given ? t("rec.line.given") : c.medicines === 0 ? t("rec.line.noMedicine")
+        : c.medicines ? t(c.medicines === 1 ? "rec.line.oneMedicine" : "rec.line.medicines", { n: c.medicines }) : null,
+    ].filter(Boolean).join(" ");
+  };
+  const isToday = (v: PastVisit) => v.ticketDate === new Intl.DateTimeFormat("en-CA", { timeZone: v.timezone }).format(new Date());
+
   return (
-    <Card className="flex flex-col gap-3 p-5" data-testid="visit-history">
-      <h2 className="text-lg font-bold">{t("pastVisits.title")}</h2>
-      {error && <p className="text-danger">{t(error)}</p>}
+    <section aria-labelledby="visits-title" className="flex min-w-0 flex-col" data-testid="visit-history">
+      <h2 id="visits-title" className="border-b border-line pb-3 text-lg font-bold">{t("pastVisits.title")}</h2>
+      {error && <p className="py-3 text-danger">{t(error)}</p>}
       {reopened && (
-        <p role="status" className="text-[15px]">
+        <p role="status" className="py-3 text-[15px]">
           {t("pastVisits.reopened")} <Link to="/today" className="font-semibold underline">{t("visit.openQueue")}</Link>
         </p>
       )}
-      {!rows && !error && <p className="text-muted">{t("common.loading")}</p>}
-      {rows && rows.length === 0 && <p className="text-muted">{t("pastVisits.none")}</p>}
+      {!rows && !error && <p className="py-3 text-muted">{t("common.loading")}</p>}
+      {rows && rows.length === 0 && <p className="py-3 text-muted">{t("pastVisits.none")}</p>}
       {rows && rows.length > 0 && (
         <ul className="flex flex-col">
           {rows.map((v) => {
             const s = status(v);
-            const who = v.closedByName ?? v.assignedName;
+            const who = v.assignedName ?? (v.outcome === "left_open" ? null : v.closedByName);
+            const summary = line(v);
+            const c = summaries?.[v.id];
+            const orders = [...new Set((c?.tests ?? []).map((x) => x.orderId))].map((orderId) => ({ orderId,
+              name: (c?.tests ?? []).filter((x) => x.orderId === orderId).map((x) => x.name).join(", ") }));
             return (
-              <li key={v.id} className="flex flex-col gap-1 border-t border-line-soft py-3 first:border-t-0" data-testid="past-visit">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    <span className="font-semibold">{show(v.ticketDate)}</span>
-                    <span className="text-muted">
-                      {" · "}{t("queue.ticket", { n: v.ticketNumber })} · {t(`visitType.${v.visitType}`)} · {v.facilityName}
-                      {who && ` · ${who}`}
-                      {v.fromAppointment && ` · ${t("pastVisits.booked")}`}
-                    </span>
+              <li key={v.id} className="border-b border-line" data-testid="past-visit">
+                <button type="button" aria-expanded={open === v.id} aria-controls={`visit-${v.id}`} onClick={() => setOpen(open === v.id ? null : v.id)}
+                  className="flex min-h-11 w-full flex-col gap-x-6 gap-y-1 py-3 text-left hover:bg-line-soft/50 sm:flex-row">
+                  <span className="w-28 shrink-0 text-sm text-muted sm:pt-0.5">{isToday(v) ? t("rec.today") : show(v.ticketDate)}</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="font-semibold">{[t(`visitType.${v.visitType}`), v.assignedName ? drName(t, v.assignedName) : who].filter(Boolean).join(", ")}</span>
+                    {v.status === "cancelled" ? <span className="text-sm text-muted">{t("pastVisits.cancelled")}</span>
+                      : summary && <span className="text-sm text-muted" data-testid="visit-line">{summary}</span>}
                   </span>
-                  <span className="flex items-center gap-2">
-                    <Badge tone={s.tone}>{s.label}</Badge>
-                    {canNotes && v.status !== "cancelled" && (
-                      <Link to={`/visits/${v.id}/notes`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">{t("pastVisits.notes")}</Link>
-                    )}
-                    {v.canReopen && (
-                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => void reopen(v)}>{t("pastVisits.reopen")}</Button>
-                    )}
-                  </span>
-                </div>
-                {v.followUps.filter((f) => f.closeReason !== "visit_reopened").map((f) => (
-                  <p key={f.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="past-follow-up">
-                    <span>{t("pastVisits.followUp", { date: show(f.dueOn) })}{f.clinicianName && ` · ${f.clinicianName}`}</span>
-                    <Badge tone={FOLLOW_UP_TONE[f.status]}>{t(`fuStatus.${f.status}`)}</Badge>
-                  </p>
-                ))}
+                  <ChevronDown aria-hidden className={`hidden size-4 shrink-0 self-center text-muted sm:block ${open === v.id ? "rotate-180" : ""}`} />
+                </button>
+                {open === v.id && (
+                  <div id={`visit-${v.id}`} className="flex flex-col gap-2 pt-1 pb-4 sm:pl-34" data-testid="visit-more">
+                    <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                      <Badge tone={s.tone}>{s.label}</Badge>
+                      <span>{t("queue.ticket", { n: v.ticketNumber })} · {v.facilityName}
+                        {v.closedByName && v.closedByName !== who && ` · ${v.closedByName}`}
+                        {v.fromAppointment && ` · ${t("pastVisits.booked")}`}</span>
+                    </p>
+                    {v.followUps.filter((f) => f.closeReason !== "visit_reopened").map((f) => (
+                      <p key={f.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="past-follow-up">
+                        <span>{t("pastVisits.followUp", { date: show(f.dueOn) })}{f.clinicianName && ` · ${f.clinicianName}`}</span>
+                        <Badge tone={FOLLOW_UP_TONE[f.status]}>{t(`fuStatus.${f.status}`)}</Badge>
+                      </p>
+                    ))}
+                    <div className="flex flex-wrap items-center gap-x-5">
+                      {canNotes && v.status !== "cancelled" && (
+                        <Link to={`/visits/${v.id}/notes`} className={`${textLink} text-sm`}>{t("pastVisits.notes")}</Link>
+                      )}
+                      {orders.map((x) => (
+                        <Link key={x.orderId} to={`/lab/orders/${x.orderId}/report`} className={`${textLink} text-sm`}>{t("rec.visit.result", { name: x.name })}</Link>
+                      ))}
+                      {canNotes && c?.noteId && !!c.medicines && (
+                        <Link to={`/visits/${v.id}/notes/${c.noteId}/prescription`} className={`${textLink} text-sm`}>{t("rec.visit.prescription")}</Link>
+                      )}
+                      {v.canReopen && (
+                        <Button variant="quiet" size="sm" disabled={busy} onClick={() => void reopen(v)}>{t("pastVisits.reopen")}</Button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-    </Card>
+    </section>
   );
 }

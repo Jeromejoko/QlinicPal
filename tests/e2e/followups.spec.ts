@@ -111,16 +111,20 @@ test("the record shows past visits; the doctor reopens one ended by mistake", as
     appointment_id: null, close_reason: null, row_version: 1 });
   await signIn(page, state);
   await page.goto("/patients/p-1");
-  // UX restructure PR 7: past visits are in the Visits tab.
-  await page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link", { name: "Visites" }).click();
+  // Screen standard, phase 4: the page is the visits; pressing one opens the rest of it.
   const history = page.getByTestId("visit-history");
   await expect(history.getByTestId("past-visit")).toHaveCount(2);
   const latest = history.getByTestId("past-visit").first();
+  await latest.getByRole("button").first().click();
   await expect(latest).toContainText("Retour à domicile");
   await expect(latest.getByTestId("past-follow-up")).toContainText("À planifier");
+  await expect(latest.getByRole("button", { name: "Rouvrir" })).toHaveCount(1);
+  // One visit open at a time; this one may not be reopened.
+  await history.getByTestId("past-visit").nth(1).getByRole("button").first().click();
   await expect(history.getByTestId("past-visit").nth(1)).toContainText("Restée ouverte");
-  await expect(history.getByRole("button", { name: "Rouvrir" })).toHaveCount(1);
+  await expect(history.getByRole("button", { name: "Rouvrir" })).toHaveCount(0);
 
+  await latest.getByRole("button").first().click();
   await latest.getByRole("button", { name: "Rouvrir" }).click();
   await expect(history.getByRole("status")).toContainText("La visite est rouverte");
   await expect(latest).toContainText("En cours");

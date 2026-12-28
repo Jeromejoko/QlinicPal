@@ -31,7 +31,7 @@ export const billingEn = {
   "medicine.priceRequired": "Enter a selling price above 0.",
   "medicine.nameRequired": "Enter the medicine's name and unit.",
   "medicine.firstTitle": "First delivery (optional)",
-  "medicine.firstHint": "Received into this pharmacy now.",
+  "medicine.firstHint": "Received into the pharmacy now.",
   "medicine.quantity": "Quantity",
   "medicine.batch": "Batch number",
   "medicine.expiry": "Expiry date",

@@ -229,6 +229,8 @@ export interface MockState {
   pharmacyRx?: Record<string, unknown>[];
   dispensations?: Record<string, unknown>[];
   batchRecipients?: Record<string, unknown>[];
+  /** Screen standard, phase 4: a database older than the app (no pharmacy board, no visit lines). */
+  oldPharmacy?: boolean;
   /** 11.01 part 2: counter sales (their bill is in invoices, kind "counter"). */
   counterSales?: { sale_id: string; invoice_id: string; location_id: string; created_at: string; handed_over_at: string | null;
     lines: { line_id: string; index: number; item_id: string; item_name: string; unit: string; quantity: number; unit_price_minor: number;
@@ -1468,11 +1470,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         });
       }
       if (["list_pharmacy_queue", "get_prescription_dispensing", "dispense_prescription", "return_dispensed", "list_dispensations",
-        "list_batch_recipients", "link_item_service", "add_medicine", "set_medicine_price", "set_prescription_only"].includes(name)) {
+        "list_batch_recipients", "link_item_service", "add_medicine", "set_medicine_price", "set_prescription_only", "bill_prescription",
+        "list_pharmacy_board"].includes(name)) {
       return pharmacyRpc(route, state, name, body);
     }
       if (["create_counter_sale", "list_counter_sales", "hand_over_counter_sale", "cancel_counter_sale", "list_counter_bills",
-        "get_counter_bill"].includes(name)) return counterRpc(route, state, name, body);
+        "get_counter_sale", "get_counter_bill"].includes(name)) return counterRpc(route, state, name, body);
       if (["list_stock_setup", "save_stock_category", "save_inventory_item", "save_stock_location", "receive_stock", "issue_stock",
         "stock_on_hand", "list_stock_movements", "transfer_stock", "list_lab_test_reagents", "set_lab_test_reagents",
         "request_stock_adjustment", "decide_stock_adjustment", "cancel_stock_adjustment", "list_stock_adjustments",
@@ -2766,7 +2769,24 @@ function clinicalJson(state: MockState, patientId: string) {
       return { ...d, main: i === 0, signed_at: v.signed_at, visit_id: visit.id, ticket_date: visit.ticket_date ?? localDate(visit.checked_in_at) };
     }));
   return { patient_id: patientId, no_known_allergies: c.no_known_allergies, items: c.items, vitals: c.vitals,
-    chronic: (c.chronic ?? []).map((e) => chronicJson(state, patientId, e)), diagnoses };
+    chronic: (c.chronic ?? []).map((e) => chronicJson(state, patientId, e)), diagnoses,
+    ...(state.oldPharmacy ? {} : { visits: visitLines(state, visitIds) }) };
+}
+/** private.patient_visit_lines: signed notes and checked results only. */
+function visitLines(state: MockState, visitIds: Set<string>) {
+  return Object.fromEntries([...visitIds].flatMap((id) => {
+    const note = state.notes.find((n) => n.visit_id === id && n.kind === "consultation" && n.current_version > 0);
+    const content = note?.versions.find((x) => x.version === note.current_version)?.content as Record<string, unknown> | undefined;
+    const medicines = note ? ((content?.prescription ?? []) as unknown[]).length : null;
+    const rx = (state.pharmacyRx ?? []).find((x) => x.note_id === note?.id);
+    const tests = state.labOrders.filter((o) => o.visit_id === id).flatMap((o) => o.items
+      .filter((i) => (i.validated_version ?? 0) > 0 && i.status !== "cancelled")
+      .map((i) => ({ order_id: o.id, name: i.test_name, flag: state.labResults[i.id]?.find((x) => x.version === i.validated_version)?.flag ?? null })));
+    if (!note && tests.length === 0) return [];
+    return [[id, { note_id: note?.id ?? null, complaint: (content?.complaint as string | undefined) ?? null,
+      diagnoses: ((content?.diagnoses ?? []) as { label: string }[]).map((d) => d.label), medicines,
+      given: ((rx?.lines ?? []) as { given: unknown[] }[]).some((l) => l.given.length > 0), tests }]];
+  }));
 }
 
 export function freshState(): MockState {
@@ -4079,6 +4099,52 @@ function pharmacyRpc(route: Route, state: MockState, name: string, body: Record<
     return json(route, { lot_id: body.p_lot_id, recipients: state.batchRecipients ?? [] });
   }
   if (!perms.includes("pharmacy.dispense")) return fail("PERMISSION_DENIED");
+  if (name === "list_pharmacy_board") {
+    if (state.oldPharmacy) return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
+    type Bill = { index: number; settled: boolean };
+    const day = (iso: string) => iso.slice(0, 10);
+    const rxTickets = all.map(rxState).map((x) => {
+      const lines = x.lines as Line[];
+      const open = lines.filter((l) => l.state === "open" || l.state === "partial");
+      const bill = (i: number) => ((x.bills ?? []) as Bill[]).find((b) => b.index === i);
+      const unpaid = open.some((l) => bill(l.index)?.settled === false);
+      const stage = open.length === 0 ? "done" : !x.pay_first ? "give" : unpaid ? "pay"
+        : open.some((l) => l.state === "partial" || bill(l.index)?.settled) ? "give" : "pay";
+      const last = lines.flatMap((l) => l.given.map((g) => String(g.dispensed_at))).sort().at(-1);
+      const patient = x.patient as { family_name: string; given_names: string; phone_primary?: string };
+      const at = stage === "done" ? last ?? String(x.signed_at) : String(x.signed_at);
+      return { kind: "rx", id: x.note_id, visit_id: x.visit_id, invoice_id: null, code: x.service_label ?? null, ticket_number: x.ticket_number,
+        family_name: patient.family_name, given_names: patient.given_names, buyer_name: null, stage, prepared: stage !== "pay" || unpaid,
+        urgent: x.urgent ?? false, medicines: lines.length, at, paid: ((x.bills ?? []) as Bill[]).some((b) => b.settled) && !unpaid,
+        today: day(String(x.signed_at)) === today || (!!last && day(last) === today), phone: patient.phone_primary ?? "" };
+    });
+    const saleTickets = (state.counterSales ?? []).flatMap((x) => {
+      const inv = state.invoices.find((i) => i.id === x.invoice_id)!;
+      if (inv.status === "void") return [];
+      const at = x.handed_over_at ?? x.created_at;
+      return [{ kind: "sale", id: x.sale_id, visit_id: null, invoice_id: inv.id, code: inv.invoice_number, ticket_number: null, family_name: null,
+        given_names: null, buyer_name: inv.buyer_name ?? null, stage: x.handed_over_at ? "done" : inv.status === "paid" ? "give" : "pay",
+        prepared: true, urgent: false, medicines: x.lines.length, at, paid: inv.status === "paid", today: day(at) === today, phone: "" }];
+    });
+    const tickets = [...rxTickets, ...saleTickets];
+    const waiting = tickets.filter((x) => !x.today && x.stage !== "done");
+    const q = String(body.p_query ?? "").toLowerCase();
+    const shown = q ? tickets.filter((x) => (q.startsWith("+") ? x.phone === q
+      : `${x.code ?? ""} ${x.family_name ?? ""} ${x.given_names ?? ""} ${x.buyer_name ?? ""}`.toLowerCase().includes(q)))
+      : body.p_earlier ? waiting : tickets.filter((x) => x.today);
+    // The number a search used is never sent back.
+    return json(route, { timezone: state.facility.timezone, today, earlier: waiting.length,
+      tickets: shown.map((x) => ({ ...x, phone: undefined })) });
+  }
+  if (name === "bill_prescription") {
+    const order = all.find((x) => x.note_id === body.p_note_id);
+    if (!order) return fail("NOT_FOUND");
+    const wanted = body.p_lines as { index: number; item_id: string; quantity: number }[];
+    order.bills = [...((order.bills ?? []) as { index: number }[]).filter((b) => !wanted.some((w) => w.index === b.index)),
+      ...wanted.map((w) => ({ ...w, settled: false, currency: state.org.default_currency,
+        unit_price_minor: Number((setup.items.find((i) => i.id === w.item_id) as Record<string, unknown>).price_minor) }))];
+    return json(route, rxState(order));
+  }
   if (name === "list_pharmacy_queue") return json(route, all.map(rxState).filter((r) => r.state !== "done"));
   if (name === "list_dispensations") return json(route, given);
   const rx = all.find((r) => r.note_id === body.p_note_id);
@@ -4659,8 +4725,12 @@ function counterRpc(route: Route, state: MockState, name: string, body: Record<s
     sales.push(sale);
     return json(route, saleJson(sale));
   }
+  if (name === "get_counter_sale" && state.oldPharmacy) {
+    return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
+  }
   const sale = sales.find((x) => x.sale_id === body.p_sale_id);
   if (!sale) return fail("NOT_FOUND");
+  if (name === "get_counter_sale") return json(route, saleJson(sale));
   if (name === "hand_over_counter_sale") {
     const st = stateOf(sale);
     if (st === "handed_over") return fail("ALREADY_HANDED_OVER");

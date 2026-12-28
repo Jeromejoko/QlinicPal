@@ -16,7 +16,8 @@ export function useDay() {
 }
 
 export const canSeeStock = (p: Set<string> | undefined) =>
-  !!p && (p.has("stock.read") || p.has("stock.movement.post") || p.has("procurement.manage") || p.has("clinic.settings.manage"));
+  !!p && (p.has("stock.read") || p.has("stock.movement.post") || p.has("procurement.manage") || p.has("clinic.settings.manage")
+    || p.has("stock.items.medicine"));
 
 /** Backlog task 13: who opens the stock catalogue. The pharmacist (medicines) and the lab technician (lab items) see
  *  only their own kinds; the store, clinic admin and owner see everything. */

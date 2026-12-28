@@ -1,7 +1,7 @@
 import type { ErrorsKey } from "./errors.en";
 
 export const errorsFr: Record<ErrorsKey, string> = {
-  "error.NO_PRICE": "Ce médicament n'a pas encore de prix de vente. Demandez à la personne qui gère le stock de lui en donner un (Pharmacie → Stock).",
+  "error.NO_PRICE": "Ce médicament n'a pas encore de prix de vente. Demandez à la personne qui gère le stock de lui en donner un (page Stock).",
   "error.NOT_PAID": "La facture n'est pas encore entièrement payée. Envoyez d'abord l'acheteur à la caisse.",
   "error.POSSIBLE_DUPLICATE": "Un patient avec ce nom ou ce téléphone existe déjà. Choisissez-le, ou confirmez qu'il s'agit d'un nouveau patient.",
   "error.NOT_LAB_VISIT": "Cette facture appartient à une consultation : la caisse l'encaisse.",

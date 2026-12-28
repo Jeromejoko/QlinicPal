@@ -5,7 +5,7 @@
  * exist for every key (tests/unit/i18n.test.ts).
  */
 export const errorsEn = {
-  "error.NO_PRICE": "This medicine has no selling price yet. Ask the person who sets up stock to give it one (Pharmacy → Stock).",
+  "error.NO_PRICE": "This medicine has no selling price yet. Ask the person who sets up stock to give it one (on the Stock page).",
   "error.NOT_PAID": "The bill is not fully paid yet. Send the buyer to the cashier first.",
   "error.POSSIBLE_DUPLICATE": "A patient with this name or phone is already on file. Choose them, or confirm it is a new patient.",
   "error.NOT_LAB_VISIT": "This bill belongs to a consultation: the cashier takes it.",

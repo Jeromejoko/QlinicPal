@@ -106,6 +106,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `finish_service_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |
+| `get_counter_sale` |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `get_day_calendar` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `get_fhir_api` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `get_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -174,6 +175,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_patient_segments` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `list_patient_visits` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `list_pending_waivers` | ✓ |  |  |  |  |  |  |  |  | ✓ |  |  |  |
+| `list_pharmacy_board` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_pharmacy_queue` | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | `list_possible_duplicates` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `list_purchase_orders` | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |  |  |

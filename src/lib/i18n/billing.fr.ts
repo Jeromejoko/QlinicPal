@@ -28,7 +28,7 @@ export const billingFr: Record<BillingKey, string> = {
   "medicine.priceRequired": "Saisissez un prix de vente supérieur à 0.",
   "medicine.nameRequired": "Saisissez le nom et l'unité du médicament.",
   "medicine.firstTitle": "Première livraison (facultatif)",
-  "medicine.firstHint": "Reçue dans cette pharmacie maintenant.",
+  "medicine.firstHint": "Reçue à la pharmacie maintenant.",
   "medicine.quantity": "Quantité",
   "medicine.batch": "Numéro de lot",
   "medicine.expiry": "Date de péremption",

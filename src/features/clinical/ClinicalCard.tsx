@@ -83,6 +83,21 @@ export function chartTargets(c: Clinical) {
     glucoseMax: min(open.map((f) => f.glucoseMax)) };
 }
 
+/** What is known of the allergies, short: beside a consultation and on the patient's page. */
+export function AllergyLine({ clinical }: { clinical: Clinical }) {
+  const { t } = useI18n();
+  const allergies = clinical.items.filter((i) => i.kind === "allergy");
+  if (allergies.length > 0) {
+    return (
+      <p className="flex flex-wrap gap-1.5">
+        {allergies.map((a) => <Badge key={a.id} tone="danger">{a.severity === "severe" ? `${a.label} (${t("severity.severe")})` : a.label}</Badge>)}
+      </p>
+    );
+  }
+  return clinical.noKnownAllergies ? <p className="text-[15px]">{t("clinical.nka")}</p>
+    : <p className="text-[15px] font-semibold text-danger" data-testid="allergies-not-asked">{t("clinical.notAsked")}</p>;
+}
+
 /** Also in the consultation page's side column (ConsultationSide). */
 export function Allergies({ organizationId, patientId, clinical, canWrite, onChange }: {
   organizationId: string; patientId: string; clinical: Clinical; canWrite: boolean; onChange: (c: Clinical) => void;

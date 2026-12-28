@@ -331,7 +331,7 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
       { key: "notes", label: t("board.notes"), to: notesPath }),
     ...show(!!card.labOrderId && has("lab.worklist.read"), { key: "lab", label: t("today.openLab"), to: `/lab/orders/${card.labOrderId}` }),
     ...show(!done && (!!card.rxNoteId && !card.medsDone || card.service === "pharmacy") && has("pharmacy.dispense"),
-      { key: "pharmacy", label: t("board.tag.pharmacy"), to: card.rxNoteId ? `/pharmacy?tab=queue&note=${card.rxNoteId}` : "/pharmacy?tab=queue" }),
+      { key: "pharmacy", label: t("board.tag.pharmacy"), to: card.rxNoteId ? `/pharmacy/rx/${card.rxNoteId}` : "/pharmacy" }),
     ...show(billed && (has("payment.record") || has("invoice.read")),
       { key: "bill", label: t("stage.bill"), to: `/finance/invoices/visits/${card.id}` }),
     { key: "history", label: t("board.history"), onClick: () => setDialog("history") },

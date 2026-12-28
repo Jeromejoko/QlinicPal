@@ -18,8 +18,10 @@ const REFRESH_MS = 5_000;
  * (L-001, P-001, I-001). Pharmacy and Imaging have Done; the lab's patients are worked on the lab's worklist. Read again
  * every 5 seconds, or when `refreshKey` changes (after a check-in).
  */
-export function ServiceLists({ organizationId, siteId, has, only, refreshKey = 0 }: {
+export function ServiceLists({ organizationId, siteId, has, only, hideEmpty = false, refreshKey = 0 }: {
   organizationId: string; siteId: string; has: (p: string) => boolean; only?: OtherService[]; refreshKey?: number;
+  /** Nothing at all when the list is empty. */
+  hideEmpty?: boolean;
 }) {
   const { t } = useI18n();
   useI18nArea("queue"); // its error messages (03.08), downloaded in the background
@@ -54,7 +56,7 @@ export function ServiceLists({ organizationId, siteId, has, only, refreshKey = 0
 
   const shown = (rows ?? []).filter((r) => !only || only.includes(r.service));
   // On a service's own page (only) the list shows even when empty; on the board only busy lists show.
-  const services = only ?? (["lab", "pharmacy", "imaging"] as const).filter((s) => shown.some((r) => r.service === s));
+  const services = (!hideEmpty && only) || (["lab", "pharmacy", "imaging"] as const).filter((s) => shown.some((r) => r.service === s));
   if (!ops || (services.length === 0 && !error)) return null;
   return (
     <section aria-label={t("svc.listsTitle")} className={`grid gap-3 ${only ? "" : "md:grid-cols-3"}`} data-testid="service-lists">

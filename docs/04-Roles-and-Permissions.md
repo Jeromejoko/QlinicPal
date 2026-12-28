@@ -236,11 +236,13 @@ a consultation (doctor) records them. Adding medicines also needs `prescription.
 server on every save and signature. Nursing notes have no diagnoses or medicines. A signed prescription can be
 opened for printing by a nurse or doctor of the site; this is audited (`patient.prescription_print`), without the
 medicines.
-The patient file's Prescriptions tab (UX restructure PR 7, `list_patient_prescriptions`) lists the latest signed
+The patient file's All prescriptions page (UX restructure PR 7; a link since ADR 0014, `list_patient_prescriptions`) lists the latest signed
 version of each of the patient's consultations with medicines, at the sites the person may access, for nurses and
 doctors (`clinical.read` + `clinical.write`); never drafts. Each opening is audited (`patient.prescriptions_open`, with
-the count only). The patient file's tabs and actions are shown by permission: Lab with `lab.result.read`, Billing with
-`invoice.read`; Order lab test with `lab.request`, Prescribe with `prescription.create`, Bill with `invoice.create`.
+the count only). The patient page's links are shown by permission: All results with `lab.result.read`, Bills with
+`invoice.read`, New bill with `invoice.create`, All prescriptions and Medical history for nurses and doctors. The line under
+each visit (ADR 0014, `visits` in `get_patient_clinical`) is for nurses and doctors only, from signed notes and, with
+`lab.result.read`, checked results; the others see the date, the type and the doctor.
 
 ### 5f. Exam requests, referrals, certificates and documents (05.10-05.13)
 These are part of the consultation note. Exam requests need `lab.request`, a referral `referral.create`,
@@ -486,8 +488,9 @@ Other roles and other clinics get `PERMISSION_DENIED`. **Tests:** `tests/db/setu
 ### 5x. Pharmacy: dispensing, returns, batch recall (11.01)
 Giving out the medicines of a signed prescription, and taking medicine back, need `pharmacy.dispense` (pharmacist and owner;
 until task 23 also the inventory officer and nurse, decision A, December 2026): `list_pharmacy_queue`, `get_prescription_dispensing`, `list_dispensations`,
-`dispense_prescription`, `return_dispensed`. The person must belong to the site of the consultation, and give out from a
-location of kind pharmacy at that site. The pharmacy sees the patient's name, number, sex and age (as the lab) and the
+`dispense_prescription`, `return_dispensed`, and the board `list_pharmacy_board` (ADR 0014). The person must belong to the site of the consultation, and give out from a
+location of kind pharmacy at that site. The pharmacy sees the patient's name, number, sex and age (as the lab), never the phone number
+(a whole number typed in the search is compared by the server and not returned), and the
 medicines of the latest signed version; never the diagnosis or the rest of the note. Batch recall
 (`list_batch_recipients`) needs `pharmacy.dispense` or `clinic.settings.manage` and is audited
 (`pharmacy.batch_recall`). A medicine's selling price (`link_item_service`) is set by the pharmacist or the owner
@@ -498,7 +501,7 @@ was given. **Tests:** `tests/db/pharmacy-dispensing.test.ts`, `tests/e2e/pharmac
 
 ### 5y. Pharmacy counter sales (11.01 part 2)
 Selling medicine without a prescription, to a buyer who is not a registered patient, needs `pharmacy.dispense`
-(pharmacist and owner since task 23): `create_counter_sale`, `list_counter_sales`, `hand_over_counter_sale`, `cancel_counter_sale`,
+(pharmacist and owner since task 23): `create_counter_sale`, `list_counter_sales`, `get_counter_sale`, `hand_over_counter_sale`, `cancel_counter_sale`,
 `return_counter_sale`, at a pharmacy location of a site the person belongs to. The money is taken by the cashier, never by
 the pharmacy (decision S1, separation of duties): `record_payment` needs `payment.record` as for any bill, and the
 cashier's list and bill (`list_counter_bills`, `get_counter_bill`) need the billing view. The pharmacy hands over only a

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
-import { cardClass } from "@/components/ui/styles";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { buttonClass, panelClass } from "@/components/ui/styles";
+import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
@@ -13,9 +16,10 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { stockOnHand, type Location, type OnHand } from "./api";
 import { useQuantity } from "./helpers";
 import {
-  cancelCounterSale, createCounterSale, handOverCounterSale, listCounterSales, returnCounterSale, SALE_MAX_LINES,
+  cancelCounterSale, createCounterSale, getCounterSale, handOverCounterSale, listCounterSales, returnCounterSale, SALE_MAX_LINES,
   type Sale, type SaleLine, type SaleState,
 } from "./pharmacy-api";
+import { ticketCode } from "./pharmacy-board";
 
 const SALE_TONE: Record<SaleState, "brand" | "success" | "neutral" | "danger"> = {
   to_pay: "danger", paid: "brand", handed_over: "success", cancelled: "neutral", refunded: "neutral",
@@ -29,10 +33,6 @@ function useMoney() {
 
 /** A date as YYYY-MM-DD in a timezone (today by default). */
 const dayIn = (timeZone: string, at = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(at);
-const localToday = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
 const wholeUnits = (input: string) => (/^\s*\d{1,5}\s*$/.test(input) ? Number(input) : null);
 
 /** What can be sold now: batches that have not expired. */
@@ -42,9 +42,10 @@ interface Draft { itemId: string; quantity: string }
 
 /**
  * "Sell": medicine for someone without a prescription (11.01 part 2). Creates the bill; the buyer pays at the cashier and
- * comes back for the medicine (handed over from "Sales"). Only medicine with a price can be sold.
+ * comes back for the medicine. Only medicine with a price can be sold.
  */
-export function CounterSell({ organizationId, location }: { organizationId: string; location: Location }) {
+export function CounterSell({ organizationId, location, onCreated }: { organizationId: string; location: Location;
+  onCreated: (sale: Sale, message: string) => void }) {
   const { t } = useI18n();
   const fmt = useMoney();
   const [stock, setStock] = useState<OnHand[] | null>(null);
@@ -55,7 +56,6 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
   const [prescriptionFrom, setPrescriptionFrom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [created, setCreated] = useState<Sale | null>(null);
   const [requestKey, setRequestKey] = useState(newIdempotencyKey);
 
   useEffect(() => {
@@ -102,13 +102,8 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
       const sale = await createCounterSale(organizationId, location.id,
         chosen.map((l) => ({ itemId: l.itemId, quantity: wholeUnits(l.quantity)!,
           ...(byId.get(l.itemId)!.item.prescriptionOnly ? { prescription } : {}) })), cleanBuyer, cleanPhone, requestKey);
-      setCreated(sale);
-      setLines([{ itemId: "", quantity: "1" }]);
-      setBuyer("");
-      setPhone("");
-      setPrescriber("");
-      setPrescriptionFrom("");
-      setRequestKey(newIdempotencyKey());
+      onCreated(sale, t("counter.created", { number: sale.invoiceNumber, total: fmt(sale.totalMinor, sale.currency) }));
+      return;
     } catch (caught) {
       setError(errorMessageKey(caught));
     }
@@ -119,18 +114,10 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
   return (
     <div className="flex flex-col gap-4" data-testid="pharmacy-sell">
       <p className="text-muted">{t("counter.sellIntro")}</p>
-      {created && (
-        <Alert tone="info">
-          <span data-testid="sale-created">
-            {t("counter.created", { number: created.invoiceNumber, total: fmt(created.totalMinor, created.currency) })}
-          </span>
-        </Alert>
-      )}
       {forSale.length === 0 ? (
         <Alert tone="info">{t("counter.nothingForSale")}</Alert>
       ) : (
-        <form onSubmit={(e) => void submit(e)} noValidate className={`${cardClass} flex flex-col gap-4 p-5`} aria-label={t("counter.sellTitle")}>
-          <h2 className="text-lg font-bold">{t("counter.sellTitle")}</h2>
+        <form onSubmit={(e) => void submit(e)} noValidate className={`${panelClass} flex flex-col gap-4 p-5`} aria-label={t("counter.sellTitle")}>
           {error && <Alert>{t(error)}</Alert>}
           {lines.map((l, index) => {
             const row = byId.get(l.itemId);
@@ -187,7 +174,7 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-4">
             <p className="text-lg font-bold" data-testid="sale-total">{t("counter.total", { amount: fmt(total, currency) })}</p>
-            <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("counter.create")}</Button>
+            <Button type="submit" variant="solid" disabled={busy}>{busy ? t("common.loading") : t("counter.create")}</Button>
           </div>
           <p className="text-sm text-muted">{t("counter.payFirst")}</p>
         </form>
@@ -196,40 +183,76 @@ export function CounterSell({ organizationId, location }: { organizationId: stri
   );
 }
 
-/** "Sales": the counter sales of one day, to hand over once paid, cancel an unpaid one, or take medicine back. */
-export function CounterSalesList({ organizationId, location }: { organizationId: string; location: Location }) {
+/** The walk-in sales of one day, for History (cancelled and refunded ones too): each opens its page. */
+export function SalesOfDay({ organizationId, facilityId, dayIso }: { organizationId: string; facilityId: string; dayIso: string }) {
   const { t } = useI18n();
-  const [dayIso, setDayIso] = useState(localToday);
+  const fmt = useMoney();
   const [rows, setRows] = useState<Sale[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    listCounterSales(organizationId, facilityId, dayIso, dayIso).then((r) => { if (live) { setRows(r); setError(null); } },
+      (caught: unknown) => { if (live) setError(errorMessageKey(caught)); });
+    return () => { live = false; };
+  }, [organizationId, facilityId, dayIso]);
+
+  return (
+    <section aria-labelledby="sales-title" className="flex flex-col gap-3" data-testid="pharmacy-sales">
+      <h2 id="sales-title" className="text-lg font-bold">{t("pharmacy.salesTitle")}</h2>
+      {error && <Alert>{t(error)}</Alert>}
+      {rows && rows.length === 0 && <p className="text-muted">{t("counter.salesEmpty")}</p>}
+      {rows?.map((s) => (
+        <div key={s.saleId} className={`${panelClass} flex flex-wrap items-center justify-between gap-2 p-4`} data-testid="counter-sale-row">
+          <span>
+            <span className="font-mono font-semibold">{s.invoiceNumber}</span> · {s.buyerName ?? t("counter.noBuyer")}
+            <span className="text-muted"> · {fmt(s.totalMinor, s.currency)}</span>{" "}
+            <Badge tone={SALE_TONE[s.state]}>{t(`counter.state.${s.state}`)}</Badge>
+          </span>
+          <Link to={`/pharmacy/sales/${s.saleId}`} className={buttonClass("soft")} aria-label={`${t("pharmacy.openRx")} · ${s.invoiceNumber}`}>
+            {t("pharmacy.openRx")}
+          </Link>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** One sale (its ticket's page): wait for the payment, give the medicine, cancel, or take medicine back. */
+export function SaleSheet({ organizationId, facilityId, saleId, notice, back }: {
+  organizationId: string; facilityId: string; saleId: string; notice: string | null; back: ReactNode;
+}) {
+  const { t } = useI18n();
+  const { clinic } = useClinic();
+  const [sale, setSale] = useState<Sale | null>(null);
+  const [error, setError] = useState<TranslationKey | null>(null);
+  const [message, setMessage] = useState<string | null>(notice);
 
   const refresh = useCallback(async () => {
-    if (!dayIso) return;
     try {
-      setRows(await listCounterSales(organizationId, location.facilityId, dayIso, dayIso));
+      setSale(await getCounterSale(organizationId, facilityId, saleId));
       setError(null);
     } catch (caught) {
       setError(errorMessageKey(caught));
     }
-  }, [organizationId, location.facilityId, dayIso]);
-
+  }, [organizationId, facilityId, saleId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
     void refresh();
   }, [refresh]);
 
   return (
-    <div className="flex flex-col gap-3" data-testid="pharmacy-sales">
-      <div className="w-44"><TextField type="date" label={t("pharmacy.day")} value={dayIso}
-        onChange={(e) => setDayIso(e.target.value)} /></div>
+    <div className="flex flex-col gap-4" data-testid="pharmacy-sale">
+      <PageHeader back={back} title={sale ? <span data-testid="ticket-code">{ticketCode(t, { kind: "sale", code: sale.invoiceNumber, ticketNumber: null })}</span>
+        : t("nav.pharmacy")}
+        action={sale?.state !== "to_pay" ? null : clinic?.permissions.has("payment.record")
+          ? <Link to={`/finance/invoices/counter/${sale.invoiceId}`} className={buttonClass("solid")} data-testid="sale-pay">{t("stage.paymentAction")}</Link>
+          : <span className="text-sm font-semibold text-muted" data-testid="card-waiting">{t("stage.waitingPayment")}</span>} />
       {error && <Alert>{t(error)}</Alert>}
-      {notice && <Alert tone="info">{notice}</Alert>}
-      {rows && rows.length === 0 && <p className="text-muted">{t("counter.salesEmpty")}</p>}
-      {rows?.map((s) => (
-        <SaleCard key={s.saleId} organizationId={organizationId} sale={s}
-          onChanged={(message) => { setNotice(message); void refresh(); }} />
-      ))}
+      {message && <Alert tone="info"><span data-testid="sale-message">{message}</span></Alert>}
+      {!sale && !error && <p className="text-muted">{t("common.loading")}</p>}
+      {sale && <SaleCard key={`${sale.saleId}-${sale.state}`} organizationId={organizationId} sale={sale}
+        onChanged={(text) => { setMessage(text); void refresh(); }} />}
     </div>
   );
 }
@@ -265,7 +288,7 @@ function SaleCard({ organizationId, sale, onChanged }: {
   }
 
   return (
-    <div className={`${cardClass} flex flex-col gap-3 p-4`} data-testid="counter-sale">
+    <div className={`${panelClass} flex flex-col gap-3 p-5`} data-testid="counter-sale">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-semibold">
@@ -326,7 +349,7 @@ function SaleCard({ organizationId, sale, onChanged }: {
       )}
       <div className="flex flex-wrap gap-2">
         {sale.state === "paid" && (
-          <Button disabled={busy} onClick={() => void run(() => handOverCounterSale(organizationId, sale.saleId, handKey),
+          <Button variant="solid" disabled={busy} onClick={() => void run(() => handOverCounterSale(organizationId, sale.saleId, handKey),
             t("counter.handedOver", { number: sale.invoiceNumber }))}>
             {t("counter.handOver")}
           </Button>

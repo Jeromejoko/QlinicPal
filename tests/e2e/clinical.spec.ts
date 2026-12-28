@@ -51,7 +51,7 @@ test("the nurse records vital signs from the waiting room and sees high marks an
   // Saving does not move the patient; the measures are in their record.
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId("ticket-step")).toContainText("En attente");
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=medical");
 
   const set = page.getByTestId("vitals-set");
   await expect(set.getByTestId("vital-temperature")).toContainText("38,4");
@@ -76,7 +76,7 @@ test("allergies, medicines and history are kept up to date", async ({ page }) =>
   const state = freshState();
   seed(state, NURSE);
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=medical");
   const card = page.getByTestId("clinical-card");
   await expect(card).toContainText("Pas encore demandé");
   await card.getByRole("button", { name: "Aucune allergie connue" }).click();

@@ -52,6 +52,8 @@ test("in a clinic that requires it, the owner sets up an authenticator app at th
   state.aal = "aal1";
   await page.getByTestId("name-menu").click();
   await page.getByRole("button", { name: "Se déconnecter" }).click();
+  // Settings has an "Adresse e-mail" box too: wait until the sign-in page is there.
+  await expect(page).toHaveURL(/\/sign-in$/);
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
@@ -127,6 +129,8 @@ test("anyone can turn the authenticator app on in My account; sign-in then asks 
   state.aal = "aal1";
   await page.getByTestId("name-menu").click();
   await page.getByRole("button", { name: "Se déconnecter" }).click();
+  // Settings has an "Adresse e-mail" box too: wait until the sign-in page is there.
+  await expect(page).toHaveURL(/\/sign-in$/);
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();

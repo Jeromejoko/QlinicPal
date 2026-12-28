@@ -35,7 +35,8 @@ export const MENU: { key: TranslationKey; items: MenuItem[] }[] = [
     { key: "nav.appointments", path: "/appointments", icon: CalendarDays, show: canSeeAppointments },
     { key: "nav.patients", path: "/patients", icon: Users, show: any("patient.read", "patient.create") },
     // Lab prices alone opens the catalogue.
-    { key: "nav.lab", path: "/lab", icon: FlaskConical, show: any("lab.worklist.read", "lab.price.manage") },
+    { key: "nav.lab", path: "/lab", icon: FlaskConical, show: any("lab.worklist.read", "lab.price.manage"),
+      to: (p) => (p?.has("lab.worklist.read") ? "/lab" : "/lab/catalog") },
     { key: "nav.pharmacy", path: "/pharmacy", icon: Pill, show: any("pharmacy.dispense"), count: (c) => c.toGive },
   ] },
   { key: "menu.group.clinic", items: [

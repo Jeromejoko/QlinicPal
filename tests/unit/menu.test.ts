@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeFor, MENU, readOnlyLists } from "@/features/shell/menu";
+import { homeFor, linkOf, MENU, readOnlyLists } from "@/features/shell/menu";
 import { financeCount, NO_COUNTS, pageCount, stockCount, toMenuCounts } from "@/features/shell/menu-counts";
 
 // The menu (docs/feature-specs/screen-standard-phase-5.md). The roles' permissions as in the database (docs/04).
@@ -55,6 +55,15 @@ describe("who sees what in the menu", () => {
     // Two roles: the pages of both, and Today first. No role: Today, which says that there is nothing.
     expect(homeFor(of("pharmacist", "receptionist"))).toBe("/today");
     expect(homeFor(new Set())).toBe("/today");
+  });
+  it("a menu link goes straight to the person's own page, without a second hop", () => {
+    const link = (path: string, p: Set<string>) => linkOf(MENU.flatMap((g) => g.items).find((i) => i.path === path)!, p);
+    expect(link("/lab", of("lab_technician"))).toBe("/lab");
+    expect(link("/lab", new Set(["lab.price.manage"]))).toBe("/lab/catalog");
+    expect(link("/settings", of("owner"))).toBe("/settings");
+    expect(link("/settings", of("lab_technician"))).toBe("/settings/lab-tests");
+    expect(link("/settings", new Set(["staff.manage"]))).toBe("/staff");
+    expect(link("/finance", of("cashier"))).toBe("/finance/cash");
   });
   it("the lists a person may only read are under their name; whoever has Settings finds them there", () => {
     const lists = (p: Set<string>) => readOnlyLists(p).map((l) => l.path);

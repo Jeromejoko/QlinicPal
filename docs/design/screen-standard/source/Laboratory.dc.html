@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Laboratory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}a{color:#3D4860}a:hover{color:#072C99}</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 800px; background: #FBFDFE; color: #0C142D; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 0 190px; background: #F4F7FA"><dc-import name="Sidebar" current="Laboratory" hint-size="100%,560px"></dc-import></div>
+<main style="box-sizing: border-box; flex: 999 1 560px; min-width: 0; padding: 32px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<h1 style="margin: 0; font-size: 30px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em">Laboratory</h1>
+<button type="button" style="height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: #072C99; color: #ffffff; font: inherit; font-size: 15px; font-weight: 600">New test</button>
+</div>
+<div style="margin-top: 28px; overflow-x: auto">
+<div style="display: grid; grid-template-columns: repeat(5, minmax(196px, 1fr)); gap: 16px">
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="5">
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; display: flex; justify-content: space-between; padding: 0 4px 4px; font-size: 15px; line-height: 22px; font-weight: 700"><span>{{c.t}}</span><span style="color: #55617A; font-weight: 600">{{c.n}}</span></h2>
+<sc-for list="{{c.items}}" as="i" hint-placeholder-count="2">
+<dc-import name="Ticket" code="{{i.code}}" time="{{i.time}}" person="{{i.person}}" detail="{{i.detail}}" tags="{{i.tags}}" action="{{i.action}}" hint-size="100%,190px"></dc-import>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const k = (code, time, person, detail, tags, action) => ({ code, time, person, detail, tags, action });
+const col = (t, items) => ({ t, items, n: items.length });
+return {
+cols: [
+col('To pay', [k('L-005', '4 min', 'Luc Essomba', 'Fasting blood sugar', '', 'Take payment')]),
+col('Take sample', [k('L-004', '8 min', 'Grace Mbarga', 'Malaria smear', 'Paid,Urgent', 'Take sample'), k('C-011', '12 min', 'Marc Talla', 'Full blood count', 'Paid', 'Take sample')]),
+col('Enter result', [k('L-003', '20 min', 'Irene Tabi', 'Fasting blood sugar', 'Paid', 'Enter result')]),
+col('Check result', [k('L-002', '31 min', 'Daniel Ewane', 'Malaria smear', 'Paid', 'Check result')]),
+col('Ready', [k('C-012', '2 min', 'Amina Bello', 'Fasting blood sugar', 'Paid', 'Open'), k('L-001', '15 min', 'Clara Njoya', 'Full blood count', 'Paid', 'Give result')])
+]
+};
+}
+}
+</script>
+</body>
+</html>

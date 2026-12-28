@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The whole app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="box-sizing: border-box; width: 1360px; min-height: 800px; padding: 64px; background: #FBFDFE; color: #0C142D; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 48px">
+<div>
+<h1 style="margin: 0; font-size: 44px; line-height: 52px; font-weight: 700; letter-spacing: -0.02em">One visit, from booking to going home.</h1>
+<p style="margin: 10px 0 0; font-size: 18px; line-height: 28px; color: #55617A">The patient keeps one ticket. Each person sees only their part. One person can have several roles.</p>
+</div>
+<section>
+<h2 style="margin: 0 0 16px; font-size: 20px; line-height: 28px; font-weight: 700">The visit</h2>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="6">
+<div style="padding: 18px; border-radius: 14px; border: 1px {{s.line}} #B4C0CF; background: {{s.bg}}">
+<div style="font-size: 17px; line-height: 24px; font-weight: 700">{{s.t}}</div>
+<div style="margin-top: 4px; font-size: 14px; line-height: 20px; color: #3D4860">{{s.who}}</div>
+<div style="margin-top: 14px; font-size: 14px; line-height: 20px; font-weight: 600; color: #072C99">{{s.page}}</div>
+</div>
+</sc-for>
+</div>
+<p style="margin: 14px 0 0; font-size: 15px; line-height: 24px; color: #3D4860">Dashed steps happen only when needed. Tests and medicines are paid for before they are done or given. A follow-up starts again at Book.</p>
+</section>
+<section>
+<h2 style="margin: 0 0 16px; font-size: 20px; line-height: 28px; font-weight: 700">Who sees what</h2>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px">
+<sc-for list="{{roles}}" as="r" hint-placeholder-count="6">
+<div style="border-top: 2px solid #0C142D; padding-top: 14px">
+<div style="font-size: 16px; line-height: 24px; font-weight: 700; margin-bottom: 8px">{{r.t}}</div>
+<sc-for list="{{r.pages}}" as="p" hint-placeholder-count="3">
+<div style="font-size: 15px; line-height: 28px; color: #3D4860">{{p}}</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = (t, who, page, opt) => ({ t, who, page, line: opt ? 'dashed' : 'solid', bg: opt ? '#ffffff' : '#EEF2F6' });
+return {
+steps: [s('Book', 'Reception', 'Appointments'), s('Check in', 'Reception', 'Today'), s('Pay', 'Cashier', 'Today'), s('See the doctor', 'Doctor', 'Today'), s('Do tests', 'Lab technician', 'Laboratory', 1), s('Get medicine', 'Pharmacist', 'Pharmacy', 1)],
+roles: [
+{ t: 'Reception', pages: ['Today', 'Appointments', 'Patients'] },
+{ t: 'Cashier', pages: ['Today', 'Finance'] },
+{ t: 'Doctor', pages: ['Today', 'Appointments', 'Patients'] },
+{ t: 'Lab technician', pages: ['Laboratory', 'Stock'] },
+{ t: 'Pharmacist', pages: ['Pharmacy', 'Stock'] },
+{ t: 'Manager', pages: ['Every page', 'Reports', 'Settings'] }
+]
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>End of a consultation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="box-sizing: border-box; width: 560px; height: 540px; padding: 36px; background: #ffffff; color: #0C142D; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+<h1 style="margin: 0; font-size: 26px; line-height: 34px; font-weight: 700">What happens next?</h1>
+<p style="margin: 6px 0 24px; font-size: 15px; line-height: 22px; color: #55617A">C-012 · Amina Bello</p>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{options}}" as="o" hint-placeholder-count="3">
+<label style="display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 14px; border: 1px solid {{o.line}}; background: {{o.bg}}; cursor: pointer">
+<input type="radio" name="next" checked="{{o.on}}" onChange="{{o.pick}}" style="width: 20px; height: 20px; margin: 0; accent-color: #072C99">
+<span><span style="display: block; font-size: 16px; line-height: 22px; font-weight: 600">{{o.t}}</span><span style="display: block; font-size: 14px; line-height: 20px; color: #55617A">{{o.d}}</span></span>
+</label>
+</sc-for>
+</div>
+<div style="margin-top: auto; display: flex; justify-content: flex-end; gap: 8px">
+<button type="button" style="height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: transparent; color: #072C99; font: inherit; font-size: 15px; font-weight: 600">Cancel</button>
+<button type="button" style="height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: #072C99; color: #ffffff; font: inherit; font-size: 15px; font-weight: 600">{{action}}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":540}}'>
+class Component extends DCLogic {
+state = { pick: 0 };
+renderVals() {
+const o = [
+['Finished', 'The visit moves to Done.', 'Finish visit'],
+['Tests today', 'The patient waits and keeps the same number.', 'Send to lab'],
+['Come back another day', 'Finish today and book a follow-up.', 'Book follow-up']
+];
+const p = this.state.pick;
+return { action: o[p][2], options: o.map((x, i) => ({ t: x[0], d: x[1], on: i === p, pick: () => this.setState({ pick: i }), line: i === p ? '#072C99' : '#D7DFE8', bg: i === p ? '#F3F6FD' : '#ffffff' })) };
+}
+}
+</script>
+</body>
+</html>

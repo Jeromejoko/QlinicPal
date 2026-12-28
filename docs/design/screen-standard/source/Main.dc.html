@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The standard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="box-sizing: border-box; width: 1360px; min-height: 910px; padding: 64px; background: #FBFDFE; color: #0C142D; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 48px">
+<div>
+<h1 style="margin: 0; font-size: 44px; line-height: 52px; font-weight: 700; letter-spacing: -0.02em">One ticket. Clear steps. One button.</h1>
+<p style="margin: 10px 0 0; font-size: 18px; line-height: 28px; color: #55617A">Every QlinicPal work screen follows this page.</p>
+</div>
+<section style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0 0 2px; font-size: 20px; line-height: 28px; font-weight: 700">The steps</h2>
+<sc-for list="{{flows}}" as="f" hint-placeholder-count="2">
+<div style="display: grid; grid-template-columns: 150px repeat(5, minmax(0, 1fr)); gap: 12px; align-items: center">
+<div style="font-size: 16px; font-weight: 600">{{f.name}}</div>
+<sc-for list="{{f.steps}}" as="s" hint-placeholder-count="5">
+<div style="padding: 13px 16px; border-radius: 10px; background: #EEF2F6; font-size: 15px; line-height: 20px; font-weight: 600"><span style="color: #55617A; margin-right: 8px">{{s.n}}</span>{{s.t}}</div>
+</sc-for>
+</div>
+</sc-for>
+</section>
+<div style="display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: 72px">
+<section>
+<h2 style="margin: 0 0 16px; font-size: 20px; line-height: 28px; font-weight: 700">The ticket</h2>
+<div style="display: flex; gap: 28px; align-items: flex-start">
+<div style="width: 240px; flex: none"><dc-import name="Ticket" code="C-012" time="14 min" person="Amina Bello" detail="Consultation" tags="Paid" action="Start" hint-size="100%,190px"></dc-import></div>
+<div style="font-size: 15px; line-height: 20px; color: #3D4860">
+<div style="padding-top: 18px">Number and waiting time</div>
+<div style="margin-top: 12px">Patient</div>
+<div style="margin-top: 2px">Visit type or test</div>
+<div style="margin-top: 10px">Labels, two at most</div>
+<div style="margin-top: 26px">The next step</div>
+</div>
+</div>
+<p style="margin: 20px 0 0; font-size: 15px; line-height: 24px; color: #3D4860">C is for the doctor, L is for lab only. A patient keeps the same number for the whole visit.</p>
+</section>
+<section>
+<h2 style="margin: 0 0 16px; font-size: 20px; line-height: 28px; font-weight: 700">Buttons</h2>
+<div style="display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px 24px; align-items: center; font-size: 15px; line-height: 22px; color: #3D4860">
+<button type="button" style="height: 44px; border: 0; border-radius: 10px; background: #072C99; color: #ffffff; font: inherit; font-weight: 600">Check in</button><div>Main. One per screen.</div>
+<button type="button" style="height: 44px; border: 0; border-radius: 10px; background: #E8EEFB; color: #072C99; font: inherit; font-weight: 600">Start</button><div>Next step. One per ticket.</div>
+<button type="button" style="height: 44px; border: 0; border-radius: 10px; background: transparent; color: #072C99; font: inherit; font-weight: 600">Cancel</button><div>Quiet. Everything else.</div>
+</div>
+<h2 style="margin: 32px 0 16px; font-size: 20px; line-height: 28px; font-weight: 700">Labels</h2>
+<div style="display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px 24px; align-items: center; font-size: 15px; line-height: 22px; color: #3D4860">
+<div><span style="display: inline-block; padding: 0 8px; border-radius: 12px; background: #EEF2F6; color: #3D4860; font-size: 12px; line-height: 24px; font-weight: 600">Paid</span></div><div>Grey for information: Paid, Free, Invoiced, Pay later, At lab</div>
+<div><span style="display: inline-block; padding: 0 8px; border-radius: 12px; background: #E3F5EA; color: #14653A; font-size: 12px; line-height: 24px; font-weight: 600">Results ready</span></div><div>Green when something is ready</div>
+<div><span style="display: inline-block; padding: 0 8px; border-radius: 12px; background: #FDECEC; color: #A31621; font-size: 12px; line-height: 24px; font-weight: 600">Urgent</span></div><div>Red for urgent and allergies</div>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":910}}'>
+class Component extends DCLogic {
+renderVals() {
+const mk = (name, a) => ({ name, steps: a.map((t, i) => ({ n: i + 1, t })) });
+return { flows: [
+mk('Today', ['Expected', 'To pay', 'Waiting', 'With doctor', 'Done']),
+mk('Laboratory', ['To pay', 'Take sample', 'Enter result', 'Check result', 'Ready']),
+mk('Pharmacy', ['To pay', 'To give', 'Done'])
+] };
+}
+}
+</script>
+</body>
+</html>

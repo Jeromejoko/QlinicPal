@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patient</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<style>body{margin:0}a{color:#072C99}a:hover{color:#0C142D}</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 800px; background: #FBFDFE; color: #0C142D; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: stretch">
+<div style="flex: 1 0 190px; background: #F4F7FA"><dc-import name="Sidebar" current="Patients" hint-size="100%,560px"></dc-import></div>
+<main style="box-sizing: border-box; flex: 999 1 560px; min-width: 0; padding: 32px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 30px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em">Amina Bello</h1>
+<div style="font-size: 15px; line-height: 22px; color: #55617A">Female · 42 years · +237 600 00 00 00</div>
+</div>
+<div style="display: flex; gap: 8px">
+<button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: transparent; color: #072C99; font: inherit; font-size: 15px; font-weight: 600">Book</button>
+<button type="button" style="height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: #072C99; color: #ffffff; font: inherit; font-size: 15px; font-weight: 600">Check in</button>
+</div>
+</div>
+<div style="margin-top: 36px; display: flex; flex-wrap: wrap; gap: 56px">
+<section style="flex: 3 1 420px; min-width: 0">
+<h2 style="margin: 0 0 8px; font-size: 18px; line-height: 26px; font-weight: 700">Visits</h2>
+<sc-for list="{{visits}}" as="v" hint-placeholder-count="4">
+<div style="display: flex; gap: 24px; padding: 18px 0; border-top: 1px solid #D7DFE8">
+<div style="width: 96px; flex: none; font-size: 15px; line-height: 22px; color: #55617A">{{v.date}}</div>
+<div style="min-width: 0"><div style="font-size: 16px; line-height: 22px; font-weight: 600">{{v.t}}</div><div style="margin-top: 2px; font-size: 15px; line-height: 22px; color: #3D4860">{{v.d}}</div></div>
+</div>
+</sc-for>
+</section>
+<aside style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 28px">
+<div><h2 style="margin: 0 0 8px; font-size: 18px; line-height: 26px; font-weight: 700">Allergies</h2><span style="display: inline-block; padding: 0 10px; border-radius: 12px; background: #FDECEC; color: #A31621; font-size: 14px; line-height: 26px; font-weight: 600">Penicillin</span></div>
+<div><h2 style="margin: 0 0 6px; font-size: 18px; line-height: 26px; font-weight: 700">Medicines</h2><div style="font-size: 15px; line-height: 22px; color: #3D4860">None at the moment</div></div>
+<div><h2 style="margin: 0 0 6px; font-size: 18px; line-height: 26px; font-weight: 700">Next appointment</h2><div style="font-size: 15px; line-height: 22px; color: #3D4860">11 January, 10:00<br>Dr Tchoua</div></div>
+<div style="display: flex; flex-direction: column; font-size: 15px; font-weight: 600"><a href="#" style="padding: 11px 0; line-height: 22px; text-decoration: none">Personal details</a><a href="#" style="padding: 11px 0; line-height: 22px; text-decoration: none">Bills</a></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return { visits: [
+{ date: 'Today', t: 'Consultation, Dr Tchoua', d: 'Fasting blood sugar: result ready' },
+{ date: '30 Nov 2026', t: 'Follow-up, Dr Tchoua', d: 'Feeling better. No new medicine.' },
+{ date: '16 Nov 2026', t: 'Consultation, Dr Tchoua', d: 'Malaria smear: positive. Medicine given.' },
+{ date: '3 Aug 2026', t: 'Lab only', d: 'Full blood count: normal' }
+] };
+}
+}
+</script>
+</body>
+</html>

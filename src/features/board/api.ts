@@ -1,3 +1,4 @@
+import { saveNoteDraft, signNote, type ClinicalNote, type NoteContent } from "@/features/clinical/notes-api";
 import { getSupabase } from "@/lib/supabase";
 import type { ChosenOutcome, GateOutcome } from "./stages";
 
@@ -69,18 +70,34 @@ export interface FollowUpPlan {
   /** A day (YYYY-MM-DD), a time (ISO), both, or neither ("To schedule"). */
   on: string | null; at: string | null; membershipId?: string | null; note?: string | null; labResultsNeeded: boolean;
 }
-export interface LabAsk { testIds: string[]; urgent: boolean; clinicalInfo?: string | null }
+export type NextStep = "finished" | "tests_today" | "come_back";
+/** The doctor's note as it stands on the page: signed by Finish, or kept as a draft. */
+export interface FinishNote { note: ClinicalNote; content: NoteContent; sign: boolean }
 
-/** The doctor's Close consultation: to Done at once, with a lab request and a follow-up if asked. */
-export const closeConsultation = (organizationId: string, visit: { id: string; rowVersion: number }, outcome: string,
-  lab: LabAsk | null, followUp: FollowUpPlan | null, idempotencyKey: string) =>
-  rpc<Raw>("close_consultation", {
-    p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion, p_outcome: outcome,
-    p_lab: lab ? { test_ids: lab.testIds, urgent: lab.urgent, clinical_info: lab.clinicalInfo ?? null } : null,
-    p_follow_up: followUp ? { on: followUp.on, at: followUp.at, membership_id: followUp.membershipId ?? null,
-      note: followUp.note ?? null, lab_results_needed: followUp.labResultsNeeded } : null,
-    p_idempotency_key: idempotencyKey,
-  });
+const missingFunction = (caught: unknown) => (caught as { code?: unknown } | null)?.code === "PGRST202";
+
+/**
+ * "What happens next?" (screen standard, phase 3): signs the note or keeps the draft, sends its tests to the lab, and moves the
+ * ticket, all or nothing. TD-317: a database older than this app signs, then closes, in two steps, and has no "Tests today".
+ */
+export async function finishConsultation(organizationId: string, visit: { id: string; rowVersion: number }, next: NextStep,
+  outcome: string, note: FinishNote | null, followUp: FollowUpPlan | null, idempotencyKey: string): Promise<void> {
+  const plan = followUp ? { on: followUp.on, at: followUp.at, membership_id: followUp.membershipId ?? null,
+    note: followUp.note ?? null, lab_results_needed: followUp.labResultsNeeded } : null;
+  try {
+    await rpc<Raw>("finish_consultation", {
+      p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion, p_next: next, p_outcome: outcome,
+      p_note: note ? { id: note.note.id, row_version: note.note.rowVersion, content: note.content, sign: note.sign } : null,
+      p_follow_up: plan, p_idempotency_key: idempotencyKey,
+    });
+  } catch (caught) {
+    if (!missingFunction(caught) || next === "tests_today") throw caught;
+    if (note?.sign) await signNote(organizationId, note.note, note.content, `${idempotencyKey}:sign`);
+    else if (note) await saveNoteDraft(organizationId, note.note, note.content, `${idempotencyKey}:save`);
+    await rpc<Raw>("close_consultation", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
+      p_outcome: outcome, p_lab: null, p_follow_up: plan, p_idempotency_key: `${idempotencyKey}:close` });
+  }
+}
 
 export interface FollowUp {
   id: string; rowVersion: number; patientId: string; dueOn: string | null; when: "to_schedule" | "day" | "time";
@@ -96,6 +113,8 @@ export interface BacklogItem {
   followUp: FollowUp | null;
   /** A lab request: its number, tests and whether it is urgent. */
   orderNumber: string | null; tests: string[]; urgent: boolean;
+  /** The visit's short number (C-007), for a lab request; null on a database older than the app. */
+  serviceLabel: string | null;
 }
 export interface Backlog { board: string; today: string; items: BacklogItem[]; dueToday: BacklogItem[] }
 
@@ -123,7 +142,7 @@ function toItem(r: Raw): BacklogItem {
     followUp: kind === "follow_up" ? toFollowUp(r) : null,
     orderNumber: str(r.order_number),
     tests: items.filter((i) => i.status !== "cancelled").map((i) => String(i.test_name ?? "")),
-    urgent: r.urgent === true,
+    urgent: r.urgent === true, serviceLabel: str(r.service_label),
   };
 }
 

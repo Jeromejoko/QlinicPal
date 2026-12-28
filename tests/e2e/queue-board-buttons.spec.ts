@@ -119,8 +119,8 @@ test("the doctor: Start, then the consultation notes on the ticket's page, and F
   await page.goto("/today");
   await expect(card(page, "Mballa").getByTestId("card-main")).toHaveText("Terminer");
   await card(page, "Mballa").getByTestId("card-main").click();
-  await expect(page.getByTestId("close-dialog")).toBeVisible();
-  await expect(page.getByTestId("close-dialog").getByTestId("close-outcome")).toBeVisible();
+  await expect(page.getByTestId("next-dialog")).toBeVisible();
+  await expect(page.getByTestId("next-dialog").getByTestId("next-outcome")).toBeVisible();
 });
 
 test("an expected ticket's page: Reschedule moves it to another day", async ({ page }) => {

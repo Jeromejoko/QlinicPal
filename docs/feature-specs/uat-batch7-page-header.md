@@ -24,7 +24,7 @@ In scope:
     | Appointments | + New |
     | Queue | Check in |
     | Patients | Register a patient |
-    | Laboratory | + New request |
+    | Laboratory | New test |
     | Staff | Add a member |
     | Reports | The Excel and PDF export (two small buttons; there is no main action) |
 

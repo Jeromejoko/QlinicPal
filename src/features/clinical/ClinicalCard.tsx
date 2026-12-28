@@ -72,7 +72,8 @@ export function ClinicalCard({ organizationId, patientId, ageYears, activeVisit,
 }
 
 /** The targets drawn on the charts: those of the open follow-ups (the lowest when several set one). */
-function chartTargets(c: Clinical) {
+// eslint-disable-next-line react-refresh/only-export-components -- shared with ConsultationSide
+export function chartTargets(c: Clinical) {
   const open = c.chronic.filter((f) => !f.endedAt);
   const min = (values: (number | null)[]) => {
     const set = values.filter((v): v is number => v !== null);
@@ -82,7 +83,8 @@ function chartTargets(c: Clinical) {
     glucoseMax: min(open.map((f) => f.glucoseMax)) };
 }
 
-function Allergies({ organizationId, patientId, clinical, canWrite, onChange }: {
+/** Also in the consultation page's side column (ConsultationSide). */
+export function Allergies({ organizationId, patientId, clinical, canWrite, onChange }: {
   organizationId: string; patientId: string; clinical: Clinical; canWrite: boolean; onChange: (c: Clinical) => void;
 }) {
   const { t, locale } = useI18n();
@@ -132,7 +134,7 @@ function Allergies({ organizationId, patientId, clinical, canWrite, onChange }: 
   );
 }
 
-function ItemList({ organizationId, patientId, kinds, title, empty, clinical, canWrite, onChange }: {
+export function ItemList({ organizationId, patientId, kinds, title, empty, clinical, canWrite, onChange }: {
   organizationId: string; patientId: string; kinds: BackgroundKind[]; title: TranslationKey; empty: TranslationKey;
   clinical: Clinical; canWrite: boolean; onChange: (c: Clinical) => void;
 }) {

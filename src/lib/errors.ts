@@ -45,6 +45,7 @@ export const KNOWN_CODES = [
   "ALREADY_BILLED",
   "NOT_BILLED",
   "NO_LAB_ORDER",
+  "TESTS_REQUIRED",
   // Paying an appointment early (docs/feature-specs/appointment-prepay.md).
   "ALREADY_PAID",
   "MONEY_CHOICE_REQUIRED",

@@ -83,6 +83,11 @@ export interface VisitNotes {
   canPrescribe: boolean;
   canWriteConsultation: boolean;
   canWriteNursing: boolean;
+  /** What Finish needs. Null on a database older than the app (TD-317): then "Tests today" is not offered. */
+  finish: { stage: string; service: string; serviceLabel: string; doctorMembershipId: string | null; currency: string } | null;
+  /** The visit before this one: what was signed, never a draft. */
+  lastVisit: { visitId: string; date: string; visitType: string; complaint: string | null; diagnoses: string[];
+    medicines: string[] | null } | null;
 }
 
 async function call<T>(name: string, args: Record<string, unknown>): Promise<T> {
@@ -100,6 +105,9 @@ export async function openVisitNotes(organizationId: string, visitId: string): P
       dob_is_estimated: boolean };
     notes: NoteJson[]; can_write_consultation: boolean; can_write_nursing: boolean; can_prescribe: boolean;
     allergies: { label: string; severity: string }[];
+    finish?: { stage: string; service: string; service_label: string; doctor_membership_id: string | null; currency: string } | null;
+    last_visit?: { visit_id: string; date: string; visit_type: string; complaint: string | null; diagnoses: string[];
+      medicines: string[] | null } | null;
   }>("open_visit_notes", { p_organization_id: organizationId, p_visit_id: visitId });
   return {
     visit: { ...toVisit(r.visit), patientId: r.visit.patient_id, closedAt: r.visit.closed_at, outcome: r.visit.outcome,
@@ -107,6 +115,10 @@ export async function openVisitNotes(organizationId: string, visitId: string): P
     patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name,
       givenNames: r.patient.given_names, sex: r.patient.sex, dateOfBirth: r.patient.date_of_birth, dobIsEstimated: r.patient.dob_is_estimated },
     notes: r.notes.map(toNote), allergies: r.allergies, canPrescribe: r.can_prescribe, canWriteConsultation: r.can_write_consultation, canWriteNursing: r.can_write_nursing,
+    finish: r.finish ? { stage: r.finish.stage, service: r.finish.service, serviceLabel: r.finish.service_label,
+      doctorMembershipId: r.finish.doctor_membership_id, currency: r.finish.currency } : null,
+    lastVisit: r.last_visit ? { visitId: r.last_visit.visit_id, date: r.last_visit.date, visitType: r.last_visit.visit_type,
+      complaint: r.last_visit.complaint, diagnoses: r.last_visit.diagnoses, medicines: r.last_visit.medicines } : null,
   };
 }
 

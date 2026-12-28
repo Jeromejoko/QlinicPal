@@ -600,6 +600,9 @@ bill is for as a kind (consultation, tests, medicines, other), never the test or
 #### Close consultation, follow-ups and backlogs (03.08d pull request 2)
 - **Close consultation** (`close_consultation`): `visit.close_clinical` (the doctor), on a consultation or follow-up that is
   With doctor. It may open a lab request (as `create_lab_order`, `lab.request`) and a follow-up.
+- **What happens next?** (`finish_consultation`, ADR 0013): `visit.close_clinical`, on a consultation or follow-up that is With
+  doctor. Signing also needs what `sign_note` needs, for the caller's own note only; tests need `lab.request`. With "Tests
+  today" the note stays a draft: another doctor who takes the patient sees the results, not the draft.
 - **Schedule a follow-up** (`schedule_follow_up`): `appointment.manage` (reception, owner, admin) or `visit.close_clinical`.
 - **A follow-up's card** (`add_follow_up_card`): whoever checks patients in (`visit.checkin`, `payment.record`,
   `invoice.bill_later`).

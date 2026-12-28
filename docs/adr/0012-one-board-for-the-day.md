@@ -31,4 +31,5 @@
   - The app and the database are updated separately (TD-300): the screens accept a database from before
     `20270323000001` (TD-314), and the old commands stay.
   - Requests waiting at Requested move to To pay, or further if already covered. No payment is invented, nothing is deleted.
-  - Until phase 3, a patient sent for tests is still in Done on Today and followed on Laboratory.
+  - Until phase 3, a patient sent for tests is still in Done on Today and followed on Laboratory. Since phase 3 the
+    patient waits on Today with the same number (ADR 0013).

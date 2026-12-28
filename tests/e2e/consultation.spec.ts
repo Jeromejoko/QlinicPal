@@ -48,35 +48,46 @@ test("the doctor opens the consultation from the waiting room, writes, saves and
   // The consultation notes are on the ticket's page while the patient is with the doctor.
   await ticketAction(page, page.getByTestId("queue-card"), "notes");
   await expect(page.getByRole("heading", { name: "NGO TESTA Hélène" })).toBeVisible();
-  await expect(page.getByTestId("clinical-card")).toContainText("Pénicilline");
-  const form = page.getByRole("form", { name: "Consultation" });
+  await expect(page.getByTestId("consultation-side")).toContainText("Pénicilline");
+  const form = page.getByRole("region", { name: "Consultation" });
   await expect(form).toContainText("Vous seul voyez cette note");
   expect(state.rpcCalls.filter((c) => c.name === "start_note")).toHaveLength(1);
 
-  await form.getByLabel("Examen", { exact: true }).fill("Gorge rouge, pas de fièvre");
-  await form.getByRole("button", { name: "Enregistrer le brouillon" }).click();
-  await expect(form.getByRole("status")).toHaveText("Brouillon enregistré.");
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
-  await expect(form.getByRole("alert")).toHaveText("Saisissez le motif de la visite avant de signer.");
+  // Nothing to press to keep the note: it saves by itself (TD-077).
+  await form.getByLabel("Ce que vous constatez").fill("Gorge rouge, pas de fièvre");
+  await expect(form.getByTestId("save-state")).toHaveText("Enregistré");
+  expect(state.notes[0]!.draft).toMatchObject({ examination: "Gorge rouge, pas de fièvre" });
+  // Finish asks what happens next, and signs; what is missing is said there.
+  const next = page.getByTestId("next-dialog");
+  await page.getByTestId("finish").click();
+  await expect(next).toContainText("C-007 · NGO TESTA Hélène");
+  await expect(next.getByTestId("next-finished")).toBeChecked();
+  await next.getByTestId("next-confirm").click();
+  await expect(next.getByRole("alert")).toContainText("écrivez le motif de la visite");
+  await next.getByRole("button", { name: "Annuler" }).click();
 
   await form.getByLabel("Motif de la visite").fill("Mal de gorge depuis 3 jours");
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
-  await expect(form.getByRole("alert")).toHaveText("Ajoutez au moins un diagnostic avant de signer.");
-  await form.getByLabel("Chercher un diagnostic").fill("angine");
+  await page.getByTestId("finish").click();
+  await page.getByTestId("next-confirm").click();
+  await expect(next.getByRole("alert")).toContainText("ajoutez un diagnostic");
+  await next.getByRole("button", { name: "Annuler" }).click();
+  await form.getByRole("combobox", { name: "Diagnostic", exact: true }).fill("angine");
   await form.getByRole("option", { name: /J03\.9/ }).click();
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
+  await page.getByTestId("finish").click();
+  await page.getByTestId("next-confirm").click();
+  // Nothing to print: back to Today, the visit in Done.
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByTestId("board-col-done")).toContainText("Ngo Testa Hélène");
+  await page.goto("/visits/v-1/notes");
   const note = page.getByTestId("signed-note");
   await expect(note).toContainText("Signée · version 1");
   await expect(note).toContainText("Mal de gorge depuis 3 jours");
   await expect(note).toContainText("Gorge rouge, pas de fièvre");
-  expect(state.rpcCalls.filter((c) => c.name === "sign_note").at(-1)!.body).toMatchObject({
-    p_note_id: "note-1", p_content: { complaint: "Mal de gorge depuis 3 jours", examination: "Gorge rouge, pas de fièvre" },
+  expect(state.rpcCalls.filter((c) => c.name === "finish_consultation").at(-1)!.body).toMatchObject({ p_next: "finished", p_outcome: "home",
+    p_note: { id: "note-1", sign: true, content: { complaint: "Mal de gorge depuis 3 jours", examination: "Gorge rouge, pas de fièvre" } },
   });
   await expect(page.getByRole("button", { name: "Rédiger la consultation" })).toHaveCount(0);
-  expect(state.access.map((a) => a.action)).toEqual(expect.arrayContaining(["patient.notes_open", "patient.note_start", "patient.note_sign"]));
+  expect(state.access.map((a) => a.action)).toEqual(expect.arrayContaining(["patient.notes_open", "patient.note_start"]));
 });
 
 test("the doctor amends a signed note with a reason and earlier versions stay readable", async ({ page }) => {
@@ -90,14 +101,15 @@ test("the doctor amends a signed note with a reason and earlier versions stay re
   await note.getByLabel("Motif de la modification").fill("Erreur de saisie");
   await note.getByRole("button", { name: "Commencer la modification" }).click();
 
-  const form = page.getByRole("form", { name: "Consultation" });
+  const form = page.getByRole("region", { name: "Consultation" });
   await expect(form).toContainText("Motif : Erreur de saisie");
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
-  await expect(form.getByRole("alert")).toHaveText("Rien n'a changé. Modifiez la note ou annulez la modification.");
+  await page.getByRole("button", { name: "Signer", exact: true }).click();
+  await page.getByTestId("sign-dialog").getByRole("button", { name: "Signer la note" }).click();
+  await expect(page.getByTestId("sign-dialog").getByRole("alert")).toHaveText("Rien n'a changé. Modifiez la note ou annulez la modification.");
+  await page.getByTestId("sign-dialog").getByRole("button", { name: "Annuler" }).click();
   await form.getByLabel("Motif de la visite").fill("Toux sèche");
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
+  await page.getByRole("button", { name: "Signer", exact: true }).click();
+  await page.getByTestId("sign-dialog").getByRole("button", { name: "Signer la note" }).click();
 
   await expect(note).toContainText("Signée · version 2");
   await expect(note).toContainText("Modifiée : Erreur de saisie");
@@ -122,10 +134,10 @@ test("a nurse reads the doctor's signed note and writes a nursing note", async (
   await expect(page.getByRole("button", { name: "Rédiger la consultation" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Rédiger une note infirmière" }).click();
-  const form = page.getByRole("form", { name: "Note infirmière" });
+  const form = page.getByRole("region", { name: "Note infirmière" });
   await form.getByLabel("Motif de la visite").fill("Pansement");
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
+  await page.getByRole("button", { name: "Signer", exact: true }).click();
+  await page.getByTestId("sign-dialog").getByRole("button", { name: "Signer la note" }).click();
   await expect(page.getByTestId("signed-note")).toHaveCount(2);
   await expect(page.getByText("Note infirmière · Aline Mbarga")).toBeVisible();
 });

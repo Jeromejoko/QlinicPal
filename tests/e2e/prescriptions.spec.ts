@@ -35,13 +35,13 @@ test("the doctor records diagnoses, prescribes with an allergy warning, signs an
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/visits/v-1/notes?start=consultation");
-  const form = page.getByRole("form", { name: "Consultation" });
+  const form = page.getByRole("region", { name: "Consultation" });
   await form.getByLabel("Motif de la visite").fill("Fièvre et maux de tête");
 
   // Diagnoses: from the starter list by a French word, and one typed without a code; the second is made main.
-  await form.getByLabel("Chercher un diagnostic").fill("palu");
+  await form.getByRole("combobox", { name: "Diagnostic", exact: true }).fill("palu");
   await form.getByRole("option", { name: /B54 · Paludisme/ }).click();
-  await form.getByLabel("Chercher un diagnostic").fill("Céphalée de tension");
+  await form.getByRole("combobox", { name: "Diagnostic", exact: true }).fill("Céphalée de tension");
   await form.getByRole("option", { name: "Ajouter « Céphalée de tension » sans code" }).click();
   await form.getByRole("button", { name: "Mettre en principal" }).click();
   const dx = form.getByTestId("dx-item");
@@ -75,14 +75,17 @@ test("the doctor records diagnoses, prescribes with an allergy warning, signs an
   await expect(items.first()).toContainText("Artéméther-luméfantrine 20/120 mg, comprimé");
   await expect(items.first()).toContainText("4 comprimés, par voie orale, 2 fois par jour, pendant 3 jours");
   await expect(form.getByTestId("rx-allergy")).toHaveText("Allergie connue : Pénicilline");
+  await form.getByRole("button", { name: "Ajouter autre chose" }).click();
   await form.getByLabel("Conseils au patient (imprimés sur l'ordonnance)").fill("Dormir sous moustiquaire.");
   await form.getByLabel("À revoir dans (jours, facultatif)").fill("3");
 
   // Signing asks to confirm the allergy was checked.
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  const signNow = form.getByRole("button", { name: "Signer la note" });
-  await expect(signNow).toBeDisabled();
-  await form.getByLabel("Un médicament correspond à une allergie connue. J'ai vérifié et je le prescris quand même.").check();
+  await page.getByTestId("finish").click();
+  const next = page.getByTestId("next-dialog");
+  const signNow = next.getByTestId("next-confirm");
+  await signNow.click();
+  await expect(next.getByRole("alert")).toContainText("Un médicament correspond à une allergie connue");
+  await next.getByLabel("Un médicament correspond à une allergie connue. J'ai vérifié et je le prescris quand même.").check();
   await signNow.click();
 
   const note = page.getByTestId("signed-note");
@@ -90,12 +93,12 @@ test("the doctor records diagnoses, prescribes with an allergy warning, signs an
   await expect(note.getByTestId("signed-dx")).toContainText("B54 · Paludisme, sans précision · Confirmé");
   await expect(note.getByTestId("signed-rx")).toContainText("Amoxicilline 500 mg");
   await expect(note).toContainText("À revoir dans 3 jours");
-  expect(state.rpcCalls.filter((c) => c.name === "sign_note").at(-1)!.body).toMatchObject({ p_content: {
+  expect(state.rpcCalls.filter((c) => c.name === "finish_consultation").at(-1)!.body).toMatchObject({ p_note: { content: {
     diagnoses: [{ code: null, label: "Céphalée de tension", certainty: "provisional" },
                 { code: "B54", label: "Paludisme, sans précision", certainty: "confirmed" }],
     prescriptions: [{ medicine: "Artéméther-luméfantrine", strength: "20/120 mg", form: "tablet", dose: "4 comprimés", route: "oral",
       frequency: "2 fois par jour", duration_days: 3, quantity: "24", instructions: null }, expect.objectContaining({ medicine: "Amoxicilline 500 mg" })],
-    advice: "Dormir sous moustiquaire.", review_in_days: 3 } });
+    advice: "Dormir sous moustiquaire.", review_in_days: 3 } } });
 
   await note.getByRole("link", { name: "Imprimer l'ordonnance" }).click();
   const rx = page.getByTestId("prescription");
@@ -114,11 +117,12 @@ test("without prescribing rights there is no medicine form, and a nursing note h
   seed(state, [...CLINICAL, "visit.close_clinical"]);
   await signIn(page, state);
   await page.goto("/visits/v-1/notes?start=consultation");
-  const form = page.getByRole("form", { name: "Consultation" });
+  const form = page.getByRole("region", { name: "Consultation" });
   await expect(form).toContainText("Seuls les médecins prescrivent des médicaments.");
   await expect(form.getByRole("button", { name: "Ajouter un médicament" })).toHaveCount(0);
+  await form.getByRole("button", { name: "Ajouter autre chose" }).click();
   await page.getByRole("button", { name: "Rédiger une note infirmière" }).click();
-  const nursing = page.getByRole("form", { name: "Note infirmière" });
-  await expect(nursing.getByLabel("Chercher un diagnostic")).toHaveCount(0);
-  await expect(nursing.getByText("Ordonnance")).toHaveCount(0);
+  const nursing = page.getByRole("region", { name: "Note infirmière" });
+  await expect(nursing.getByRole("combobox", { name: "Diagnostic", exact: true })).toHaveCount(0);
+  await expect(nursing.getByText("Médicaments")).toHaveCount(0);
 });

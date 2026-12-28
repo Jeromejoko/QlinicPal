@@ -32,7 +32,7 @@ const BookedAppointmentDialog = lazy(() => import("@/features/appointments/Booke
   .then((m) => ({ default: m.BookedAppointmentDialog })));
 const GateDialog = lazy(() => import("@/features/board/GateDialog").then((m) => ({ default: m.GateDialog })));
 const ReasonDialog = lazy(() => import("@/features/board/ReasonDialog").then((m) => ({ default: m.ReasonDialog })));
-const CloseDialog = lazy(() => import("@/features/board/CloseDialog").then((m) => ({ default: m.CloseDialog })));
+const NextDialog = lazy(() => import("@/features/board/NextDialog").then((m) => ({ default: m.NextDialog })));
 const CallInDialog = lazy(() => import("./VisitDialogs").then((m) => ({ default: m.CallInDialog })));
 const AssignDialog = lazy(() => import("./VisitDialogs").then((m) => ({ default: m.AssignDialog })));
 
@@ -257,6 +257,7 @@ type VisitDialog = "vitals" | "gate" | "close" | "back" | "assign" | "history" |
  */
 export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCard; ctx: TicketContext; onChanged: OnChanged; children: Render }) {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const { organizationId, siteId, timeZone, currency, has, me, inRoom, now, today, say, reasonOf } = ctx;
   const clock = useClock(timeZone);
   const wait = useWait();
@@ -272,11 +273,16 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
   const badge = gateBadge(card.gateOutcome, card.waiver);
   const lab = card.labStage ? labStageOf(card.labStage) : null;
 
-  async function run(task: () => Promise<unknown>, notice?: string) {
+  // Who writes the consultation opens its page (screen standard, phase 3): from Start, and from Finish.
+  const writes = has("clinical.read") && has("clinical.write") && has("visit.close_clinical") && has("clinical.sign");
+  const notesPath = `/visits/${card.id}/notes?start=consultation`;
+
+  async function run(task: () => Promise<unknown>, notice?: string, then?: () => void) {
     setDialog(null);
     setBusy(true);
     try {
       await task();
+      if (then) { then(); return; }
       onChanged(false, notice);
     } catch (caught) {
       const code = errorMessageKey(caught);
@@ -292,13 +298,17 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
       return;
     }
     if (!target.membershipId) { setDialog("callIn"); return; }
-    void run(() => moveVisitTo(organizationId, card, "with_doctor", "menu", target.membershipId, newIdempotencyKey()));
+    void run(() => moveVisitTo(organizationId, card, "with_doctor", "menu", target.membershipId, newIdempotencyKey()), undefined,
+      writes && target.membershipId === me?.membershipId ? () => void navigate(notesPath) : undefined);
   }
   const onMain = () => {
     switch (main) {
       case "payment": setDialog("gate"); return;
       case "call_in": callIn(null); return;
-      case "close": setDialog("close"); return;
+      case "close":
+        if (writes) void navigate(`${notesPath}&finish=1`);
+        else setDialog("close");
+        return;
       case "finish":
         if (!card.settled) { say(t("board.notMoved", { name, reason: t("board.finishWhen") }), "warn"); return; }
         void run(() => finishServiceVisitCard(organizationId, card, newIdempotencyKey()));
@@ -318,22 +328,25 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
     ...show(!done && has("triage.record"), { key: "vitals", label: t("board.vitals"), onClick: () => setDialog("vitals") }),
     ...show(early && has("visit.assign"), { key: "assign", label: t("queue.assign"), onClick: () => setDialog("assign") }),
     ...show(card.stage === "with_doctor" && has("clinical.write") && has("visit.close_clinical"),
-      { key: "notes", label: t("board.notes"), to: `/visits/${card.id}/notes?start=consultation` }),
+      { key: "notes", label: t("board.notes"), to: notesPath }),
     ...show(!!card.labOrderId && has("lab.worklist.read"), { key: "lab", label: t("today.openLab"), to: `/lab/orders/${card.labOrderId}` }),
     ...show(!done && (!!card.rxNoteId && !card.medsDone || card.service === "pharmacy") && has("pharmacy.dispense"),
       { key: "pharmacy", label: t("board.tag.pharmacy"), to: card.rxNoteId ? `/pharmacy?tab=queue&note=${card.rxNoteId}` : "/pharmacy?tab=queue" }),
     ...show(billed && (has("payment.record") || has("invoice.read")),
       { key: "bill", label: t("stage.bill"), to: `/finance/invoices/visits/${card.id}` }),
     { key: "history", label: t("board.history"), onClick: () => setDialog("history") },
-    ...show(early && (has("queue.manage") || has("visit.assign") || desk), { key: "left", label: t("stage.noShow"), onClick: () => setDialog("left") }),
-    ...show(early && has("queue.manage"), { key: "cancel", label: t("board.cancelVisit"), danger: true, onClick: () => setDialog("cancel") }),
+    // Sent for tests: already seen, so neither "left before being seen" nor cancelled.
+    ...show(early && !card.sentForTests && (has("queue.manage") || has("visit.assign") || desk), { key: "left", label: t("stage.noShow"), onClick: () => setDialog("left") }),
+    ...show(early && !card.sentForTests && has("queue.manage"), { key: "cancel", label: t("board.cancelVisit"), danger: true, onClick: () => setDialog("cancel") }),
   ];
   const doctor = card.stage === "with_doctor" ? card.withName ?? card.assigned?.name ?? null : card.assigned?.name ?? null;
   const since = card.stage === "with_doctor" ? card.calledAt ?? card.checkedInAt : card.checkedInAt;
   const waited = wait(waitingMinutes(since, now));
   const labels: TicketLabel[] = [
     ...show<TicketLabel>(card.priority === "urgent", { key: "urgent", text: t("stage.urgent"), tone: "alert", testId: "badge-urgent" }),
-    ...results(card.labResults),
+    ...(card.labWait === "at_lab" ? [{ key: "at-lab", text: t("stage.atLab"), tone: "info", testId: "lab-wait" } as TicketLabel]
+      : card.labWait === "results_ready" ? [{ key: "at-lab", text: t("followUp.results.ready"), tone: "ready", testId: "lab-wait" } as TicketLabel]
+        : results(card.labResults)),
     ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: "info", testId: "gate-badge" } as TicketLabel] : []),
     ...show<TicketLabel>(card.stale && !done, { key: "stale", text: t("stage.stale"), tone: "info" }),
   ];
@@ -359,10 +372,10 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
             onDecided={(r) => { setDialog(null); onChanged(false, r.requested ? t("gate.freeAsked", { name }) : t("gate.decided", { name })); }} />
         )}
         {dialog === "close" && (
-          <CloseDialog name={name} visit={card} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
-            currency={card.currency || currency} doctorId={card.withMembershipId ?? card.doctorId} hasOpenLab={!!card.labStage}
-            onClose={() => setDialog(null)}
-            onClosed={(r) => { setDialog(null); onChanged(r.conflict, r.conflict ? undefined : t("close.done", { name })); }} />
+          <NextDialog code={card.serviceLabel} name={name} visit={card} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
+            doctorId={card.withMembershipId ?? card.doctorId} note={null} testsToday={!!card.labStage} testsPending={!!card.labStage && card.labStage !== "done"}
+            allergyMatch={false} onAddTest={null} onClose={() => setDialog(null)} onConflict={() => { setDialog(null); onChanged(true); }}
+            onDone={(r) => { setDialog(null); onChanged(false, t(r.next === "tests_today" ? "next.sent" : "close.done", { name })); }} />
         )}
         {dialog === "back" && (
           <ReasonDialog title={t("stage.backTitle", { name })} help={t("stage.backHelp")} confirm={t("stage.back")}

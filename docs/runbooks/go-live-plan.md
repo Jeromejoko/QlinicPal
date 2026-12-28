@@ -142,11 +142,14 @@ two.
 
 - **Phase 1**: `20270322000001`.
 - **Phase 2** (Today and Laboratory, ADR 0012): `20270323000001_today_and_laboratory.sql`, after phase 1's.
+- **Phase 3** (consultation, ADR 0013): `20270324000001_consultation_finish.sql`, after phase 2's. Until it runs, "Tests today"
+  is not offered and older lab requests in Backlog keep their long number.
 
 1. **Backup first**, then **Actions → Apply database migrations → Run workflow → production**, and approve.
 2. **Check.** Laboratory has five steps and no request at Requested; Check in offers Consultation and Laboratory; Finance →
    Unpaid says what each bill is for.
-3. **Tell the staff**: the Queue is now Today; the other actions of a ticket are on its page; Pharmacy is no longer a
+   Phase 3: a test patient sent for "Tests today" is back in Waiting with the same number and the label "At lab".
+3. **Tell the staff**: Finish now signs the note (or "Finish and sign later"); the Queue is now Today; the other actions of a ticket are on its page; Pharmacy is no longer a
    check-in (use the counter sale). A clinic that does imaging turns it on in **Settings → Check-in services**.
 
 ## 2. Web app and database at the same version

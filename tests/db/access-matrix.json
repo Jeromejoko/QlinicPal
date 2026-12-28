@@ -403,6 +403,9 @@
   "doctor",
   "register_import"
  ],
+ "finish_consultation": [
+  "doctor"
+ ],
  "finish_service_visit": [
   "owner",
   "clinic_admin",

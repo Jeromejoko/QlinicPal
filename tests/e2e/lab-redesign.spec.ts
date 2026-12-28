@@ -46,9 +46,9 @@ test("a walk-in from start to finish: new patient, 2 tests, payment, samples, re
   // The lab never sees the Patients list.
   await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients" })).toHaveCount(0);
 
-  await page.getByRole("link", { name: "+ Nouvelle demande" }).click();
-  await expect(page.getByRole("heading", { name: "Nouvelle demande", level: 1 })).toBeVisible();
-  const form = page.getByRole("form", { name: "Nouvelle demande" });
+  await page.getByRole("link", { name: "Nouvel examen" }).click();
+  await expect(page.getByRole("heading", { name: "Nouvel examen", level: 1 })).toBeVisible();
+  const form = page.getByRole("form", { name: "Nouvel examen" });
   await form.getByLabel("Patient : téléphone, nom ou numéro").fill("Mvondo");
   await expect(form.getByText("Aucun patient trouvé.")).toBeVisible();
   await form.getByRole("button", { name: "Nouveau patient" }).click();
@@ -153,7 +153,7 @@ test("a walk-in for a known patient: search by phone, possible duplicate, cancel
   seed(state, LAB);
   await signIn(page, state);
   await page.goto("/lab/new");
-  const form = page.getByRole("form", { name: "Nouvelle demande" });
+  const form = page.getByRole("form", { name: "Nouvel examen" });
   // A new patient with the name of an existing one: the server warns, the lab may still create.
   await form.getByLabel("Patient : téléphone, nom ou numéro").fill("Ngo");
   await form.getByRole("button", { name: "Nouveau patient" }).click();

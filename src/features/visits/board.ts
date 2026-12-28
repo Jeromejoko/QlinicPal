@@ -137,6 +137,10 @@ export interface VisitCard {
   closedAt: string | null;
   followUpId: string | null;
   labResults: "ready" | "not_ready" | null;
+  /** Sent for tests today and back in Waiting: "At lab" until every result is checked, then "Results ready". */
+  labWait: "at_lab" | "results_ready" | null;
+  /** Already seen today and sent for tests: they cannot have "left before being seen". */
+  sentForTests: boolean;
 }
 
 export const NEXT_STOPS = ["lab", "imaging", "pharmacy", "cashier"] as const;
@@ -390,6 +394,7 @@ function toVisitCard(v: Raw): VisitCard {
     board: oneOf(["consultation", "follow_up", "lab", "service"] as const, v.board) ?? "consultation",
     stage: visitStageOf(v.stage), gateOutcome: oneOf(GATE_OUTCOMES, v.gate_outcome), labStage: s(v.lab_stage),
     closedAt: s(v.closed_at), followUpId: s(v.follow_up_id), labResults: labResultsOf(v.lab_results),
+    labWait: v.lab_wait === "at_lab" || v.lab_wait === "results_ready" ? v.lab_wait : null, sentForTests: !!v.at_lab_since,
   };
 }
 

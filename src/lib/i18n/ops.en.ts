@@ -345,7 +345,7 @@ export const opsEn = {
   "labx.tabWorklist": "Requests",
   "labx.tabCatalog": "Test catalog",
   "labx.tabHistory": "History",
-  "labx.newTest": "+ New request",
+  "labx.newTest": "New test",
   "labx.stage.to_pay": "To pay",
   "labx.stage.to_sample": "Take sample",
   "labx.stage.in_progress": "Enter result",
@@ -381,7 +381,7 @@ export const opsEn = {
   "labx.openRequest": "Open request {number}",
   "labx.waitingForLab": "Waiting for the lab",
   // Walk-in screen
-  "labx.walkInTitle": "New request",
+  "labx.walkInTitle": "New test",
   "labx.walkInIntro": "Find the patient by phone, name or number. If they are new, add them with the minimum.",
   "labx.findPatient": "Patient: phone, name or number",
   "labx.searching": "Searching…",

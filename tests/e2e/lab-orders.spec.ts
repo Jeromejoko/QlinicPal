@@ -45,35 +45,33 @@ test("the doctor picks a test of the clinic's lab, signs, sees it sent and cance
   await signIn(page, state);
   await page.goto("/visits/v-1/notes");
   await page.getByRole("button", { name: "Rédiger la consultation" }).click();
-  const form = page.getByRole("form", { name: "Consultation" });
+  const form = page.getByRole("region", { name: "Consultation" });
   await form.getByLabel("Motif de la visite").fill("Fièvre depuis 2 jours");
-  await form.getByLabel("Chercher un diagnostic").fill("paludisme");
+  await form.getByRole("combobox", { name: "Diagnostic", exact: true }).fill("paludisme");
   await form.getByRole("option", { name: /B54/ }).click();
 
   // The catalogue test comes first, with its price; the typed one stays a free-text request.
+  await form.getByRole("button", { name: "Ajouter un examen" }).click();
   await form.getByLabel("Chercher un examen").fill("goutte");
-  await expect(form.getByRole("option", { name: /Notre labo · Goutte épaisse/ })).toContainText("2 000");
-  await form.getByRole("option", { name: /Notre labo · Goutte épaisse/ }).click();
-  await expect(form.getByTestId("exam-item")).toContainText("Notre labo");
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
+  await expect(form.getByRole("option", { name: /Goutte épaisse/ }).first()).toContainText("2 000");
+  await form.getByRole("option", { name: /Goutte épaisse/ }).first().click();
+  const line = page.getByTestId("test-line");
+  await expect(line).toContainText("Pas encore envoyé");
+  await page.getByTestId("finish").click();
+  await page.getByTestId("next-confirm").click();
   await expect(page.getByTestId("signed-note")).toContainText("Goutte épaisse");
-  expect(state.rpcCalls.filter((c) => c.name === "sign_note").at(-1)!.body).toMatchObject({
-    p_content: { requests: [{ category: "lab", test: "Goutte épaisse", test_id: "lt-1" }] },
+  expect(state.rpcCalls.filter((c) => c.name === "finish_consultation").at(-1)!.body).toMatchObject({
+    p_note: { content: { requests: [{ category: "lab", test: "Goutte épaisse", test_id: "lt-1" }] } },
   });
 
-  const sent = page.getByTestId("visit-lab-orders");
-  await expect(sent.getByRole("heading", { name: "Envoyé au laboratoire" })).toBeVisible();
-  await expect(sent).toContainText("KIN-LAB-2026-000001");
-  const item = sent.getByTestId("lab-item");
-  await expect(item).toContainText("Demandé");
-  await expect(item).toContainText("Non payé");
-
-  await item.getByRole("button", { name: "Annuler Goutte épaisse" }).click();
-  await item.getByLabel("Pourquoi annuler cet examen ?").fill("Test rapide déjà fait");
-  await item.getByRole("button", { name: "Annuler l'examen" }).click();
-  await expect(sent.getByTestId("lab-item")).toContainText("Annulé : Test rapide déjà fait");
-  await expect(sent.getByRole("button", { name: "Annuler Goutte épaisse" })).toHaveCount(0);
+  await expect(line).toContainText("À payer");
+  await line.getByRole("button", { name: /^Modifier/ }).click();
+  await line.getByRole("button", { name: "Annuler", exact: true }).click();
+  const cancel = page.getByTestId("cancel-test");
+  await cancel.getByTestId("reason-text").fill("Test rapide déjà fait");
+  await cancel.getByTestId("reason-confirm").click();
+  await expect(line).toContainText("Annulé : Test rapide déjà fait");
+  await expect(line.getByRole("button")).toHaveCount(0);
   expect(state.access.map((a) => a.action)).toEqual(expect.arrayContaining(["patient.lab_order", "patient.lab_cancel"]));
 });
 

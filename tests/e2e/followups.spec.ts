@@ -41,24 +41,24 @@ test("the doctor closes a consultation with its outcome and asks for a follow-up
   visit(state, "p-1").rx_note_id = "note-1";
   await signIn(page, state);
   await page.goto("/today");
-  // The main button of a With doctor card: Close consultation.
+  // The main button of a With doctor card: Finish.
   await page.getByRole("region", { name: /Chez le médecin/ }).getByTestId("card-main").click();
-  const form = page.getByTestId("close-dialog");
+  const form = page.getByTestId("next-dialog");
   await form.getByLabel("Issue").selectOption("referred");
-  await form.getByTestId("close-follow-up").check();
+  await form.getByTestId("next-come_back").check();
   // The quick picks fill the day; without a day the follow-up waits in the backlog as To schedule.
   await form.getByRole("button", { name: "Dans 3 mois" }).click();
   await expect(form.getByLabel("Date du suivi")).toHaveValue(day(91));
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
   await expect(form.getByLabel("Date du suivi")).toHaveValue(day(14));
   await form.getByLabel("Motif (pour l'accueil)").fill("Contrôle tension");
-  await form.getByTestId("close-confirm").click();
+  await form.getByTestId("next-confirm").click();
 
   // Done at once.
   await expect(page.getByRole("region", { name: /Chez le médecin/ })).not.toContainText("Ngo Testa Hélène");
   await expect(page.getByRole("region", { name: /^Terminé/ })).toContainText("Ngo Testa Hélène");
-  expect(state.rpcCalls.find((c) => c.name === "close_consultation")!.body).toMatchObject({
-    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_lab: null,
+  expect(state.rpcCalls.find((c) => c.name === "finish_consultation")!.body).toMatchObject({
+    p_visit_id: "v-1", p_row_version: 3, p_outcome: "referred", p_next: "come_back",
     p_follow_up: { on: day(14), at: null, note: "Contrôle tension" },
   });
   expect(state.followUps).toHaveLength(1);

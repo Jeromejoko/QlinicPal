@@ -42,13 +42,16 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 
 ### Shapes and spacing
 - **Corners:** cards 20px (`rounded-card`); buttons and inputs 10px; chips fully rounded.
-- **Screen standard** (ADR 0012, `docs/design/screen-standard/`): Today and Laboratory follow it now, the other pages in their
+- **Screen standard** (ADR 0012, `docs/design/screen-standard/`): Today, Laboratory and the consultation follow it now, the other pages in their
   phases; until then they keep the outlines and buttons below. On a page that follows it:
   - borders are 1px `line` (`panelClass`; tickets have 14px corners), no blue button edge;
   - **one solid button per screen** (`solid`); the button on a ticket is `soft`; everything else is `quiet`;
   - **one ticket** (`TicketCard` in `src/features/board/Board.tsx`): number and time / patient / visit type or tests / at most
     two labels / one button. The whole ticket opens its page, which has every other action;
   - labels are grey for information, green for ready, red for urgent, critical and allergies. Urgent and Critical always show;
+  - **the consultation** (`docs/design/screen-standard/4-consultation.png`): what is written on the left, allergies, vitals and
+    last visit on the right (below on a phone); each row has one soft button; the rest is behind one link, "Add more";
+    writing saves by itself, with a small "Saved";
   - on a phone, one step at a time, chosen with chips; a selected chip is soft, not solid.
 - **Outlines (pages not yet changed):** cards have a 2px navy outline (`cardClass`); buttons and fields have 2px borders; a field's border turns navy on focus.
 - **Spacing:** steps of 4px. Page padding is 28–32px. Gaps between sections are 24px.

@@ -1,5 +1,8 @@
 # Finish visit: Lab and Medication numbers, a follow-up booked at a real time, "Lab & meds"
 
+> **Changed by the screen standard, phase 3** (`screen-standard-phase-3.md`, ADR 0013): Finish asks "What happens
+> next?": Finished, Tests today, or Come back another day.
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md. Part C of the patient-flow request of
 18 Dec 2026 (A: queue-board-buttons.md, B: queue-services.md, D: New patient and appointment search).
 

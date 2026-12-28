@@ -6,7 +6,7 @@ afterAll(async () => {
 });
 
 // Queue v2 (docs/feature-specs/queue-v2.md): one visit status for Today and the queue, "after the doctor", leaving the
-// queue, the nightly close, and the payment timing rule. Synthetic people only.
+// queue and the nightly close (the payment timing rule is retired: 03.08d). Synthetic people only.
 interface QueueRow { visit_id: string; family_name: string; journey: string; earlier: boolean; lab_order_id: string | null;
   rx_note_id: string | null; pay_tag: string | null; due_minor: string; payment_required: boolean; row_version: number }
 interface BoardRow { kind: string; visit_id: string | null; family_name: string; journey: string; to_pay: boolean }
@@ -38,9 +38,8 @@ const visitRow = (visit: string) =>
     cancel_reason: string | null; left_reason: string | null }>(
     "select status, outcome, left_queue_at, closed_by, cancel_reason, left_reason from visits where id = $1", [visit]).then((r) => r.rows[0]!);
 
-async function clinic(label: string, timing: "before_doctor" | "after_visit" = "after_visit") {
+async function clinic(label: string) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = $2 where id = $1", [c.org, timing]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Owona");
@@ -246,29 +245,3 @@ describe("visits from earlier days", () => {
   });
 });
 
-describe("payment before the doctor (D12)", () => {
-  // Queue flow: only money due holds a patient; a bill with nothing on it yet ("Set consultation fee") does not.
-  it("with 'before the doctor' every patient with money due waits, urgent ones excepted; with 'after the visit' nobody waits", async () => {
-    const c = await clinic("Queue-Pay", "before_doctor");
-    const reg = (name: string) => patient(c.reception.user, c.org, c.facility, name);
-    const billed = await checkIn(c.reception.user, c.org, c.facility, await reg("Papa"));
-    await bill(c, billed, false);
-    const notBilled = await checkIn(c.reception.user, c.org, c.facility, await reg("Quebec"));
-    const urgent = await checkIn(c.reception.user, c.org, c.facility, await reg("Romeo"), { urgent: true });
-    const paid = await checkIn(c.reception.user, c.org, c.facility, await reg("Sierra"));
-    await bill(c, paid, true);
-
-    const q = Object.fromEntries((await queue(c.reception.user, c.org, c.facility)).map((r) => [r.family_name, r.payment_required]));
-    expect(q).toEqual({ Romeo: false, Papa: true, Quebec: false, Sierra: false });
-    await expect(move(c.doctor.user, c.org, billed, "call")).rejects.toThrow(/PAYMENT_REQUIRED/);
-    await move(c.doctor.user, c.org, notBilled, "call");
-    await move(c.doctor2.user, c.org, urgent, "call");
-    await move(c.doctor3.user, c.org, paid, "call");
-
-    await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
-    expect((await queue(c.reception.user, c.org, c.facility)).every((r) => !r.payment_required)).toBe(true);
-    // A doctor who already has a patient in the room cannot take another (queue fixes).
-    await expect(move(c.doctor.user, c.org, billed, "call")).rejects.toThrow(/DOCTOR_BUSY/);
-    await move(c.doctor4.user, c.org, billed, "call");
-  });
-});

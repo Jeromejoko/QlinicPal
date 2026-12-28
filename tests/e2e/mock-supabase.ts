@@ -273,7 +273,7 @@ export interface MockState {
   /** UAT-31: town and last visit of a patient, for the segment filters of the patient list. */
   patientInfo?: Record<string, { city?: string; last_visit?: string; ask_again?: boolean }>;
   org: { name: string; slug: string; default_locale: string; default_currency: string; logo_path: string | null;
-    require_date_of_birth: boolean; patient_identifier_types: string[]; payment_timing: string;
+    require_date_of_birth: boolean; patient_identifier_types: string[];
     discount_threshold_percent: number; discount_threshold_minor: number | null; lab_second_validation?: boolean; require_second_factor?: boolean;
     message_confirmation?: boolean; message_day_before?: boolean; message_hour_before?: boolean; message_recall?: boolean;
     message_evening_time?: string; appointment_slot_minutes?: number; row_version: number;
@@ -736,14 +736,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
             ...flow, ticket_date: day, earlier: day < today, closed_at: v.closed_at ?? null, closed_by: v.closed_by_me ? USER.id : null };
         }));
       }
-      if (["reception_board", "arrival_quote", "arrive_visit", "start_visit", "end_visit", "clear_visit_tag", "add_walk_in_card",
-        "finish_visit", "complete_after_visit", "send_visit_on", "set_next_stop", "patient_left", "request_visit_waiver",
+      if (["reception_board", "arrival_quote", "arrive_visit", "start_visit", "add_walk_in_card", "patient_left", "request_visit_waiver",
         "list_waiver_approvers", "remove_walk_in_card", "settle_visit", "move_visit_to", "list_visit_moves", "close_earlier_visit",
         "record_payment_decision", "step_back", "close_consultation", "list_backlog", "schedule_follow_up", "add_follow_up_card",
         "send_lab_to_payment"].includes(name)) {
         return receptionRpc(route, state, name, body);
       }
-      if (["advance_visit", "step_back_visit", "take_visit_payment", "bill_visit_later"].includes(name)) {
+      if (["take_visit_payment", "bill_visit_later"].includes(name)) {
         state.rpcCalls.push({ name, body });
         return queueFlowRpc(route, state, name, body);
       }
@@ -1856,6 +1855,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           receipts: state.receipts.filter((r) => invoices.some((i) => i.id === r.invoice_id))
             .map((r) => ({ id: r.id, receipt_number: r.receipt_number, total_minor: r.total_minor, received_at: r.received_at,
               reversed: !!r.reversed_at, invoice_ids: [r.invoice_id] })),
+          // 03.08d: the visit's decision at the payment gate (the mock keeps one per visit, made by the signed-in person).
+          decisions: v.gate_outcome ? [{ id: `pd-${v.id}`, lab_order_id: null, lab_order_number: null, outcome: v.gate_outcome,
+            source: "board", reason: v.gate_reason ?? null, payer_kind: null, payer_name: null, due_on: null, amount_minor: null,
+            method: null, decided_at: v.gate_at ?? v.checked_in_at, decided_by_name: USER.fullName, requested_by_name: null }] : [],
         });
       }
       if (name === "list_unpaid_invoices") {
@@ -1882,7 +1885,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           }
           const v = state.visits.find((x) => x.id === i.visit_id)!;
           const p = state.patients.find((x) => x.id === v.patient_id)!;
-          return { invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: v.id,
+          return { gate_outcome: v.gate_outcome ?? null, gate_reason: v.gate_reason ?? null,
+            invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: v.id,
             ticket_date: v.ticket_date ?? "2026-12-06", ticket_number: v.ticket_number, facility_id: state.facility.id,
             facility_name: state.facility.name, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
             given_names: p.given_names, total_minor: i.total_minor, paid_minor: i.paid_minor, due_minor: i.total_minor - i.paid_minor,
@@ -2105,12 +2109,6 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         Object.assign(state.org, { discount_threshold_percent: body.p_percent, discount_threshold_minor: body.p_fixed_minor });
         state.org.row_version += 1;
         return json(route, { row_version: state.org.row_version });
-      }
-      if (name === "update_billing_settings") {
-        if (body.p_row_version !== state.org.row_version) return fail("CONFLICT");
-        state.org.payment_timing = String(body.p_payment_timing);
-        state.org.row_version += 1;
-        return json(route, { payment_timing: state.org.payment_timing, row_version: state.org.row_version });
       }
       if (name === "list_schedules") {
         return json(route, state.clinicians.map((c) => {
@@ -2754,7 +2752,7 @@ export function freshState(): MockState {
     org: { name: "Clinique Espoir", slug: "clinique-espoir", default_locale: "fr-CM", default_currency: "XAF", logo_path: null,
       require_date_of_birth: false, patient_identifier_types: ["national_id", "passport", "insurance_number", "other"],
       // Reception flow A: the clinic's appointment length. The browser tests were written with 20-minute slots.
-      payment_timing: "before_doctor", discount_threshold_percent: 10, discount_threshold_minor: null, appointment_slot_minutes: 20,
+      discount_threshold_percent: 10, discount_threshold_minor: null, appointment_slot_minutes: 20,
       row_version: 1 },
     patients: [],
     facility: { id: "f-1", name: "Clinique Espoir", code: "ESP", timezone: "Africa/Douala", address: null, phone: null, email: null, row_version: 1 },
@@ -2933,60 +2931,16 @@ function visitFlow(state: MockState, v: MockState["visits"][number]) {
 }
 
 function paymentRequired(state: MockState, v: MockState["visits"][number]): boolean {
-  return v.priority !== "urgent" && state.org.payment_timing === "before_doctor" && billingInUse(state)
+  return v.priority !== "urgent" && billingInUse(state)
     && visitPayment(state, v).pay_tag === "to_pay";
 }
 
-/** Queue flow: the main button, "←", take payment and bill to invoice (docs/feature-specs/queue-flow.md). */
+/** Queue flow: take payment and bill to invoice (docs/feature-specs/queue-flow.md). */
 function queueFlowRpc(route: Route, state: MockState, name: string, body: Record<string, unknown>) {
   const json = (data: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
   const fail = (code: string) => json({ code: "P0001", message: code, details: null, hint: null }, 400);
-  const perms = state.permissions;
-  const may = (...keys: string[]) => !perms || keys.some((k) => perms.includes(k));
   const v = state.visits.find((x) => x.id === body.p_visit_id);
   if (!v) return fail("NOT_FOUND");
-  const flow = () => visitFlow(state, v);
-  const journey = flow().journey;
-  const gate = () => {
-    if (paymentRequired(state, v)) return "PAYMENT_REQUIRED";
-    if (!body.p_skip_vitals && !flow().has_vitals) return "VITALS_MISSING";
-    return null;
-  };
-  if (name === "advance_visit" || name === "step_back_visit") {
-    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
-    const now = new Date(nowMs()).toISOString();
-    if (name === "advance_visit") {
-      if (journey === "waiting_nurse") {
-        if (!may("queue.manage")) return fail("PERMISSION_DENIED");
-        const stop = gate();
-        if (stop) return fail(stop);
-        Object.assign(v, { status: "checked_in", waiting_for: "doctor", with_name: null });
-      } else if (journey === "waiting_doctor") {
-        if (!may("visit.close_clinical")) return fail("PERMISSION_DENIED");
-        const stop = gate();
-        if (stop) return fail(stop);
-        Object.assign(v, { status: "in_care", called_at: now, with_name: "Aline Mbarga" });
-      } else if (journey === "being_seen") {
-        return fail("OUTCOME_REQUIRED");
-      } else if (journey === "after_doctor") {
-        if (!may("queue.manage", "visit.assign")) return fail("PERMISSION_DENIED");
-        if (v.status === "clinically_closed") v.left_queue_at = now;
-        else if (v.visit_type === "lab_only") Object.assign(v, { status: "clinically_closed", outcome: "home", closed_at: now, left_queue_at: now });
-        else return fail("INVALID_TRANSITION");
-      } else return fail("INVALID_TRANSITION");
-    } else if (journey === "waiting_doctor") {
-      if (!may("queue.manage")) return fail("PERMISSION_DENIED");
-      Object.assign(v, { waiting_for: "triage" });
-    } else if (journey === "being_seen") {
-      if (!may("queue.manage")) return fail("PERMISSION_DENIED");
-      Object.assign(v, { status: "checked_in", with_name: null });
-    } else if (journey === "after_doctor" && v.status === "clinically_closed") {
-      if (!v.closed_by_me) return fail("NOT_REOPENABLE");
-      Object.assign(v, { status: "in_care", with_name: "Aline Mbarga", outcome: null, closed_at: null, closed_by_me: false, left_queue_at: null });
-    } else return fail("INVALID_TRANSITION");
-    v.row_version += 1;
-    return json({ ...visitJson(state, v), flow: flow() });
-  }
   const settled = settleVisit(state, v, name, body);
   return "error" in settled ? fail(settled.error) : json(settled.data);
 }
@@ -3067,7 +3021,7 @@ function mockFee(state: MockState, type: string): number {
   const service = state.services.find((x) => x.id === state.checkInServices?.[type] && !x.archived && x.prices[0]);
   return type === "lab_only" || !service ? 0 : service.prices[0]!.amount_minor;
 }
-const mockPayFirst = (state: MockState, fee: number) => fee > 0 && state.org.payment_timing === "before_doctor";
+const mockPayFirst = (_state: MockState, fee: number) => fee > 0;
 const mockIncomplete = (state: MockState, id: string) => { const d = state.details[id]; return !!d && "address_text" in d && !d.address_text?.trim(); };
 
 /** private.visit_settled: no waiver waiting and nothing due now (an invoice billed for later counts as settled). */
@@ -3670,81 +3624,6 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     mockMoved(state, v, fromColumn, "button");
     return json({ ...visitJson(state, v), flow: visitFlow(state, v) });
   }
-  if (name === "finish_visit" || name === "send_visit_on") {
-    const sendOn = name === "send_visit_on";
-    const stop = String(body.p_next_stop ?? "");
-    if (sendOn && !may("visit.close_clinical", "triage.record")) return fail("PERMISSION_DENIED");
-    if (sendOn && !["lab", "imaging", "pharmacy", "cashier", "done"].includes(stop)) return fail("INVALID_REQUEST");
-    const nurseOnly = ["procedure", "lab_only"].includes(v.visit_type);
-    if (!may("visit.close_clinical") && !(nurseOnly && may("triage.record"))) return fail("PERMISSION_DENIED");
-    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
-    if (v.status !== "in_care") return fail("INVALID_TRANSITION");
-    const at = (body.p_follow_up_at as string | null) ?? null;
-    const member = (body.p_follow_up_membership_id as string | null) ?? v.doctor_membership_id ?? v.assigned_membership_id ?? null;
-    if (at && (!member || !freeSlots(state, member, localDate(at)).includes(new Date(at).toISOString()))) return fail("SLOT_TAKEN");
-    const lab = sendOn ? stop === "lab" : body.p_lab === true;
-    const pharmacy = sendOn ? stop === "pharmacy" : body.p_pharmacy === true;
-    if (sendOn && lab && !state.labOrders.some((o) => o.visit_id === v.id && !o.cancelled_at)) return fail("NO_LAB_ORDER");
-    if (sendOn && pharmacy && !v.rx_note_id) return fail("NO_PRESCRIPTION");
-    const now = new Date(nowMs()).toISOString();
-    const next = (letter: string) => `${letter}-${String(state.visits.filter((x) => [x.service_label, x.after_lab_label,
-      x.after_pharmacy_label].some((l) => l?.startsWith(`${letter}-`))).length + 1).padStart(3, "0")}`;
-    Object.assign(v, { status: "clinically_closed", with_name: null, with_membership_id: null, outcome: body.p_outcome, closed_at: now,
-      closed_by_me: true, after_lab: lab, after_pharmacy: pharmacy, row_version: v.row_version + 3 });
-    // The ticket never changes: Lab and Pharmacy show the visit's own number (C-001).
-    v.after_lab_label = lab ? v.service_label ?? next("L") : null;
-    v.after_pharmacy_label = pharmacy ? v.service_label ?? next("P") : null;
-    // Done only once settled (private.visits_queue_rules): otherwise the patient goes on to the cashier.
-    const settled = mockSettled(state, v);
-    if (sendOn) {
-      const leave = stop === "done" && settled;
-      Object.assign(v, { next_stop: leave ? null : stop === "done" ? "cashier" : stop, left_queue_at: leave ? now : null,
-        left_reason: leave ? "finished" : null });
-    } else if (lab || pharmacy) v.left_queue_at = null;
-    else if (settled) Object.assign(v, { left_queue_at: now, left_reason: "finished" });
-    else Object.assign(v, { left_queue_at: null, next_stop: v.next_stop ?? "cashier" });
-    let followUp = null;
-    let appointment = null;
-    const on = at ? localDate(at) : (body.p_follow_up_on as string | null);
-    if (on) {
-      const f = { id: `fu-${state.followUps.length + 1}`, visit_id: v.id, patient_id: v.patient_id, membership_id: member, due_on: on,
-        note: (body.p_follow_up_note as string | null) ?? null, appointment_id: null as string | null, close_reason: null, row_version: 1 };
-      if (at) {
-        const a = { id: `a-fu-${state.appointments.length + 1}`, patient_id: v.patient_id, membership_id: member!, starts_at: at,
-          ends_at: new Date(new Date(at).getTime() + 20 * 60_000).toISOString(), appointment_type: "follow_up", note: f.note,
-          status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 };
-        state.appointments.push(a as (typeof state.appointments)[number]);
-        f.appointment_id = a.id;
-        appointment = a;
-      }
-      state.followUps.push(f as (typeof state.followUps)[number]);
-      followUp = followUpJson(state, f as (typeof state.followUps)[number]);
-    }
-    return json({ ...visitJson(state, v), outcome: v.outcome, after_lab: lab, after_pharmacy: pharmacy,
-      after_lab_label: v.after_lab_label, after_pharmacy_label: v.after_pharmacy_label, left_queue_at: v.left_queue_at ?? null,
-      next_stop: v.next_stop ?? null, flow: visitFlow(state, v), follow_up: followUp, appointment });
-  }
-  if (name === "complete_after_visit") {
-    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
-    if (v.status !== "clinically_closed" || v.left_queue_at) return fail("INVALID_TRANSITION");
-    const f = visitFlow(state, v);
-    if ((v.after_lab && !f.lab_done) || (v.after_pharmacy && !f.meds_done)) return fail("NOT_COMPLETE");
-    if (!mockSettled(state, v)) return fail("NOT_SETTLED");
-    Object.assign(v, { after_lab: false, after_pharmacy: false, next_stop: null, left_queue_at: new Date(nowMs()).toISOString(),
-      left_reason: "finished", row_version: v.row_version + 1 });
-    return json({ ...visitJson(state, v), after_lab: false, after_pharmacy: false, left_queue_at: v.left_queue_at });
-  }
-  if (name === "set_next_stop") {
-    const stop = String(body.p_next_stop ?? "");
-    if (!["lab", "imaging", "pharmacy", "cashier"].includes(stop)) return fail("INVALID_REQUEST");
-    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
-    if (v.status !== "clinically_closed" || v.left_queue_at) return fail("INVALID_TRANSITION");
-    if (stop === "lab" && !state.labOrders.some((o) => o.visit_id === v.id && !o.cancelled_at)) return fail("NO_LAB_ORDER");
-    if (stop === "pharmacy" && !v.rx_note_id) return fail("NO_PRESCRIPTION");
-    Object.assign(v, { next_stop: stop, after_lab: v.after_lab || stop === "lab", after_pharmacy: v.after_pharmacy || stop === "pharmacy",
-      row_version: v.row_version + 1 });
-    return json({ ...visitJson(state, v), next_stop: v.next_stop });
-  }
   if (name === "patient_left") {
     if (!(desk || may("queue.manage", "visit.assign"))) return fail("PERMISSION_DENIED");
     const reason = String(body.p_reason ?? "");
@@ -3762,42 +3641,6 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         row_version: v.row_version + 1 });
     }
     return json({ ...visitJson(state, v), left_reason: v.left_reason, left_queue_at: v.left_queue_at ?? null });
-  }
-  if (name === "end_visit") {
-    const nurseOnly = ["procedure", "lab_only"].includes(v.visit_type);
-    if (!may("visit.close_clinical") && !(nurseOnly && may("triage.record"))) return fail("PERMISSION_DENIED");
-    if (body.p_row_version !== v.row_version) return fail("CONFLICT");
-    if (v.status !== "in_care") return fail("INVALID_TRANSITION");
-    const lab = body.p_lab === true;
-    const pharmacy = body.p_pharmacy === true;
-    const now = new Date(nowMs()).toISOString();
-    Object.assign(v, { status: "clinically_closed", with_name: null, outcome: body.p_outcome, closed_at: now, closed_by_me: true,
-      after_lab: lab, after_pharmacy: pharmacy, left_queue_at: lab || pharmacy ? null : now, row_version: v.row_version + 2 });
-    let followUp = null;
-    if (body.p_follow_up_on) {
-      const f = { id: `fu-${state.followUps.length + 1}`, visit_id: v.id, patient_id: v.patient_id,
-        membership_id: v.assigned_membership_id, due_on: String(body.p_follow_up_on),
-        note: (body.p_follow_up_note as string | null) ?? null, appointment_id: null, close_reason: null, row_version: 1 };
-      state.followUps.push(f);
-      followUp = followUpJson(state, f);
-    }
-    return json({ ...visitJson(state, v), outcome: v.outcome, after_lab: lab, after_pharmacy: pharmacy, left_queue_at: v.left_queue_at,
-      follow_up: followUp });
-  }
-  if (name === "clear_visit_tag") {
-    const tag = body.p_tag;
-    if (!may(tag === "lab" ? "lab.worklist.read" : "pharmacy.dispense")) return fail("PERMISSION_DENIED");
-    if (v.status !== "clinically_closed" || v.left_queue_at || !(tag === "lab" ? v.after_lab : v.after_pharmacy)) {
-      return fail("INVALID_TRANSITION");
-    }
-    if (tag === "lab") v.after_lab = false; else v.after_pharmacy = false;
-    if (!v.after_lab && !v.after_pharmacy) {
-      // The last tag cleared: the patient leaves once settled, else goes on to the cashier (private.visits_queue_rules).
-      if (mockSettled(state, v)) Object.assign(v, { left_queue_at: new Date(nowMs()).toISOString(), left_reason: "finished", next_stop: null });
-      else v.next_stop = "cashier";
-    }
-    v.row_version += 1;
-    return json({ ...visitJson(state, v), after_lab: v.after_lab, after_pharmacy: v.after_pharmacy, left_queue_at: v.left_queue_at ?? null });
   }
   return fail("NOT_FOUND");
 }

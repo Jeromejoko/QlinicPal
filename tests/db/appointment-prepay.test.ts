@@ -41,7 +41,6 @@ const today = (appt: string) =>
 
 async function clinic(label: string) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = 'before_doctor' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Owona");

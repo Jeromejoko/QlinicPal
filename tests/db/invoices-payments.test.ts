@@ -274,14 +274,7 @@ describe("D12: paying before the doctor", () => {
     await expect(move(c.nurse.user, c.org, triage.id, "call")).resolves.toBeTruthy();
   });
 
-  it("with 'after the visit', or while the clinic does not bill through QlinicPal, nobody is held", async () => {
-    const c = await clinic("D12-After");
-    const version = async () => (await asSuperuser<{ v: number }>("select row_version as v from organizations where id = $1", [c.org])).rows[0]!.v;
-    await expect(asUser(c.cashier.user, "select public.update_billing_settings($1, $2, 'after_visit', $3)", [c.org, await version(), key()]))
-      .rejects.toThrow("PERMISSION_DENIED");
-    await asUser(c.owner, "select public.update_billing_settings($1, $2, 'after_visit', $3)", [c.org, await version(), key()]);
-    await expect(move(c.doctor.user, c.org, c.visit, "call")).resolves.toBeTruthy();
-
+  it("while the clinic does not bill through QlinicPal, nobody is held (the 'after the visit' setting is retired: 03.08d)", async () => {
     const d = await createClinic("D12-NoBilling");
     const doctor = await addStaff(d.owner, d.org, ["doctor"], "Dr Daniel");
     const reception = await addStaff(d.owner, d.org, ["receptionist"], "Aline Reception");

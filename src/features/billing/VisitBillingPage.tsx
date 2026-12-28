@@ -9,7 +9,7 @@ import { SelectField, TextField } from "@/components/ui/Field";
 import { patientName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
-import { useI18n } from "@/lib/i18n/context";
+import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
@@ -18,8 +18,9 @@ import { amountInput, parseAmount } from "./amount";
 import {
   addInvoiceItem, canViewBilling, getVisitBilling, issueInvoice, MOBILE_PROVIDERS, PAYMENT_METHODS, recordPayment,
   removeInvoiceItem, startInvoice,
-  type Invoice, type MobileProvider, type PaymentMethod, type VisitBilling,
+  type GateDecision, type Invoice, type MobileProvider, type PaymentMethod, type VisitBilling,
 } from "./billing-api";
+import { BADGE_TONE, gateBadge } from "@/features/board/stages";
 import { listServices, type Service } from "./services-api";
 import { INVOICE_TONE, STATE_TONE, useMoney } from "./format";
 
@@ -118,6 +119,8 @@ export function VisitBillingPage() {
               <Link to={`/finance/invoices/patients/${data.patient.id}`} className="font-semibold underline">{t("history.link")}</Link>
             </Alert>
           )}
+
+          {data.decisions.length > 0 && <GateDecisions decisions={data.decisions} dateTime={dateTime} />}
 
           {data.invoices.length === 0 && <p className="text-muted">{t("visitBilling.noInvoice")}</p>}
           {data.invoices.map((invoice) => (
@@ -446,5 +449,43 @@ function PaymentForm({ invoice, onConflict }: { invoice: Invoice; onConflict: ()
         <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("visitBilling.record")}</Button>
       </div>
     </form>
+  );
+}
+
+/** 03.08d: how the visit, and each lab request, passed the payment gate: the outcome, the reason, who pays, who decided
+ *  and when. Read-only: the decisions are append-only on the server. */
+function GateDecisions({ decisions, dateTime }: { decisions: GateDecision[]; dateTime: Intl.DateTimeFormat }) {
+  const { t } = useI18n();
+  const billingReady = useI18nArea("billing");
+  return (
+    <Card className="flex flex-col gap-2 p-5" data-testid="gate-decisions">
+      <h2 className="text-lg font-bold">{t("gateInfo.title")}</h2>
+      <ul className="flex flex-col gap-3">
+        {decisions.map((d) => {
+          const badge = gateBadge(d.outcome);
+          const date = dateTime.format(new Date(d.decidedAt));
+          return (
+            <li key={d.id} className="flex flex-col gap-0.5" data-testid="gate-decision">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">
+                  {d.labOrderId ? t("gateInfo.lab", { number: d.labOrderNumber ?? "" }) : t("gateInfo.visit")}
+                </span>
+                {badge && badge !== "free_requested"
+                  ? <Badge tone={BADGE_TONE[badge]}>{t(`gateInfo.outcome.${d.outcome}`)}</Badge>
+                  : <span className="text-sm text-muted">{t(`gateInfo.outcome.${d.outcome}`)}</span>}
+              </span>
+              {billingReady && d.payerKind && d.outcome === "invoiced" && (
+                <span className="text-sm">{t("billLater.payerLine", { payer: d.payerName ?? t(`billLater.payer.${d.payerKind}`) })}</span>
+              )}
+              {d.reason && <span className="text-sm" data-testid="gate-reason">{t("gateInfo.reason", { reason: d.reason })}</span>}
+              <span className="text-[13px] text-muted">
+                {d.decidedByName ? t("gateInfo.by", { name: d.decidedByName, date }) : t("gateInfo.at", { date })}
+                {d.requestedByName && d.requestedByName !== d.decidedByName && <> · {t("gateInfo.asked", { name: d.requestedByName })}</>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

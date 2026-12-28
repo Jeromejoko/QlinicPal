@@ -21,8 +21,6 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number];
  */
 export const VIEW_COLUMNS = ["expected", "checked_in", "with_doctor", "after"] as const;
 export type ViewColumn = (typeof VIEW_COLUMNS)[number];
-/** Where a server column shows: "waiting" (for the doctor) is part of Checked in. */
-export const viewOf = (c: BoardColumn): Exclude<ViewColumn, "expected"> | "done" => (c === "waiting" ? "checked_in" : c);
 /** A move's ends in History: "booked" is Expected (before the ticket). */
 export const MOVE_COLUMNS = ["booked", ...BOARD_COLUMNS] as const;
 export type MoveColumn = (typeof MOVE_COLUMNS)[number];
@@ -470,19 +468,6 @@ export const startVisit = (organizationId: string, visit: { id: string; rowVersi
   rpc<Raw>("start_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_idempotency_key: idempotencyKey, p_doctor_membership_id: doctorMembershipId });
 
-/** "Send on" from With doctor: the outcome, the next stop (or Done) and maybe a follow-up. */
-export const sendVisitOn = (organizationId: string, visit: { id: string; rowVersion: number },
-  e: { outcome: string; stop: NextStop | "done"; followUpOn: string | null; followUpAt: string | null; followUpNote: string | null },
-  idempotencyKey: string) =>
-  rpc<Raw>("send_visit_on", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_outcome: e.outcome, p_next_stop: e.stop, p_follow_up_on: e.followUpOn, p_follow_up_at: e.followUpAt,
-    p_follow_up_note: e.followUpNote, p_idempotency_key: idempotencyKey });
-
-/** After consultation: send the patient to another stop. */
-export const setNextStop = (organizationId: string, visit: { id: string; rowVersion: number }, stop: NextStop, idempotencyKey: string) =>
-  rpc<Raw>("set_next_stop", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_next_stop: stop, p_idempotency_key: idempotencyKey });
-
 /** "Patient left", with the reason (saved for reports). */
 export const patientLeft = (organizationId: string, visit: { id: string; rowVersion: number }, reason: LeftReason, idempotencyKey: string) =>
   rpc<Raw>("patient_left", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
@@ -497,22 +482,6 @@ export const requestVisitWaiver = (organizationId: string, visitId: string, reas
 export const listWaiverApprovers = (organizationId: string, facilityId: string) =>
   rpc<Raw[]>("list_waiver_approvers", { p_organization_id: organizationId, p_facility_id: facilityId })
     .then((list) => (list ?? []).map((a) => ({ userId: String(a.user_id), name: String(a.name ?? "") })));
-
-export interface EndVisit {
-  outcome: string; lab: boolean; pharmacy: boolean; followUpOn: string | null; followUpNote: string | null;
-  /** A time with the doctor: the follow-up is booked as an appointment at once (finish-visit.md). */
-  followUpAt: string | null;
-}
-/** "Finish visit": the outcome, Lab and Medication (each with its number), and maybe a follow-up. */
-export const finishVisit = (organizationId: string, visit: { id: string; rowVersion: number }, e: EndVisit, idempotencyKey: string) =>
-  rpc<Raw>("finish_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_outcome: e.outcome, p_lab: e.lab, p_pharmacy: e.pharmacy, p_follow_up_on: e.followUpOn, p_follow_up_at: e.followUpAt,
-    p_follow_up_membership_id: null, p_follow_up_note: e.followUpNote, p_idempotency_key: idempotencyKey });
-
-/** "Lab & meds" Done: every tag's work is complete (the server checks: NOT_COMPLETE otherwise). */
-export const completeAfterVisit = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>
-  rpc<Raw>("complete_after_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_idempotency_key: idempotencyKey });
 
 /** After consultation → Finish for a Lab, Pharmacy or Imaging walk-in (finish_service_visit; settled first). */
 export const finishServiceVisitCard = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>

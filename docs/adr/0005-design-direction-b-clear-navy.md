@@ -1,7 +1,8 @@
 # 0005 — Design direction B, "Clear navy", replaces direction A
 
-- **Status:** accepted (product owner, December 2026); shapes changed page by page by ADR 0012 (1px `line` borders, no blue
-  button edge, one solid button per screen)
+- **Status:** accepted (product owner, December 2026); shapes changed on every page by ADR 0012 and ADR 0015, decision D (1px `line` borders, no blue
+  button edge, one solid button per screen, 14px corners;
+  `accent` is gone)
 - **Context:** direction A ("Calme clinique": teal, Inter, thin grey borders) was approved for 00.07. The product owner
   then built a clickable prototype in Lovable (`Jeromejoko/qlinicpal-health-os`, sample data only, no backend) and
   approved its look for the real app. The prototype is used for **layout, flow, wording and visual design only**: none

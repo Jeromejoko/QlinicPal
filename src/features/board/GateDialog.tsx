@@ -54,7 +54,7 @@ export function GateDialog({ name, target, organizationId, siteId, timeZone, due
                 {CHOSEN_OUTCOMES.filter((o) => allowed[o]).map((o) => (
                   <li key={o}>
                     <button type="button" onClick={() => { setError(null); setStep(o); }} data-testid={`gate-${o}`}
-                      className="flex min-h-11 w-full flex-col items-start rounded-lg border-2 border-line px-3 py-2 text-left hover:border-ink">
+                      className="flex min-h-11 w-full flex-col items-start rounded-lg border border-line px-3 py-2 text-left hover:border-ink">
                       <span className="font-semibold">{t(`gate.outcome.${o}`)}</span>
                       <span className="text-sm text-muted">{t(`gate.hint.${o}`)}</span>
                     </button>

@@ -94,7 +94,7 @@ export function RegisterPatientPage() {
           {([false, true] as const).map((register) => (
             <button key={String(register)} type="button" role="radio" aria-checked={fromRegister === register}
               onClick={() => setParams(register ? { from: "register" } : {}, { replace: true })}
-              className={`min-h-11 rounded-full border-2 px-4 text-[15px] font-semibold ${fromRegister === register
+              className={`min-h-11 rounded-full border px-4 text-[15px] font-semibold ${fromRegister === register
                 ? "border-brand bg-brand-soft text-brand-hover" : "border-line bg-surface text-muted hover:text-ink"}`}>
               {t(register ? "reg.modeRegister" : "reg.modeNew")}
             </button>

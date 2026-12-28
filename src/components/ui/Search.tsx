@@ -85,7 +85,7 @@ export function SearchField({ label, hint, hideLabel = false, options, onEnter, 
           aria-describedby={hint ? `${id}-help` : undefined}
           {...(options ? { role: "combobox", "aria-expanded": Boolean(list), "aria-controls": `${id}-list`, "aria-autocomplete": "list" as const,
             "aria-activedescendant": active >= 0 ? `${id}-o${active}` : undefined } : {})}
-          className={inputClassName ?? "min-h-11 w-full rounded-[10px] border-2 border-line-strong bg-surface pr-4 pl-10 text-[15px] text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand"}
+          className={inputClassName ?? "min-h-11 w-full rounded-[10px] border border-line-strong bg-surface pr-4 pl-10 text-[15px] text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand"}
           {...props} onKeyDown={keyDown} />
         {floating && (status || list) && (
           <div className="absolute inset-x-0 top-full z-40 mt-1 flex flex-col gap-1 rounded-lg border border-line bg-surface p-1 shadow-lg">

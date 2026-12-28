@@ -275,7 +275,7 @@ function QuickRegister({ organizationId, facilityId, query, onChoose, onCancel }
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border-2 border-line p-4" aria-label={t("quick.title")} data-testid="quick-form">
+    <section className="flex flex-col gap-3 rounded-lg border border-line p-4" aria-label={t("quick.title")} data-testid="quick-form">
       <h3 className="font-bold">{t("quick.title")}</h3>
       {error && <Alert>{t(error)}</Alert>}
       {same ? (

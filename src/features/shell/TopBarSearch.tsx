@@ -44,7 +44,7 @@ export default function TopBarSearch({ organizationId }: { organizationId: strin
         onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
         onEnter={() => { const q = text.trim(); done(q ? `/patients?q=${encodeURIComponent(q)}` : "/patients"); }}
         options={options} status={status}
-        inputClassName="min-h-10 w-full rounded-full border-2 border-line bg-canvas pr-4 pl-10 text-sm text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand" />
+        inputClassName="min-h-10 w-full rounded-full border border-line bg-canvas pr-4 pl-10 text-sm text-ink focus:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand" />
     </div>
   );
 }

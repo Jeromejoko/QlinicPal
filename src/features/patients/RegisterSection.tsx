@@ -155,7 +155,7 @@ export default function RegisterSection({ organizationId, patientId, canUpdate, 
       </section>
 
       {withHistory.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-lg border-2 border-dashed border-line-strong bg-canvas p-4"
+        <section className="flex flex-col gap-3 rounded-lg border border-dashed border-line-strong bg-canvas p-4"
           aria-label={t("imp.historyTitle")} data-testid="register-history">
           <div>
             <h3 className="text-sm font-semibold">{t("imp.historyTitle")}</h3>

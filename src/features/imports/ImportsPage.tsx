@@ -220,7 +220,7 @@ function BatchList({ batches, timeZone }: { batches: Batch[]; timeZone: string |
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-lg font-bold">{t("impb.list.title")}</h3>
-      <ul className="flex flex-col divide-y divide-line rounded-card border-2 border-ink bg-surface" data-testid="batch-list">
+      <ul className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface" data-testid="batch-list">
         {batches.map((b) => {
           const status = batchStatus(b);
           return (

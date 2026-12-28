@@ -2,9 +2,8 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 
 /*
- * Design direction B, "Clear navy" (ADR 0005, docs/05-Design-System.md). Use these tokens, not raw hex values.
- * Contrast on white: ink 18:1, brand 11.5:1, muted 6.5:1, line-strong 3.5:1 (input borders). `accent` is for shapes
- * only (button edge, progress bars): at 3.2:1 it is too light for text.
+ * Design direction B, "Clear navy" (ADR 0005), with the lines of the screen standard (docs/05-Design-System.md). Use these tokens, not raw hex values.
+ * Contrast on white: ink 18:1, brand 11.5:1, muted 6.5:1, line-strong 3.5:1 (input borders).
  */
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
@@ -15,13 +14,12 @@
   --color-surface: #ffffff;     /* cards, tables */
   --color-line: #d7dfe8;        /* borders */
   --color-line-soft: #eaf1f8;   /* row dividers */
-  --color-line-strong: #7d8aa1; /* input and secondary button borders */
-  --color-ink: #0c142d;         /* main text, card outlines, primary buttons */
+  --color-line-strong: #7d8aa1; /* input borders */
+  --color-ink: #0c142d;         /* main text */
   --color-muted: #515e75;       /* secondary text (6.5:1 on white) */
   --color-brand: #072c99;       /* links, selected items, logo */
   --color-brand-hover: #051f70;
   --color-brand-soft: #e8eefc;  /* soft buttons, role chips */
-  --color-accent: #0095f9;      /* shapes only: button edge, progress bars */
   --color-success-soft: #dcfce7;
   --color-success: #166534;
   --color-danger-soft: #fef2f2;
@@ -51,7 +49,7 @@
   --color-chart-5: #ee7fac;
   --color-chart-6: #6a4ce2;
 
-  --radius-card: 20px;
+  --radius-card: 14px;
 }
 
 html {

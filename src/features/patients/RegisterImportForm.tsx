@@ -185,7 +185,7 @@ export default function RegisterImportForm({ organizationId, facilityId, initial
 
   if (saved) {
     return (
-      <section className="flex flex-col gap-3 rounded-lg border-2 border-line p-4" data-testid="imp-photos-failed">
+      <section className="flex flex-col gap-3 rounded-lg border border-line p-4" data-testid="imp-photos-failed">
         <Alert tone="info">{t("imp.photo.someFailed", { name: saved.patient.name, count: saved.failed.length })}</Alert>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={() => onDone(saved.patient)}>{t("imp.photo.later")}</Button>
@@ -196,7 +196,7 @@ export default function RegisterImportForm({ organizationId, facilityId, initial
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border-2 border-line p-4" aria-label={t("imp.title")} data-testid="imp-form"
+    <section className="flex flex-col gap-4 rounded-lg border border-line p-4" aria-label={t("imp.title")} data-testid="imp-form"
       onKeyDown={onKeyDown}>
       <div>
         <h3 className="font-bold">{t("imp.title")}</h3>

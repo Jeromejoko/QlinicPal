@@ -47,7 +47,7 @@ export function MoreMenu({ label, title, items }: { label: string; title: string
       </button>
       {open && (
         <ul role="menu" style={{ top: place.top, bottom: place.bottom, right: place.right, maxHeight: place.maxHeight }}
-          className="fixed z-30 flex min-w-60 flex-col overflow-y-auto rounded-card border-2 border-ink bg-surface p-1.5 shadow-lg">
+          className="fixed z-30 flex min-w-60 flex-col overflow-y-auto rounded-card border border-line bg-surface p-1.5 shadow-lg">
           {items.map((item) => (
             <li key={item.key}>
               <button type="button" role="menuitem" className={`${itemClass} ${item.danger ? "text-danger" : "text-ink"}`}

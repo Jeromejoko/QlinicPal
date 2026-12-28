@@ -149,7 +149,7 @@ export function ReportsPage() {
           ))}
         </div>
       )}
-      <section className="flex flex-col gap-3 rounded-card border-2 border-ink bg-surface p-4 print:hidden" aria-label={t("reports.period")}>
+      <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 print:hidden" aria-label={t("reports.period")}>
         {kind === "outstanding" ? <p className="text-sm text-muted">{t("reports.asOfToday")}</p> : (
           <>
             <div className="flex flex-wrap gap-2">
@@ -220,7 +220,7 @@ function Tiles({ items, testId }: { items: TileItem[]; testId: string }) {
   return (
     <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid={testId}>
       {items.map(([label, value, now, before]) => (
-        <div key={label} className="rounded-card border-2 border-ink bg-surface p-4">
+        <div key={label} className="rounded-card border border-line bg-surface p-4">
           <dt className="text-sm text-muted">{label}</dt>
           <dd className="text-xl font-semibold">{value}</dd>
           {now != null && before != null && <dd className="mt-1 text-[13px] text-muted" data-testid="tile-change">{change(now, before)}</dd>}
@@ -242,7 +242,7 @@ function Table({ title, head, right = [], testId, empty, children }: {
     <section className="flex flex-col gap-2 break-inside-avoid" aria-label={title}>
       <h2 className="text-lg font-bold">{title}</h2>
       {empty ? <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("reports.nothing")}</p> : (
-        <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
+        <div className="overflow-x-auto rounded-card border border-line bg-surface">
           <table className="w-full text-left text-[15px]" data-testid={testId}>
             <thead>
               <tr className="border-b border-line text-sm text-muted">

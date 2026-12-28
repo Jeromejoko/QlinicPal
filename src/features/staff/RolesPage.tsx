@@ -56,7 +56,7 @@ export function RolesPage() {
         <p className="w-full text-muted">{t("roles.intro")}</p>
       </PageHeader>
       <p className="text-sm text-muted">{t("roles.legend")}</p>
-      <div className="overflow-x-auto rounded-card border-2 border-ink bg-surface">
+      <div className="overflow-x-auto rounded-card border border-line bg-surface">
         <table className="w-full text-[15px]" data-testid="roles-grid">
           <thead>
             <tr className="border-b border-line text-[13px] text-muted">
@@ -77,7 +77,7 @@ export function RolesPage() {
       <p className="text-sm text-muted">{t("roles.ownerNote")}</p>
       <section className="grid gap-3 md:grid-cols-2" aria-label={t("roles.title")}>
         {ROLES.map((r) => (
-          <div key={r} className="rounded-card border-2 border-ink bg-surface p-4" data-testid={`role-${r}`}>
+          <div key={r} className="rounded-card border border-line bg-surface p-4" data-testid={`role-${r}`}>
             <h2 className="font-bold">{roleLabel(t, r)}</h2>
             <RoleSummary roleKey={r} ready className="mt-1 flex flex-col gap-1 text-[15px]" />
           </div>
@@ -86,7 +86,7 @@ export function RolesPage() {
       <h2 className="text-lg font-bold">{t("roles.addOns")}</h2>
       <section className="grid gap-3 md:grid-cols-2">
         {ADD_ONS.map((r) => (
-          <div key={r} className="rounded-card border-2 border-ink bg-surface p-4" data-testid={`role-${r}`}>
+          <div key={r} className="rounded-card border border-line bg-surface p-4" data-testid={`role-${r}`}>
             <h3 className="font-bold">{roleLabel(t, r)}</h3>
             <RoleSummary roleKey={r} ready className="mt-1 flex flex-col gap-1 text-[15px]" />
           </div>

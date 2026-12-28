@@ -86,7 +86,7 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
               <div className={`grid grid-cols-2 gap-2 ${choices.length >= 4 ? "sm:grid-cols-4" : choices.length === 3 ? "sm:grid-cols-3" : ""}`}
                 data-testid="service-grid">
                 {choices.map((s) => (
-                  <label key={s.service} className={`flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center rounded-lg border-2 px-2 py-1 text-center text-[15px] leading-tight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${
+                  <label key={s.service} className={`flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center rounded-lg border px-2 py-1 text-center text-[15px] leading-tight has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${
                     service === s.service ? "border-brand bg-brand-soft font-semibold" : "border-line hover:border-ink"}`}>
                     <input type="radio" name="walk-in-service" className="sr-only" value={s.service} checked={service === s.service}
                       onChange={() => setService(s.service)} data-testid={`service-${s.service}`} />
@@ -221,7 +221,7 @@ export function PayDialog(props: {
             {choices.map((c) => (
               <li key={c}>
                 <button type="button" disabled={!allowed[c] || busy} onClick={() => pick(c)} data-testid={`pay-choice-${c}`}
-                  className={`flex min-h-11 w-full flex-col items-start rounded-lg border-2 px-3 py-2 text-left disabled:opacity-50 ${
+                  className={`flex min-h-11 w-full flex-col items-start rounded-lg border px-3 py-2 text-left disabled:opacity-50 ${
                     c === "unpaid" ? "border-danger-soft hover:border-danger" : "border-line hover:border-ink"}`}>
                   <span className={`font-semibold ${c === "unpaid" ? "text-danger" : ""}`}>{t(`board.choice.${c}`)}</span>
                   <span className="text-sm text-muted">
@@ -313,7 +313,7 @@ export function AppointmentPayDialog({ name, organizationId, siteId, timeZone, h
                 <li key={c}>
                   <button type="button" disabled={!can || busy} data-testid={`prepay-choice-${c}`}
                     onClick={() => { setError(null); if (c === "free") void free(); else setStep(c); }}
-                    className={`flex min-h-11 w-full flex-col items-start rounded-lg border-2 px-3 py-2 text-left disabled:opacity-50 ${
+                    className={`flex min-h-11 w-full flex-col items-start rounded-lg border px-3 py-2 text-left disabled:opacity-50 ${
                       appointment.payChoice === c ? "border-brand" : "border-line hover:border-ink"}`}>
                     <span className="font-semibold">{t(`prepay.choice.${c}`)}</span>
                     <span className="text-sm text-muted">

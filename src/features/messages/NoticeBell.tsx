@@ -82,7 +82,7 @@ function BellButton({ organizationId }: { organizationId: string }) {
       <button ref={button} type="button" onClick={toggle} aria-expanded={open} aria-controls="notice-panel"
         aria-label={data.unseen > 0 ? t("bell.labelNew", { count: data.unseen }) : t("bell.label")}
         data-testid="notice-bell"
-        className="relative flex size-10 items-center justify-center rounded-full border-2 border-line bg-surface text-ink hover:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand">
+        className="relative flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink hover:border-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand">
         <Bell aria-hidden className="size-5" />
         {data.unseen > 0 && (
           <span data-testid="notice-count"
@@ -93,7 +93,7 @@ function BellButton({ organizationId }: { organizationId: string }) {
       </button>
       {open && (
         <div ref={panel} id="notice-panel" role="region" aria-label={t("bell.title")}
-          className="fixed inset-x-3 top-16 z-30 max-h-[75vh] overflow-y-auto rounded-card border-2 border-ink bg-surface p-4 shadow-lg sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96">
+          className="fixed inset-x-3 top-16 z-30 max-h-[75vh] overflow-y-auto rounded-card border border-line bg-surface p-4 shadow-lg sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-96">
           <h2 className="text-[17px] font-bold">{t("bell.dayTitle", { count: data.appointments.length })}</h2>
           {data.appointments.length === 0
             ? <p className="mt-1 text-sm text-muted">{t("bell.dayEmpty")}</p>

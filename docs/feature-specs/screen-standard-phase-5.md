@@ -13,7 +13,7 @@ Replaces, where they disagree: ux-restructure.md (PR 5), today-v2.md and screen-
 
 ## Scope
 In: the menu, its numbers, the name menu, Staff inside Settings, the start page of each role, Laboratory → Backlog.
-Out: the look of Stock, Finance, Reports and Staff (TD-322); alerts for critical results.
+Out: the look of Stock, Finance, Reports and Staff (a separate change right after); alerts for critical results.
 
 ## Business rules
 1. An item is shown when the person may open its page. A group without items is not shown.

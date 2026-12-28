@@ -34,7 +34,7 @@ export function MoveToDialog({ name, card, onPick, onClose }: {
           return (
             <li key={c}>
               <button type="button" disabled={here || !!refused} onClick={() => onPick(c)} data-testid={`move-to-${c}`}
-                className="flex min-h-11 w-full flex-col items-start rounded-lg border-2 border-line px-3 py-2 text-left hover:border-ink disabled:opacity-60 disabled:hover:border-line">
+                className="flex min-h-11 w-full flex-col items-start rounded-lg border border-line px-3 py-2 text-left hover:border-ink disabled:opacity-60 disabled:hover:border-line">
                 <span className="font-semibold">{t(COLUMN_TITLE[c])}</span>
                 {here && <span className="text-sm text-muted">{t("board.moveToHere")}</span>}
                 {refused && <span className="text-sm text-muted">{t(`board.refused.${refused}`)}</span>}

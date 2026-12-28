@@ -50,7 +50,7 @@ export function ColumnChart({ title, labels, series, format, axisFormat = format
   const total = series.map((s) => s.values.reduce((a, v) => a + v, 0));
 
   return (
-    <figure className="flex flex-col gap-2 break-inside-avoid rounded-card border-2 border-ink bg-surface p-4" data-testid={testId}>
+    <figure className="flex flex-col gap-2 break-inside-avoid rounded-card border border-line bg-surface p-4" data-testid={testId}>
       <figcaption id={id} className="text-[15px] font-bold">{title}</figcaption>
       {series.length > 1 && (
         <ul className="flex flex-wrap gap-4 text-[13px] text-muted">
@@ -115,7 +115,7 @@ export function BarList({ title, rows, format, testId, limit = 8 }: {
   const shown = [...rows].sort((a, b) => b.value - a.value).slice(0, limit);
   const max = Math.max(1, ...shown.map((r) => r.value));
   return (
-    <figure className="flex flex-col gap-2 break-inside-avoid rounded-card border-2 border-ink bg-surface p-4" data-testid={testId}>
+    <figure className="flex flex-col gap-2 break-inside-avoid rounded-card border border-line bg-surface p-4" data-testid={testId}>
       <figcaption className="text-[15px] font-bold">{title}</figcaption>
       <ul className="flex flex-col gap-2">
         {shown.map((r) => (

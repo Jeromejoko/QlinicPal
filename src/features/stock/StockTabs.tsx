@@ -73,7 +73,7 @@ export function StockTabs() {
             <ChevronDown aria-hidden className="size-4" />
           </button>
           {open && (
-            <ul className="absolute left-0 z-20 mt-1 flex min-w-56 flex-col rounded-card border-2 border-ink bg-surface p-1.5 shadow-lg">
+            <ul className="absolute left-0 z-20 mt-1 flex min-w-56 flex-col rounded-card border border-line bg-surface p-1.5 shadow-lg">
               {more.map((tab) => (
                 <li key={tab.to}>
                   <NavLink to={tab.to} onClick={() => setOpen(false)}

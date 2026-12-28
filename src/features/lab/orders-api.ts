@@ -50,6 +50,11 @@ export interface LabOrder {
   /** Samples wait for payment (the clinic asks patients to pay first; never for urgent requests). */
   payFirst: boolean;
   bill: LabBill | null;
+  /** 03.08d: the Laboratory board's stage, the payment gate's decision, a pending Free request and what is due. */
+  boardStage: string;
+  gateOutcome: string | null;
+  waiver: string | null;
+  dueMinor: number;
 }
 
 /** The lab sees only what identifies the patient (docs/04). */
@@ -78,6 +83,7 @@ interface ItemJson { id: string; test_id: string; test_name: string; note: strin
 export interface OrderJson { id: string; order_number: string; visit_id: string; source: OrderSource; urgent: boolean; clinical_info: string | null;
   prescriber: string | null; requested_by_me: boolean | null; created_at: string; items: ItemJson[]; row_version: number;
   results?: ValidatedJson[]; stage?: OrderStage; delivered_at?: string | null; pay_first?: boolean;
+  board_stage?: string; gate_outcome?: string | null; waiver?: string | null; due_minor?: number | string | null;
   bill?: { lab_visit: boolean; state: string; due_minor: number | string; currency: string } | null }
 interface ValidatedJson { item_id: string; test_name: string; specimen_number: string | null; collected_at: string | null; version: number;
   values: ResultValue[]; flag: ResultFlag | null; comment: string | null; validated_at: string; validated_by_name: string; correcting: boolean }
@@ -94,6 +100,8 @@ export const toOrder = (o: OrderJson): LabOrder => ({
   results: (o.results ?? []).map(toValidated),
   stage: o.stage ?? stageOf(o.items.map((i) => i.status)), deliveredAt: o.delivered_at ?? null, payFirst: o.pay_first ?? false,
   bill: o.bill ? { labVisit: o.bill.lab_visit, state: o.bill.state, dueMinor: Number(o.bill.due_minor), currency: o.bill.currency } : null,
+  boardStage: o.board_stage ?? "requested", gateOutcome: o.gate_outcome ?? null, waiver: o.waiver ?? null,
+  dueMinor: Number(o.due_minor ?? 0),
 });
 
 /** The same rule as private.lab_order_stage, for answers that do not carry it. */

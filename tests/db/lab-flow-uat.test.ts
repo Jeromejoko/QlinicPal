@@ -36,7 +36,6 @@ const byName = (d: { items: Item[] }, name: string) => d.items.find((i) => i.tes
 
 async function clinic(label: string) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = 'after_visit' where id = $1", [c.org]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
@@ -176,7 +175,6 @@ describe("UAT batch 2: handover and shares (UAT-43, UAT-49, UAT-56)", () => {
 
   it("an urgent unpaid request is first on the list and sampled once Emergency, pay later is recorded; its bill stays owed (UAT-44, 03.08d)", async () => {
     const c = await clinic("LabFlow-Urgent");
-    await asSuperuser("update public.organizations set payment_timing = 'before_doctor' where id = $1", [c.org]);
     const plain = await c.order([c.tests.glu], { pay: false });
     const urgent = await c.order([c.tests.ge], { pay: false, urgent: true });
     expect((await detail(c.lab.user, c.org, plain.id)).pay_first).toBe(true);

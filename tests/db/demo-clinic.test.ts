@@ -78,4 +78,52 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
     const due = await asSuperuser("select 1 from notifications where organization_id = $1 and status = 'scheduled' and scheduled_at <= now()", [org]);
     expect(due.rowCount).toBeGreaterThanOrEqual(1);
   });
+  it("still opens once its data is from before the payment gate (03.08d, as the backfill left older clinics)", async () => {
+    const demo = await seedDemoClinic(local, { tag: `g${Date.now().toString(36)}` });
+    const org = demo.organizationId;
+    const facility = demo.facilityId;
+    // What 20270319000001 did to rows made before the gate: outcome 'before_gate' (its decisions, append-only, stay).
+    // The same flags as the migration's Part 7, in one transaction.
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select set_config('app.gate_migrating', 'on', true), set_config('app.gate_write', 'on', true)");
+      await client.query("update visits set gate_outcome = 'before_gate', gate_at = coalesce(checked_in_at, now()) where organization_id = $1", [org]);
+      await client.query("update lab_orders set gate_outcome = 'before_gate', gate_at = coalesce(gate_at, created_at), sent_to_payment_at = coalesce(sent_to_payment_at, created_at) where organization_id = $1", [org]);
+      await client.query("commit");
+    } finally {
+      client.release();
+    }
+
+    const call = <T>(user: string, fn: string, args: unknown[]) =>
+      asUser<{ r: T }>(user, `select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(", ")}) as r`, args).then((r) => r.rows[0]!.r);
+    const reception = demo.users.reception.userId;
+    const cashier = demo.users.cashier.userId;
+    const lab = demo.users.lab.userId;
+    // The Queue page: the board and the three backlogs.
+    const board = await call<{ visits: { visit_id: string; stage: string }[]; done: unknown[] }>(reception, "reception_board", [org, facility]);
+    expect(board.visits.length + board.done.length).toBeGreaterThan(0);
+    // Marked before the gate: none of these waits at Payment again.
+    expect(board.visits.filter((v) => v.stage === "payment")).toEqual([]);
+    for (const b of ["consultation", "follow_up"]) await call(reception, "list_backlog", [org, facility, b]);
+    await call(lab, "list_backlog", [org, facility, "lab"]);
+    // The Laboratory board.
+    const work = await call<{ orders: { board_stage?: string }[] }>(lab, "list_lab_worklist", [org, facility]);
+    expect(work.orders.filter((o) => o.board_stage === "payment")).toEqual([]);
+    // Finance: every visit's bill page and the unpaid list.
+    const visits = await asSuperuser<{ id: string }>("select id from visits where organization_id = $1", [org]);
+    expect(visits.rows.length).toBeGreaterThan(0);
+    for (const v of visits.rows) {
+      const bill = await call<{ decisions: unknown[]; invoices: unknown[] }>(cashier, "get_visit_billing", [org, v.id]);
+      expect(Array.isArray(bill.invoices)).toBe(true);
+    }
+    await asUser(cashier, "select * from public.list_unpaid_invoices($1)", [org]);
+    // The read-only check to run after the release (scripts/gate-check.sql) runs and counts this clinic's tickets.
+    const { readFileSync } = await import("node:fs");
+    const check = await asSuperuser<{ clinic: string; kind: string; stage: string; gate: string; tickets: number }>(
+      readFileSync("scripts/gate-check.sql", "utf8"));
+    const ours = check.rows.filter((r) => r.clinic === demo.clinicName);
+    expect(ours.length).toBeGreaterThan(0);
+    expect(ours.every((r) => r.stage !== "payment")).toBe(true);
+  });
 });

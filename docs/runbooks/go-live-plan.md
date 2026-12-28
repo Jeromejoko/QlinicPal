@@ -111,6 +111,31 @@ Still to do:
    sanguine" is flagged; add it from the starter list, then check its measures and normal values before ordering it.
 4. Tell the testers that UAT-40 to UAT-51 and UAT-53 to UAT-56 can be tested on production.
 
+## 1c. Queue and Laboratory alignment (03.08d) ⏳ after the four pull requests are merged
+Pull requests [#165](https://github.com/Jeromejoko/QlinicPal/pull/165) (payment gate),
+[#166](https://github.com/Jeromejoko/QlinicPal/pull/166) (Close consultation, follow-ups, backlogs),
+[#167](https://github.com/Jeromejoko/QlinicPal/pull/167) (screens) and
+[#168](https://github.com/Jeromejoko/QlinicPal/pull/168) (Finance and clean-up) go out
+**together**: the screens need the new commands, and the last migration drops the old ones. Spec:
+`docs/feature-specs/03.08d-payment-gate-and-boards.md`.
+
+1. **Backup first.** Download a backup of QlinicPal-Prod (`backup-restore.md`) and note open tickets: **Queue → Open
+   from earlier days** and the number of cards on today's board.
+2. **Database.** **Actions → Apply database migrations → Run workflow → production**, then approve. It applies every
+   pending migration in order, 03.08d's being `20270319000001_payment_gate_stages.sql`,
+   `20270320000001_close_consultation_follow_ups.sql` and `20270321000001_gate_in_finance_retire_old_queue.sql`.
+3. **Web app right after.** Promote the Vercel deployment of the same `main` commit (§2). Between steps 2 and 3, the
+   old screens' Next, Send on and Finish buttons are refused: keep the gap to a few minutes, outside clinic hours.
+4. **Check.** In the Supabase SQL editor of production, run `scripts/gate-check.sql` (read-only, counts only). Earlier
+   tickets show as `before_gate` or a money outcome; `payment` only for tickets still to settle. Then open the Queue
+   (3 tabs), /lab and **Finance → a visit**: the "Payment gate" section is there.
+5. **Tell reception.** "Pay before or after the doctor" is gone from Settings: every patient with money due stops at
+   Payment, where reception chooses Paid, Free, Billed to invoice or Emergency, pay later.
+6. **Sheet:** row 43 can be tested on production.
+
+If a screen shows an error, promote the previous Vercel deployment only if the database was not migrated; otherwise fix
+forward with a new migration (never edit an applied one; restore the backup only as a last resort).
+
 ## 2. Web app and database at the same version
 The web app on Vercel and the database are updated separately. While the database is behind, the newest screens
 (today: the simpler queue board, and discarding a batch, stopping a reading and other conditions in register import)

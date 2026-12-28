@@ -13,7 +13,7 @@ import { mayTake, primaryAction, type FlowEntry, type PrimaryAction } from "./fl
 import type { PayTag } from "./journey";
 
 // The popups are downloaded the first time one opens.
-const FinishDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.FinishDialog })));
+const CloseDialog = lazy(() => import("@/features/board/CloseDialog").then((m) => ({ default: m.CloseDialog })));
 export const PaymentDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.PaymentDialog })));
 export const VitalsDialog = lazy(() => import("./FlowDialogs").then((m) => ({ default: m.VitalsDialog })));
 
@@ -23,7 +23,7 @@ export const VitalsDialog = lazy(() => import("./FlowDialogs").then((m) => ({ de
  * patient is seen with a red "Unpaid" tag.
  */
 
-const ACTION_LABEL: Record<PrimaryAction, TranslationKey> = { start: "board.callIn", endVisit: "board.sendOn" };
+const ACTION_LABEL: Record<PrimaryAction, TranslationKey> = { start: "board.callIn", endVisit: "close.action" };
 
 /** The one payment tag: "To pay · 5 000 FCFA", "Paid" or "Invoiced". Nothing while the clinic does not bill here. */
 export function PayTagBadge({ tag, dueMinor, currency }: { tag: PayTag | null; dueMinor: number; currency: string }) {
@@ -47,19 +47,19 @@ interface FlowProps {
 const isConflict = (code: TranslationKey) => code === "error.CONFLICT" || code === "error.INVALID_TRANSITION";
 
 /**
- * The main button: "Call in" or "Send on". Hidden from a person who may not take it. Vital signs never hold anyone
- * (03.08-queue-fixes.md): the card shows "Vitals due" instead.
+ * The main button: "Call in" or "Close consultation" (03.08d: the visit goes to Done at once). Hidden from a person who
+ * may not take it. Vital signs never hold anyone (03.08-queue-fixes.md); a patient at Payment is refused by the server.
  */
 export function NextButton({ entry, organizationId, siteId, timeZone, has, onChanged, size = "sm" }: FlowProps & { size?: Size }) {
   const { t } = useI18n();
-  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
-  // "Call in" and "Send on" live in the ops strings, which the Today page does not load on its own.
+  // "Call in" lives in the ops strings, "Close consultation" and its errors in the queue strings: the Today page loads neither.
+  const queue = useI18nArea("queue");
   const ops = useI18nArea("ops");
   const action = primaryAction(entry);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [dialog, setDialog] = useState<null | "finish">(null);
-  if (!action || !mayTake(action, entry, has) || !ops) return null;
+  if (!action || !mayTake(action, entry, has) || !ops || !queue) return null;
 
   function press() {
     setError(null);
@@ -90,8 +90,9 @@ export function NextButton({ entry, organizationId, siteId, timeZone, has, onCha
       {error && <span role="alert" className="basis-full text-[13px] text-danger">{t(error)}</span>}
       <Suspense fallback={null}>
         {dialog === "finish" && (
-          <FinishDialog entry={entry} organizationId={organizationId} siteId={siteId} timeZone={timeZone} onClose={() => setDialog(null)}
-            onChanged={done} />
+          <CloseDialog name={entry.patientName} visit={entry} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
+            currency={entry.currency} doctorId={entry.doctorId ?? null} hasOpenLab={!!entry.labOrderId} onClose={() => setDialog(null)}
+            onClosed={(r) => done(r.conflict)} />
         )}
       </Suspense>
     </>

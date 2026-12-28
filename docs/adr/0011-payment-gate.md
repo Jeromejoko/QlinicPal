@@ -23,3 +23,6 @@
   - Reception records one choice per patient where some clinics recorded none before.
   - Lab tests ordered on a cash-paid consultation stop at Payment: they are new money.
   - Data from before the gate is marked `before_gate`, never given an invented outcome.
+  - Pull request 4 (`20270321000001`) drops the setting's column and `update_billing_settings`, and the old board's
+    commands; the helpers that read the setting behave as its default ("before the doctor") did, for every clinic.
+    Finance shows each decision (who, when, why) on the visit's bill page and Pay later on the Unpaid list.

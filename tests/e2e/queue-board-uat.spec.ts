@@ -3,7 +3,7 @@ import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, MY_MEMBERS
 
 // UAT batch 1, queue board (docs/feature-specs/uat-batch1-queue-board.md): Expected is the first column, always shown
 // (UAT-20); one main button per card (UAT-21); "Did not come, book again" (UAT-16); the doctor's own visits to close
-// (UAT-18); Today's Waiting now opens Checked in (UAT-23). Synthetic patients only.
+// (UAT-18); Today's Waiting now opens Waiting for doctor (UAT-23). Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const DOCTOR = ["patient.read", "queue.manage", "visit.assign", "visit.close_clinical", "clinical.write", "triage.record"];
 
@@ -18,7 +18,6 @@ type V = MockState["visits"][number];
 function seed(state: MockState, permissions: string[], { appointments = true } = {}) {
   state.hasClinic = true;
   state.permissions = permissions;
-  state.org.payment_timing = "after_visit";
   state.patients = [["ACHU", "Kevin"], ["MBALLA", "Fictive"], ["BELLO", "Fictif"]].map(([family, given], i) => ({
     id: `p-${i + 1}`, patient_number: `ESP-00000${i + 1}`, family_name: family!, given_names: given!, sex: i % 2 ? "female" : "male",
     date_of_birth: "1990-01-01", dob_is_estimated: false, phone_primary: null, created_at: new Date(2026, 0, i + 1).toISOString(),
@@ -51,17 +50,17 @@ async function signIn(page: Page, state: MockState) {
 const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
 const card = (page: Page, name: string) => page.getByTestId("queue-card").filter({ hasText: name });
 
-test("UAT-20 / UAT-21: Expected first, then Checked in with Call in; the main button moves the card", async ({ page }) => {
+test("UAT-20 / UAT-21: Expected first, then the stages; Call in is the main button and moves the card", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await page.setViewportSize({ width: 1600, height: 900 });
   await signIn(page, state);
   await page.goto("/visits");
   const titles = page.getByTestId("board-columns").locator("h2");
-  await expect(titles).toHaveText([/^Attendus/, /^Arrivés/, /^Avec le médecin/, /^Après consultation/]);
+  await expect(titles).toHaveText([/^Attendus/, /^Paiement/, /^Attente du médecin/, /^Chez le médecin/, /^Terminé/]);
   await expect(col(page, "expected").getByTestId("booked-card")).toContainText("Bello Fictif");
-  await expect(col(page, "checked_in").getByTestId("queue-card")).toContainText("Mballa Fictive");
-  await expect(page.getByTestId("done-toggle")).toContainText("(0)");
+  await expect(col(page, "waiting").getByTestId("queue-card")).toContainText("Mballa Fictive");
+  await expect(page.getByTestId("board-count-done")).toHaveText("0");
 
   await card(page, "Mballa").getByTestId("card-main").click();
   await expect(col(page, "with_doctor")).toContainText("Mballa Fictive");
@@ -110,12 +109,12 @@ test("UAT-18: the doctor sees their own visits to close on Today and on the boar
   expect(state.rpcCalls.filter((c) => c.name === "close_earlier_visit").map((c) => c.body.p_visit_id)).toEqual(["v-1"]);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("earlier-mine")).toHaveCount(0);
-  // With the doctor today: End visit is the main button.
+  // With the doctor today: Close consultation is the main button.
   await card(page, "Mballa").getByTestId("card-main").click();
-  await expect(col(page, "with_doctor").getByTestId("card-main")).toHaveText("Terminer la visite");
+  await expect(col(page, "with_doctor").getByTestId("card-main")).toHaveText("Clôturer la consultation");
 });
 
-test("UAT-23: Waiting now counts Checked in and opens it on a phone", async ({ page }) => {
+test("UAT-23: Waiting now counts Waiting for doctor and opens it on a phone", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await page.setViewportSize({ width: 375, height: 800 });
@@ -124,7 +123,7 @@ test("UAT-23: Waiting now counts Checked in and opens it on a phone", async ({ p
   await expect(tile).toContainText("1");
   await tile.getByRole("link").click();
   await expect(page).toHaveURL(/\/visits$/);
-  await expect(page.getByTestId("board-tab-checked_in")).toHaveAttribute("aria-selected", "true");
-  await expect(col(page, "checked_in")).toContainText("Mballa Fictive");
+  await expect(page.getByTestId("board-tab-waiting")).toHaveAttribute("aria-selected", "true");
+  await expect(col(page, "waiting")).toContainText("Mballa Fictive");
   await expect(col(page, "expected")).toBeHidden();
 });

@@ -17,7 +17,7 @@ import {
   type ClinicProfile, type Facility, type MessageSettings,
 } from "./api";
 import { IDENTIFIER_TYPES } from "@/features/patients/api";
-import { updateBillingSettings, updateDiscountSettings, type PaymentTiming } from "@/features/billing/billing-api";
+import { updateDiscountSettings } from "@/features/billing/billing-api";
 import { amountInput, parseAmount } from "@/features/billing/amount";
 import { settingsHome } from "@/features/finance/access";
 import type { CurrencyCode } from "@/lib/money";
@@ -78,7 +78,6 @@ export function SettingsPage() {
           <ClinicSection key={`clinic-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <LogoSection clinic={data.clinic} onChanged={afterSave} />
           <PatientRegistrationSection key={`patients-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
-          <PaymentTimingSection key={`billing-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <LabSettingsSection key={`lab-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <QueueServicesSection key={`services-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
           <QueueStaleSection key={`stale-${data.clinic.rowVersion}`} clinic={data.clinic} onSaved={afterSave} />
@@ -308,42 +307,6 @@ function PatientRegistrationSection({ clinic, onSaved }: { clinic: ClinicProfile
             <label key={type} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-[15px] hover:bg-canvas">
               <input type="checkbox" className="size-5 accent-brand" checked={types.has(type)} onChange={() => toggle(type)} />
               {t(`identifier.${type}`)}
-            </label>
-          ))}
-        </fieldset>
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("common.save")}</Button>
-        </div>
-      </form>
-    </Section>
-  );
-}
-
-/** D12: whether patients pay before seeing the doctor. Urgent patients are never held. */
-function PaymentTimingSection({ clinic, onSaved }: { clinic: ClinicProfile; onSaved: (o: TranslationKey | null) => void }) {
-  const { t } = useI18n();
-  const [timing, setTiming] = useState<PaymentTiming>(clinic.paymentTiming);
-  const { busy, error, run } = useSave(onSaved);
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    void run(async (key) => { await updateBillingSettings(clinic.id, clinic.rowVersion, timing, key); });
-  }
-
-  return (
-    <Section title={t("settings.paymentTitle")} intro={t("settings.paymentIntro")}>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-        {error && <Alert>{t(error)}</Alert>}
-        <fieldset className="flex flex-col gap-2">
-          <legend className="sr-only">{t("settings.paymentTitle")}</legend>
-          {(["before_doctor", "after_visit"] as const).map((option) => (
-            <label key={option} className="flex items-start gap-3 rounded-lg border border-line p-3 text-[15px] hover:bg-canvas">
-              <input type="radio" name="payment-timing" className="mt-1 size-5 accent-brand" checked={timing === option}
-                onChange={() => setTiming(option)} />
-              <span>
-                <span className="block font-semibold">{t(`settings.payment.${option}`)}</span>
-                <span className="block text-sm text-muted">{t(`settings.payment.${option}Hint`)}</span>
-              </span>
             </label>
           ))}
         </fieldset>

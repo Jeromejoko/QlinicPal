@@ -114,7 +114,8 @@ Still to do:
 ## 1c. Queue and Laboratory alignment (03.08d) ⏳ after the four pull requests are merged
 Pull requests [#165](https://github.com/Jeromejoko/QlinicPal/pull/165) (payment gate),
 [#166](https://github.com/Jeromejoko/QlinicPal/pull/166) (Close consultation, follow-ups, backlogs),
-[#167](https://github.com/Jeromejoko/QlinicPal/pull/167) (screens) and the Finance and clean-up pull request go out
+[#167](https://github.com/Jeromejoko/QlinicPal/pull/167) (screens) and
+[#168](https://github.com/Jeromejoko/QlinicPal/pull/168) (Finance and clean-up) go out
 **together**: the screens need the new commands, and the last migration drops the old ones. Spec:
 `docs/feature-specs/03.08d-payment-gate-and-boards.md`.
 

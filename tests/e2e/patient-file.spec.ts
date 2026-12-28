@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// UX restructure PR 7: the patient file's tabs and actions, per role. Synthetic patients and medicines only.
+// Screen standard, phase 4: the patient's page, per role: visits, what stands beside them, and the links to the rest. Synthetic patients and medicines only.
 const DOCTOR = ["patient.read", "patient.create", "patient.update", "visit.checkin", "queue.manage", "visit.assign", "visit.close_clinical",
   "appointment.manage", "triage.record", "clinical.read", "clinical.write", "clinical.sign", "prescription.create", "lab.request",
   "lab.result.read"];
@@ -37,67 +37,121 @@ async function open(page: Page, state: MockState) {
   await page.goto("/patients/p-1");
   await expect(page.getByTestId("profile-number")).toHaveText("ESP-000001");
 }
-const tabs = (page: Page) => page.getByRole("navigation", { name: "Dossier du patient" }).getByRole("link");
+const links = (page: Page) => page.getByTestId("patient-links").getByRole("link");
+const pastVisit = (state: MockState) => {
+  state.visits.push({ id: "v-0", patient_id: "p-1", ticket_number: 4, visit_type: "consultation", priority: "normal", status: "clinically_closed",
+    waiting_for: "doctor", checked_in_at: "2026-11-20T08:00:00.000Z", ticket_date: "2026-11-20", called_at: null, closed_at: "2026-11-20T10:00:00.000Z",
+    outcome: "home", row_version: 5, with_name: "Dr Daniel", department_id: null, assigned_membership_id: "m-doctor" });
+  state.notes.push({ id: "n-1", visit_id: "v-0", kind: "consultation", mine: true, author_name: "Dr Daniel", current_version: 1, row_version: 2, draft: null,
+    amend_reason: null, versions: [{ version: 1, signed_at: "2026-11-20T09:30:00Z", signed_by_name: "Dr Daniel", reason: null,
+      content: { complaint: "Fièvre", diagnoses: [{ code: null, label: "Paludisme simple", certainty: "confirmed" }],
+        prescription: [{ medicine: "Artéméther" }] } }] } as unknown as MockState["notes"][number]);
+};
 
-test("a doctor: five tabs, and the actions open the patient's current visit", async ({ page }) => {
+test("a doctor: one line per visit, allergies and medicines beside, and Open visit as the main button", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR, true);
+  pastVisit(state);
+  state.clinical["p-1"] = { vitals: [], no_known_allergies: null, items: [
+    { id: "i-1", kind: "allergy", label: "Pénicilline", detail: null, year: null, status: null, allergy_type: "drug", severity: null, row_version: 1 },
+    { id: "i-2", kind: "medication", label: "Metformine 500 mg", detail: null, year: null, status: "active", allergy_type: null, severity: null, row_version: 1 }] };
   await open(page, state);
-  await expect(tabs(page)).toHaveText(["Résumé", "Détails", "Visites", "Laboratoire", "Ordonnances"]);
-  await expect(tabs(page).first()).toHaveAttribute("aria-current", "page");
-  const actions = page.getByTestId("patient-actions").getByRole("link");
-  await expect(actions).toHaveText(["Prendre rendez-vous", "Demander un examen", "Prescrire"]);
-  await expect(actions.nth(1)).toHaveAttribute("href", "/visits/v-1/notes");
+  await expect(page.getByTestId("patient-open-visit")).toHaveAttribute("href", "/visits/v-1/notes");
+  await expect(page.getByRole("button", { name: "Enregistrer l'arrivée" })).toHaveCount(0);
+  await expect(page.getByTestId("side-allergies")).toContainText("Pénicilline");
+  await expect(page.getByTestId("side-medicines")).toContainText("Metformine 500 mg");
+  await expect(links(page)).toHaveText(["Tous les résultats", "Toutes les ordonnances", "Antécédents médicaux", "Informations personnelles"]);
 
-  // Prescriptions: loaded when the tab is opened (written to the access list), never before.
+  const rows = page.getByTestId("past-visit");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Aujourd'hui");
+  await expect(rows.first().getByTestId("visit-line")).toHaveCount(0);
+  await expect(rows.nth(1)).toContainText("Consultation, Dr Daniel");
+  await expect(rows.nth(1).getByTestId("visit-line")).toHaveText("Paludisme simple. 1 médicament prescrit.");
+  await rows.nth(1).getByRole("button").first().click();
+  await expect(rows.nth(1).getByTestId("visit-more")).toContainText("Retour à domicile");
+  await expect(rows.nth(1).getByRole("link", { name: "Ordonnance" })).toHaveAttribute("href", "/visits/v-0/notes/n-1/prescription");
+
+  // An allergy changed here keeps the visits' lines.
+  await page.getByRole("button", { name: "Modifier · Allergies" }).click();
+  const dialog = page.getByTestId("allergies-dialog");
+  await dialog.getByRole("button", { name: "Ajouter une allergie" }).click();
+  await dialog.getByLabel("Allergique à").fill("Arachide");
+  await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByTestId("side-allergies")).toContainText("Arachide");
+  await page.keyboard.press("Escape");
+  await expect(rows.nth(1).getByTestId("visit-line")).toHaveText("Paludisme simple. 1 médicament prescrit.");
+
+  // Prescriptions: read when opened (written to the access list), never before.
   expect(state.rpcCalls.some((c) => c.name === "list_patient_prescriptions")).toBe(false);
-  await tabs(page).filter({ hasText: "Ordonnances" }).click();
+  await links(page).filter({ hasText: "Toutes les ordonnances" }).click();
   await expect(page).toHaveURL(/\/patients\/p-1\?tab=prescriptions$/);
+  await expect(page.getByTestId("allergy-banner")).toContainText("Pénicilline");
   const rx = page.getByTestId("patient-prescription");
   await expect(rx).toHaveCount(1);
   await expect(rx).toContainText("Amoxicilline 500 mg, gélule");
   // 11.01: where the medicine stands at the pharmacy.
   await expect(rx).toContainText("Donné en partie");
-  await expect(rx).toContainText("Dr Daniel · Centre Espoir");
   await expect(rx).toContainText("Modifiée");
   await expect(rx.getByRole("link", { name: "Imprimer" })).toHaveAttribute("href", "/visits/v-0/notes/n-1/prescription");
-  // UAT-37: the identity cards are on the Details tab.
-  await expect(page.getByRole("heading", { name: "Identité" })).toHaveCount(0);
-
-  await page.getByTestId("patient-actions").getByRole("link", { name: "Prescrire" }).click();
-  await expect(page).toHaveURL(/\/visits\/v-1\/notes$/);
+  await page.getByRole("link", { name: "← NGO TESTA Hélène" }).click();
+  await expect(page.getByTestId("visit-history")).toBeVisible();
 });
 
-test("without an open visit, Prescribe asks to check the patient in first", async ({ page }) => {
+test("a database older than the app: the visits show without their line", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
+  pastVisit(state);
+  state.oldPharmacy = true;
   await open(page, state);
-  await page.getByTestId("patient-actions").getByRole("button", { name: "Prescrire" }).click();
-  await expect(page.getByRole("status")).toHaveText("Ce patient n'a pas de visite en cours. Enregistrez d'abord son arrivée.");
-  await expect(page.getByRole("heading", { name: "Enregistrer l'arrivée du patient" })).toBeVisible();
+  await expect(page.getByTestId("past-visit")).toContainText("Consultation, Dr Daniel");
+  await expect(page.getByTestId("side-allergies")).toBeVisible();
+  await expect(page.getByTestId("visit-line")).toHaveCount(0);
 });
 
-test("a cashier: Billing tab instead of the clinical ones; New bill goes on the open visit", async ({ page }) => {
+test("a cashier: nothing medical, Bills with New bill on the open visit", async ({ page }) => {
   const state = freshState();
   seed(state, CASHIER, true);
+  pastVisit(state);
   await open(page, state);
-  await expect(tabs(page)).toHaveText(["Résumé", "Détails", "Visites", "Facturation"]);
-  await expect(page.getByTestId("patient-actions").getByRole("link")).toHaveText(["Nouvelle facture"]);
-  await expect(page.getByTestId("patient-actions").getByRole("link", { name: "Nouvelle facture" }))
-    .toHaveAttribute("href", "/finance/invoices/visits/v-1");
-  await tabs(page).filter({ hasText: "Facturation" }).click();
+  await expect(links(page)).toHaveText(["Informations personnelles", "Factures"]);
+  await expect(page.getByTestId("past-visit").nth(1)).toContainText("Consultation, Dr Daniel");
+  await expect(page.getByRole("main")).not.toContainText("Paludisme");
+  await expect(page.getByTestId("side-allergies")).toHaveCount(0);
+  expect(state.rpcCalls.some((c) => c.name === "get_patient_clinical")).toBe(false);
+  await links(page).filter({ hasText: "Factures" }).click();
+  await expect(page.getByRole("link", { name: "Nouvelle facture" })).toHaveAttribute("href", "/finance/invoices/visits/v-1");
   await expect(page.getByTestId("patient-billing")).toContainText("Reste dû");
   expect(state.rpcCalls.some((c) => c.name === "list_patient_prescriptions")).toBe(false);
 });
 
-test("reception: Overview, Details and Visits only, and only Book appointment", async ({ page }) => {
+test("reception: Check in is the one main button, Book a link; no medical part, also by its address", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   await open(page, state);
-  await expect(tabs(page)).toHaveText(["Résumé", "Détails", "Visites"]);
-  await expect(page.getByTestId("patient-actions").getByRole("link")).toHaveText(["Prendre rendez-vous"]);
-  // A tab the person may not see falls back to the Overview.
-  await page.goto("/patients/p-1?tab=prescriptions");
-  await expect(tabs(page).first()).toHaveAttribute("aria-current", "page");
+  await expect(links(page)).toHaveText(["Informations personnelles"]);
+  await expect(page.getByTestId("patient-book")).toHaveText("Rendez-vous");
+  await expect(page.getByTestId("side-appointment")).toContainText("Aucun prévu");
+  await page.getByTestId("side-appointment").getByRole("link", { name: "Tous les rendez-vous" }).click();
+  await expect(page.getByTestId("patient-appointments")).toBeVisible();
+  // A part the person may not see gives the page itself.
+  for (const tab of ["prescriptions", "medical", "lab", "billing"]) {
+    await page.goto(`/patients/p-1?tab=${tab}`);
+    await expect(page.getByTestId("visit-history")).toBeVisible();
+  }
   await expect(page.getByTestId("patient-prescriptions")).toHaveCount(0);
+  await page.getByTestId("page-action").getByRole("button", { name: "Enregistrer l'arrivée" }).click();
+  await expect(page.getByRole("heading", { name: "Enregistrer l'arrivée du patient" })).toBeVisible();
+});
+
+test("on a phone, the allergies come before the visits and nothing is wider than the screen", async ({ page }) => {
+  const state = freshState();
+  seed(state, DOCTOR);
+  pastVisit(state);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await open(page, state);
+  const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+  await expect(page.getByTestId("visit-line")).toBeVisible();
+  expect(await y("side-allergies")).toBeLessThan(await y("visit-history"));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

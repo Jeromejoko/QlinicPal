@@ -9,7 +9,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import { getPatientClinical, type Clinical } from "./api";
 import { programmeName } from "./chronic-format";
 import { ChronicSection, PastDiagnoses } from "./ChronicSection";
-import { Allergies, chartTargets, ItemList } from "./ClinicalCard";
+import { Allergies, AllergyLine, chartTargets, ItemList } from "./ClinicalCard";
 import type { VisitNotes } from "./notes-api";
 import { SidePart, textLink } from "./parts";
 import { TrendCharts } from "./TrendCharts";
@@ -34,7 +34,6 @@ export function ConsultationSide({ organizationId, patientId, ageYears, activeVi
 
   if (error) return <Alert>{t(error)}</Alert>;
   if (!clinical) return <p className="text-muted">{t("common.loading")}</p>;
-  const allergies = clinical.items.filter((i) => i.kind === "allergy");
   const takes = clinical.items.filter((i) => i.kind === "medication" && i.status !== "stopped").map((i) => i.label);
   const illnesses = [...new Set([
     ...clinical.chronic.filter((c) => !c.endedAt).map((c) => programmeName(t, c)),
@@ -50,10 +49,7 @@ export function ConsultationSide({ organizationId, patientId, ageYears, activeVi
     <aside data-testid="consultation-side" className="flex flex-col gap-6" aria-label={t("clinical.title")}>
       <SidePart title={t("clinical.allergies")} testId="side-allergies"
         action={rights.write ? link("cons.change", "allergies", "clinical.allergies") : null}>
-        {allergies.length > 0 ? (
-          <p className="flex flex-wrap gap-1.5">{allergies.map((a) => <Badge key={a.id} tone="danger">{a.label}</Badge>)}</p>
-        ) : clinical.noKnownAllergies ? <p className="text-[15px]">{t("clinical.nka")}</p>
-          : <p className="text-[15px] font-semibold text-danger" data-testid="allergies-not-asked">{t("clinical.notAsked")}</p>}
+        <AllergyLine clinical={clinical} />
         {(takes.length > 0 || illnesses.length > 0) && (
           <p className="text-[15px] text-muted" data-testid="side-background">
             {[takes.length ? t("cons.takes", { list: takes.join(", ") }) : null,

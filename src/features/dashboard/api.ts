@@ -75,7 +75,7 @@ export const SETUP_TASKS = [
   { key: "clinic_details", to: "/settings" },
   { key: "departments", to: "/settings/departments" },
   { key: "prices", to: "/settings/services" },
-  { key: "medicine_prices", to: "/pharmacy?tab=stock" },
+  { key: "medicine_prices", to: "/stock" },
   { key: "reagents", to: "/stock/reagents" },
   { key: "team", to: "/staff" },
   { key: "opening_hours", to: "/staff" },

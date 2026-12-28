@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextField } from "@/components/ui/Field";
-import { buttonClass, cardClass } from "@/components/ui/styles";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { buttonClass, panelClass } from "@/components/ui/styles";
 import type { PrescriptionItem } from "@/features/clinical/notes-api";
 import { MedicineLine } from "@/features/clinical/PlanEditors";
 import { patientAge, patientName } from "@/features/patients/format";
+import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
@@ -16,10 +19,10 @@ import { formatPhone } from "@/lib/phone";
 import { parseQuantity, stockOnHand, type Location, type OnHand } from "./api";
 import { useDay, useQuantity } from "./helpers";
 import {
-  billPrescription, dispensePrescription, getPrescriptionDispensing, listBatchRecipients, listDispensations, listPharmacyQueue, returnDispensed,
+  billPrescription, dispensePrescription, getPrescriptionDispensing, listBatchRecipients, listDispensations, returnDispensed,
   type Decision, type Dispensation, type LineState, type Recipient, type Rx, type SaleRecipient, type RxGiven, type RxLine, type RxPatient,
 } from "./pharmacy-api";
-import { AreaTexts } from "@/components/AreaTexts";
+import { rxStage, ticketCode } from "./pharmacy-board";
 
 const STATE_TONE: Record<LineState, "brand" | "success" | "neutral" | "danger"> = {
   open: "brand", partial: "brand", done: "success", closed: "neutral",
@@ -50,73 +53,12 @@ function PatientLine({ patient }: { patient: RxPatient }) {
   );
 }
 
-/** "To give out": the site's prescriptions with a line still to give, oldest first. */
-export function DispenseQueue({ organizationId, location }: { organizationId: string; location: Location }) {
-  const { t } = useI18n();
-  const when = useWhen();
-  const [rows, setRows] = useState<Rx[] | null>(null);
-  // "?note=<id>" (the queue board's Pharmacy tag, 03.08c-queue-simplify.md) opens that prescription at once.
-  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get("note"));
-  const [error, setError] = useState<TranslationKey | null>(null);
-
-  const refresh = useCallback(async () => {
-    try {
-      setRows(await listPharmacyQueue(organizationId, location.facilityId));
-      setError(null);
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-    }
-  }, [organizationId, location.facilityId]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
-    void refresh();
-  }, [refresh]);
-
-  if (open) {
-    return <RxPanel organizationId={organizationId} location={location} noteId={open}
-      onBack={() => { setOpen(null); void refresh(); }} />;
-  }
-  return (
-    <div className="flex flex-col gap-3" data-testid="pharmacy-queue">
-      {error && <Alert>{t(error)}</Alert>}
-      {!rows && !error && <p className="text-muted">{t("common.loading")}</p>}
-      {rows && rows.length === 0 && <p className="text-muted">{t("pharmacy.queueEmpty")}</p>}
-      {rows?.map((rx) => (
-        <div key={rx.noteId} className={`${cardClass} flex flex-col gap-2 p-4`} data-testid="pharmacy-rx">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <PatientLine patient={rx.patient} />
-            <Button variant={rx.state === "open" ? "primary" : "secondary"}
-              aria-label={t("pharmacy.serveTitle", { name: patientName(rx.patient) })} onClick={() => setOpen(rx.noteId)}>
-              {t("pharmacy.serve")}
-            </Button>
-          </div>
-          <p className="text-sm text-muted">
-            {rx.serviceLabel ? <span className="font-mono text-base font-bold text-ink" data-testid="pharmacy-number">{rx.serviceLabel}</span>
-              : t("pharmacy.ticket", { n: rx.ticketNumber })} · {t("pharmacy.rxBy", { name: rx.doctorName ?? "—", when: when(rx.signedAt, rx.timezone) })}
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {rx.lines.map((l) => (
-              <li key={l.index}>
-                <Badge tone={STATE_TONE[l.state]}>{l.item.medicine} · {t(`pharmacy.state.${l.state}`)}</Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** One prescription: what was given, take back, and give out what is still open. */
-export function RxPanel(props: { organizationId: string; location: Location; noteId: string; onBack: () => void }) {
-  return <AreaTexts areas="queue"><RxPanelBody {...props} /></AreaTexts>;
-}
-
-function RxPanelBody({ organizationId, location, noteId, onBack }: {
-  organizationId: string; location: Location; noteId: string; onBack: () => void;
+/** One prescription (its ticket's page): what is still to give, what was given, and take back. */
+export function RxSheet({ organizationId, location, noteId, back }: {
+  organizationId: string; location: Location; noteId: string; back: ReactNode;
 }) {
   const { t } = useI18n();
+  const { clinic } = useClinic();
   const when = useWhen();
   const [rx, setRx] = useState<Rx | null>(null);
   const [stock, setStock] = useState<OnHand[]>([]);
@@ -140,24 +82,30 @@ function RxPanelBody({ organizationId, location, noteId, onBack }: {
     void reload();
   }, [reload]);
 
+  const step = rx && rxStage(rx);
+  // Prepared and not paid: whoever takes money goes to the bill; the others see that it waits.
+  const toPay = rx && step?.stage === "pay" && step.prepared;
   return (
     <div className="flex flex-col gap-4" data-testid="pharmacy-rx-panel">
-      <div>
-        <button type="button" onClick={onBack} className={buttonClass("secondary", "md")}>{t("pharmacy.back")}</button>
-      </div>
+      <PageHeader back={back} title={rx ? <span data-testid="ticket-code">{ticketCode(t, { kind: "rx", code: rx.serviceLabel, ticketNumber: rx.ticketNumber })}</span>
+        : t("nav.pharmacy")}
+        action={!toPay ? null : clinic?.permissions.has("payment.record")
+          ? <Link to={`/finance/invoices/visits/${rx.visitId}`} className={buttonClass("solid")} data-testid="rx-pay">{t("stage.paymentAction")}</Link>
+          : <span className="text-sm font-semibold text-muted" data-testid="card-waiting">{t("stage.waitingPayment")}</span>} />
       {error && <Alert>{t(error)}</Alert>}
       {done && <Alert tone="info">{done}</Alert>}
       {!rx && !error && <p className="text-muted">{t("common.loading")}</p>}
       {rx && (
         <>
-          <div className="flex flex-col gap-1">
+          <section className={`${panelClass} flex flex-col gap-1 p-5`} data-testid="ticket-sheet">
             <h2 className="text-lg"><PatientLine patient={rx.patient} /></h2>
             <p className="text-sm text-muted">
-              {t("pharmacy.ticket", { n: rx.ticketNumber })} · {t("pharmacy.rxBy", { name: rx.doctorName ?? "—", when: when(rx.signedAt, rx.timezone) })}
+              {t("pharmacy.rxBy", { name: rx.doctorName ?? "—", when: when(rx.signedAt, rx.timezone) })}
               {rx.amended && <> · {t("file.amended")}</>}
             </p>
-          </div>
+          </section>
           <DispenseForm key={formKey} organizationId={organizationId} location={location} rx={rx} stock={stock}
+            waiting={!!toPay}
             onSaved={(next) => { setRx(next); setDone(t("pharmacy.saved")); setError(null); void reload(); }}
             onStale={() => void reload()} />
           <GivenHistory organizationId={organizationId} rx={rx}
@@ -170,8 +118,19 @@ function RxPanelBody({ organizationId, location, noteId, onBack }: {
 
 interface LineDraft { choice: Choice; itemId: string; quantity: string; lotId: string }
 
-function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }: {
-  organizationId: string; location: Location; rx: Rx; stock: OnHand[]; onSaved: (rx: Rx) => void; onStale: () => void;
+/** What was already chosen for the bill is not asked again: the medicine, and what is left of the billed quantity. */
+function fromBill(rx: Rx, line: RxLine): LineDraft {
+  const bill = rx.bills.find((b) => b.index === line.index);
+  const left = bill ? bill.quantity - line.given.reduce((a, g) => a + (g.itemId === bill.itemId ? g.quantity ?? 0 : 0), 0) : 0;
+  if (!bill || left <= 0) return { choice: "later", itemId: "", quantity: "", lotId: "" };
+  const asked = /^\s*\d+\s*$/.test(line.item.quantity ?? "") ? Number(line.item.quantity) : null;
+  return { choice: asked !== null && bill.quantity < asked ? "partial" : "full", itemId: bill.itemId, quantity: String(left), lotId: "" };
+}
+
+function DispenseForm({ organizationId, location, rx, stock, waiting, onSaved, onStale }: {
+  organizationId: string; location: Location; rx: Rx; stock: OnHand[];
+  /** The bill is not paid yet: giving is not the page's main step. */
+  waiting: boolean; onSaved: (rx: Rx) => void; onStale: () => void;
 }) {
   const { t } = useI18n();
   const qty = useQuantity();
@@ -186,7 +145,7 @@ function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }:
   if (openLines.length === 0) return null;
 
   const usable = stock.filter((r) => !r.item.archived && r.lots.some((l) => !l.expired && l.quantity > 0));
-  const draft = (i: number): LineDraft => drafts[i] ?? { choice: "later", itemId: "", quantity: "", lotId: "" };
+  const draft = (i: number): LineDraft => drafts[i] ?? fromBill(rx, rx.lines.find((l) => l.index === i)!);
   const set = (i: number, patch: Partial<LineDraft>) => setDrafts((d) => ({ ...d, [i]: { ...draft(i), ...patch } }));
 
   // Pay before service: the priced lines being given that have no bill yet, or a bill for another medicine or quantity.
@@ -198,6 +157,7 @@ function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }:
     const bill = rx.bills.find((b) => b.index === l.index);
     return bill && bill.itemId === d.itemId && bill.quantity >= amount ? [] : [{ index: l.index, itemId: d.itemId, quantity: amount }];
   }) : [];
+  const giving = openLines.every((l) => ["later", "full", "partial"].includes(draft(l.index).choice));
   async function bill() {
     setBusy(true);
     setError(null);
@@ -235,7 +195,7 @@ function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }:
 
   return (
     <form onSubmit={(e) => void submit(e)} aria-label={t("pharmacy.serveTitle", { name: patientName(rx.patient) })}
-      className={`${cardClass} flex flex-col gap-4 p-4`}>
+      className={`${panelClass} flex flex-col gap-4 p-5`}>
       {error && <Alert>{t(error)}</Alert>}
       <ol className="flex flex-col gap-4">
         {openLines.map((l) => {
@@ -292,7 +252,7 @@ function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }:
               {giving && row && (
                 <p className="text-sm text-muted">
                   {row.item.priceMinor !== null
-                    ? <>{t("pharmacy.price", { price: fmt(row.item.priceMinor, row.item.currency) })} {t("pharmacy.wholeUnits")}</>
+                    ? <>{t("pharmacy.price", { price: fmt(row.item.priceMinor, row.item.currency) })} · {t("pharmacy.wholeUnits")}</>
                     : t("pharmacy.noPrice")}
                 </p>
               )}
@@ -313,11 +273,12 @@ function DispenseForm({ organizationId, location, rx, stock, onSaved, onStale }:
       {rx.payFirst && <p className="text-sm text-muted">{t("pharmacy.payFirstHelp")}</p>}
       <div className="flex flex-wrap gap-2">
         {toBill.length > 0 && (
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => void bill()} data-testid="rx-bill">
+          <Button type="button" variant={waiting ? "quiet" : "solid"} disabled={busy} onClick={() => void bill()} data-testid="rx-bill">
             {t("pharmacy.billFirst")}
           </Button>
         )}
-        <Button type="submit" disabled={busy}>{t("pharmacy.confirm")}</Button>
+        {/* One main button: bill first, then give. */}
+        <Button type="submit" variant={toBill.length > 0 || waiting ? "quiet" : "solid"} disabled={busy}>{t(giving ? "pharmacy.giveMedicine" : "pharmacy.confirm")}</Button>
       </div>
     </form>
   );
@@ -331,8 +292,8 @@ function GivenHistory({ organizationId, rx, onReturned }: {
   const [taking, setTaking] = useState<string | null>(null);
   if (lines.length === 0) return null;
   return (
-    <div className={`${cardClass} flex flex-col gap-3 p-4`} data-testid="pharmacy-given">
-      <h3 className="font-bold">{t("pharmacy.tab.given")}</h3>
+    <div className={`${panelClass} flex flex-col gap-3 p-5`} data-testid="pharmacy-given">
+      <h3 className="font-bold">{t("pharmacy.givenTitle")}</h3>
       <ul className="flex flex-col gap-3">
         {lines.map((l) => (
           <li key={l.index} className="flex flex-col gap-1">
@@ -447,52 +408,33 @@ function ReturnForm({ organizationId, g, max, medicine, onCancel, onReturned }: 
   );
 }
 
-const localToday = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
-
-/** "Given out": what the pharmacy gave on one day, to reopen a prescription and take medicine back. */
-export function GivenOut({ organizationId, location }: { organizationId: string; location: Location }) {
+/** The medicines given on one day, for History: each opens its prescription. */
+export function GivenOut({ organizationId, facilityId, dayIso }: { organizationId: string; facilityId: string; dayIso: string }) {
   const { t } = useI18n();
   const qty = useQuantity();
   const when = useWhen();
-  const [dayIso, setDayIso] = useState(localToday);
   const [rows, setRows] = useState<Dispensation[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
-  const refresh = useCallback(async () => {
-    if (!dayIso) return;
-    try {
-      setRows(await listDispensations(organizationId, location.facilityId, dayIso, dayIso));
-      setError(null);
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-    }
-  }, [organizationId, location.facilityId, dayIso]);
-
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
-    void refresh();
-  }, [refresh]);
+    let live = true;
+    listDispensations(organizationId, facilityId, dayIso, dayIso).then((r) => { if (live) { setRows(r); setError(null); } },
+      (caught: unknown) => { if (live) setError(errorMessageKey(caught)); });
+    return () => { live = false; };
+  }, [organizationId, facilityId, dayIso]);
 
-  if (open) {
-    return <RxPanel organizationId={organizationId} location={location} noteId={open}
-      onBack={() => { setOpen(null); void refresh(); }} />;
-  }
   return (
-    <div className="flex flex-col gap-3" data-testid="pharmacy-given-out">
-      <div className="w-44"><TextField type="date" label={t("pharmacy.day")} value={dayIso} onChange={(e) => setDayIso(e.target.value)} /></div>
+    <section aria-labelledby="given-title" className="flex flex-col gap-3" data-testid="pharmacy-given-out">
+      <h2 id="given-title" className="text-lg font-bold">{t("pharmacy.givenTitle")}</h2>
       {error && <Alert>{t(error)}</Alert>}
       {rows && rows.length === 0 && <p className="text-muted">{t("pharmacy.givenEmpty")}</p>}
       {rows?.map((d) => (
-        <div key={d.id} className={`${cardClass} flex flex-col gap-2 p-4`} data-testid="pharmacy-dispensation">
+        <div key={d.id} className={`${panelClass} flex flex-col gap-2 p-4`} data-testid="pharmacy-dispensation">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <PatientLine patient={d.patient} />
-            <Button variant="secondary" aria-label={t("pharmacy.openRxTitle", { name: patientName(d.patient) })} onClick={() => setOpen(d.noteId)}>
+            <Link to={`/pharmacy/rx/${d.noteId}`} className={buttonClass("soft")} aria-label={t("pharmacy.openRxTitle", { name: patientName(d.patient) })}>
               {t("pharmacy.openRx")}
-            </Button>
+            </Link>
           </div>
           <p className="text-sm text-muted">{when(d.dispensedAt, d.timezone)} · {d.byName ?? "—"} · {d.locationName}</p>
           <ul className="flex flex-col gap-1 text-[15px]">
@@ -506,11 +448,11 @@ export function GivenOut({ organizationId, location }: { organizationId: string;
           </ul>
         </div>
       ))}
-    </div>
+    </section>
   );
 }
 
-/** Batch recall: who received medicine from each batch of one item at this pharmacy. */
+/** Batch recall: who received medicine from each batch of one item. */
 export function RecallPanel({ organizationId, row, onClose }: { organizationId: string; row: OnHand; onClose: () => void }) {
   const { t } = useI18n();
   const qty = useQuantity();
@@ -518,7 +460,8 @@ export function RecallPanel({ organizationId, row, onClose }: { organizationId: 
   const [lotId, setLotId] = useState<string | null>(null);
   const [rows, setRows] = useState<{ patients: Recipient[]; sales: SaleRecipient[] } | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const lots = row.lots.filter((l) => l.batchNumber);
+  // A batch in several places is one batch.
+  const lots = [...new Map(row.lots.filter((l) => l.batchNumber).map((l) => [l.lotId, l])).values()];
 
   async function show(id: string) {
     setLotId(id);

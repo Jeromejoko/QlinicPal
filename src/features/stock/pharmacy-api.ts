@@ -170,6 +170,18 @@ export const createCounterSale = (organizationId: string, locationId: string, li
 export const listCounterSales = (organizationId: string, facilityId: string, from: string, to: string) =>
   call<SaleJson[]>("list_counter_sales", { p_organization_id: organizationId, p_facility_id: facilityId, p_from: from, p_to: to })
     .then((rows) => rows.map(toSale));
+/** One sale, for its page. TD-319: an older database gives it from the list of the last year. */
+export async function getCounterSale(organizationId: string, facilityId: string, saleId: string): Promise<Sale> {
+  try {
+    return toSale(await call<SaleJson>("get_counter_sale", { p_organization_id: organizationId, p_sale_id: saleId }));
+  } catch (caught) {
+    if ((caught as { code?: unknown } | null)?.code !== "PGRST202") throw caught;
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    const sale = (await listCounterSales(organizationId, facilityId, day(364), day(-1))).find((s) => s.saleId === saleId);
+    if (!sale) throw new Error("NOT_FOUND", { cause: caught });
+    return sale;
+  }
+}
 export const handOverCounterSale = (organizationId: string, saleId: string, idempotencyKey: string) =>
   call<SaleJson>("hand_over_counter_sale", { p_organization_id: organizationId, p_sale_id: saleId, p_idempotency_key: idempotencyKey })
     .then(toSale);

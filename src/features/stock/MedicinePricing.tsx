@@ -2,17 +2,17 @@ import { useState, type FormEvent } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { TextField } from "@/components/ui/Field";
+import { SelectField, TextField } from "@/components/ui/Field";
 import { amountInput, parseAmount } from "@/features/billing/amount";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { format, money, type CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { needsPrice, parseQuantity, type Item } from "./api";
+import { needsPrice, parseQuantity, type Item, type Location } from "./api";
 import { addMedicine, setMedicinePrice, setPrescriptionOnly } from "./pharmacy-api";
 
-// Backlog tasks 11-12: add a medicine with its selling price, and set or change a medicine's price, from Pharmacy → Stock.
+// Backlog tasks 11-12: add a medicine with its selling price, and set or change a medicine's price, on the Stock page.
 // Texts are in the "billing" language area, loaded by the page that shows these.
 
 function usePrice() {
@@ -20,13 +20,16 @@ function usePrice() {
   return (minor: number, currency: CurrencyCode) => format(money(minor, currency), locale === "fr" ? "fr-CM" : "en-CM");
 }
 
-/** "Add a medicine": name, code, unit, minimum, selling price (required), and optionally a first delivery to this pharmacy. */
-export function AddMedicineForm({ organizationId, locationId, currency, canReceive, onCancel, onAdded }: {
-  organizationId: string; locationId: string; currency: CurrencyCode; canReceive: boolean;
+/** "Add a medicine": name, code, unit, minimum, selling price (required), and optionally a first delivery to a pharmacy. */
+export function AddMedicineForm({ organizationId, locations, currency, canReceive, onCancel, onAdded }: {
+  organizationId: string;
+  /** The pharmacies a first delivery can go to. */
+  locations: Location[]; currency: CurrencyCode; canReceive: boolean;
   onCancel: () => void; onAdded: (item: Item, message: string) => void;
 }) {
   const { t } = useI18n();
   const price = usePrice();
+  const [locationId, setLocationId] = useState(locations[0]?.id ?? "");
   const [form, setForm] = useState({ name: "", code: "", unit: "", minLevel: "0", price: "", quantity: "", batch: "", expiry: "" });
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,6 +82,14 @@ export function AddMedicineForm({ organizationId, locationId, currency, canRecei
         <fieldset className="flex flex-col gap-3 border-t border-line-soft pt-4">
           <legend className="text-[15px] font-semibold">{t("medicine.firstTitle")}</legend>
           <p className="text-sm text-muted">{t("medicine.firstHint")}</p>
+          {locations.length > 1 && (
+            <div className="sm:w-72">
+              <SelectField label={t("pharmacy.location")} value={locationId}
+                onChange={(e) => { setLocationId(e.target.value); setRequestKey(newIdempotencyKey()); }}>
+                {locations.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.siteName}</option>)}
+              </SelectField>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-3">
             <TextField label={t("medicine.quantity")} inputMode="decimal" value={form.quantity} onChange={set("quantity")} />
             <TextField label={t("medicine.batch")} value={form.batch} onChange={set("batch")} maxLength={40} />

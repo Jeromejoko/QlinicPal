@@ -77,7 +77,7 @@ test("patient page: upcoming soonest first with how it is paid, past with what h
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=appointments");
   const upcoming = page.getByTestId("upcoming-appointment");
   await expect(upcoming).toHaveCount(2);
   await expect(upcoming.nth(0)).toContainText("10:00");
@@ -100,7 +100,7 @@ test("patient page: Move opens the booking form prefilled and keeps the payment;
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=appointments");
   const first = page.getByTestId("upcoming-appointment").nth(0);
   await first.getByRole("button", { name: /^Déplacer/ }).click();
   const move = page.getByRole("form", { name: "Déplacer à un autre moment" });
@@ -126,7 +126,7 @@ test("patient page: Take payment on a later appointment stores Free", async ({ p
   const state = freshState();
   seed(state, RECEPTION);
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=appointments");
   const later = page.getByTestId("upcoming-appointment").nth(1);
   await later.getByTestId("upcoming-take-payment").click();
   await page.getByTestId("prepay-dialog").getByTestId("prepay-choice-free").click();

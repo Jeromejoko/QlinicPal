@@ -21,7 +21,7 @@ function as(permissions: string[]) {
 
 test("the owner sees the items in the order of a patient's day, then Reports and a closed Admin group", async ({ page }) => {
   await signIn(page, as(["clinic.settings.manage", "staff.manage", "patient.read", "patient.create", "queue.manage",
-    "appointment.manage", "invoice.read", "invoice.void", "finance.reports.read", "stock.read", "lab.catalog.manage",
+    "appointment.manage", "invoice.read", "invoice.void", "finance.reports.read", "stock.read", "pharmacy.dispense", "lab.catalog.manage",
     "lab.worklist.read", "reports.operational.read", "clinical.read", "clinical.write"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
   await expect(page.getByTestId("shell-clinic")).toHaveText("Clinique Espoir");

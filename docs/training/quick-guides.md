@@ -50,20 +50,20 @@ under **Administration**, at the bottom of the menu.
    / A mistake in vital signs: strike them with a reason, then enter the right ones (nothing is erased).
 3. **Patients → Suivi chronique** : patients suivis (hypertension, diabète…) et ceux à revoir. / Patients followed for chronic
    conditions, and those due.
-4. **Pharmacie → À donner** : ouvrez l'ordonnance du patient et, pour chaque médicament, choisissez l'article, la quantité,
+4. **Pharmacie** : À payer → À donner → Terminé, avec le numéro du patient. **Préparer** : pour chaque médicament, choisissez l'article, la quantité,
    « Tout donner » ou « Donner une partie », ou « Non disponible ». Le lot qui périme en premier part en premier ; un
-   médicament avec un prix s'ajoute à la facture. Un médicament rapporté : **Pharmacie → Donnés → Ouvrir → Reprendre**.
-   Sans ordonnance : **Pharmacie → Stock → Donner**. Pour un service : **Stock → Plus → Entrées et sorties → Sortie de stock**.
-   / **Pharmacy → To give out**: open the patient's prescription and, for each medicine, choose the item, the quantity,
+   médicament avec un prix s'ajoute à la facture. Une fois payé : **Donner les médicaments**. Une urgence va droit à À donner.
+   Un médicament rapporté : ouvrez le ticket (ou **Historique**) → **Reprendre**. Sans ordonnance : **Stock → Donner**. Pour un service : **Stock → Plus → Entrées et sorties → Sortie de stock**.
+   / **Pharmacy**: To pay → To give → Done, with the patient's number. **Prepare**: for each medicine, choose the item, the quantity,
    "Give all" or "Give part now", or "Not available". The batch that expires first goes first; a medicine with a price is
-   added to the bill. Medicine brought back: Pharmacy → Given out → Open → Take back. Without a prescription: Pharmacy →
-   Stock → Give out. For a department: Stock → More → In and out → Stock out.
-5. **Vente au comptoir (sans ordonnance)** : **Pharmacie → Vendre**, choisissez les médicaments et les quantités (nom et
+   added to the bill. Once paid: **Give medicine**. An emergency goes straight to To give. Medicine brought back: open the
+   ticket (or **History**) → Take back. Without a prescription: Stock → Give out. Not finished on an earlier day: Backlog. For a department: Stock → More → In and out → Stock out.
+5. **Vente au comptoir (sans ordonnance)** : **Pharmacie → Nouvelle vente**, choisissez les médicaments et les quantités (nom et
    téléphone de l'acheteur facultatifs), **Créer la facture**. L'acheteur paie à la caisse (**Finances → Factures → Ventes
-   au comptoir**). Une fois payée : **Pharmacie → Ventes → Remettre**. Non payée le jour même : **Annuler la vente**.
-   / **Counter sale (no prescription)**: Pharmacy → Sell, choose the medicines and quantities (buyer's name and phone
-   optional), Create the bill. The buyer pays at the cashier (Finance → Invoices → Counter sales). Once paid: Pharmacy →
-   Sales → Hand over. Unpaid on the same day: Cancel the sale.
+   au comptoir**). Une fois payée : ouvrez son ticket « Vente 012 » → **Donner les médicaments**. Non payée le jour même : **Annuler la vente**.
+   / **Counter sale (no prescription)**: Pharmacy → New sale, choose the medicines and quantities (buyer's name and phone
+   optional), Create the bill. The buyer pays at the cashier (Finance → Invoices → Counter sales). Once paid: open
+   its ticket, "Sale 012" → Give medicine. Unpaid on the same day: Cancel the sale.
 
 ## Médecin / Doctor
 1. **Aujourd'hui** → **Commencer** : la consultation s'ouvre (une consultation non payée ne peut pas commencer, sauf urgence).
@@ -78,10 +78,10 @@ under **Administration**, at the bottom of the menu.
    the results are ready. "Come back another day" books the follow-up. To correct a signed note: an **amendment** with a
    reason.
 4. Résultats : visibles seulement une fois validés par le labo ; les valeurs anormales sont signalées. Sur la fiche du
-   patient, onglets **Laboratoire** et **Ordonnances** pour l'historique ; boutons **Demander un examen** et
-   **Prescrire** pour la visite en cours. / Results show only once validated by the lab; abnormal values are flagged.
-   On the patient's page, the **Lab** and **Prescriptions** tabs hold the history; **Order lab test** and **Prescribe**
-   open the current visit.
+   patient, chaque visite tient en une ligne ; appuyez dessus pour ses notes, résultats et ordonnance. **Tous les résultats**,
+   **Toutes les ordonnances** et **Antécédents médicaux** sont à côté ; **Ouvrir la visite** mène à la consultation. / Results show only once validated by the lab; abnormal values are flagged.
+   On the patient's page, each visit is one line; press it for its notes, results and prescription. **All results**,
+   **All prescriptions** and **Medical history** are beside it; **Open visit** leads to the consultation.
 5. Pas le temps de signer ? **Terminer et signer plus tard** : Aujourd'hui vous rappelle les notes à signer. / No time to sign?
    **Finish and sign later**: Today reminds you of the notes to sign.
 6. Un patient demande son dossier : sur sa fiche, **Imprimer le dossier complet**, choisissez le motif, imprimez, et

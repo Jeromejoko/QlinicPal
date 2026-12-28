@@ -82,6 +82,15 @@ export interface Clinical {
   vitals: VitalSigns[];
   chronic: ChronicFollowup[];
   diagnoses: PastDiagnosis[];
+  /** By visit: its signed note and checked results in short (get_patient_clinical only; an older database gives none). */
+  visits?: Record<string, VisitSummary>;
+}
+/** One line per visit on the patient's page (screen standard, phase 4). */
+export interface VisitSummary {
+  noteId: string | null; complaint: string | null; diagnoses: string[];
+  /** Medicines on the signed prescription; null without a signed note. */
+  medicines: number | null; given: boolean;
+  tests: { orderId: string; name: string; flag: string | null }[];
 }
 
 export interface ChronicJson {
@@ -99,6 +108,8 @@ export const toFollowup = (e: ChronicJson): ChronicFollowup => ({
 });
 
 export interface ClinicalJson {
+  visits?: Record<string, { note_id: string | null; complaint: string | null; diagnoses: string[]; medicines: number | null; given: boolean;
+    tests: { order_id: string; name: string; flag: string | null }[] }>;
   no_known_allergies: { confirmed_at: string; confirmed_by_name: string } | null;
   items: { id: string; kind: BackgroundKind; label: string; detail: string | null; year: number | null; status: string | null;
     allergy_type: AllergyType | null; severity: Severity | null; updated_at: string; updated_by_name: string | null; row_version: number }[];
@@ -122,6 +133,9 @@ export const toClinical = (r: ClinicalJson): Clinical => ({
   chronic: (r.chronic ?? []).map(toFollowup),
   diagnoses: (r.diagnoses ?? []).map((d) => ({ code: d.code, label: d.label, certainty: d.certainty, main: d.main,
     ticketDate: d.ticket_date, visitId: d.visit_id })),
+  ...(r.visits ? { visits: Object.fromEntries(Object.entries(r.visits).map(([id, v]): [string, VisitSummary] => [id, { noteId: v.note_id,
+    complaint: v.complaint, diagnoses: v.diagnoses, medicines: v.medicines, given: v.given,
+    tests: v.tests.map((x) => ({ orderId: x.order_id, name: x.name, flag: x.flag })) }])) } : {}),
 });
 
 async function rpc(name: string, args: Record<string, unknown>): Promise<Clinical> {

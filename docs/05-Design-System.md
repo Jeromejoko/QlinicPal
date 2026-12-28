@@ -82,9 +82,10 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 - **Today** (landing page): the title, **Check in** (the one solid button), the small Backlog filter, one small line for what
   needs action, then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
   own five steps.
-- **Patient file** (UX restructure PR 7): the name, number and actions row (the first action is primary, the others
-  secondary), the open-visit banner, then underlined tabs (Overview · Visits · Lab · Prescriptions · Billing) like the
-  section tabs elsewhere; the chosen tab is in the address (`?tab=`).
+- **Pharmacy** (ADR 0014) has the same board: To pay · To give · Done, with **New sale** as the solid button.
+- **Patient's page** (ADR 0014): the name, then sex, age and phone; **Book** as a link, **Check in** (or **Open visit**) solid, and ⋯.
+  Below, the visits, one row each; beside them allergies (red), medicines, the next appointment and links to the rest. The
+  other parts have their own title, a link back to the patient, and the allergies in red above (`?tab=`).
 - Icons: `lucide-react`, 16px, next to the label, never instead of it (decorative, hidden from screen readers).
 - The header holds a quick patient search (for people who may read patients; not on the patient list itself, which has
   its own), the language, the person's name (My account) and Sign out.

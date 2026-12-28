@@ -31,7 +31,8 @@ test("without an open visit, New bill starts a bill for the patient: bill, issue
   seed(state);
   await signIn(page, state, "/patients/p-1");
 
-  await page.getByTestId("patient-actions").getByRole("link", { name: "Nouvelle facture" }).click();
+  await page.getByTestId("patient-links").getByRole("link", { name: "Factures" }).click();
+  await page.getByRole("link", { name: "Nouvelle facture" }).click();
   // One site: the bill starts at once.
   await expect(page).toHaveURL(/\/finance\/invoices\/bills\/inv-1$/);
   expect(state.rpcCalls.find((c) => c.name === "start_patient_bill")!.body).toMatchObject({

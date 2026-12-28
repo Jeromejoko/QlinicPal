@@ -1,5 +1,7 @@
 # Backlog 14 Dec 2026, tasks 11–12: "Add medicine" and required selling prices
 
+*Since ADR 0014 (`screen-standard-phase-4.md`): Add medicine and the selling prices are on the Stock page, for the same people.*
+
 Follows the feature delivery contract in docs/01-Product-Features-and-Epics.md.
 
 | Field | Content |

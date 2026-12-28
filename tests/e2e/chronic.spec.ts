@@ -54,7 +54,7 @@ test("the doctor follows a patient for high blood pressure; the card shows targe
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
-  await page.goto("/patients/p-1");
+  await page.goto("/patients/p-1?tab=medical");
   const card = page.getByTestId("clinical-card");
   const chronic = card.getByTestId("chronic");
   await expect(chronic).toContainText("Pas suivi pour une maladie chronique.");
@@ -114,7 +114,7 @@ test("a nurse sees the follow-up but cannot change it, and calls back overdue pa
   const state = freshState();
   seed(state, NURSE);
   await signIn(page, state);
-  await page.goto("/patients/p-2");
+  await page.goto("/patients/p-2?tab=medical");
   const chronic = page.getByTestId("chronic");
   await expect(chronic.getByTestId("chronic-followup")).toContainText("Diabète · cible glycémie 7,0");
   await expect(chronic.getByTestId("chronic-followup")).toContainText("En retard");

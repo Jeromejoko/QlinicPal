@@ -115,7 +115,7 @@ test.describe("phone list", () => {
     seed(state, RECEPTION);
     withHours(state);
     await signIn(page, state);
-    await page.goto("/patients/p-1");
+    await page.goto("/patients/p-1?tab=appointments");
     const section = page.getByTestId("patient-appointments");
     await expect(section).toContainText("Aucun rendez-vous.");
     await section.getByRole("link", { name: "Prendre rendez-vous" }).click();
@@ -154,7 +154,7 @@ test.describe("phone list", () => {
     await expect(page.getByTestId("calendar-appointment")).toHaveCount(0);
     expect(state.rpcCalls.find((c) => c.name === "cancel_appointment")!.body).toMatchObject({ p_reason: "clinic_request" });
 
-    await page.goto("/patients/p-1");
+    await page.goto("/patients/p-1?tab=appointments");
     await expect(page.getByTestId("patient-appointments")).toContainText("Annulé");
   });
 
@@ -240,7 +240,7 @@ test("UX plan PR 1: 'Prendre rendez-vous' is one click away in Appointments and 
 
   // The patient file: the patient is already chosen.
   await page.goto("/patients/p-1");
-  await page.getByTestId("patient-actions").getByRole("link", { name: "Prendre rendez-vous" }).click();
+  await page.getByTestId("patient-book").click();
   await expect(page.getByRole("form", { name: "Prendre rendez-vous" })).toContainText("NGO TESTA Hélène");
 });
 
@@ -251,7 +251,7 @@ test("UX plan PR 1: people who may not book see no 'Prendre rendez-vous' button"
   await expect(page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" })).toHaveCount(0);
   await page.goto("/patients/p-1");
   await expect(page.getByRole("heading", { name: /NGO TESTA/ })).toBeVisible();
-  await expect(page.getByTestId("patient-actions")).toHaveCount(0);
+  await expect(page.getByTestId("patient-book")).toHaveCount(0);
   await page.goto("/appointments");
   await expect(page.getByRole("heading", { name: "Rendez-vous" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("link", { name: "Prendre rendez-vous" })).toHaveCount(0);

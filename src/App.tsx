@@ -43,6 +43,10 @@ const LabReportPage = lazy(() => import("@/features/lab/LabReportPage").then((m)
 const LabRevenuePage = lazy(() => import("@/features/lab/LabRevenuePage").then((m) => ({ default: m.LabRevenuePage })));
 const LabTestPage = lazy(() => import("@/features/lab/LabTestPage").then((m) => ({ default: m.LabTestPage })));
 const PharmacyPage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.PharmacyPage })));
+const NewSalePage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.NewSalePage })));
+const PharmacyHistoryPage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.PharmacyHistoryPage })));
+const PharmacyRxPage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.PharmacyRxPage })));
+const PharmacySalePage = lazy(() => import("@/features/stock/PharmacyPage").then((m) => ({ default: m.PharmacySalePage })));
 const LabTestsRedirect = lazy(() => import("@/features/finance/FinanceIndex").then((m) => ({ default: m.LabTestsRedirect })));
 const LabCatalogPage = lazy(() => import("@/features/lab/LabTestsPage").then((m) => ({ default: m.LabCatalogPage })));
 const LabHistoryPage = lazy(() => import("@/features/lab/LabHistoryPage").then((m) => ({ default: m.LabHistoryPage })));
@@ -92,6 +96,8 @@ const TicketPage = lazy(() => import("@/features/today/TicketPage").then((m) => 
 const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
 const GovRoutes = lazy(() => import("@/features/dhis2/routes").then((m) => ({ default: m.GovRoutes })));
 const OperationalReportsPage = lazy(() => import("@/features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+
+const PHARMACY_AREAS = ["stock", "queue"] as const;
 
 export default function App() {
   if (!isSupabaseConfigured()) return <NotConfigured />;
@@ -168,7 +174,11 @@ export default function App() {
                   <Route path="/finance/transactions" element={<TransactionsPage />} />
                   <Route path="/finance/suppliers" element={<AreaTexts areas="finance"><SuppliersPage /></AreaTexts>} />
                   <Route path="/finance/reports" element={<AreaTexts areas="finance"><ReportsPage /></AreaTexts>} />
-                  <Route path="/pharmacy" element={<AreaTexts areas="stock"><PharmacyPage /></AreaTexts>} />
+                  <Route path="/pharmacy" element={<AreaTexts areas={PHARMACY_AREAS}><PharmacyPage /></AreaTexts>} />
+                  <Route path="/pharmacy/new" element={<AreaTexts areas={PHARMACY_AREAS}><NewSalePage /></AreaTexts>} />
+                  <Route path="/pharmacy/history" element={<AreaTexts areas={PHARMACY_AREAS}><PharmacyHistoryPage /></AreaTexts>} />
+                  <Route path="/pharmacy/rx/:noteId" element={<AreaTexts areas={PHARMACY_AREAS}><PharmacyRxPage /></AreaTexts>} />
+                  <Route path="/pharmacy/sales/:saleId" element={<AreaTexts areas={PHARMACY_AREAS}><PharmacySalePage /></AreaTexts>} />
                   <Route path="/stock" element={<AreaTexts areas="stock"><StockPage /></AreaTexts>} />
                   <Route path="/stock/move" element={<AreaTexts areas="stock"><MovePage /></AreaTexts>} />
                   <Route path="/stock/movements" element={<AreaTexts areas="stock"><MovementsPage /></AreaTexts>} />

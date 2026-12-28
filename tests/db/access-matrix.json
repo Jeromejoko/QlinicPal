@@ -419,6 +419,7 @@
   "cashier"
  ],
  "get_counter_bill": [],
+ "get_counter_sale": [],
  "get_day_calendar": [
   "owner",
   "clinic_admin",
@@ -811,6 +812,10 @@
  "list_pending_waivers": [
   "owner",
   "discount_approver"
+ ],
+ "list_pharmacy_board": [
+  "owner",
+  "pharmacist"
  ],
  "list_pharmacy_queue": [
   "owner",

@@ -69,6 +69,7 @@ tests; old addresses redirect; every string is in English and French; each PR ha
   catalogue from Settings), `lab-validation.spec.ts` (lab revenue in Finance, no Laboratory menu for the owner).
 
 ## PR 4 — Stock tabs and the Pharmacy page
+*Pharmacy is one board since ADR 0014 (`screen-standard-phase-4.md`); giving out without a prescription is on Stock.*
 - **Stock** (menu "Stock", was "Stock & pharmacy"): tabs **On hand · Orders · Counts**, the everyday ones, then **More**
   with Alerts, In and out, Movements, Adjustments, Consumption, Lab reagents, Value and Catalogue. Each tab keeps its
   permission rule; More names the page you are on ("More · Movements"), closes with Escape or a click outside.
@@ -166,6 +167,7 @@ components, FCFA and both languages). Replaces the PR 6 layout; PR 6's addresses
   scope, isolation), access sweep row `today_trends`.
 
 ## PR 7 — Patient file tabs and actions
+*Replaced by the patient's page of visits, ADR 0014 (`screen-standard-phase-4.md`); the `?tab=` addresses still work.*
 - **Tabs** (`?tab=` in the address, so a tab can be linked and kept on reload; a tab the person may not see falls back to
   Overview): **Overview** (clinical summary, appointments, identity, contact, documents, emergency contacts, insurance,
   attachments, merge, access list) · **Visits** (visit history) · **Lab** (validated results, on demand as before; needs

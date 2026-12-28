@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // 11.03 part 3: reminders sent by hand from the clinic's WhatsApp, the call list, the owner's sending log.
 // Synthetic patients and numbers only.
@@ -13,7 +12,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const item = (id: string, o: Record<string, unknown>) => ({
@@ -117,7 +116,6 @@ test("the owner reads the sending log: counts, no delivery rate yet, failures in
     month: { manual: 37, platform: 0, clinic: 0, called: 9, failed: 2 }, delivery_rate: null,
     failures: [{ id: "n-9", type: "follow_up_recall", channel: "call", at: "2027-03-16T09:15:00Z", error_code: "no_answer", timezone: "Africa/Douala" }] };
   await signIn(page, state);
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
 
   const log = page.getByTestId("message-log");

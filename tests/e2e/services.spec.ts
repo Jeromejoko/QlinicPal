@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // Group A of billing: service catalogue (04.01) and prices (04.02).
 const OWNER = ["service.catalog.manage", "price.manage", "invoice.read", "clinic.settings.manage"];
@@ -13,7 +12,7 @@ async function signIn(page: Page, state: MockState, permissions: string[]) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const seedService = (state: MockState, name: string, amount: number, category = "consultation", code: string | null = null) =>
@@ -24,7 +23,6 @@ test("an owner adds services with prices; they are grouped by category", async (
   const state = freshState();
   await signIn(page, state, OWNER);
   // The price list is in Settings (UX restructure PR 2).
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await page.getByRole("navigation", { name: "Paramètres" }).getByRole("link", { name: "Services et tarifs" }).click();
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
@@ -134,5 +132,5 @@ test("staff without billing permissions see no billing menu and are sent away fr
   await expect(page.getByRole("link", { name: "Finances", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
   await page.goto("/settings/services");
-  await expect(page).toHaveURL(/\/today$/);
+  await expect(page).toHaveURL(/\/patients$/);
 });

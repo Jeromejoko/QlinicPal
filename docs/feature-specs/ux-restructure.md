@@ -1,5 +1,8 @@
 # UX restructure (product owner review of the preview, December 2026)
 
+> **Update (screen standard, phase 5, 28 December 2026):** the menu (PR 5) is replaced: two groups, small numbers, Staff in Settings, no
+> Admin group. See `screen-standard-phase-5.md` and ADR 0015.
+
 > **Update (screen standard, phase 2, 28 December 2026):** Queue is no longer in the menu: it is Today (ADR 0012). The menu itself
 > changes in phase 5.
 

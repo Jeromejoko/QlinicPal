@@ -64,7 +64,7 @@ test("the owner, who takes no appointments, has no bell", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   await signIn(page, state);
-  await expect(page.getByRole("button", { name: "Se déconnecter" })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await expect(page.getByTestId("notice-bell")).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name === "list_my_notices")).toBe(false);
 });

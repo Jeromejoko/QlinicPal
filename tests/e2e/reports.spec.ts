@@ -13,7 +13,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -172,10 +172,10 @@ test("the lab has no reports since task 23", async ({ page }) => {
   state.hasClinic = true;
   state.permissions = LAB;
   await signIn(page, state);
-  // The roles grid gives the lab no reports: no menu, and the address sends it back to Today.
+  // The roles grid gives the lab no reports: no menu, and the address sends it back to its own page.
   await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rapports", exact: true })).toHaveCount(0);
   await page.goto("/reports");
-  await expect(page).toHaveURL(/\/today$/);
+  await expect(page).toHaveURL(/\/lab$/);
   expect(state.rpcCalls.some((c) => c.name.startsWith("report_"))).toBe(false);
 });
 
@@ -186,5 +186,5 @@ test("people without reports have no Reports menu", async ({ page }) => {
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Rapports", exact: true })).toHaveCount(0);
   await page.goto("/reports");
-  await expect(page).toHaveURL(/\/today$/);
+  await expect(page).toHaveURL(/\/finance\/cash$/);
 });

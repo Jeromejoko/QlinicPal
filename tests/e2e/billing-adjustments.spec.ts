@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, USER, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // Group D of billing: discounts and approval (04.10), cancelling, refunds and reversals (04.11). Synthetic patients only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print", "discount.apply", "billing.adjustment.request"];
@@ -45,7 +44,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const draft = (state: MockState, visitId: string) => state.invoices.push({
@@ -183,7 +182,6 @@ test("an owner sets the discount limit", async ({ page }) => {
   const state = freshState();
   seed(state, [...OWNER, "staff.read"]);
   await signIn(page, state);
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Remises : limite d'approbation" })).toBeVisible();
   const section = page.locator("form").filter({ has: page.getByLabel("Pourcentage de la facture") });
@@ -201,7 +199,6 @@ test("a clinic admin does not see the discount limit", async ({ page }) => {
   const state = freshState();
   seed(state, ["clinic.settings.manage", "staff.read", "service.catalog.manage", "price.manage"]);
   await signIn(page, state);
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Laboratoire", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Remises : limite d'approbation" })).toHaveCount(0);
@@ -226,9 +223,10 @@ test("a nurse given the discount approver role approves discounts, not cancellat
   await expect(page.getByText("Approuvé. Le changement est fait.")).toBeVisible();
   expect(state.invoices[0]!.discount_minor).toBe(1500);
   // No discount limit setting for them, and no buttons to take payments.
-  // Settings shows only the service price list, read-only, to billing staff.
-  await openAdmin(page);
-  await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
+  // The service price list, read-only, is under their name.
+  await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
+  await page.getByTestId("name-menu").click();
+  await page.getByRole("link", { name: "Services et tarifs" }).click();
   await expect(page).toHaveURL(/\/settings\/services$/);
   await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByRole("button", { name: "Ajouter une remise" })).toHaveCount(0);

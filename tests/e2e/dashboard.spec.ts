@@ -14,7 +14,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 function as(permissions: string[], dashboard: MockState["dashboard"] = {}) {
@@ -77,10 +77,9 @@ test("reception: Today is the board of the day, with Check in as the one solid b
   const main = page.getByRole("main");
   await expect(main).not.toContainText(/Bonjour|Activité|Attente la plus longue/);
   await expect(main.getByRole("link", { name: /Enregistrer un patient|Prendre rendez-vous/ })).toHaveCount(0);
-  await expect(page.getByTestId("today-needs")).toHaveCount(0);
 });
 
-test("a doctor: Finish and Start on the board; what needs action is one small line", async ({ page }) => {
+test("a doctor: Finish and Start on the board, and no line of counts", async ({ page }) => {
   const state = as(["patient.read", "clinical.read", "clinical.write", "queue.manage", "visit.close_clinical"],
     { clinical: { my_lab_ready: 2 } });
   state.roleKey = "doctor";
@@ -90,33 +89,18 @@ test("a doctor: Finish and Start on the board; what needs action is one small li
   await expect(page.getByTestId("board-col-with_doctor").getByTestId("card-main")).toHaveText("Terminer");
   await expect(page.getByTestId("board-col-waiting").getByTestId("card-main").first()).toHaveText("Commencer");
   await expect(page.getByTestId("board-check-in")).toHaveCount(0);
-  await expect(page.getByTestId("need-labReview")).toHaveText("Résultats de labo à lire 2");
+  await expect(page.getByRole("main")).not.toContainText("À traiter");
 });
 
-test("the lab follows the day's patients without buttons; the storekeeper has no board, and Today says so", async ({ page }) => {
+test("the laboratory and the storekeeper start on their own page; Today sends them there (ADR 0015)", async ({ page }) => {
   const state = as(LAB);
-  day(state);
   await fixClock(page, state);
   await signIn(page, state);
-  await expect(page.getByTestId("today-board")).toBeVisible();
-  await expect(page.getByTestId("today-board").getByRole("button")).toHaveCount(0);
-  await expect(page.getByTestId("board-check-in")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/lab$/);
+  await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Aujourd'hui" })).toHaveCount(0);
   state.permissions = ["stock.read"];
-  await page.reload();
-  await expect(page.getByTestId("today-no-board")).toBeVisible();
-  await expect(page.getByTestId("today-board")).toHaveCount(0);
-});
-
-test("the owner: what needs action, with links; no revenue on Today", async ({ page }) => {
-  const state = as([...OWNER, "invoice.read"], { management: { stock: { low: 3, expiring: 0 } }, approvals: { expenses: 2 } });
-  day(state);
-  await fixClock(page, state);
-  await signIn(page, state);
-  const needs = page.getByTestId("today-needs");
-  await expect(needs.getByRole("link", { name: /Stock sous le minimum/ })).toContainText("3");
-  await expect(page.getByRole("main")).not.toContainText("FCFA");
-  await needs.getByRole("link", { name: /Dépenses à approuver/ }).click();
-  await expect(page).toHaveURL(/\/finance\/expenses$/);
+  await page.goto("/today");
+  await expect(page).toHaveURL(/\/stock$/);
 });
 
 test("phone (375 px): one step at a time, no sideways scrolling, on the board and on a ticket's page", async ({ page }) => {
@@ -139,7 +123,7 @@ test("ADR 0006: the owner also runs the front desk: Check in is there with its p
   await signIn(page, state);
   await expect(page.getByTestId("board-check-in")).toHaveCount(0);
   state.permissions = [...OWNER, "patient.read", "patient.create", "visit.checkin", "queue.manage", "appointment.manage"];
-  await page.reload();
+  await page.goto("/today");
   await page.getByTestId("board-check-in").click();
   await expect(page.getByTestId("walk-in-dialog")).toBeVisible();
 });

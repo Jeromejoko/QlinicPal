@@ -264,6 +264,8 @@ export interface MockState {
   dashboard?: Record<string, Record<string, unknown>>;
   /** today_board extras the visits do not give: { pharmacy: { has_pharmacy, to_dispense }, stock_low, lab_pending, activity }. */
   board?: Record<string, unknown>;
+  /** menu_counts: the database is older than the app (TD-321); tickets at "To give". */
+  oldMenu?: boolean; toGive?: number;
   /** Fixed "now" for today_board (ISO), when the test also fixes the browser clock. */
   clockNow?: string;
   /** today_trends figures ({ today, yesterday } per key); zeros unless set. */
@@ -574,6 +576,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
       if (name === "today_trends") return json(route, todayTrends(state));
       if (name === "today_board") return json(route, todayBoard(state));
+      if (name === "menu_counts") {
+        if (state.oldMenu) return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
+        const board = todayBoard(state) as Record<string, unknown>;
+        return json(route, { approvals: dashboardSummary(state).approvals, stock_low: board.stock_low, my_to_close: board.my_to_close,
+          ...((state.permissions ?? []).includes("pharmacy.dispense") ? { to_give: state.toGive ?? 0 } : {}) });
+      }
       if (name === "list_patient_prescriptions") {
         const perms = state.permissions ?? [];
         if (!(perms.includes("clinical.read") && perms.includes("clinical.write"))) {

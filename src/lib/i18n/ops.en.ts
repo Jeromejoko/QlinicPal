@@ -343,6 +343,7 @@ export const opsEn = {
   "roles.cannot.refund_approver": "discounts, change the limit",
   // Lab redesign: the Laboratory on its own (walk-ins, stages, payment, delivery, history)
   "labx.tabWorklist": "Requests",
+  "labx.tabBacklog": "Backlog",
   "labx.tabCatalog": "Test catalog",
   "labx.tabHistory": "History",
   "labx.newTest": "New test",

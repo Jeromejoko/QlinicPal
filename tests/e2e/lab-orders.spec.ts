@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // Group 12: lab requests from the consultation, walk-in and outside requests, the lab worklist (06.03-06.05). Synthetic data only.
 const LAB = ["lab.worklist.read", "lab.specimen.manage", "lab.result.enter", "lab.result.validate", "lab.result.read", "lab.catalog.manage",
@@ -36,7 +35,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 test("the doctor picks a test of the clinic's lab, signs, sees it sent and cancels it", async ({ page }) => {
@@ -115,7 +114,6 @@ test("the lab sees its worklist and enters an outside prescription for a lab-onl
   });
 
   // The catalogue is in Settings (UX restructure PR 3).
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/lab-tests$/);
   await expect(page.getByRole("heading", { name: "Examens de laboratoire" })).toBeVisible();

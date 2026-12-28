@@ -10,9 +10,10 @@ import { StageBoard, TicketCard } from "@/features/board/Board";
 import { oneOf, urgentFirst, VISIT_STAGES, type VisitStage } from "@/features/board/stages";
 import { bookedKey, mayArrive, type VisitCard } from "@/features/visits/board";
 import { mayCheckIn } from "@/features/visits/services";
+import { Count } from "@/components/ui/Count";
+import { useMenuCounts } from "@/features/shell/menu-counts";
 import { useI18n } from "@/lib/i18n/context";
 import { EarlierVisits } from "./EarlierVisits";
-import { NeedsLine } from "./NeedsLine";
 import { dueKey, ticketPath, type OnChanged, type TicketView } from "./ticket-view";
 import { DueTicket, ExpectedTicket, VisitTicket } from "./tickets";
 import { ToastBar } from "./ToastBar";
@@ -47,6 +48,7 @@ function Today() {
     const c = params.get("column") ?? "";
     return LEGACY_COLUMN[c] ?? oneOf(VISIT_STAGES, c);
   });
+  const { counts, refresh: recount } = useMenuCounts();
   const [walkIn, setWalkIn] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
 
@@ -115,14 +117,12 @@ function Today() {
                 onClick={() => setParams((p) => { if (backlog) p.delete("view"); else p.set("view", "backlog"); return p; }, { replace: true })}
                 className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
                   backlog ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink hover:border-line-strong"}`}>
-                {t("queue.view.backlog")}
+                {t("queue.view.backlog")}<Count n={counts.myToClose} className="ml-1.5" />
               </button>
             )}
           </>
         )}
       </PageHeader>
-      {organizationId && siteId && <NeedsLine key={siteId} organizationId={organizationId} siteId={siteId}
-        confirmsLab={has("lab.result.confirm_abnormal")} />}
       {error && <Alert>{t(error)}</Alert>}
       {!canSee ? <p className="text-muted" data-testid="today-no-board">{t("today.noBoard")}</p>
         : !board && !error && <p className="text-muted">{t("common.loading")}</p>}
@@ -130,9 +130,9 @@ function Today() {
         <div className="flex flex-col gap-8">
           {board.earlier.length > 0 && (
             <EarlierVisits organizationId={organizationId} visits={board.earlier} mayClose={has("queue.manage") || has("visit.assign")}
-              onChanged={() => void refresh()} />
+              onChanged={() => { void refresh(); recount(); }} />
           )}
-          {(["follow_up", "consultation", ...(has("lab.worklist.read") ? ["lab" as const] : [])] as const).map((k) => (
+          {(["follow_up", "consultation"] as const).map((k) => (
             <BacklogList key={`${k}-${siteId}`} board={k} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
               onChanged={(text) => changed(false, text)} />
           ))}

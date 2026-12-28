@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
+import { chooseLanguage } from "./menu";
 
 // Backlog 14 Dec 2026, task 8: the bill starts at check-in. Synthetic patients only.
 const OWNER = ["service.catalog.manage", "price.manage", "invoice.read", "invoice.create", "payment.record", "clinic.settings.manage",
@@ -25,7 +26,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 test("the owner chooses what each type of visit bills; checking in opens the bill with it", async ({ page }) => {
@@ -73,6 +74,6 @@ test("people who cannot change the price list only read what is billed at check-
   await expect(box).toContainText("UrgenceRien (la caisse l'ajoute)");
   await expect(box.getByRole("combobox")).toHaveCount(0);
 
-  await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
+  await chooseLanguage(page, "en");
   await expect(box.getByRole("heading", { name: "Billed at check-in" })).toBeVisible();
 });

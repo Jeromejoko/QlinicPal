@@ -1,10 +1,11 @@
 # Guides rapides par rôle / Quick guides by role (10.12)
 
 Une page par rôle, à imprimer et garder au poste. / One page per role, to print and keep at the desk.
-Menus en français (la langue se change en haut de l'écran). **Rapports** est dans le menu, après **Finances** (propriétaire
-et administrateur). **Personnel** et **Paramètres** sont sous **Administration**, en bas du menu. / Menu names in French
-(change the language at the top). Reports is in the menu after Finance (owner and clinic admin). Staff and Settings are
-under **Administration**, at the bottom of the menu.
+Menus en français. Le menu a deux groupes, **Patients** et **Clinique** ; chacun n'y voit que ses pages. Un petit chiffre à côté d'une
+page dit combien de choses vous y attendent. **Votre nom**, en haut à droite, ouvre : mon compte, la langue, se déconnecter.
+**Personnel** est dans **Paramètres**. / Menu names in French. The menu has two groups, Patients and Clinic; everyone sees only their
+own pages. A small number beside a page says how many things wait for you there. **Your name**, top right, opens: my account, the
+language, sign out. Staff is in Settings.
 
 **Pour tous / For everyone**
 - Votre compte est personnel : ne le prêtez jamais. Déconnectez-vous en quittant un poste partagé.
@@ -124,11 +125,11 @@ under **Administration**, at the bottom of the menu.
    / Check alerts each morning: out of stock, low, expiring soon. **Orders** to suppliers.
 
 ## Propriétaire / Owner
-1. **Personnel** : invitez chaque personne avec son rôle ; suspendez un compte dès qu'une personne part.
+1. **Paramètres → Personnel** : invitez chaque personne avec son rôle ; suspendez un compte dès qu'une personne part.
    / Invite each person with their role; suspend an account as soon as someone leaves.
-2. **Aujourd'hui → la cloche** (en haut à droite, avec le nombre) : les approbations en attente (remises, remboursements,
-   dépenses, ajustements). / **Today → the bell** (top right, with the count): pending approvals (discounts, refunds,
-   expenses, adjustments).
+2. **Les chiffres du menu** : à côté de **Finances** et de **Stock**, ce qui attend votre accord (remises, remboursements, dépenses,
+   ajustements) ; le même chiffre est sur l'onglet. / **The numbers in the menu**: beside Finance and Stock, what waits for your
+   approval (discounts, refunds, expenses, adjustments); the same number is on the tab.
 3. **Finances → Caisse → Caisses** : rapprochez chaque caisse fermée ; vous ne pouvez pas rapprocher une caisse que vous
    avez tenue vous-même. / Reconcile each closed register; you cannot reconcile a register you ran yourself.
 4. **Rapports** : activité, recettes, impayés, laboratoire, stock ; export Excel ou PDF (enregistré dans le journal).

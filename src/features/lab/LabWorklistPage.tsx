@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -15,6 +15,7 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { canSetLabPrices, listLabTests, type LabTest } from "./api";
 import { FlagBadge } from "./FlagBadge";
 import { LabTabs } from "./LabTabs";
+import { BacklogList } from "@/features/board/Backlog";
 import { LabBoard } from "@/features/board/LabBoard";
 import { ToastBar } from "@/features/today/ToastBar";
 import { needsDoctor, requesterLabel, useLabSite } from "./lab-helpers";
@@ -49,6 +50,7 @@ export function LabWorklistPage() {
   const { sites, siteId, choose, timezone, error: siteError } = useLabSite();
   const [tests, setTests] = useState<LabTest[]>([]);
   const [entering, setEntering] = useState<string | null>(null);
+  const backlog = useSearchParams()[0].get("view") === "backlog";
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "warn"; at: number } | null>(null);
 
   useEffect(() => {
@@ -73,7 +75,12 @@ export function LabWorklistPage() {
       <LabTabs />
       <SitePicker sites={sites} siteId={siteId} choose={choose} />
       {siteError && <Alert>{t(siteError)}</Alert>}
-      {organizationId && siteId && (
+      {/* Requests of earlier days still to pay (they were in Today's Backlog before phase 5). */}
+      {backlog && organizationId && siteId && (
+        <BacklogList key={siteId} board="lab" organizationId={organizationId} siteId={siteId} timeZone={timezone} has={has}
+          onChanged={(text) => { if (text) say(text); }} />
+      )}
+      {!backlog && organizationId && siteId && (
         <LabBoard organizationId={organizationId} siteId={siteId} timeZone={timezone} currency={clinic?.defaultCurrency ?? "XAF"} has={has}
           say={say} waiting={(list, refresh) => list.waiting.length > 0 && (
             <section aria-labelledby="waiting-title" className="flex flex-col gap-2">

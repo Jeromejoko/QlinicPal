@@ -409,10 +409,13 @@ with several roles sees the union. "Needs action" reuses the approval counts of 
 is audited.
 
 **Since ADR 0012 (`screen-standard-phase-2.md`) Today is the board of the day** (the Queue before): seen by whoever works the
-board (`queue.manage`, `visit.assign`, `visit.checkin`, `payment.record`, `invoice.bill_later`, `visit.close_clinical`,
-`lab.worklist.read`, `pharmacy.dispense`), with only the buttons their permissions allow. Someone who may not take money
-reads "Waiting for payment". The page shows no revenue and no activity feed; `today_board` now only feeds the "Needs action"
-line. No permission key changed.
+board (`queue.manage`, `visit.assign`, `visit.checkin`, `payment.record`, `invoice.bill_later`, `visit.close_clinical`), with only the buttons their permissions allow. Someone who may not take money
+reads "Waiting for payment". The page shows no revenue and no activity feed. No permission key changed.
+
+**Since ADR 0015 (`screen-standard-phase-5.md`)** a person starts on the first page of their menu: the laboratory and the pharmacy
+no longer see Today. The "Needs action" line is replaced by numbers in the menu (`menu_counts`), each counted on the server with
+the permission that handles it, without the person's own requests. **Settings** (with Staff) is in the menu for whoever can change
+something there; the others open the price list, the lab tests and the staff list, read-only, from under their name.
 
 ### 5s. Reports and date-range filters (09.06-09.13)
 **Rapports** shows figures for a period (at most one year, each site's own days) and one site or all the sites the

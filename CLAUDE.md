@@ -9,6 +9,7 @@ The source of truth is in `docs/`:
 - `docs/03-Database-Design.md`: table conventions, isolation pattern, detailed tables (once approved)
 - `docs/04-Roles-and-Permissions.md`: roles, permission keys and matrix, separation-of-duty rules
 - `docs/05-Design-System.md`: approved look (direction A); use the tokens in `src/index.css` and `src/components/ui/`, never raw colours
+- `docs/design/screen-standard/README.md`: the screen standard. **Every new or changed screen follows it.**
 - `docs/tech-debt.md`: known gaps and postponed work. Add a row whenever you skip, simplify or notice something;
   remove the row in the pull request that fixes it
 

@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 // 11.03 part 1: message consent and clinic message settings. Synthetic patients and numbers only.
 async function signIn(page: Page, state: MockState) {
@@ -11,7 +10,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const patient = { id: "p-1", patient_number: "ESP-000001", family_name: "Ngo Testa", given_names: "Hélène", sex: "female",
@@ -100,7 +99,6 @@ test("on the patient file: not asked yet, then no WhatsApp (call), then refused;
 test("an owner chooses the reminders and the evening time, and sees the sender", async ({ page }) => {
   const state = freshState();
   await signIn(page, state);
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
 
   const form = page.getByRole("heading", { name: "Messages aux patients" }).locator("..");

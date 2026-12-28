@@ -146,6 +146,8 @@ two.
   is not offered and older lab requests in Backlog keep their long number.
 - **Phase 4** (Pharmacy and patient page, ADR 0014): `20270325000001_pharmacy_and_patient.sql`, after phase 3's. Until it runs, the
   Pharmacy board has no urgent mark and no search by phone, and a patient's visits have no medical line.
+- **Phase 5** (menu, ADR 0015): `20270326000001_menu_counts.sql`, after phase 4's. Until it runs, the menu's numbers come from the
+  older commands, and Pharmacy has none.
 
 1. **Backup first**, then **Actions → Apply database migrations → Run workflow → production**, and approve.
 2. **Check.** Laboratory has five steps and no request at Requested; Check in offers Consultation and Laboratory; Finance →
@@ -153,6 +155,8 @@ two.
    Phase 3: a test patient sent for "Tests today" is back in Waiting with the same number and the label "At lab".
    Phase 4: a test prescription is on Pharmacy at To pay or To give, and the test patient's visits show their diagnosis to a doctor
    and only the date, type and doctor to reception.
+   Phase 5: the number beside Pharmacy is the one at To give on its board; the number beside Stock is what Alerts, Adjustments and
+   Counts show together.
 3. **Tell the staff**: Finish now signs the note (or "Finish and sign later"); the Queue is now Today; the other actions of a ticket are on its page; Pharmacy is no longer a
    check-in (use the counter sale). A clinic that does imaging turns it on in **Settings → Check-in services**.
 

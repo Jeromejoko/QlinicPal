@@ -45,7 +45,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
@@ -98,9 +98,10 @@ test("UAT-18: the doctor sees their own visits to close on Today, and closes one
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
-  const needs = page.getByTestId("today-needs").getByRole("link", { name: /Mes visites à clôturer/ });
-  await expect(needs).toContainText("1");
-  await needs.click();
+  // Its number is on the Backlog button (screen standard, phase 5).
+  const backlog = page.getByTestId("today-backlog");
+  await expect(backlog).toHaveText("À venir1 à traiter");
+  await backlog.click();
   await expect(page).toHaveURL(/\/today\?view=backlog$/);
   const dialog = page.getByTestId("backlog-earlier");
   await expect(dialog.getByTestId("earlier-visit")).toHaveCount(1);

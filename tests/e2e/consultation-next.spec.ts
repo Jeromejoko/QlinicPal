@@ -29,7 +29,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 test("Tests today: the patient waits with the same number, comes back with results, and the same note is finished", async ({ page }) => {
@@ -106,7 +106,7 @@ test("an older lab request in Backlog is the shared ticket, with its short numbe
     items: [{ id: "li-1", test_id: "lt-1", test_name: "Goutte épaisse", note: null, status: "requested", price_minor: 2000, billing: "draft",
       cancel_reason: null, row_version: 1, specimen_id: null, specimen_number: null, result_flag: null, result_version: 0, validated_version: 0 }] });
   await signIn(page, state);
-  await page.goto("/today?view=backlog");
+  await page.goto("/lab?view=backlog");
   const item = page.getByTestId("backlog-item");
   await expect(item.getByTestId("queue-number")).toHaveText("C-012");
   await expect(item).toContainText("Goutte épaisse");

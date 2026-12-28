@@ -1,7 +1,7 @@
 # Today v2 — one header, number tiles, today's patients, needs action, live activity
 
 > **Update (screen standard, phase 2, 28 December 2026):** this page is replaced. Today is the board of the day; the number cards,
-> greeting, clock, patient list and activity feed are gone, "Needs action" is one small line. See
+> greeting, clock, patient list and activity feed are gone, "Needs action" is now the numbers in the menu (phase 5, ADR 0015). See
 > `screen-standard-phase-2.md` and ADR 0012.
 
 > **Update (greeting actions, 17 Dec 2026):** the header has three buttons, right-aligned: *Register a patient*

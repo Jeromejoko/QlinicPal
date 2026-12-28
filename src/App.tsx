@@ -7,6 +7,7 @@ import { Logo } from "@/components/ui/Logo";
 import { IdleSignOut } from "@/features/auth/IdleSignOut";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { AppShell } from "@/features/shell/AppShell";
+import { StartPage } from "@/features/shell/StartPage";
 import { useAuth } from "@/lib/auth-context";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { useClinic } from "@/lib/clinic-context";
@@ -119,7 +120,7 @@ export default function App() {
               <Route path="/create-clinic" element={<CreateClinicPage />} />
               <Route element={<WithClinic />}>
                 <Route element={<AppShell />}>
-                  <Route path="/today" element={<TodayPage />} />
+                  <Route path="/today" element={<StartPage><TodayPage /></StartPage>} />
                   <Route path="/today/tickets/:ticketKey" element={<TicketPage />} />
                   <Route path="/dashboard" element={<Navigate to="/today" replace />} />
                   <Route path="/account" element={<AccountPage />} />

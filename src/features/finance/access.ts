@@ -32,5 +32,11 @@ export function settingsHome(p: Set<string> | undefined): string | null {
   if (canSeeLabTests(p)) return "/settings/lab-tests";
   // UAT-28: bulk import lives in Settings (the Register import role).
   if (canImportBulk(p)) return "/settings/import";
+  if (p?.has("staff.manage")) return "/staff";
   return null;
 }
+
+/** Who has Settings in the menu: whoever can change something there. The others find what they may read under their name (ADR 0015). */
+export const canChangeSettings = (p: Set<string> | undefined) => !!p && (canImportBulk(p)
+  || ["clinic.settings.manage", "staff.manage", "service.catalog.manage", "price.manage", "lab.catalog.manage", "lab.price.manage",
+    "report.government.manage"].some((k) => p.has(k)));

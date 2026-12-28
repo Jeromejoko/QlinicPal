@@ -20,7 +20,7 @@
   - **Check-in** offers Consultation and Laboratory. Imaging is off until the clinic turns it on. Pharmacy is never
     offered: a purchase is a counter sale. Tickets already open for Pharmacy or Imaging are still finished as before.
   - **Off Today**: the number cards (revenue is in Finance), greeting, clock, recent activity, Register and Book (each on
-    its own page). "Needs action" stays as one small line until the menu shows counts (phase 5). The setup list is in
+    its own page). "Needs action" stays as one small line until the menu shows counts (phase 5: done, ADR 0015). The setup list is in
     Settings.
   - **Look** (changes ADR 0005 page by page, Today and Laboratory first): 1px `line` borders instead of 2px navy
     outlines, no blue button edge, one solid button per screen, soft buttons on tickets.

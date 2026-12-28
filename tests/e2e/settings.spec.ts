@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
-import { openAdmin } from "./menu";
 
 async function openSettings(page: Page, state: MockState) {
   await mockSupabase(page, state);
@@ -8,7 +7,6 @@ async function openSettings(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await openAdmin(page);
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Paramètres", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Paramètres" })).toBeVisible();
 }
@@ -97,7 +95,7 @@ test("an owner adds and removes the clinic logo", async ({ page }) => {
   expect(state.removed).toEqual([state.uploads[0]]);
 });
 
-test("staff without the settings permission do not see Settings", async ({ page }) => {
+test("someone who only manages staff finds only Staff in Settings", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   state.permissions = ["staff.manage"];
@@ -106,8 +104,8 @@ test("staff without the settings permission do not see Settings", async ({ page 
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
-  await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
+  await page.getByRole("link", { name: "Paramètres", exact: true }).click();
+  await expect(page).toHaveURL(/\/staff$/);
+  await expect(page.getByRole("navigation", { name: "Paramètres" }).getByRole("link")).toHaveText(["Personnel"]);
 });

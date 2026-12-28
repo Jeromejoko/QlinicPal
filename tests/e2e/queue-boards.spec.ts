@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
 import { openTicket, ticketAction } from "./today";
+import { chooseLanguage } from "./menu";
 
 // Today and Laboratory (docs/feature-specs/screen-standard-phase-2.md, 03.08d-payment-gate-and-boards.md): one board for
 // the day and a Backlog; one button per ticket, the rest on its page; nobody skips payment;
@@ -58,7 +59,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
@@ -401,7 +402,7 @@ test("on a phone one stage at a time, with a count on each; in English", async (
   await page.getByTestId("board-tab-waiting").click();
   await expect(col(page, "waiting")).toBeVisible();
   await expect(col(page, "expected")).toBeHidden();
-  await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
+  await chooseLanguage(page, "en");
   await expect(page.getByTestId("board-tab-waiting")).toHaveText("Waiting · 1");
 });
 
@@ -485,6 +486,8 @@ test("older links to the Queue open the right place", async ({ page }) => {
   await signIn(page, state);
   await page.goto("/visits?tab=lab");
   await expect(page).toHaveURL(/\/lab$/);
+  // Today's Backlog, for the people who have Today (ADR 0015).
+  state.permissions = ["queue.manage", "patient.read"];
   await page.goto("/visits?earlier=mine");
   await expect(page).toHaveURL(/\/today\?view=backlog$/);
   await expect(page.getByTestId("today-backlog")).toHaveAttribute("aria-pressed", "true");

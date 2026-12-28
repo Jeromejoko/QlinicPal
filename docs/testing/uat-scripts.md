@@ -28,7 +28,7 @@ Amounts in XAF. / Montants en XAF.
 
 | # | Who / Qui | Do / Faire | Expected / Attendu |
 |---|---|---|---|
-| 0.1 | Owner | **Personnel**: invite the six staff above with their role. / Invitez les six personnes avec leur rôle. | Each person receives an email, chooses a password and lands on **Tableau de bord**. / Chacun reçoit un e-mail, choisit un mot de passe et arrive sur le tableau de bord. |
+| 0.1 | Owner | **Paramètres → Personnel**: invite the six staff above with their role. / Invitez les six personnes avec leur rôle. | Each person receives an email, chooses a password and lands on **Tableau de bord**. / Chacun reçoit un e-mail, choisit un mot de passe et arrive sur le tableau de bord. |
 | 0.2 | Owner | **Paramètres → Services et tarifs**: *Consultation générale* 5 000 (consultation); *Goutte épaisse* 2 000 (laboratoire). | Both prices are listed. / Les deux tarifs sont listés. |
 | 0.3 | Lab | **Paramètres → Examens de laboratoire → Nouveau**: *Goutte épaisse*, parasitology, blood; parameters *Résultat* (Négatif / Positif, abnormal: Positif) and *Densité parasitaire* (number, /µL); linked to the price *Goutte épaisse*. | The test shows its price, 2 000. / L'examen affiche son tarif, 2 000. |
 | 0.4 | Reception | **Rendez-vous**: set Dr Daniel's hours for today, 20-minute slots. / Horaires du Dr Daniel pour aujourd'hui, créneaux de 20 min. | Free slots appear. / Des créneaux libres apparaissent. |

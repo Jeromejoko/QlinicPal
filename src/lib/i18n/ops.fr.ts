@@ -340,6 +340,7 @@ export const opsFr: Record<OpsKey, string> = {
   "roles.cannot.refund_approver": "remises, changer la limite",
   // Refonte du labo
   "labx.tabWorklist": "Demandes",
+  "labx.tabBacklog": "Jours précédents",
   "labx.tabCatalog": "Catalogue d'examens",
   "labx.tabHistory": "Historique",
   "labx.newTest": "Nouvel examen",

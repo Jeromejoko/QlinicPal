@@ -22,7 +22,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 test("reception checks a patient in from the record and sees them in the waiting room", async ({ page }) => {
@@ -143,13 +143,12 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
   await expect(page.getByTestId("board-col-waiting").getByTestId("queue-card")).toHaveCount(1);
 });
 
-test("people without visit access see Today without the board", async ({ page }) => {
+test("people without visit access start on their own page", async ({ page }) => {
   const state = freshState();
   seed(state, ["staff.manage"]);
   await signIn(page, state);
-  await expect(page.getByTestId("today-no-board")).toBeVisible();
+  await expect(page).toHaveURL(/\/staff$/);
   await expect(page.getByTestId("today-board")).toHaveCount(0);
-  await expect(page.getByTestId("today-backlog")).toHaveCount(0);
 });
 
 test("after registering, reception can check the new patient in straight away", async ({ page }) => {

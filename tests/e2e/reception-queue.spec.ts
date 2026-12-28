@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
 import { openTicket, ticketAction } from "./today";
+import { chooseLanguage } from "./menu";
 
 // Reception queue (docs/feature-specs/reception-queue.md, 03.08c-queue-simplify.md, 03.08d-payment-gate-and-boards.md):
 // an Expected row has Check in (and Emergency check-in, Vital signs on its page); Check in gives the ticket (C-001)
@@ -49,7 +50,7 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
 const col = (page: Page, c: string) => page.getByTestId(`board-col-${c}`);
@@ -252,7 +253,7 @@ test("in English, and on a phone the stages are tabs", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await signIn(page, state);
   await page.goto("/today");
-  await page.getByRole("combobox", { name: "Langue" }).selectOption("en");
+  await chooseLanguage(page, "en");
   const tabs = page.getByTestId("today-board").getByRole("tab");
   await expect(tabs).toHaveText([/^Expected/, /^To pay/, /^Waiting/, /^With doctor/, /^Done/]);
   await expect(page.getByTestId("board-count-expected")).toHaveText("1");

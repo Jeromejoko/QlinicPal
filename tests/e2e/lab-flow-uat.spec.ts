@@ -52,10 +52,10 @@ async function signIn(page: Page, state: MockState) {
   await page.getByLabel("Adresse e-mail").fill("daniel@example.test");
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
 }
 
-test("UAT-46 / UAT-56: the doctor is told in the bell and on Today, opens the result and confirms it", async ({ page }) => {
+test("UAT-46 / UAT-56: the doctor is told in the bell, opens the result and confirms it", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR, "doctor");
   const at = new Date(CLINIC_MORNING_MS).toISOString();
@@ -64,9 +64,6 @@ test("UAT-46 / UAT-56: the doctor is told in the bell and on Today, opens the re
     lab: [{ order_id: "lo-3", order_number: "KIN-LAB-2026-000003", at, flag: "critical", all_done: true, patient_name: "Hélène Ngo Testa",
       new: true }] };
   await signIn(page, state);
-
-  // Today: what waits for this doctor.
-  await expect(page.getByRole("link", { name: /Résultats de labo à confirmer/ })).toBeVisible();
 
   // The bell: today's confirmed results of my requests, marked critical, and what waits for a doctor.
   await expect(page.getByTestId("notice-count")).toHaveText("1");

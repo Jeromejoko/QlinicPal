@@ -9,6 +9,14 @@
   "nurse",
   "doctor"
  ],
+ "add_follow_up_card": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "add_import_page": [
   "owner",
   "clinic_admin",
@@ -55,13 +63,6 @@
   "clinic_admin",
   "receptionist",
   "cashier",
-  "nurse",
-  "doctor"
- ],
- "advance_visit": [
-  "owner",
-  "clinic_admin",
-  "receptionist",
   "nurse",
   "doctor"
  ],
@@ -195,22 +196,11 @@
  "claim_import_page": [
   "register_import"
  ],
- "clear_visit_tag": [
-  "owner",
-  "clinic_admin",
-  "receptionist",
-  "cashier",
-  "nurse",
-  "doctor",
-  "lab_technician",
-  "pharmacist",
-  "inventory_officer",
-  "discount_approver",
-  "refund_approver",
-  "register_import"
- ],
  "close_cash_session": [
   "cashier"
+ ],
+ "close_consultation": [
+  "doctor"
  ],
  "close_earlier_visit": [
   "owner",
@@ -242,16 +232,6 @@
  ],
  "collect_lab_samples": [
   "lab_technician"
- ],
- "complete_after_visit": [
-  "owner",
-  "clinic_admin",
-  "receptionist",
-  "cashier",
-  "nurse",
-  "doctor",
-  "lab_technician",
-  "pharmacist"
  ],
  "confirm_appointment": [
   "owner",
@@ -377,20 +357,6 @@
   "owner",
   "inventory_officer"
  ],
- "end_visit": [
-  "owner",
-  "clinic_admin",
-  "receptionist",
-  "cashier",
-  "nurse",
-  "doctor",
-  "lab_technician",
-  "pharmacist",
-  "inventory_officer",
-  "discount_approver",
-  "refund_approver",
-  "register_import"
- ],
  "enrol_chronic": [
   "doctor"
  ],
@@ -443,10 +409,6 @@
   "clinic_admin",
   "receptionist",
   "cashier",
-  "nurse",
-  "doctor"
- ],
- "finish_visit": [
   "nurse",
   "doctor"
  ],
@@ -623,6 +585,14 @@
   "cashier",
   "discount_approver",
   "refund_approver"
+ ],
+ "list_backlog": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor",
+  "lab_technician"
  ],
  "list_batch_recipients": [
   "owner",
@@ -1297,6 +1267,13 @@
   "cashier",
   "inventory_officer"
  ],
+ "schedule_follow_up": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "nurse",
+  "doctor"
+ ],
  "search_lab_patients": [
   "lab_technician"
  ],
@@ -1318,10 +1295,6 @@
  ],
  "send_lab_to_payment": [],
  "send_news": [],
- "send_visit_on": [
-  "nurse",
-  "doctor"
- ],
  "service_queue": [
   "owner",
   "clinic_admin",
@@ -1401,16 +1374,6 @@
   "clinic_admin"
  ],
  "set_message_sender": [],
- "set_next_stop": [
-  "owner",
-  "clinic_admin",
-  "receptionist",
-  "cashier",
-  "nurse",
-  "doctor",
-  "lab_technician",
-  "pharmacist"
- ],
  "set_opening_hours": [
   "owner",
   "clinic_admin"
@@ -1521,9 +1484,6 @@
   "lab_technician",
   "pharmacist"
  ],
- "step_back_visit": [
-  "doctor"
- ],
  "stock_alerts": [
   "owner",
   "clinic_admin",
@@ -1617,10 +1577,6 @@
  "update_background_item": [
   "nurse",
   "doctor"
- ],
- "update_billing_settings": [
-  "owner",
-  "clinic_admin"
  ],
  "update_chronic": [
   "doctor"

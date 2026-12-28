@@ -2,8 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
 // Queue services (docs/feature-specs/queue-services.md): a walk-in for Lab, Pharmacy or Imaging gets its own number of
-// the day (L-001, P-001…) and goes straight to After consultation with its Lab / Pharmacy tag (no consultation card);
-// Pharmacy and Imaging finish by hand (Move to Done, 03.08c-queue-simplify.md); Settings turns services on or off and sets their letters. Synthetic patients only.
+// the day (L-001, P-001…): a lab walk-in goes to the Laboratory board, a pharmacy one waits on the Consultations board
+// with its Pharmacy tag and is finished by hand (03.08d, TD-302); Settings turns services on or off and sets their letters.
+// Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign"];
 const PHARMACIST = ["patient.read", "pharmacy.dispense", "stock.read"];
 const ADMIN = ["clinic.settings.manage", "patient.read"];
@@ -54,35 +55,27 @@ test("reception sends walk-ins straight to Lab and Pharmacy, each with its own n
 
   await checkIn(page, "Kouam", /KOUAM Fictif/, "lab");
   await expect(page.getByTestId("board-toast")).toHaveText("L-001 : KOUAM Fictif va en Laboratoire.");
-  const after = page.getByTestId("board-col-after");
-  const lab = after.getByTestId("queue-card").filter({ hasText: "Kouam" });
-  await expect(lab.getByTestId("queue-number")).toHaveText("L-001");
-  await expect(lab.getByTestId("tag-lab")).toHaveText("Labo");
-  // No position badge after the consultation columns.
-  await expect(lab.getByTestId("queue-position")).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "check_in_service")!.body).toMatchObject({ p_service: "lab", p_urgent: false });
+  // Not a consultation: it is on the Laboratory board (which reception may not open), not here.
+  await expect(page.getByTestId("consultation-board")).not.toContainText("Kouam");
+  await page.getByTestId("queue-tab-lab").click();
+  await expect(page.getByText("Le tableau du laboratoire est réservé")).toBeVisible();
+  await page.getByTestId("queue-tab-consultation").click();
 
   await checkIn(page, "Njoya", /NJOYA Fictive/, "pharmacy");
-  const pharmacy = after.getByTestId("queue-card").filter({ hasText: "Njoya" });
+  const pharmacy = page.getByTestId("board-col-waiting").getByTestId("queue-card").filter({ hasText: "Njoya" });
   await expect(pharmacy.getByTestId("queue-number")).toHaveText("P-001");
   await expect(pharmacy.getByTestId("tag-pharmacy")).toHaveText("Pharmacie");
-  // Neither waits for the doctor, and neither gets a consultation card on Checked in.
-  await expect(page.getByTestId("board-col-checked_in")).not.toContainText("Kouam");
-  await expect(page.getByTestId("board-col-checked_in")).not.toContainText("Njoya");
-
-  // No Finish button on the ticket: Move to… Done.
-  await expect(pharmacy.getByRole("button", { name: "Terminer : Njoya Fictive" })).toHaveCount(0);
-  await pharmacy.getByTestId("card-menu").click();
-  await page.getByTestId("menu-move-to").click();
-  await page.getByTestId("move-to-dialog").getByTestId("move-to-done").click();
-  await expect(pharmacy).toHaveCount(0);
-  await expect(page.getByTestId("done-toggle")).toContainText("(1)");
+  // No payment gate for a pharmacy walk-in (TD-302), no vitals: the desk finishes it here.
+  await expect(pharmacy.getByTestId("tag-vitals")).toHaveCount(0);
+  await expect(pharmacy.getByTestId("card-main")).toHaveText("Clôturer");
+  await pharmacy.getByTestId("card-main").click();
+  await expect(page.getByTestId("board-col-done").getByTestId("queue-card").filter({ hasText: "Njoya" })).toBeVisible();
   expect(state.rpcCalls.find((c) => c.name === "finish_service_visit")!.body).toMatchObject({ p_row_version: 1 });
   expect(state.visits.find((v) => v.service_label === "P-001")!.status).toBe("clinically_closed");
-  await expect(lab.getByTestId("queue-number")).toHaveText("L-001");
 });
 
-test("a consultation walk-in still goes to Checked in; a turned-off service is not offered", async ({ page }) => {
+test("a consultation walk-in is Expected until Check in; a turned-off service is not offered", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   state.org.queue_services = [
@@ -96,8 +89,8 @@ test("a consultation walk-in still goes to Checked in; a turned-off service is n
   await expect(dialog.getByTestId("service-imaging")).toHaveCount(0);
   await dialog.getByLabel("Trouver le patient").fill("Essomba");
   await dialog.getByRole("option", { name: /ESSOMBA Fictif/ }).click();
-  // Not arrived yet: on the Expected list under Checked in, without a ticket.
-  const expected = page.getByTestId("board-col-expected").getByTestId("expected");
+  // Not arrived yet: Expected, without a ticket.
+  const expected = page.getByTestId("board-col-expected");
   await expect(expected.getByTestId("booked-card")).toContainText("Essomba Fictif");
   await expect(expected.getByTestId("walk-in-chip")).toHaveText("Sans rendez-vous");
   expect(state.rpcCalls.some((c) => c.name === "check_in_service")).toBe(false);

@@ -108,7 +108,7 @@ test("reception: header, the tiles they may see, every patient of the day in tim
   await expect(page.getByTestId("today-needs")).toContainText("Tout est à jour");
 });
 
-test("a doctor: Dr and the family name, Send on and Call in (to themselves), lab results to review", async ({ page }) => {
+test("a doctor: Dr and the family name, Close consultation and Call in (to themselves), lab results to review", async ({ page }) => {
   const state = as(["patient.read", "clinical.read", "clinical.write", "queue.manage", "visit.close_clinical"],
     { clinical: { my_lab_ready: 2 } });
   state.roleKey = "doctor";
@@ -117,7 +117,7 @@ test("a doctor: Dr and the family name, Send on and Call in (to themselves), lab
   await signIn(page, state);
   await expect(page.getByTestId("today-greeting")).toHaveText("Bonjour, Dr Mbarga");
   const rows = page.getByTestId("today-row");
-  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Orienter");
+  await expect(rows.nth(1).getByTestId("flow-next")).toHaveText("Clôturer la consultation");
   await expect(rows.nth(2).getByTestId("flow-next")).toHaveText("Faire entrer");
   await expect(page.getByTestId("tile-waiting")).toBeVisible();
   await expect(page.getByTestId("tile-toPay")).toHaveCount(0);

@@ -586,6 +586,15 @@ of the move it makes (`move_visit_to`, `reject_lab_sample`). `payment_decisions`
 staff directly. Audit: `payment.gate` (outcome, source, amount), `lab.send_to_payment`, `lab.step_back`.
 **Tests:** `tests/db/payment-gate.test.ts`.
 
+#### Close consultation, follow-ups and backlogs (03.08d pull request 2)
+- **Close consultation** (`close_consultation`): `visit.close_clinical` (the doctor), on a consultation or follow-up that is
+  With doctor. It may open a lab request (as `create_lab_order`, `lab.request`) and a follow-up.
+- **Schedule a follow-up** (`schedule_follow_up`): `appointment.manage` (reception, owner, admin) or `visit.close_clinical`.
+- **A follow-up's card** (`add_follow_up_card`): whoever checks patients in (`visit.checkin`, `payment.record`,
+  `invoice.bill_later`).
+- **Backlogs** (`list_backlog`): consultations and follow-ups for whoever sees appointments (`appointment.manage`,
+  `visit.assign`); the lab's for `lab.worklist.read`.
+
 ### 5z-ter. Queue v2: one visit status, "after the doctor", leaving the queue, the nightly close
 Spec: `docs/feature-specs/queue-v2.md`. The queue (`list_queue`) and Today (`today_board`) keep their rights and now
 carry the same visit status (`private.visit_journey`). The queue also shows patients after the doctor: the ids of the open

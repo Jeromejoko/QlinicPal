@@ -1,0 +1,307 @@
+// Close consultation, follow-ups and the backlog lists (docs/feature-specs/03.08d-payment-gate-and-boards.md, pull
+// request 2): the doctor's Close sends the consultation to Done at once and may open a lab request and a follow-up; a
+// follow-up has a day (optional) and a time (optional); "Lab results needed" links it to the lab request and never
+// blocks; a follow-up goes through the payment gate. Synthetic data only.
+import { afterAll, describe, expect, it } from "vitest";
+import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+
+afterAll(async () => {
+  await pool.end();
+});
+
+type Item = { id: string; status: string; row_version: number; test_name: string };
+type Order = { id: string; row_version: number; board_stage: string; items: Item[] };
+type FollowUp = { id: string; row_version: number; due_on: string | null; when: string; status: string;
+  membership_id: string | null; appointment_id: string | null; lab_results_needed: boolean; lab_order_id: string | null;
+  lab_results: string | null };
+type Closed = { stage: string; left_queue_at: string | null; outcome: string; after_lab_label: string | null;
+  lab_orders: { id: string; board_stage: string }[]; follow_up: FollowUp | null };
+type Backlog = { board: string; items: (FollowUp & { kind: string; day: string | null; overdue: boolean; family_name?: string;
+  appointment_type?: string; board_stage?: string })[]; due_today: (FollowUp & { kind: string })[]; count: number };
+
+const call = <T>(user: string, sql: string, args: unknown[]) => asUser<{ r: T }>(user, sql, args).then((r) => r.rows[0]!.r);
+const one = <T>(sql: string, args: unknown[]) => asSuperuser<T & Record<string, unknown>>(sql, args).then((r) => r.rows[0]!);
+const visitRow = (id: string) => one<{ status: string; row_version: number; stage: string; left_queue_at: string | null;
+  visit_type: string; assigned_membership_id: string | null; gate_outcome: string | null; board: string }>(
+  `select v.status, v.row_version, private.visit_stage(v) as stage, v.left_queue_at, v.visit_type, v.assigned_membership_id,
+          v.gate_outcome, private.visit_board(v) as board from visits v where v.id = $1`, [id]);
+const followUp = (id: string) => one<{ j: FollowUp }>("select private.follow_up_json(f) as j from follow_ups f where f.id = $1", [id])
+  .then((r) => r.j);
+
+const HB = { name: "Hémoglobine", section: "haematology", sample_type: "blood",
+  parameters: [{ key: "hb", name: "Hb", kind: "number", unit: "g/dL", decimals: 1, ranges: [{ low: 11.5, high: 16.5 }] }] };
+
+async function clinic(label: string, followUpPrice = 3000) {
+  const c = await createClinic(label);
+  const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
+  const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
+  const nurse = await addStaff(c.owner, c.org, ["nurse"], "Nadia Nurse");
+  const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Tchoua");
+  const doctor2 = await addStaff(c.owner, c.org, ["doctor"], "Dora Mbarga");
+  const lab = await addStaff(c.owner, c.org, ["lab_technician"], "Luc Labo");
+  const lab2 = await addStaff(c.owner, c.org, ["lab_technician"], "Lise Labo");
+  for (const d of [doctor, doctor2]) {
+    await asUser(reception.user, "select public.set_clinician_schedule($1, $2, $3, null, 20, $4, $5)",
+      [c.org, c.facility, d.membership, JSON.stringify([1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, start: "00:00", end: "24:00" }))), key()]);
+  }
+  for (const [type, price] of [["consultation", 5000], ["follow_up", followUpPrice]] as const) {
+    const s = await call<{ id: string }>(c.owner, "select public.create_service($1, $2, null, 'consultation', $3, $4) as r",
+      [c.org, type === "consultation" ? "Consultation générale" : "Consultation de contrôle", price, key()]);
+    await asUser(c.owner, "select public.set_visit_type_service($1, $2, $3, $4)", [c.org, type, s.id, key()]);
+  }
+  const service = await call<{ id: string }>(c.owner,
+    "select public.create_service($1, 'Hémoglobine', null, 'laboratory', 3000, $2) as r", [c.org, key()]);
+  const hb = (await call<{ id: string }>(lab.user, "select public.create_lab_test($1, $2, $3) as r",
+    [c.org, JSON.stringify({ ...HB, service_id: service.id }), key()])).id;
+  const patient = (family: string) => call<{ patient_id: string }>(reception.user,
+    "select public.register_patient($1, $2, $3, 'Synthia', 'female', null, 41, null, null, null, null, null, null, '[]', $4) as r",
+    [c.org, c.facility, family, key()]).then((r) => r.patient_id);
+  const arriveCard = (card: string, settle = "emergency") => call<{ id: string; stage: string; gate_outcome: string | null }>(
+    reception.user, "select public.arrive_visit($1, $2, null, null, $3, false, $4, null, null, null, null, null, null, $5, $6) as r",
+    [c.org, c.facility, card, settle, key(), settle === "emergency" ? "Contrôle tensionnel" : null]);
+  // Checked in as Emergency, pay later (the bill stays due in Finance), then taken by the doctor.
+  const seen = async (family: string, by = doctor) => {
+    const card = await call<{ walk_in_id: string }>(reception.user, "select public.add_walk_in_card($1, $2, $3, $4) as r",
+      [c.org, c.facility, await patient(family), key()]);
+    const v = await arriveCard(card.walk_in_id);
+    await call(by.user, "select public.start_visit($1, $2, $3, $4) as r", [c.org, v.id, (await visitRow(v.id)).row_version, key()]);
+    return v.id;
+  };
+  const close = async (visit: string, o: { lab?: unknown; followUp?: unknown; user?: string; outcome?: string } = {}) =>
+    call<Closed>(o.user ?? doctor.user, "select public.close_consultation($1, $2, $3, $4, $5, $6, $7) as r",
+      [c.org, visit, (await visitRow(visit)).row_version, o.outcome ?? "home",
+        o.lab === undefined ? null : JSON.stringify(o.lab), o.followUp === undefined ? null : JSON.stringify(o.followUp), key()]);
+  const backlog = (board: string, user = reception.user) =>
+    call<Backlog>(user, "select public.list_backlog($1, $2, $3) as r", [c.org, c.facility, board]);
+  const day = (offset: number) => one<{ d: string }>(
+    "select to_char((now() at time zone f.timezone)::date + $2::int, 'YYYY-MM-DD') as d from facilities f where f.id = $1",
+    [c.facility, offset]).then((r) => r.d);
+  const at10 = (offset: number) => one<{ t: string }>(
+    `select to_char((((now() at time zone f.timezone)::date + $2::int) + time '10:00') at time zone f.timezone at time zone 'UTC',
+                    'YYYY-MM-DD"T"HH24:MI:SS"Z"') as t from facilities f where f.id = $1`, [c.facility, offset]).then((r) => r.t);
+  const detail = (id: string) => call<Order>(lab.user, "select public.get_lab_order($1, $2) as r", [c.org, id]);
+  return { ...c, reception, cashier, nurse, doctor, doctor2, lab, lab2, hb, patient, arriveCard, seen, close, backlog, day,
+    at10, detail };
+}
+
+describe("Close consultation", () => {
+  it("sends the consultation to Done at once, opens the lab request as its own ticket, and logs the move", async () => {
+    const c = await clinic("Close-Done");
+    const v = await c.seen("Abena");
+    const closed = await c.close(v, { lab: { test_ids: [c.hb], urgent: false } });
+    // Done at once, although the bill is still due (Emergency, pay later): it stays open in Finance.
+    expect(closed).toMatchObject({ stage: "done", outcome: "home" });
+    expect(closed.left_queue_at).not.toBeNull();
+    // The lab and the pharmacy see the ticket by the visit's own number (one number per visit, 03.08c).
+    expect(closed.after_lab_label).toBe("C-001");
+    expect(closed.lab_orders).toMatchObject([{ board_stage: "requested" }]);
+    const due = await one<{ n: string }>("select count(*) as n from invoices where visit_id = $1 and status in ('issued', 'partially_paid')",
+      [v]);
+    expect(Number(due.n)).toBeGreaterThan(0);
+    // The lab request is on the Laboratory board, at Requested, on its own.
+    const w = await call<{ orders: { id: string; board_stage: string }[] }>(c.lab.user,
+      "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
+    expect(w.orders.find((o) => o.id === closed.lab_orders[0]!.id)).toMatchObject({ board_stage: "requested" });
+    const send = await call<Order>(c.lab.user, "select public.send_lab_to_payment($1, $2, $3, $4) as r",
+      [c.org, closed.lab_orders[0]!.id, (await c.detail(closed.lab_orders[0]!.id)).row_version, key()]);
+    // Its consultation was Pay later: the lab request passes with the same payer.
+    expect(send.board_stage).toBe("take_sample");
+    // With doctor → Done is logged, with who.
+    const moves = await asSuperuser<{ from_stage: string; to_stage: string; actor_user_id: string }>(
+      "select from_stage, to_stage, actor_user_id from stage_moves where visit_id = $1 and lab_order_id is null order by occurred_at",
+      [v]);
+    expect(moves.rows.at(-1)).toMatchObject({ from_stage: "with_doctor", to_stage: "done", actor_user_id: c.doctor.user });
+    const audits = await asSuperuser<{ action: string }>("select action from audit_events where entity_id = $1", [v]);
+    expect(audits.rows.map((a) => a.action)).toContain("visit.close_consultation");
+  });
+
+  it("only the doctor, only With doctor, only consultations; a stale version is refused", async () => {
+    const c = await clinic("Close-Rules");
+    const v = await c.seen("Bella");
+    await expect(c.close(v, { user: c.nurse.user })).rejects.toThrow("PERMISSION_DENIED");
+    await expect(c.close(v, { user: c.reception.user })).rejects.toThrow("PERMISSION_DENIED");
+    await expect(c.close(v, { outcome: "nowhere" })).rejects.toThrow("INVALID_OUTCOME");
+    await expect(call(c.doctor.user, "select public.close_consultation($1, $2, 1, 'home', null, null, $3) as r", [c.org, v, key()]))
+      .rejects.toThrow("CONFLICT");
+    // Lab results needed with no lab request: refused, and nothing is closed.
+    await expect(c.close(v, { followUp: { on: await c.day(7), lab_results_needed: true } })).rejects.toThrow("LAB_ORDER_REQUIRED");
+    expect((await visitRow(v)).stage).toBe("with_doctor");
+    await expect(c.close(v, { followUp: { on: await c.day(0) } })).rejects.toThrow("INVALID_FOLLOW_UP_DATE");
+    await c.close(v);
+    await expect(c.close(v)).rejects.toThrow("INVALID_TRANSITION");
+    // Waiting for the doctor: not yet.
+    const card = await call<{ walk_in_id: string }>(c.reception.user, "select public.add_walk_in_card($1, $2, $3, $4) as r",
+      [c.org, c.facility, await c.patient("Waiting"), key()]);
+    const w = await c.arriveCard(card.walk_in_id);
+    await expect(c.close(w.id)).rejects.toThrow("INVALID_TRANSITION");
+    // A lab walk-in is not a consultation.
+    const p = await c.patient("LabOnly");
+    const lw = await call<{ visit_id: string }>(c.lab.user,
+      "select public.create_walk_in_lab_request($1, $2, $3, null, $4, null, false, false, $5) as r",
+      [c.org, c.facility, p, [c.hb], key()]);
+    await expect(call(c.doctor.user, "select public.close_consultation($1, $2, $3, 'home', null, null, $4) as r",
+      [c.org, lw.visit_id, (await visitRow(lw.visit_id)).row_version, key()])).rejects.toThrow("NOT_A_CONSULTATION");
+    // Another clinic's visit reads as not found.
+    const other = await clinic("Close-Other");
+    await expect(call(other.doctor.user, "select public.close_consultation($1, $2, 1, 'home', null, null, $3) as r",
+      [other.org, v, key()])).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("Step back from Done: the doctor takes back a consultation closed today; the follow-up not booked is withdrawn", async () => {
+    const c = await clinic("Close-Back");
+    const v = await c.seen("Clara");
+    const closed = await c.close(v, { followUp: {} });
+    expect(closed.follow_up).toMatchObject({ when: "to_schedule", status: "to_book" });
+    const back = async (reason: string | null) => call<{ stage: string }>(c.doctor.user,
+      "select public.step_back($1, $2, null, $3, $4, $5) as r", [c.org, v, (await visitRow(v)).row_version, reason, key()]);
+    await expect(back(null)).rejects.toThrow("REASON_REQUIRED");
+    expect((await back("Fermé par erreur")).stage).toBe("with_doctor");
+    expect(await visitRow(v)).toMatchObject({ status: "in_care", left_queue_at: null });
+    expect((await followUp(closed.follow_up!.id)).status).toBe("closed");
+  });
+});
+
+describe("follow-ups", () => {
+  it("a day and a time: an appointment of type follow-up with that doctor, in the backlog until its day", async () => {
+    const c = await clinic("FollowUp-Time");
+    const v = await c.seen("Dina");
+    const at = await c.at10(3);
+    const closed = await c.close(v, { followUp: { at, note: "Contrôle tension" } });
+    expect(closed.follow_up).toMatchObject({ when: "time", status: "booked", due_on: await c.day(3),
+      membership_id: c.doctor.membership });
+    const a = await one<{ appointment_type: string; membership_id: string; starts_at: Date }>(
+      "select appointment_type, membership_id, starts_at from appointments where id = $1", [closed.follow_up!.appointment_id]);
+    expect(a).toMatchObject({ appointment_type: "follow_up", membership_id: c.doctor.membership });
+    const b = await c.backlog("follow_up");
+    expect(b.items).toMatchObject([{ kind: "follow_up", id: closed.follow_up!.id, when: "time", day: await c.day(3), overdue: false }]);
+    expect(b.due_today).toEqual([]);
+    // Another doctor, by name; a time and a different day do not agree.
+    const v2 = await c.seen("Dina2", c.doctor2);
+    await expect(c.close(v2, { followUp: { at, on: await c.day(4) } })).rejects.toThrow("INVALID_FOLLOW_UP_DATE");
+    const other = await c.close(v2, { followUp: { at: await c.at10(5), membership_id: c.doctor.membership } });
+    expect(other.follow_up!.membership_id).toBe(c.doctor.membership);
+  });
+
+  it("a day, no time: on its day it is Expected on the Follow-up board, is checked in as a follow-up and goes through the gate", async () => {
+    const c = await clinic("FollowUp-Day");
+    const v = await c.seen("Esther");
+    const closed = await c.close(v, { followUp: { on: await c.day(2) } });
+    const f = closed.follow_up!;
+    expect(f).toMatchObject({ when: "day", status: "to_book", due_on: await c.day(2), appointment_id: null });
+    expect((await c.backlog("follow_up")).items.map((x) => x.id)).toEqual([f.id]);
+    // Not before its day.
+    await expect(call(c.reception.user, "select public.add_follow_up_card($1, $2, $3, $4) as r",
+      [c.org, f.id, f.row_version, key()])).rejects.toThrow("NOT_TODAY");
+    // Its day comes (the date is moved for the test).
+    await asSuperuser("update follow_ups set due_on = (now() at time zone 'Africa/Douala')::date where id = $1", [f.id]);
+    const b = await c.backlog("follow_up");
+    expect(b.items).toEqual([]);
+    expect(b.due_today).toMatchObject([{ id: f.id, when: "day" }]);
+    const fresh = await followUp(f.id);
+    await expect(call(c.lab.user, "select public.add_follow_up_card($1, $2, $3, $4) as r", [c.org, f.id, fresh.row_version, key()]))
+      .rejects.toThrow("PERMISSION_DENIED");
+    const card = await call<{ walk_in_id: string }>(c.reception.user, "select public.add_follow_up_card($1, $2, $3, $4) as r",
+      [c.org, f.id, fresh.row_version, key()]);
+    expect((await c.backlog("follow_up")).due_today).toEqual([]);
+    // On the board's Expected column as a follow-up with its doctor and its price, not as a consultation.
+    const board = await call<{ booked: Record<string, unknown>[] }>(c.reception.user,
+      "select public.reception_board($1, $2) as r", [c.org, c.facility]);
+    expect(board.booked.find((x) => x.walk_in_id === card.walk_in_id)).toMatchObject({ appointment_type: "follow_up",
+      follow_up_id: f.id, membership_id: c.doctor.membership, fee_minor: 3000, lab_results: null });
+    // Checked in: a follow-up visit with its doctor, at Payment (the follow-up costs 3000), then the gate as for anyone.
+    const arrived = await c.arriveCard(card.walk_in_id, "none");
+    expect(arrived).toMatchObject({ stage: "payment", gate_outcome: null });
+    expect(await visitRow(arrived.id)).toMatchObject({ visit_type: "follow_up", board: "follow_up",
+      assigned_membership_id: c.doctor.membership });
+    expect((await followUp(f.id)).status).toBe("done");
+    const later = await call<{ visits: Record<string, unknown>[] }>(c.reception.user,
+      "select public.reception_board($1, $2) as r", [c.org, c.facility]);
+    expect(later.visits.find((x) => x.visit_id === arrived.id)).toMatchObject({ follow_up_id: f.id });
+    await expect(call(c.doctor.user, "select public.start_visit($1, $2, $3, $4) as r",
+      [c.org, arrived.id, (await visitRow(arrived.id)).row_version, key()])).rejects.toThrow("PAYMENT_REQUIRED");
+  });
+
+  it("a follow-up that costs nothing passes the gate by itself as Already covered", async () => {
+    const c = await clinic("FollowUp-Free", 0);
+    const v = await c.seen("Fanta");
+    const closed = await c.close(v, { followUp: { on: await c.day(1) } });
+    await asSuperuser("update follow_ups set due_on = (now() at time zone 'Africa/Douala')::date where id = $1", [closed.follow_up!.id]);
+    const card = await call<{ walk_in_id: string }>(c.reception.user, "select public.add_follow_up_card($1, $2, $3, $4) as r",
+      [c.org, closed.follow_up!.id, (await followUp(closed.follow_up!.id)).row_version, key()]);
+    const arrived = await c.arriveCard(card.walk_in_id, "none");
+    expect(arrived).toMatchObject({ stage: "waiting", gate_outcome: "covered" });
+  });
+
+  it("no day: To schedule in the backlog; scheduled later with a day, then a time", async () => {
+    const c = await clinic("FollowUp-Schedule");
+    const v = await c.seen("Grace");
+    const f = (await c.close(v, { followUp: { note: "Revoir après traitement" } })).follow_up!;
+    expect(f).toMatchObject({ when: "to_schedule", due_on: null, status: "to_book" });
+    expect((await c.backlog("follow_up")).items).toMatchObject([{ id: f.id, when: "to_schedule", day: null }]);
+    // No recall message for a follow-up with no day.
+    expect(Number((await one<{ n: string }>("select count(*) as n from notifications where follow_up_id = $1", [f.id])).n)).toBe(0);
+    const schedule = async (on: string | null, at: string | null, user = c.reception.user) =>
+      call<FollowUp>(user, "select public.schedule_follow_up($1, $2, $3, $4, $5, null, $6) as r",
+        [c.org, f.id, (await followUp(f.id)).row_version, on, at, key()]);
+    await expect(schedule(null, null)).rejects.toThrow("INVALID_FOLLOW_UP_DATE");
+    await expect(schedule(await c.day(1), null, c.lab.user)).rejects.toThrow("PERMISSION_DENIED");
+    expect(await schedule(await c.day(6), null)).toMatchObject({ when: "day", due_on: await c.day(6) });
+    expect(await schedule(null, await c.at10(6))).toMatchObject({ when: "time", status: "booked" });
+    await expect(schedule(await c.day(7), null)).rejects.toThrow("FOLLOW_UP_CLOSED");
+    expect((await c.backlog("follow_up")).items).toMatchObject([{ id: f.id, when: "time" }]);
+  });
+
+  it("Lab results needed: linked to the lab request, Results not ready then ready, never blocking", async () => {
+    const c = await clinic("FollowUp-Lab");
+    const v = await c.seen("Hawa");
+    const closed = await c.close(v, { lab: { test_ids: [c.hb], urgent: false },
+      followUp: { on: await c.day(5), lab_results_needed: true } });
+    const f = closed.follow_up!;
+    expect(f).toMatchObject({ lab_results_needed: true, lab_order_id: closed.lab_orders[0]!.id, lab_results: "not_ready" });
+    // It can be scheduled and checked in while the results are not ready: nothing waits for them.
+    expect((await c.backlog("follow_up")).items[0]).toMatchObject({ lab_results: "not_ready" });
+    // The lab works the request: sent (passes with the consultation's Pay later), sample, result, check by a colleague.
+    const id = closed.lab_orders[0]!.id;
+    await call(c.lab.user, "select public.send_lab_to_payment($1, $2, $3, $4) as r", [c.org, id, (await c.detail(id)).row_version, key()]);
+    let d = await call<Order>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
+      [c.org, id, (await c.detail(id)).items.map((i) => i.id), key()]);
+    d = await call<Order>(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
+      [c.org, d.items[0]!.id, d.items[0]!.row_version, JSON.stringify({ hb: 13.2 }), key()]);
+    await call<Order>(c.lab2.user, "select public.validate_lab_result($1, $2, $3, $4) as r",
+      [c.org, d.items[0]!.id, d.items[0]!.row_version, key()]);
+    expect((await followUp(f.id)).lab_results).toBe("ready");
+  });
+});
+
+describe("backlogs", () => {
+  it("consultations to come, lab requests not sent from earlier days; who may read them; other clinics see nothing", async () => {
+    const c = await clinic("Backlog-Lists");
+    const p = await c.patient("Ines");
+    const at = await c.at10(4);
+    const a = await call<{ id: string }>(c.reception.user,
+      "select public.book_appointment($1, $2, $3, $4, $5, 'consultation', null, $6) as r",
+      [c.org, c.facility, p, c.doctor.membership, at, key()]);
+    const items = (await c.backlog("consultation")).items as unknown as Record<string, unknown>[];
+    expect(items).toMatchObject([{ kind: "appointment", id: a.id, day: await c.day(4) }]);
+    // The card needs the patient and the doctor, not only their ids.
+    expect(items[0]!.family_name).toEqual(expect.any(String));
+    expect(items[0]!.patient_number).toEqual(expect.any(String));
+    expect(items[0]!.doctor_name).toEqual(expect.any(String));
+    expect((await c.backlog("follow_up")).items).toEqual([]);
+
+    // A lab request left at Requested yesterday is in the Laboratory backlog; today's is on the board.
+    const v = await c.seen("Jade");
+    const closed = await c.close(v, { lab: { test_ids: [c.hb], urgent: false } });
+    expect((await c.backlog("lab", c.lab.user)).items).toEqual([]);
+    await asSuperuser("update lab_orders set created_at = created_at - interval '1 day' where id = $1", [closed.lab_orders[0]!.id]);
+    expect((await c.backlog("lab", c.lab.user)).items).toMatchObject([{ kind: "lab_order", id: closed.lab_orders[0]!.id,
+      board_stage: "requested" }]);
+
+    await expect(c.backlog("lab", c.reception.user)).rejects.toThrow("PERMISSION_DENIED");
+    await expect(c.backlog("pharmacy")).rejects.toThrow("INVALID_REQUEST");
+    const other = await clinic("Backlog-Other");
+    await expect(call(other.reception.user, "select public.list_backlog($1, $2, 'consultation') as r", [c.org, c.facility]))
+      .rejects.toThrow(/PERMISSION_DENIED|NOT_A_MEMBER|FORBIDDEN/);
+    expect((await other.backlog("consultation")).items).toEqual([]);
+  });
+});

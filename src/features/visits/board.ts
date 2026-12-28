@@ -3,6 +3,7 @@ import { getSupabase } from "@/lib/supabase";
 import { toPayTag, type PayTag } from "./journey";
 import type { FlowState } from "./flow";
 import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
+import { GATE_OUTCOMES, visitStageOf, type GateOutcome } from "@/features/board/stages";
 
 /**
  * Reception queue (docs/feature-specs/reception-queue.md, 03.08-queue-fixes.md, 03.08c-queue-simplify.md): one board of
@@ -20,8 +21,6 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number];
  */
 export const VIEW_COLUMNS = ["expected", "checked_in", "with_doctor", "after"] as const;
 export type ViewColumn = (typeof VIEW_COLUMNS)[number];
-/** Where a server column shows: "waiting" (for the doctor) is part of Checked in. */
-export const viewOf = (c: BoardColumn): Exclude<ViewColumn, "expected"> | "done" => (c === "waiting" ? "checked_in" : c);
 /** A move's ends in History: "booked" is Expected (before the ticket). */
 export const MOVE_COLUMNS = ["booked", ...BOARD_COLUMNS] as const;
 export type MoveColumn = (typeof MOVE_COLUMNS)[number];
@@ -57,6 +56,9 @@ export interface BookedCard {
   /** Paid in advance for this appointment, and the patient's credit: both pay the fee at Next. */
   prepaidMinor: number;
   creditMinor: number;
+  /** 03.08d: the follow-up this card or appointment comes from, and its lab results (never blocking). */
+  followUpId: string | null;
+  labResults: "ready" | "not_ready" | null;
 }
 
 /** The card's key on the board (an appointment or a walk-in card). */
@@ -127,6 +129,14 @@ export interface VisitCard {
   /** Done: why the patient left (saved for reports). */
   leftReason: LeftReason | null;
   leftAt: string | null;
+  /** 03.08d: the board (consultation, follow_up, lab, service), the stage, the gate's decision and the lab request's stage. */
+  board: "consultation" | "follow_up" | "lab" | "service";
+  stage: "payment" | "waiting" | "with_doctor" | "done";
+  gateOutcome: GateOutcome | null;
+  labStage: string | null;
+  closedAt: string | null;
+  followUpId: string | null;
+  labResults: "ready" | "not_ready" | null;
 }
 
 export const NEXT_STOPS = ["lab", "imaging", "pharmacy", "cashier"] as const;
@@ -223,7 +233,7 @@ export const PAY_CHOICES = ["paid", "invoiced", "waived", "unpaid"] as const;
 export type PayChoice = (typeof PAY_CHOICES)[number];
 const SETTLE: Record<PayChoice, Settle> = { paid: "pay", invoiced: "bill", waived: "waive", unpaid: "none" };
 /** How the server settles at check-in: pay now, invoice, ask for a waiver, or nothing yet (Unpaid). */
-export type Settle = "pay" | "bill" | "waive" | "none";
+export type Settle = "pay" | "bill" | "waive" | "emergency" | "none";
 export const settleOf = (c: PayChoice) => SETTLE[c];
 
 /**
@@ -349,6 +359,7 @@ const patientOf = (r: Raw): BoardPatient => ({
   dobIsEstimated: r.dob_is_estimated === true,
 });
 
+const labResultsOf = (v: unknown) => (v === "ready" || v === "not_ready" ? v : null);
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null => ((list as readonly unknown[]).includes(v) ? v as T : null);
 
 function toVisitCard(v: Raw): VisitCard {
@@ -374,6 +385,9 @@ function toVisitCard(v: Raw): VisitCard {
     nextStop: oneOf(NEXT_STOPS, v.next_stop), settled: v.settled !== false,
     waiver: oneOf(["pending", "approved", "rejected"] as const, v.waiver),
     withMembershipId: s(v.with_membership_id), leftReason: oneOf(LEFT_REASONS, v.left_reason), leftAt: s(v.left_queue_at),
+    board: oneOf(["consultation", "follow_up", "lab", "service"] as const, v.board) ?? "consultation",
+    stage: visitStageOf(v.stage), gateOutcome: oneOf(GATE_OUTCOMES, v.gate_outcome), labStage: s(v.lab_stage),
+    closedAt: s(v.closed_at), followUpId: s(v.follow_up_id), labResults: labResultsOf(v.lab_results),
   };
 }
 
@@ -398,6 +412,7 @@ export function toReceptionBoard(r: Raw): ReceptionBoard {
       storedChoice: a.pay_choice === "paid" || a.pay_choice === "invoiced" || a.pay_choice === "free" ? a.pay_choice : null,
       payer: { kind: s(a.payer_kind), name: s(a.payer_name), dueOn: s(a.payer_due_on) },
       prepaidMinor: n(a.prepaid_minor), creditMinor: n(a.credit_minor), priceMissing: a.price_missing === true,
+      followUpId: s(a.follow_up_id), labResults: labResultsOf(a.lab_results),
     })),
     visits: ((r.visits ?? []) as Raw[]).map(toVisitCard),
     done: ((r.done ?? []) as Raw[]).map(toVisitCard),
@@ -453,19 +468,6 @@ export const startVisit = (organizationId: string, visit: { id: string; rowVersi
   rpc<Raw>("start_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
     p_idempotency_key: idempotencyKey, p_doctor_membership_id: doctorMembershipId });
 
-/** "Send on" from With doctor: the outcome, the next stop (or Done) and maybe a follow-up. */
-export const sendVisitOn = (organizationId: string, visit: { id: string; rowVersion: number },
-  e: { outcome: string; stop: NextStop | "done"; followUpOn: string | null; followUpAt: string | null; followUpNote: string | null },
-  idempotencyKey: string) =>
-  rpc<Raw>("send_visit_on", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_outcome: e.outcome, p_next_stop: e.stop, p_follow_up_on: e.followUpOn, p_follow_up_at: e.followUpAt,
-    p_follow_up_note: e.followUpNote, p_idempotency_key: idempotencyKey });
-
-/** After consultation: send the patient to another stop. */
-export const setNextStop = (organizationId: string, visit: { id: string; rowVersion: number }, stop: NextStop, idempotencyKey: string) =>
-  rpc<Raw>("set_next_stop", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_next_stop: stop, p_idempotency_key: idempotencyKey });
-
 /** "Patient left", with the reason (saved for reports). */
 export const patientLeft = (organizationId: string, visit: { id: string; rowVersion: number }, reason: LeftReason, idempotencyKey: string) =>
   rpc<Raw>("patient_left", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
@@ -480,22 +482,6 @@ export const requestVisitWaiver = (organizationId: string, visitId: string, reas
 export const listWaiverApprovers = (organizationId: string, facilityId: string) =>
   rpc<Raw[]>("list_waiver_approvers", { p_organization_id: organizationId, p_facility_id: facilityId })
     .then((list) => (list ?? []).map((a) => ({ userId: String(a.user_id), name: String(a.name ?? "") })));
-
-export interface EndVisit {
-  outcome: string; lab: boolean; pharmacy: boolean; followUpOn: string | null; followUpNote: string | null;
-  /** A time with the doctor: the follow-up is booked as an appointment at once (finish-visit.md). */
-  followUpAt: string | null;
-}
-/** "Finish visit": the outcome, Lab and Medication (each with its number), and maybe a follow-up. */
-export const finishVisit = (organizationId: string, visit: { id: string; rowVersion: number }, e: EndVisit, idempotencyKey: string) =>
-  rpc<Raw>("finish_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_outcome: e.outcome, p_lab: e.lab, p_pharmacy: e.pharmacy, p_follow_up_on: e.followUpOn, p_follow_up_at: e.followUpAt,
-    p_follow_up_membership_id: null, p_follow_up_note: e.followUpNote, p_idempotency_key: idempotencyKey });
-
-/** "Lab & meds" Done: every tag's work is complete (the server checks: NOT_COMPLETE otherwise). */
-export const completeAfterVisit = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>
-  rpc<Raw>("complete_after_visit", { p_organization_id: organizationId, p_visit_id: visit.id, p_row_version: visit.rowVersion,
-    p_idempotency_key: idempotencyKey });
 
 /** After consultation → Finish for a Lab, Pharmacy or Imaging walk-in (finish_service_visit; settled first). */
 export const finishServiceVisitCard = (organizationId: string, visit: { id: string; rowVersion: number }, idempotencyKey: string) =>

@@ -281,8 +281,8 @@ function boardTiles(b: TodayBoard, t: T, money: ReturnType<typeof useMoney>, has
     sub: t("today.tile.patientsSub"), to: queue ? "/visits" : undefined });
   if (b.waiting) out.push({ key: "waiting", label: t("today.tile.waiting"), value: String(b.waiting.count),
     sub: b.waiting.count > 0 ? t("today.tile.waitingSub", { n: b.waiting.longestMinutes }) : undefined,
-    // UAT-23: the count is the board's Checked in column, and the tile opens it.
-    to: queue ? "/visits?column=checked_in" : undefined });
+    // UAT-23: the patients waiting (03.08d: Payment and Waiting for doctor); the tile opens Waiting for doctor.
+    to: queue ? "/visits?column=waiting" : undefined });
   if (b.toPay) {
     const p = b.toPay;
     out.push({ key: "toPay", label: t("today.tile.toPay"), value: String(p.count),

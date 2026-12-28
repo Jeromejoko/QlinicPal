@@ -14,7 +14,6 @@ import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 
-import { EndVisitForm } from "./EndVisitForm";
 import {
   PAYER_KINDS, takeVisitPayment, type FlowEntry, type FlowState, type PayerKind, type QuickMethod,
 } from "./flow";
@@ -23,11 +22,6 @@ import {
  * Queue flow (docs/feature-specs/queue-flow.md) and reception queue (reception-queue.md): the popups behind the flow
  * buttons, downloaded the first time one opens (Today is the first screen and stays small).
  */
-
-interface FlowProps {
-  entry: FlowEntry; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
-  onChanged: (conflict: boolean) => void;
-}
 
 /** A modal box (native dialog: focus stays inside, Escape closes). */
 export function FlowDialog({ title, onClose, children, testId, footer, wide = false }: {
@@ -238,19 +232,5 @@ export function BillLaterForm({ timeZone, submit, onBilled, onCancel, kinds = PA
         <Button type="submit" size="sm" disabled={busy}>{t("billLater.confirm")}</Button>
       </div>
     </form>
-  );
-}
-
-/** "Send on" (03.08-queue-fixes.md): the outcome, the next stop, and maybe a follow-up. */
-export function FinishDialog({ entry, organizationId, siteId, timeZone, onClose, onChanged }: Omit<FlowProps, "has" | "onChanged"> & {
-  onClose: () => void; onChanged: (conflict: boolean) => void;
-}) {
-  const { t } = useI18n();
-  useI18nArea("queue"); // its error messages (03.08), downloaded in the background
-  return (
-    <FlowDialog title={t("board.sendOnTitle", { name: entry.patientName })} onClose={onClose} testId="end-dialog">
-      <EndVisitForm entry={entry} organizationId={organizationId} siteId={siteId} timezone={timeZone} onDone={onChanged}
-        onCancel={onClose} />
-    </FlowDialog>
   );
 }

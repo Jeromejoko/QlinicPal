@@ -50,17 +50,13 @@ const settle = (user: string, org: string, visit: string, how: "bill" | "free", 
 const start = async (user: string, org: string, visit: string) =>
   call<{ status: string; flow: { journey: string } }>(user, "select public.start_visit($1, $2, $3, $4) as r",
     [org, visit, await passGate(visit).then(() => version(visit)), key()]);
-const end = async (user: string, org: string, visit: string, o: { lab?: boolean; pharmacy?: boolean; followUp?: string | null } = {}) =>
-  call<{ after_lab: boolean; after_pharmacy: boolean; left_queue_at: string | null; follow_up: { membership_id: string } | null }>(
-    user, "select public.end_visit($1, $2, $3, 'home', $4, $5, $6, $7, $8) as r",
-    [org, visit, await version(visit), o.lab ?? false, o.pharmacy ?? false, o.followUp ?? null,
-      o.followUp ? "Contrôle" : null, key()]);
-const clearTag = (user: string, org: string, visit: string, tag: string) =>
-  call<{ left_queue_at: string | null }>(user, "select public.clear_visit_tag($1, $2, $3, $4) as r", [org, visit, tag, key()]);
+/** Close consultation (03.08d): the visit goes to Done at once. */
+const end = async (user: string, org: string, visit: string) =>
+  call<{ stage: string }>(user, "select public.close_consultation($1, $2, $3, 'home', null, null, $4) as r",
+    [org, visit, await version(visit), key()]);
 
-async function clinic(label: string, timing: "before_doctor" | "after_visit" = "before_doctor") {
+async function clinic(label: string) {
   const c = await createClinic(label);
-  await asSuperuser("update public.organizations set payment_timing = $2 where id = $1", [c.org, timing]);
   const reception = await addStaff(c.owner, c.org, ["receptionist"], "Aline Reception");
   const cashier = await addStaff(c.owner, c.org, ["cashier"], "Carine Caisse");
   const doctor = await addStaff(c.owner, c.org, ["doctor"], "Daniel Owona");
@@ -142,12 +138,13 @@ describe("payment is the arrival", () => {
     expect((await start(c.doctor.user, c.org, u.id)).status).toBe("in_care");
   });
 
-  it("lets anyone at the desk mark the arrival when nothing is due first; refuses a day that is not today", async () => {
-    const c = await clinic("Rq-After", "after_visit");
+  it("lets anyone at the desk mark the arrival, the price left for the payment gate; refuses a day that is not today", async () => {
+    const c = await clinic("Rq-After");
     const p = await patient(c.reception.user, c.org, c.facility, "Charlie");
     const quote = await call<{ fee_minor: number; pay_first: boolean; incomplete: boolean; already_in: boolean }>(c.reception.user,
       "select public.arrival_quote($1, $2, null, $3) as r", [c.org, c.facility, p]);
-    expect(quote).toMatchObject({ fee_minor: 5000, pay_first: false, incomplete: true, already_in: false });
+    // 03.08d: the 'after the visit' setting is retired; a price is settled at the payment gate in every clinic.
+    expect(quote).toMatchObject({ fee_minor: 5000, pay_first: true, incomplete: true, already_in: false });
     const v = await arrive(c.reception.user, c.org, c.facility, { patient: p, settle: "none" });
     expect(v.flow.pay_tag).toBe("to_pay");
     await expect(arrive(c.reception.user, c.org, c.facility, { patient: p, settle: "none" })).rejects.toThrow("ALREADY_CHECKED_IN");
@@ -170,7 +167,7 @@ describe("payment is the arrival", () => {
 
 describe("arrival controls: Next, line numbers, Free, Unpaid, walk-in cards", () => {
   it("numbers the line per doctor and day, in arrival order", async () => {
-    const c = await clinic("Rq-Line", "after_visit");
+    const c = await clinic("Rq-Line");
     const doctor2 = await addStaff(c.owner, c.org, ["doctor"], "Dora Ngo");
     const a1 = await c.book("Line-A");
     const a2 = await c.book("Line-B");
@@ -251,69 +248,9 @@ describe("arrival controls: Next, line numbers, Free, Unpaid, walk-in cards", ()
   });
 });
 
-describe("Start, End visit and the after-visit tags", () => {
-  it("starts without vital signs, ends with Lab, Pharmacy and a follow-up; each desk clears its own tag once complete", async () => {
-    const c = await clinic("Rq-Flow", "after_visit");
-    const p = await patient(c.reception.user, c.org, c.facility, "Golf");
-    const v = await arrive(c.reception.user, c.org, c.facility, { patient: p, settle: "none" });
-    // The lab desk does not send patients to the doctor (queue-board-buttons.md: desk, nurse or doctor).
-    await expect(start(c.lab.user, c.org, v.id)).rejects.toThrow("PERMISSION_DENIED");
-    const started = await start(c.doctor.user, c.org, v.id);
-    expect(started.status).toBe("in_care");
-    expect((await board(c.doctor.user, c.org, c.facility)).visits[0]).toMatchObject({ column: "with_doctor" });
-
-    await expect(end(c.reception.user, c.org, v.id, { lab: true })).rejects.toThrow("PERMISSION_DENIED");
-    const followUp = (await asSuperuser<{ d: string }>("select (current_date + 14)::text as d")).rows[0]!.d;
-    const ended = await end(c.doctor.user, c.org, v.id, { lab: true, pharmacy: true, followUp });
-    expect(ended).toMatchObject({ after_lab: true, after_pharmacy: true, left_queue_at: null,
-      follow_up: { membership_id: c.doctor.membership } });
-    const f = await asSuperuser<{ due_on: string; note: string }>("select due_on::text, note from follow_ups where visit_id = $1", [v.id]);
-    expect(f.rows[0]).toEqual({ due_on: followUp, note: "Contrôle" });
-    expect((await board(c.lab.user, c.org, c.facility)).visits[0]).toMatchObject({ column: "after", after_lab: true,
-      after_pharmacy: true });
-
-    // Each desk clears its own tag only.
-    await expect(clearTag(c.reception.user, c.org, v.id, "lab")).rejects.toThrow("PERMISSION_DENIED");
-    await expect(clearTag(c.pharmacist.user, c.org, v.id, "lab")).rejects.toThrow("PERMISSION_DENIED");
-    // finish-visit.md: a tag is cleared only once its work is complete (no tests asked, no prescription here); the
-    // whole flow with real tests and medicine is in finish-visit.test.ts.
-    await expect(clearTag(c.lab.user, c.org, v.id, "lab")).rejects.toThrow("NOT_COMPLETE");
-    await expect(clearTag(c.pharmacist.user, c.org, v.id, "pharmacy")).rejects.toThrow("NOT_COMPLETE");
-    // 03.08c: billed to the insurer (settled) and nothing actually ordered: Done by itself.
-    await settle(c.reception.user, c.org, v.id, "bill", "insurer", "Assurance Test");
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
-    const events = await asSuperuser<{ event: string }>("select event from queue_events where visit_id = $1 and event <> 'moved' order by id", [v.id]);
-    expect(events.rows.map((e) => e.event)).toEqual(["checked_in", "called", "closed", "closed"]);
-  });
-
-  it("leaves the board at once with no tag when paid; an unpaid visit is seen, then stays until settled", async () => {
-    const c = await clinic("Rq-NoTag");
-    const p = await patient(c.reception.user, c.org, c.facility, "Hotel");
-    await c.openRegister();
-    const v = await arrive(c.cashier.user, c.org, c.facility, { patient: p, settle: "pay" });
-    await start(c.doctor.user, c.org, v.id);
-    expect((await end(c.doctor.user, c.org, v.id)).left_queue_at).not.toBeNull();
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
-
-    // Unpaid never holds the doctor; once ended, the card stays on "After consultation" (stop: cashier) until the
-    // payment is settled, then it goes to Done by itself (03.08c).
-    const q = await patient(c.reception.user, c.org, c.facility, "India");
-    const w = await arrive(c.reception.user, c.org, c.facility, { patient: q, settle: "none" });
-    expect(w).toMatchObject({ pay_choice: "unpaid", flow: { pay_tag: "to_pay" } });
-    await start(c.doctor.user, c.org, w.id);
-    expect((await end(c.doctor.user, c.org, w.id)).left_queue_at).toBeNull();
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toMatchObject([{ visit_id: w.id, column: "after",
-      pay_tag: "to_pay", next_stop: "cashier", settled: false }]);
-    await expect(call(c.reception.user, "select public.complete_after_visit($1, $2, $3, $4) as r",
-      [c.org, w.id, await version(w.id), key()])).rejects.toThrow("NOT_SETTLED");
-    await call(c.cashier.user, "select public.take_visit_payment($1, $2, 'cash', null, null, $3) as r", [c.org, w.id, key()]);
-    expect((await board(c.reception.user, c.org, c.facility)).visits).toEqual([]);
-  });
-});
-
 describe("the end-of-day job", () => {
   it("at closing time: booked appointments did not come; visits stay open", async () => {
-    const c = await clinic("Rq-Day", "after_visit");
+    const c = await clinic("Rq-Day");
     // Open from midnight to a few minutes ago today, so the site's day is over (skipped in the first minutes of a day).
     const { rows } = await asSuperuser<{ day: number; end: string | null }>(
       `select extract(isodow from l.t)::int as day,
@@ -326,9 +263,9 @@ describe("the end-of-day job", () => {
       { patient: await patient(c.reception.user, c.org, c.facility, "Lima"), urgent: true, settle: "none" });
     const seen = await arrive(c.reception.user, c.org, c.facility, { patient: await patient(c.reception.user, c.org, c.facility, "Mike"), settle: "none" });
     const tagged = await arrive(c.reception.user, c.org, c.facility, { patient: await patient(c.reception.user, c.org, c.facility, "Nova"), settle: "none" });
-    // One patient per doctor: Nova is seen and sent to the lab before Mike goes in.
+    // One patient per doctor: Nova is seen and her consultation closed before Mike goes in.
     await start(c.doctor.user, c.org, tagged.id);
-    await end(c.doctor.user, c.org, tagged.id, { lab: true });
+    await end(c.doctor.user, c.org, tagged.id);
     await start(c.doctor.user, c.org, seen.id);
 
     // Still open: nothing happens.
@@ -347,7 +284,7 @@ describe("the end-of-day job", () => {
     expect(byId[waiting.id]).toMatchObject({ status: "checked_in", outcome: null, left: false });
     expect(byId[urgent.id]).toMatchObject({ status: "checked_in", left: false });
     expect(byId[seen.id]).toMatchObject({ status: "in_care", left: false });
-    expect(byId[tagged.id]).toMatchObject({ status: "clinically_closed", outcome: "home", left: false });
+    expect(byId[tagged.id]).toMatchObject({ status: "clinically_closed", outcome: "home", left: true });
     const events = await asSuperuser("select 1 from appointment_events where appointment_id = $1 and event = 'no_show'", [a.id]);
     expect(events.rowCount).toBe(1);
 

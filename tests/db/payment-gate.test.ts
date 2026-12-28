@@ -337,6 +337,69 @@ describe("the stage log and going back", () => {
   });
 });
 
+describe("how the gate shows in Finance (pull request 4)", () => {
+  type Gate = { outcome: string; source: string; reason: string | null; payer_kind: string | null; payer_name: string | null;
+    lab_order_id: string | null; lab_order_number: string | null; decided_by_name: string | null; requested_by_name: string | null;
+    decided_at: string; invoice_ids: string[] };
+  type Unpaid = { invoice_id: string; visit_id: string | null; gate_outcome: string | null; gate_reason: string | null;
+    payer_kind: string | null };
+  it("the visit's bill page says how each passed the gate, who decided and when; the unpaid list says why a bill is open", async () => {
+    const c = await clinic("Gate-Finance");
+    const billing = (visit: string) => call<{ decisions: Gate[] }>(c.cashier.user,
+      "select public.get_visit_billing($1, $2) as r", [c.org, visit]);
+    const unpaid = () => asUser<Unpaid>(c.cashier.user,
+      "select invoice_id, visit_id, gate_outcome, gate_reason, payer_kind from public.list_unpaid_invoices($1)", [c.org])
+      .then((r) => r.rows);
+
+    const invoiced = await c.arrive("Insured");
+    await c.decide(c.reception.user, { visit: invoiced.id, outcome: "invoiced", payerKind: "insurer", payerName: "Assurance Test SA" });
+    const later = await c.arrive("Emergency");
+    await c.decide(c.nurse.user, { visit: later.id, outcome: "pay_later", reason: "Détresse respiratoire" });
+    const paid = await c.arrive("Paid");
+    await c.decide(c.cashier.user, { visit: paid.id, outcome: "paid", amount: 5000 });
+    // A lab request of the paid visit, paid later: its decision shows on the same bill page, with the request's number.
+    const o = await c.order(paid.id);
+    await c.send(o.id);
+    await c.decide(c.lab.user, { order: o.id, outcome: "pay_later", reason: "Urgence vitale" });
+
+    const inv = (await billing(invoiced.id)).decisions;
+    expect(inv).toMatchObject([{ outcome: "invoiced", source: "board", payer_kind: "insurer", payer_name: "Assurance Test SA",
+      decided_by_name: "Aline Reception", lab_order_id: null }]);
+    expect(inv[0]!.decided_at).toBeTruthy();
+    expect(inv[0]!.invoice_ids).toHaveLength(1);
+    expect((await billing(later.id)).decisions).toMatchObject([{ outcome: "pay_later", reason: "Détresse respiratoire",
+      decided_by_name: "Nadia Nurse" }]);
+    const both = (await billing(paid.id)).decisions;
+    expect(both.map((d) => d.outcome)).toEqual(["paid", "pay_later"]);
+    expect(both[1]).toMatchObject({ lab_order_id: o.id, reason: "Urgence vitale", decided_by_name: "Luc Labo" });
+    expect(both[1]!.lab_order_number).toBeTruthy();
+
+    const rows = await unpaid();
+    const byVisit = (v: string) => rows.filter((r) => r.visit_id === v);
+    expect(byVisit(invoiced.id)).toMatchObject([{ gate_outcome: "invoiced", gate_reason: null, payer_kind: "insurer" }]);
+    expect(byVisit(later.id)).toMatchObject([{ gate_outcome: "pay_later", gate_reason: "Détresse respiratoire" }]);
+    // The lab bill left open on the paid visit carries the lab request's decision; the paid consultation is not listed.
+    expect(byVisit(paid.id)).toMatchObject([{ gate_outcome: "pay_later", gate_reason: "Urgence vitale" }]);
+
+    // Another clinic sees none of it.
+    const other = await clinic("Gate-Finance-Other");
+    await expect(call(other.cashier.user, "select public.get_visit_billing($1, $2) as r", [other.org, invoiced.id]))
+      .rejects.toThrow("NOT_FOUND");
+    expect((await asUser(other.cashier.user, "select * from public.list_unpaid_invoices($1)", [other.org])).rows).toEqual([]);
+  });
+
+  it("the 'pay before or after the doctor' setting and the old board's commands are gone", async () => {
+    const col = await asSuperuser("select 1 from information_schema.columns where table_schema = 'public' and table_name = 'organizations' and column_name = 'payment_timing'");
+    expect(col.rowCount).toBe(0);
+    const gone = await asSuperuser<{ name: string }>(
+      `select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'private') and p.proname = any ($1)`,
+      [["advance_visit", "step_back_visit", "end_visit", "finish_visit", "send_visit_on", "complete_after_visit", "set_next_stop",
+        "clear_visit_tag", "update_billing_settings", "check_doctor_gate"]]);
+    expect(gone.rows).toEqual([]);
+  });
+});
+
 describe("isolation", () => {
   it("another clinic's visit or request reads as not found", async () => {
     const a = await clinic("Gate-Iso-A");

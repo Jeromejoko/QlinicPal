@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, type MockState } from "./mock-supabase";
 
-// Finish visit (docs/feature-specs/finish-visit.md, 03.08d-payment-gate-and-boards.md): Close consultation sends the
+// Finish visit (docs/feature-specs/finish-visit.md, 03.08d-payment-gate-and-boards.md): Finish sends the
 // visit to Done at once, the ticket stays C-001, and a follow-up is booked at a free time with the doctor, or waits in
 // the Follow-up backlog with only a day. Synthetic patients only.
 const DOCTOR = ["patient.read", "queue.manage", "visit.close_clinical", "clinical.write", "triage.record"];
@@ -27,7 +27,7 @@ function seed(state: MockState, permissions: string[]) {
 /** The doctor's button on the With doctor ticket: Finish. */
 async function closeConsultation(page: Page) {
   await page.getByTestId("board-col-with_doctor").getByTestId("queue-card").getByTestId("card-main").click();
-  return page.getByTestId("close-dialog");
+  return page.getByTestId("next-dialog");
 }
 
 async function signIn(page: Page, state: MockState) {
@@ -46,18 +46,18 @@ test("Finish with a follow-up at a free time: Done at once, the ticket stays C-0
   await signIn(page, state);
   await page.goto("/today");
   const form = await closeConsultation(page);
-  await expect(form).toContainText("Terminer la consultation de Atangana Fictive");
-  await form.getByTestId("close-follow-up").check();
+  await expect(form).toContainText("C-001 · Atangana Fictive");
+  await form.getByTestId("next-come_back").check();
   await form.getByRole("button", { name: "Dans 2 semaines" }).click();
   const times = form.getByTestId("follow-up-times");
   await expect(times.getByRole("button", { name: "Sans heure : l'accueil réserve" })).toHaveAttribute("aria-pressed", "true");
   await times.getByRole("button", { name: "09:30" }).click();
   await form.getByLabel("Motif (pour l'accueil)").fill("Contrôle");
-  await form.getByTestId("close-confirm").click();
+  await form.getByTestId("next-confirm").click();
   await expect(form).toHaveCount(0);
 
   const at = new Date(`${day(14)}T09:30:00+01:00`).toISOString();
-  expect(state.rpcCalls.find((c) => c.name === "close_consultation")!.body).toMatchObject({ p_visit_id: "v-1", p_lab: null,
+  expect(state.rpcCalls.find((c) => c.name === "finish_consultation")!.body).toMatchObject({ p_visit_id: "v-1", p_next: "come_back", p_note: null,
     p_follow_up: { on: day(14), at, note: "Contrôle" } });
   expect(state.appointments).toMatchObject([{ appointment_type: "follow_up", membership_id: "m-doctor", starts_at: at,
     status: "booked" }]);
@@ -72,12 +72,12 @@ test("a follow-up with a day but no time waits in Backlog for reception", async 
   await signIn(page, state);
   await page.goto("/today");
   const form = await closeConsultation(page);
-  await form.getByTestId("close-follow-up").check();
+  await form.getByTestId("next-come_back").check();
   await form.getByLabel("Date du suivi").fill(day(30));
   await expect(form.getByTestId("follow-up-times")).toBeVisible();
-  await form.getByTestId("close-confirm").click();
+  await form.getByTestId("next-confirm").click();
   await expect(form).toHaveCount(0);
-  expect(state.rpcCalls.find((c) => c.name === "close_consultation")!.body).toMatchObject({ p_follow_up: { on: day(30), at: null } });
+  expect(state.rpcCalls.find((c) => c.name === "finish_consultation")!.body).toMatchObject({ p_follow_up: { on: day(30), at: null } });
   expect(state.appointments).toEqual([]);
   expect(state.followUps).toMatchObject([{ due_on: day(30), appointment_id: null }]);
 

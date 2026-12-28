@@ -55,6 +55,31 @@ export function VitalsSection({ organizationId, clinical, ageYears, activeVisit,
   );
 }
 
+export interface VitalTile { key: string; label: string; value: string; unit: string; mark: "high" | "low" | null }
+/** What was measured, in order, with high/low marks; also in the consultation's side column. */
+// eslint-disable-next-line react-refresh/only-export-components -- shared with ConsultationSide
+export function useVitalTiles(ageYears: number | null) {
+  const { t, locale } = useI18n();
+  const fmt = locale === "fr" ? "fr-CM" : "en-GB";
+  const num = (n: number, d = 0) => new Intl.NumberFormat(fmt, { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+  return (set: VitalSigns): VitalTile[] => {
+    const index = bmi(set.weight, set.height);
+    const tiles = SHOWN.flatMap((m): VitalTile[] => {
+      if (m === "bp") {
+        if (set.systolic === null || set.diastolic === null) return [];
+        const mark = flag("systolic", set.systolic, ageYears) ?? flag("diastolic", set.diastolic, ageYears);
+        return [{ key: m, label: t("vitals.bp"), value: `${set.systolic}/${set.diastolic}`, unit: t("vitals.unit.mmhg"), mark }];
+      }
+      const v = set[m];
+      if (v === null) return [];
+      const unit = UNIT[m];
+      return [{ key: m, label: t(`vitals.${m}`), value: num(v, DECIMAL.includes(m) ? 1 : 0), unit: unit ? t(unit) : "", mark: flag(m, v, ageYears) }];
+    });
+    if (index !== null) tiles.push({ key: "bmi", label: t("vitals.bmi"), value: num(index, 1), unit: "", mark: null });
+    return tiles;
+  };
+}
+
 function VitalsSet({ organizationId, set, ageYears, onChange }: {
   organizationId: string; set: VitalSigns; ageYears: number | null; onChange: (c: Clinical) => void;
 }) {
@@ -64,10 +89,8 @@ function VitalsSet({ organizationId, set, ageYears, onChange }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const fmt = locale === "fr" ? "fr-CM" : "en-GB";
-  const num = (n: number, d = 0) => new Intl.NumberFormat(fmt, { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
   const when = new Intl.DateTimeFormat(fmt, { dateStyle: "medium", timeStyle: "short" }).format(new Date(set.recordedAt));
   const struck = !!set.struckAt;
-  const index = bmi(set.weight, set.height);
 
   async function strike(event: FormEvent) {
     event.preventDefault();
@@ -81,19 +104,7 @@ function VitalsSet({ organizationId, set, ageYears, onChange }: {
     }
   }
 
-  interface Tile { key: string; label: string; value: string; unit: string; mark: "high" | "low" | null }
-  const tiles = SHOWN.flatMap((m): Tile[] => {
-    if (m === "bp") {
-      if (set.systolic === null || set.diastolic === null) return [];
-      const mark = flag("systolic", set.systolic, ageYears) ?? flag("diastolic", set.diastolic, ageYears);
-      return [{ key: m, label: t("vitals.bp"), value: `${set.systolic}/${set.diastolic}`, unit: t("vitals.unit.mmhg"), mark }];
-    }
-    const v = set[m];
-    if (v === null) return [];
-    const unit = UNIT[m];
-    return [{ key: m, label: t(`vitals.${m}`), value: num(v, DECIMAL.includes(m) ? 1 : 0), unit: unit ? t(unit) : "", mark: flag(m, v, ageYears) }];
-  });
-  if (index !== null) tiles.push({ key: "bmi", label: t("vitals.bmi"), value: num(index, 1), unit: "", mark: null });
+  const tiles = useVitalTiles(ageYears)(set);
 
   return (
     <div className={`flex flex-col gap-2 rounded-lg border border-line p-3 ${struck ? "opacity-70" : ""}`} data-testid="vitals-set">

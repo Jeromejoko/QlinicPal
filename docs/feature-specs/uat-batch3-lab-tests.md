@@ -21,8 +21,8 @@ Changes 06.01, 06.02, 06.04 and 06.09 (`06.01-06.02-06.09-lab-catalogue.md`) and
 ## Scope
 In scope:
 - **UAT-47: clear button names.**
-  - "+ New request" (FR "+ Nouvelle demande", was "+ New test") orders tests for a patient, and its page is called
-    "New request".
+  - "New test" (FR "Nouvel examen"; "+ New request" until the screen standard, phase 3) orders tests for a patient, and
+    its page is called "New test".
   - "Add to test list" (FR "Ajouter à la liste des examens", was "Add a test") adds a test to the clinic's list. It
     shows only on the test list page.
 - **UAT-48: the blood count can be ordered.** The test list flags every lab service that has a price but no test
@@ -80,7 +80,7 @@ Migration `20270314000001_lab_tests_uat.sql`:
 No new table or column; no data is changed.
 
 ## Screens
-- Test list: the "+ New request" and "Add to test list" buttons, the price or "Free" or "No price" on each test, the
+- Test list: the "New test" and "Add to test list" buttons, the price or "Free" or "No price" on each test, the
   "cannot be ordered" line, and the "Lab services with a price but no test" card.
 - Test editor: the unit list and the conversion note.
 - Lab walk-in and the request form: the picker. Consultation: Most ordered, and prices.

@@ -120,13 +120,15 @@ test("the doctor reads validated results on the consultation page and in the pat
   seed(state, DOCTOR);
   await signIn(page, state);
   await page.goto("/visits/v-1/notes");
+  const nfs = page.getByTestId("test-line").filter({ hasText: "NFS" });
+  await expect(nfs).toContainText("Critique");
+  await nfs.getByRole("button", { name: /^Voir le résultat/ }).click();
   const results = page.getByTestId("visit-lab-results");
-  await expect(results).toContainText("NFS");
   await expect(results).toContainText("6,2 g/dL");
   await expect(results).toContainText("Critique bas");
   await expect(results).toContainText("Contrôlé deux fois");
   await expect(results).not.toContainText("Positif"); // not validated yet
-  await expect(page.getByTestId("visit-lab-orders").getByTestId("lab-item").filter({ hasText: "Goutte épaisse" })).toContainText("Anormal");
+  await expect(page.getByTestId("test-line").filter({ hasText: "Goutte épaisse" })).toContainText("Anormal");
 
   await page.goto("/patients/p-1");
   // UX restructure PR 7: results are in the Lab tab.

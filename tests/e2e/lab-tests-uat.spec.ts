@@ -35,7 +35,7 @@ test("UAT-47 / UAT-48 / UAT-50: clear button names, a priced service with no tes
   await signIn(page, state);
   await page.goto("/lab/catalog");
   // UAT-47: ordering for a patient and adding to the list are two different buttons.
-  await expect(page.getByRole("link", { name: "+ Nouvelle demande" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nouvel examen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Ajouter à la liste des examens" })).toBeVisible();
   // UAT-50: free (0) is a price; no price means it cannot be ordered.
   const rows = page.getByTestId("lab-test");
@@ -89,7 +89,7 @@ test("UAT-51: the walk-in picker shows the most ordered tests, adds with one cli
   seed(state);
   await signIn(page, state);
   await page.goto("/lab/new");
-  const form = page.getByRole("form", { name: "Nouvelle demande" });
+  const form = page.getByRole("form", { name: "Nouvel examen" });
   const options = form.getByTestId("walkin-options");
   await expect(form.getByText("Les plus demandés")).toBeVisible();
   await options.getByRole("option", { name: /Goutte épaisse/ }).click();

@@ -266,28 +266,36 @@ test("Free asks an approver and waits; Billed to invoice creates the unpaid invo
 
 test("Finish: Done at once, a lab request to pay on Laboratory and a follow-up to schedule in Backlog", async ({ page }) => {
   const state = freshState();
-  seed(state, [...DOCTOR, "lab.specimen.manage", "appointment.manage", "visit.checkin", "invoice.bill_later"]);
+  seed(state, [...DOCTOR, "clinical.read", "clinical.sign", "lab.specimen.manage", "appointment.manage", "visit.checkin", "invoice.bill_later"]);
   state.appointments = [];
   visit(state, 2, { status: "in_care", called_at: ago(10), with_membership_id: "m-doctor", with_name: "Daniel Tchoua" });
   await signIn(page, state);
   await page.goto("/today");
   const mballa = card(col(page, "with_doctor"), "Mballa");
   await mballa.getByTestId("card-main").click();
-  const dialog = page.getByTestId("close-dialog");
-  await dialog.getByTestId("close-lab").check();
-  await dialog.getByLabel("Tapez le nom ou le code d'un examen").fill("nfs");
-  await dialog.getByRole("option", { name: /NFS/ }).click();
-  await dialog.getByTestId("close-follow-up").check();
-  await expect(dialog.getByTestId("close-no-day")).toHaveAttribute("aria-pressed", "true");
-  await dialog.getByTestId("close-needs-lab").check();
-  await dialog.getByTestId("close-confirm").click();
+  // Finish opens the consultation page with "What happens next?".
+  const dialog = page.getByTestId("next-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await page.getByLabel("Motif de la visite").fill("Fatigue");
+  await page.getByRole("combobox", { name: "Diagnostic", exact: true }).fill("Asthénie fictive");
+  await page.getByRole("button", { name: "Ajouter un examen" }).click();
+  await page.getByLabel("Chercher un examen").fill("nfs");
+  await page.getByRole("option", { name: /NFS/ }).first().click();
+  await page.getByTestId("finish").click();
+  await dialog.getByTestId("next-come_back").check();
+  await expect(dialog.getByTestId("next-no-day")).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByTestId("next-needs-lab")).toBeChecked();
+  await dialog.getByTestId("next-confirm").click();
   await expect(dialog).toHaveCount(0);
-  await expect(toast(page)).toContainText("Mballa Fictive : consultation terminée.");
-  const done = card(col(page, "done"), "Mballa");
-  await expect(done).toBeVisible();
-  expect(state.rpcCalls.find((c) => c.name === "close_consultation")!.body).toMatchObject({
-    p_visit_id: "v-2", p_lab: { test_ids: ["lt-nfs"], urgent: false },
-    p_follow_up: { on: null, at: null, lab_results_needed: true } });
+  // The request can be printed: the page stays open.
+  await expect(page.getByText("Imprimez les documents ici.")).toBeVisible();
+  // What was typed as a diagnosis and not picked is kept.
+  expect(state.rpcCalls.find((c) => c.name === "finish_consultation")!.body).toMatchObject({
+    p_visit_id: "v-2", p_next: "come_back", p_note: { sign: true, content: { diagnoses: [{ code: null, label: "Asthénie fictive" }],
+      requests: [{ test_id: "lt-nfs" }] } }, p_follow_up: { on: null, at: null, lab_results_needed: true } });
+  await page.goto("/today");
+  await expect(card(col(page, "done"), "Mballa")).toBeVisible();
 
   // The lab request starts at To pay, with the patient's own number. This person takes no money: the button is not theirs.
   await page.goto("/lab");

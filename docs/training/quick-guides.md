@@ -66,19 +66,24 @@ under **Administration**, at the bottom of the menu.
    Sales → Hand over. Unpaid on the same day: Cancel the sale.
 
 ## Médecin / Doctor
-1. **Aujourd'hui** : appelez le patient (une consultation non payée ne peut pas être appelée, sauf urgence).
-   / Call the patient (an unpaid consultation cannot be called, except emergencies).
-2. Écrivez la note : le brouillon s'enregistre tout seul. Ajoutez diagnostic, ordonnance, demandes d'examens ou
-   d'orientation. / Write the note: the draft saves itself. Add diagnosis, prescription, lab or referral requests.
-3. **Signez** : la note ne peut plus être modifiée ; les demandes partent au labo et à la caisse. Pour corriger :
-   **amendement** avec un motif. / **Sign**: the note can no longer change; requests go to the lab and the cash desk.
-   To correct: an **amendment** with a reason.
+1. **Aujourd'hui** → **Commencer** : la consultation s'ouvre (une consultation non payée ne peut pas commencer, sauf urgence).
+   / **Today** → **Start**: the consultation opens (an unpaid consultation cannot start, except emergencies).
+2. Écrivez : motif, ce que vous constatez, diagnostic, examens, médicaments. Tout s'enregistre tout seul. Antécédents,
+   conseils, orientation et certificats : **Ajouter autre chose**. / Write: why they came, what you found, diagnosis,
+   tests, medicines. It saves by itself. History, advice, referral and certificates: **Add more**.
+3. **Terminer** → **Et maintenant ?** « Terminé » signe la note. « Examens aujourd'hui » envoie les examens au labo : le patient
+   attend avec le même numéro, et vous reprenez la même note avec les résultats. « Revenir un autre jour » prévoit le suivi.
+   Pour corriger une note signée : **amendement** avec un motif. / **Finish** → **What happens next?** "Finished" signs the note.
+   "Tests today" sends the tests to the lab: the patient waits with the same number, and you go on with the same note once
+   the results are ready. "Come back another day" books the follow-up. To correct a signed note: an **amendment** with a
+   reason.
 4. Résultats : visibles seulement une fois validés par le labo ; les valeurs anormales sont signalées. Sur la fiche du
    patient, onglets **Laboratoire** et **Ordonnances** pour l'historique ; boutons **Demander un examen** et
    **Prescrire** pour la visite en cours. / Results show only once validated by the lab; abnormal values are flagged.
    On the patient's page, the **Lab** and **Prescriptions** tabs hold the history; **Order lab test** and **Prescribe**
    open the current visit.
-5. Terminez la visite : issue, suivi éventuel (date, médecin). / End the visit: outcome, and a follow-up if needed.
+5. Pas le temps de signer ? **Terminer et signer plus tard** : Aujourd'hui vous rappelle les notes à signer. / No time to sign?
+   **Finish and sign later**: Today reminds you of the notes to sign.
 6. Un patient demande son dossier : sur sa fiche, **Imprimer le dossier complet**, choisissez le motif, imprimez, et
    faites signer la case « Reçu par ». / A patient asks for their record: on their page, **Print the whole record**,
    choose the reason, print, and have the "Received by" box signed.

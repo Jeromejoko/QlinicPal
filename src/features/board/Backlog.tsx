@@ -4,7 +4,6 @@ import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
-import { buttonClass } from "@/components/ui/styles";
 import { addDays, listFreeSlots, siteToday } from "@/features/appointments/api";
 import { titleCaseName } from "@/features/patients/format";
 import { FlowDialog } from "@/features/visits/FlowDialogs";
@@ -14,6 +13,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { listBacklog, scheduleFollowUp, type Backlog, type BacklogItem } from "./api";
+import { TicketCard } from "./Board";
 import type { BoardKind } from "./stages";
 
 /**
@@ -44,6 +44,8 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
 
   const dayLabel = (d: string) => new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
     { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  const shortDay = (d: string) => new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
+    { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
   const time = (iso: string) => new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
     { hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
 
@@ -72,6 +74,16 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
             {groups.get(g)!.map((item) => {
               const name = titleCaseName(item.patient);
               const f = item.followUp;
+              if (item.kind === "lab_order") {
+                return (
+                  <li key={item.id}>
+                    <TicketCard testId="backlog-item" code={item.serviceLabel ?? item.orderNumber ?? ""} name={name}
+                      side={item.day ? shortDay(item.day) : null} detail={item.tests.join(", ")} to={`/lab/orders/${item.id}`}
+                      labels={item.urgent ? [{ key: "urgent", text: t("labOrder.urgent"), tone: "alert" }] : []}
+                      action={{ label: t("backlog.open"), to: `/lab/orders/${item.id}`, testId: "backlog-open", ariaLabel: `${t("backlog.open")} · ${name}` }} />
+                  </li>
+                );
+              }
               return (
                 <li key={`${item.kind}-${item.id}`} data-testid="backlog-item"
                   className={`flex flex-col gap-1 rounded-[14px] border border-line bg-surface p-3.5`}>
@@ -79,16 +91,12 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
                     <span className="truncate font-semibold" title={name}>
                       {has("patient.read") ? <Link to={`/patients/${item.patient.id}`} className="hover:underline">{name}</Link> : name}
                     </span>
-                    {item.orderNumber && <span className="shrink-0 font-mono text-sm">{item.orderNumber}</span>}
                   </span>
                   <span className="truncate text-sm text-muted">
-                    {[item.patient.patientNumber, item.startsAt && item.kind !== "lab_order" ? time(item.startsAt) : null,
-                      item.kind === "lab_order" && item.day ? dayLabel(item.day) : null,
+                    {[item.patient.patientNumber, item.startsAt ? time(item.startsAt) : null,
                       item.doctorName ? drName(t, item.doctorName) : null].filter(Boolean).join(" · ")}
                   </span>
-                  {item.tests.length > 0 && <span className="truncate text-sm">{item.tests.join(", ")}</span>}
                   <span className="flex flex-wrap gap-1.5">
-                    {item.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
                     {f && <Badge tone="neutral">{t(`backlog.when.${f.when}`)}</Badge>}
                     {f?.labResults && <Badge tone={f.labResults === "ready" ? "success" : "warning"} data-testid="lab-results">
                       {t(`followUp.results.${f.labResults}`)}</Badge>}
@@ -98,9 +106,6 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
                     {f && f.when !== "time" && mayPlan && (
                       <Button size="sm" variant="soft" onClick={() => setScheduling(item)} data-testid="backlog-schedule">
                         {t("backlog.schedule")}</Button>
-                    )}
-                    {item.kind === "lab_order" && (
-                      <Link to={`/lab/orders/${item.id}`} className={buttonClass("soft")} data-testid="backlog-open">{t("backlog.open")}</Link>
                     )}
                   </span>
                 </li>

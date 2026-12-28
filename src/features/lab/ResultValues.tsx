@@ -48,6 +48,12 @@ export function ValuesTable({ values, normals }: { values: ResultValue[];
   );
 }
 
+/** One value in a line: "0.92 g/L". */
+export function ResultValueText({ value }: { value: ResultValue }) {
+  const show = useNumber();
+  return <>{value.value === null ? "—" : typeof value.value === "number" ? show(value.value) : value.value}{value.unit && value.value !== null && ` ${value.unit}`}</>;
+}
+
 function useNumber() {
   const { locale } = useI18n();
   const f = new Intl.NumberFormat(locale === "fr" ? "fr-CM" : "en-GB", { maximumFractionDigits: 3 });

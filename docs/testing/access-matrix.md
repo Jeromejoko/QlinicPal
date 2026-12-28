@@ -102,6 +102,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `finance_statement` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `find_segment_patients` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `find_similar_patients` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `finish_consultation` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `finish_service_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `get_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `get_counter_bill` |  |  |  |  |  |  |  |  |  |  |  |  | Needs a counter bill; the day has none. Cashier and billing readers: `counter-sales.test.ts`. |

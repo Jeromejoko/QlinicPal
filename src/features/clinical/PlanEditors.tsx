@@ -1,69 +1,67 @@
 import { useState } from "react";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
 import { NoMatch, SearchField, type SearchOption } from "@/components/ui/Search";
-import type { LabTest } from "@/features/lab/api";
-import { rankLabTests, useLabPrice } from "@/features/lab/lab-picker";
 import { useI18n } from "@/lib/i18n/context";
-import { searchExams } from "./exam-starter";
 import { certificateLine } from "./note-format";
 import { allergyMatches, searchIcd10 } from "./icd10-starter";
 import {
   MEDICINE_FORMS, MEDICINE_ROUTES, type Certainty, type Certificate, type CertificateKind, type Diagnosis, type ExamRequest,
   type NoteContent, type PrescriptionItem, type Referral,
 } from "./notes-api";
+import { box, Row } from "./parts";
 
 type T = ReturnType<typeof useI18n>["t"];
 const MAX_DIAGNOSES = 10;
 const MAX_MEDICINES = 20;
 
-/** 05.07: diagnoses, the first is the main one. Search the starter ICD-10 list or type one without a code. */
-export function DiagnosesEditor({ value, onChange }: { value: Diagnosis[]; onChange: (v: Diagnosis[]) => void }) {
+/** 05.07: diagnoses, the first is the main one. Search the starter ICD-10 list or type one without a code; what is chosen is
+ *  listed under the box. `query` belongs to the page: text left in the box is a diagnosis too when the note is signed. */
+export function DiagnosesEditor({ value, onChange, query, onQuery }: {
+  value: Diagnosis[]; onChange: (v: Diagnosis[]) => void; query: string; onQuery: (q: string) => void;
+}) {
   const { t, locale } = useI18n();
-  const [query, setQuery] = useState("");
   const hits = searchIcd10(query);
-  const add = (d: Diagnosis) => { onChange([...value, d]); setQuery(""); };
+  const add = (d: Diagnosis) => { onChange([...value, d]); onQuery(""); };
   const move = (i: number) => onChange([value[i]!, ...value.filter((_, j) => j !== i)]);
 
   return (
-    <section className="flex flex-col gap-3" aria-label={t("notes.dx.title")}>
-      <h3 className="text-[15px] font-bold">{t("notes.dx.title")}</h3>
-      {value.length === 0 && <p className="text-sm text-muted">{t("notes.dx.none")}</p>}
+    <section className="flex flex-col gap-2" aria-label={t("cons.diagnosis")}>
+      <h2 className="font-bold">{t("cons.diagnosis")}</h2>
+      {value.length < MAX_DIAGNOSES && (
+        // UAT-52: the shared search; the arrows then Enter, or a click, add a diagnosis.
+        <SearchField label={t("cons.diagnosis")} hideLabel value={query} maxLength={200} onChange={(e) => onQuery(e.target.value)}
+          placeholder={t("notes.dx.search")} inputClassName={`${box} min-h-11 pr-4 pl-10`} listLabel={t("notes.dx.results")}
+          status={query.trim().length >= 2 && hits.length === 0 ? <NoMatch>{t("notes.dx.noMatch")}</NoMatch> : null}
+          options={query.trim().length < 2 ? [] : [
+            ...hits.map((h): SearchOption => ({
+              key: h.code, onPick: () => add({ code: h.code, label: locale === "fr" ? h.fr : h.en, certainty: "provisional" }),
+              content: <span><span className="font-mono text-sm">{h.code}</span> · {locale === "fr" ? h.fr : h.en}</span>,
+            })),
+            { key: "typed", onPick: () => add({ code: null, label: query.trim(), certainty: "provisional" }),
+              content: <span className="font-semibold text-brand-hover">{t("notes.dx.addTyped", { label: query.trim() })}</span> },
+          ]} />
+      )}
       {value.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col">
           {value.map((d, i) => (
-            <li key={`${d.code}-${d.label}-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2" data-testid="dx-item">
-              {i === 0 && <Badge tone="brand">{t("notes.dx.main")}</Badge>}
-              <span className="font-mono text-sm">{d.code ?? t("notes.dx.noCode")}</span>
-              <span className="min-w-40 flex-1 font-semibold">{d.label}</span>
+            <li key={`${d.code}-${d.label}-${i}`} className="flex flex-wrap items-center gap-2 py-1 text-[15px]" data-testid="dx-item">
+              <span className="min-w-40 flex-1 font-semibold">
+                {d.label}{d.code && <span className="font-mono text-sm font-normal text-muted"> · {d.code}</span>}
+                {i === 0 && value.length > 1 && <span className="text-sm font-normal text-muted"> · {t("notes.dx.main")}</span>}
+              </span>
               <select aria-label={t("notes.dx.certaintyOf", { label: d.label })} value={d.certainty}
-                className="min-h-9 rounded-[10px] border-2 border-line-strong bg-surface px-2 text-sm"
+                className="min-h-11 rounded-[10px] border border-line-strong bg-surface px-2 text-sm"
                 onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, certainty: e.target.value as Certainty } : x)))}>
                 <option value="provisional">{t("notes.dx.provisional")}</option>
                 <option value="confirmed">{t("notes.dx.confirmed")}</option>
               </select>
-              {i > 0 && <Button variant="secondary" size="sm" onClick={() => move(i)}>{t("notes.dx.makeMain")}</Button>}
-              <Button variant="secondary" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
+              {i > 0 && <Button variant="quiet" size="sm" onClick={() => move(i)}>{t("notes.dx.makeMain")}</Button>}
+              <Button variant="quiet" size="sm" aria-label={`${t("notes.remove")} · ${d.label}`}
+                onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
             </li>
           ))}
         </ul>
-      )}
-      {value.length < MAX_DIAGNOSES && (
-        <div className="flex flex-col gap-2">
-          {/* UAT-52: the shared search; the arrows then Enter, or a click, add a diagnosis. */}
-          <SearchField label={t("notes.dx.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
-            hint={t("notes.dx.searchHint")} listLabel={t("notes.dx.results")}
-            status={query.trim().length >= 2 && hits.length === 0 ? <NoMatch>{t("notes.dx.noMatch")}</NoMatch> : null}
-            options={query.trim().length < 2 ? [] : [
-              ...hits.map((h): SearchOption => ({
-                key: h.code, onPick: () => add({ code: h.code, label: locale === "fr" ? h.fr : h.en, certainty: "provisional" }),
-                content: <span><span className="font-mono text-sm">{h.code}</span> · {locale === "fr" ? h.fr : h.en}</span>,
-              })),
-              { key: "typed", onPick: () => add({ code: null, label: query.trim(), certainty: "provisional" }),
-                content: <span className="font-semibold text-brand-hover">{t("notes.dx.addTyped", { label: query.trim() })}</span> },
-            ]} />
-        </div>
       )}
     </section>
   );
@@ -99,30 +97,28 @@ export function PrescriptionEditor({ value, onChange, allergies, canPrescribe }:
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-label={t("notes.rx.title")}>
-      <h3 className="text-[15px] font-bold">{t("notes.rx.title")}</h3>
-      {!canPrescribe && <p className="text-sm text-muted">{t("notes.rx.noPermission")}</p>}
-      {value.length === 0 && canPrescribe && <p className="text-sm text-muted">{t("notes.rx.none")}</p>}
+    <Row title={t("cons.medicines")} testId="medicines-row" empty={value.length === 0 ? t(canPrescribe ? "cons.none" : "notes.rx.noPermission") : null}
+      action={canPrescribe && value.length < MAX_MEDICINES && !adding ? (
+        <Button variant="soft" onClick={() => setAdding(true)}>{t("cons.addMedicine")}</Button>
+      ) : null}>
       {value.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-1">
           {value.map((item, i) => {
             const match = allergyMatches(item.medicine, allergies);
             return (
               <li key={i} data-testid="rx-item"
-                className={`flex flex-wrap items-start justify-between gap-2 rounded-lg border p-2 ${match.length ? "border-danger bg-danger-soft" : "border-line"}`}>
+                className={`flex flex-wrap items-start justify-between gap-2 text-[15px] ${match.length ? "rounded-lg bg-danger-soft p-2" : "py-1"}`}>
                 <span className="flex flex-col">
                   <MedicineLine t={t} item={item} />
                   {match.length > 0 && <span className="text-sm font-semibold text-danger" data-testid="rx-allergy">
                     {t("notes.rx.allergy", { labels: match.join(", ") })}</span>}
                 </span>
-                <Button variant="secondary" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
+                <Button variant="quiet" size="sm" aria-label={`${t("notes.remove")} · ${item.medicine}`}
+                  onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
               </li>
             );
           })}
         </ul>
-      )}
-      {canPrescribe && value.length < MAX_MEDICINES && !adding && (
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => setAdding(true)}>{t("notes.rx.add")}</Button>
       )}
       {adding && (
         <div className="flex flex-col gap-3 rounded-lg bg-canvas p-3" role="group" aria-label={t("notes.rx.add")}>
@@ -147,12 +143,12 @@ export function PrescriptionEditor({ value, onChange, allergies, canPrescribe }:
           {typedMatch.length > 0 && <p className="text-sm font-semibold text-danger">{t("notes.rx.allergy", { labels: typedMatch.join(", ") })}</p>}
           {error && <p className="text-[13px] text-danger" role="alert">{t("notes.rx.incomplete")}</p>}
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => { setAdding(false); setError(false); setF(BLANK); }}>{t("common.cancel")}</Button>
-            <Button size="sm" onClick={add}>{t("notes.rx.addConfirm")}</Button>
+            <Button variant="quiet" size="sm" onClick={() => { setAdding(false); setError(false); setF(BLANK); }}>{t("common.cancel")}</Button>
+            <Button variant="soft" size="sm" onClick={add}>{t("notes.rx.addConfirm")}</Button>
           </div>
         </div>
       )}
-    </section>
+    </Row>
   );
 }
 
@@ -250,91 +246,6 @@ function ReferralLine({ t, item }: { t: T; item: Referral }) {
   );
 }
 
-/** 05.10: exams asked for, from the starter list or typed. */
-export function RequestsEditor({ value, onChange, labTests = [] }: {
-  value: ExamRequest[]; onChange: (v: ExamRequest[]) => void;
-  /** The clinic's own lab tests (06.01), offered first: they are sent to the lab when the note is signed. */
-  labTests?: LabTest[];
-}) {
-  const { t, locale } = useI18n();
-  const [query, setQuery] = useState("");
-  const hits = searchExams(query);
-  const folded = query.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  // UAT-51: the clinic's most ordered tests before typing, matches while typing; a test already asked for is not offered.
-  const taken = value.map((r) => r.test_id).filter((id): id is string => !!id);
-  const popular = folded ? [] : rankLabTests(labTests, "", taken, 8);
-  const ours = folded.length < 2 ? [] : rankLabTests(labTests, query, taken, 6);
-  const price = useLabPrice("XAF");
-  const add = (category: ExamRequest["category"], test: string, testId?: string) => {
-    onChange([...value, { category, test, urgent: false, note: null, ...(testId ? { test_id: testId } : {}) }]);
-    setQuery("");
-  };
-  const patch = (i: number, p: Partial<ExamRequest>) => onChange(value.map((x, j) => (j === i ? { ...x, ...p } : x)));
-  const typed = query.trim();
-  return (
-    <section className="flex flex-col gap-3" aria-label={t("notes.exam.title")}>
-      <h3 className="text-[15px] font-bold">{t("notes.exam.title")}</h3>
-      {value.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {value.map((r, i) => (
-            <li key={i} className="flex flex-col gap-2 rounded-lg border border-line p-2" data-testid="exam-item">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={r.test_id ? "brand" : "neutral"}>{t(r.test_id ? "notes.exam.ourLab" : `notes.exam.${r.category}`)}</Badge>
-                <span className="min-w-40 flex-1 font-semibold">{r.test}</span>
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  <input type="checkbox" className="size-5 accent-brand" checked={r.urgent} onChange={(e) => patch(i, { urgent: e.target.checked })} />
-                  {t("notes.urgent")}
-                </label>
-                <Button variant="secondary" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
-              </div>
-              <input aria-label={t("notes.exam.noteFor", { test: r.test })} placeholder={t("notes.exam.notePlaceholder")} maxLength={300}
-                value={r.note ?? ""} onChange={(e) => patch(i, { note: e.target.value || null })}
-                className="min-h-9 rounded-[10px] border-2 border-line-strong bg-surface px-3 text-sm" />
-            </li>
-          ))}
-        </ul>
-      )}
-      {value.length < 20 && (
-        <div className="flex flex-col gap-2">
-          {/* UAT-51 / UAT-52: the clinic's most ordered tests before typing, matches while typing, in the shared search. */}
-          <SearchField label={t("notes.exam.search")} value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)}
-            listLabel={t(typed ? "notes.exam.results" : "picker.popular")} listTestId={typed ? "exam-results" : "exam-popular"}
-            status={!typed && popular.length > 0 ? <h4 className="text-sm font-semibold text-muted">{t("picker.popular")}</h4> : null}
-            options={!typed ? popular.map((x): SearchOption => ({
-              key: x.id, disabled: !x.orderable, title: x.orderable ? undefined : t("picker.needsPrice"), onPick: () => add("lab", x.name, x.id),
-              content: (
-                <span className="flex w-full flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold">{x.name}</span>
-                  <span className="text-muted tabular-nums">{x.orderable ? price(x) : t("picker.noPrice")}</span>
-                </span>
-              ),
-            })) : typed.length < 2 ? [] : [
-              // UAT-50: a test with no price is not offered from our lab; it can still be asked for by name below.
-              ...ours.map((x): SearchOption => ({
-                key: x.id, disabled: !x.orderable, title: x.orderable ? undefined : t("picker.needsPrice"), onPick: () => add("lab", x.name, x.id),
-                content: (
-                  <span>
-                    <span className="text-sm font-semibold text-brand-hover">{t("notes.exam.ourLab")}</span> · {x.name}
-                    <span className="text-sm text-muted"> · {x.orderable ? price(x) : t("picker.needsPrice")}</span>
-                  </span>
-                ),
-              })),
-              ...hits.map((h): SearchOption => {
-                const label = locale === "fr" ? h.fr : h.en;
-                return { key: `starter-${h.en}`, onPick: () => add(h.category, label),
-                  content: <span><span className="text-sm text-muted">{t(`notes.exam.${h.category}`)}</span> · {label}</span> };
-              }),
-              ...(["lab", "imaging"] as const).map((c): SearchOption => ({
-                key: `typed-${c}`, onPick: () => add(c, typed),
-                content: <span className="font-semibold text-brand-hover">{t(c === "lab" ? "notes.exam.addLab" : "notes.exam.addImaging", { label: typed })}</span>,
-              })),
-            ]} />
-        </div>
-      )}
-    </section>
-  );
-}
-
 /** 05.11: at most one referral. */
 export function ReferralEditor({ value, onChange }: { value: Referral | null; onChange: (v: Referral | null) => void }) {
   const { t } = useI18n();
@@ -343,7 +254,7 @@ export function ReferralEditor({ value, onChange }: { value: Referral | null; on
     <section className="flex flex-col gap-3" aria-label={t("notes.ref.title")}>
       <h3 className="text-[15px] font-bold">{t("notes.ref.title")}</h3>
       {!value ? (
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => set({})}>{t("notes.ref.start")}</Button>
+        <Button variant="quiet" size="sm" className="self-start" onClick={() => set({})}>{t("notes.ref.start")}</Button>
       ) : (
         <div className="flex flex-col gap-3 rounded-lg bg-canvas p-3">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -357,7 +268,7 @@ export function ReferralEditor({ value, onChange }: { value: Referral | null; on
             <input type="checkbox" className="size-5 accent-brand" checked={value.urgent} onChange={(e) => set({ urgent: e.target.checked })} />
             {t("notes.ref.urgent")}
           </label>
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => onChange(null)}>{t("notes.ref.remove")}</Button>
+          <Button variant="quiet" size="sm" className="self-start" onClick={() => onChange(null)}>{t("notes.ref.remove")}</Button>
         </div>
       )}
     </section>
@@ -396,13 +307,13 @@ export function CertificatesEditor({ value, onChange, today }: { value: Certific
           {value.map((c, i) => (
             <li key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2" data-testid="cert-item">
               <span>{certificateLine(t, c)}{c.remarks && <span className="text-muted"> · {c.remarks}</span>}</span>
-              <Button variant="secondary" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
+              <Button variant="quiet" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>{t("notes.remove")}</Button>
             </li>
           ))}
         </ul>
       )}
       {value.length < 3 && !adding && (
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => setAdding(true)}>{t("notes.cert.add")}</Button>
+        <Button variant="quiet" size="sm" className="self-start" onClick={() => setAdding(true)}>{t("notes.cert.add")}</Button>
       )}
       {adding && (
         <div className="flex flex-col gap-3 rounded-lg bg-canvas p-3" role="group" aria-label={t("notes.cert.add")}>
@@ -422,8 +333,8 @@ export function CertificatesEditor({ value, onChange, today }: { value: Certific
           <TextField label={t("notes.cert.remarks")} value={f.remarks} maxLength={300} onChange={(e) => setF({ ...f, remarks: e.target.value })} />
           {error && <p className="text-[13px] text-danger" role="alert">{t("notes.cert.incomplete")}</p>}
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => { setAdding(false); setError(false); }}>{t("common.cancel")}</Button>
-            <Button size="sm" onClick={add}>{t("notes.rx.addConfirm")}</Button>
+            <Button variant="quiet" size="sm" onClick={() => { setAdding(false); setError(false); }}>{t("common.cancel")}</Button>
+            <Button variant="soft" size="sm" onClick={add}>{t("notes.rx.addConfirm")}</Button>
           </div>
         </div>
       )}

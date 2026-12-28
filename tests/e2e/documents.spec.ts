@@ -38,16 +38,18 @@ test("the doctor requests exams, refers, issues a certificate, signs and prints 
     weight: null, height: null, glucose: null, pain: null, note: null, struck_at: null, struck_reason: null, can_strike: false });
   await signIn(page, state);
   await page.goto("/visits/v-1/notes?start=consultation");
-  const form = page.getByRole("form", { name: "Consultation" });
+  const form = page.getByRole("region", { name: "Consultation" });
   await form.getByLabel("Motif de la visite").fill("Fièvre depuis 4 jours");
-  await form.getByLabel("Examen", { exact: true }).fill("Rate palpable");
-  await form.getByLabel("Chercher un diagnostic").fill("palu");
+  await form.getByLabel("Ce que vous constatez").fill("Rate palpable");
+  await form.getByRole("combobox", { name: "Diagnostic", exact: true }).fill("palu");
   await form.getByRole("option", { name: /B54 · Paludisme/ }).click();
 
   // Exams: one from the list (urgent, with a note), one from the list in imaging, one typed.
+  await form.getByRole("button", { name: "Ajouter un examen" }).click();
   await form.getByLabel("Chercher un examen").fill("goutte");
   await form.getByRole("option", { name: "Laboratoire · Goutte épaisse (paludisme)" }).click();
-  const exams = form.getByTestId("exam-item");
+  const exams = form.getByTestId("test-line");
+  await exams.first().getByRole("button", { name: /^Modifier/ }).click();
   await exams.first().getByLabel("Urgent").check();
   await exams.first().getByLabel("Note pour le laboratoire sur Goutte épaisse (paludisme)").fill("Avant tout traitement");
   await form.getByLabel("Chercher un examen").fill("thorax");
@@ -56,6 +58,7 @@ test("the doctor requests exams, refers, issues a certificate, signs and prints 
   await form.getByRole("option", { name: "Ajouter « Ferritine » comme examen de laboratoire" }).click();
   await expect(exams).toHaveCount(3);
 
+  await form.getByRole("button", { name: "Ajouter autre chose" }).click();
   await form.getByRole("button", { name: "Référer le patient" }).click();
   await form.getByLabel("Référer à").fill("Hôpital Laquintinie");
   await form.getByLabel("Spécialité (facultatif)").fill("Hématologie");
@@ -71,17 +74,21 @@ test("the doctor requests exams, refers, issues a certificate, signs and prints 
   await cert.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(form.getByTestId("cert-item")).toContainText("Arrêt de travail · 3 jours à partir du");
 
-  await form.getByRole("button", { name: "Signer", exact: true }).click();
-  await form.getByRole("button", { name: "Signer la note" }).click();
+  await page.getByTestId("finish").click();
+  // A referral: the outcome is Referred unless changed.
+  await expect(page.getByTestId("next-outcome")).toHaveValue("referred");
+  await page.getByTestId("next-confirm").click();
+  // Papers to print: the page stays open.
+  await expect(page.getByText("Imprimez les documents ici.")).toBeVisible();
   const note = page.getByTestId("signed-note");
   await expect(note.getByTestId("signed-exams")).toContainText("Goutte épaisse (paludisme) · Urgent · Avant tout traitement");
   await expect(note.getByTestId("signed-referral")).toContainText("Hôpital Laquintinie · Hématologie · Urgent");
-  expect(state.rpcCalls.filter((c) => c.name === "sign_note").at(-1)!.body).toMatchObject({ p_content: {
+  expect(state.rpcCalls.filter((c) => c.name === "finish_consultation").at(-1)!.body).toMatchObject({ p_note: { content: {
     requests: [{ category: "lab", test: "Goutte épaisse (paludisme)", urgent: true, note: "Avant tout traitement" },
                { category: "imaging", test: "Radiographie du thorax", urgent: false, note: null },
                { category: "lab", test: "Ferritine", urgent: false, note: null }],
     referral: { to: "Hôpital Laquintinie", specialty: "Hématologie", reason: "Anémie à explorer", urgent: true },
-    certificates: [{ kind: "sick_leave", days: 3, purpose: null, remarks: null }] } });
+    certificates: [{ kind: "sick_leave", days: 3, purpose: null, remarks: null }] } } });
 
   // Lab request: only lab exams, with clinical information.
   await note.getByRole("link", { name: "Demande de laboratoire" }).click();

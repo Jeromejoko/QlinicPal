@@ -3,7 +3,7 @@ import { getSupabase } from "@/lib/supabase";
 import { toPayTag, type PayTag } from "./journey";
 import type { FlowState } from "./flow";
 import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
-import { GATE_OUTCOMES, visitStageOf, type GateOutcome } from "@/features/board/stages";
+import { GATE_OUTCOMES, visitStageOf, type GateOutcome, type VisitStage } from "@/features/board/stages";
 
 /**
  * Reception queue (docs/feature-specs/reception-queue.md, 03.08-queue-fixes.md, 03.08c-queue-simplify.md): one board of
@@ -133,6 +133,8 @@ export interface VisitCard {
   board: "consultation" | "follow_up" | "lab" | "service";
   stage: "payment" | "waiting" | "with_doctor" | "done";
   gateOutcome: GateOutcome | null;
+  /** Money paid in advance was used for this visit: Already covered is then Paid. False on a database older than the app (TD-325). */
+  gatePrepaid: boolean;
   labStage: string | null;
   closedAt: string | null;
   followUpId: string | null;
@@ -392,7 +394,7 @@ function toVisitCard(v: Raw): VisitCard {
     waiver: oneOf(["pending", "approved", "rejected"] as const, v.waiver),
     withMembershipId: s(v.with_membership_id), leftReason: oneOf(LEFT_REASONS, v.left_reason), leftAt: s(v.left_queue_at),
     board: oneOf(["consultation", "follow_up", "lab", "service"] as const, v.board) ?? "consultation",
-    stage: visitStageOf(v.stage), gateOutcome: oneOf(GATE_OUTCOMES, v.gate_outcome), labStage: s(v.lab_stage),
+    stage: visitStageOf(v.stage), gateOutcome: oneOf(GATE_OUTCOMES, v.gate_outcome), gatePrepaid: v.gate_prepaid === true, labStage: s(v.lab_stage),
     closedAt: s(v.closed_at), followUpId: s(v.follow_up_id), labResults: labResultsOf(v.lab_results),
     labWait: v.lab_wait === "at_lab" || v.lab_wait === "results_ready" ? v.lab_wait : null, sentForTests: !!v.at_lab_since,
   };
@@ -454,7 +456,7 @@ export interface Arrival {
 
 /** Check in: the visit opens waiting for the doctor with its line number, and is paid, invoiced, free or unpaid, in one step. */
 export async function arriveVisit(organizationId: string, a: Arrival, idempotencyKey: string):
-  Promise<FlowState & { visitId: string; serviceLabel: string | null }> {
+  Promise<FlowState & { visitId: string; serviceLabel: string | null; stage: VisitStage }> {
   const data = await rpc<Raw & { flow: Raw }>("arrive_visit", {
     p_organization_id: organizationId, p_facility_id: a.facilityId, p_appointment_id: a.appointment?.id ?? null,
     p_appointment_row_version: a.appointment?.rowVersion ?? null, p_walk_in_id: a.walkInId ?? null, p_urgent: a.urgent,
@@ -464,7 +466,7 @@ export async function arriveVisit(organizationId: string, a: Arrival, idempotenc
   });
   return { visitId: String(data.id), journey: "waiting_doctor", payTag: toPayTag(data.flow?.pay_tag),
     dueMinor: n(data.flow?.due_minor), hasVitals: data.flow?.has_vitals === true, paymentRequired: data.flow?.payment_required === true,
-    serviceLabel: s(data.service_label) };
+    serviceLabel: s(data.service_label), stage: visitStageOf(data.stage) };
 }
 
 /**

@@ -162,14 +162,17 @@ test("a step that fails leaves the card where it was, with a short toast", async
   await expect(col(page, "waiting")).toContainText("Achu Kevin");
 });
 
-test("a service with no price asks: Set price, or Emergency check-in (with a reason); closing leaves the patient expected", async ({ page }) => {
+test("a service with no price says whom to ask, or offers Emergency check-in (with a reason); closing leaves the patient expected", async ({ page }) => {
   const state = freshState();
   seed(state, { priced: false });
   await open(page, state);
   const haman = page.getByTestId("booked-card").filter({ hasText: "Haman Joel" });
   await haman.getByTestId("booked-next").click();
   const dialog = page.getByTestId("no-price-dialog");
-  await expect(dialog).toContainText("ne peut pas être facturé");
+  await expect(dialog).toContainText("ne peut pas encore être facturé");
+  // Reception does not change prices: told whom to ask, with no button that leads nowhere.
+  await expect(dialog).toContainText("Demandez au propriétaire");
+  await expect(dialog.getByTestId("no-price-set")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(haman).toBeVisible();
@@ -178,21 +181,28 @@ test("a service with no price asks: Set price, or Emergency check-in (with a rea
   await dialog.getByTestId("no-price-free").click();
   await page.getByTestId("emergency-dialog").getByTestId("reason-text").fill("Blessure à la main");
   await page.getByTestId("emergency-dialog").getByTestId("reason-confirm").click();
-  // Urgent: straight to the doctor's line, first, with its ticket; nothing to pay (no price).
+  // Urgent: straight to the doctor's line, first, with its ticket; still to be paid later, never "Paid" (ADR 0016).
   const ticket = card(page, "Haman Joel");
   await expect(col(page, "waiting").getByTestId("queue-card").first()).toContainText("Haman Joel");
   await expect(ticket.getByTestId("queue-number")).toHaveText(/^C-\d{3}$/);
   await expect(ticket.getByTestId("badge-urgent")).toBeVisible();
+  await expect(ticket.getByTestId("gate-badge")).toHaveText("Payer plus tard");
   await expect(page.getByTestId("booked-card")).toHaveCount(0);
 });
 
-test("Set price opens Settings → Services", async ({ page }) => {
+test("Link a price opens the place where the visit type gets its price, ready to choose", async ({ page }) => {
   const state = freshState();
   seed(state, { priced: false });
+  state.permissions = [...STAFF, "service.catalog.manage", "price.manage"];
   await open(page, state);
   await page.getByTestId("booked-next").click();
   await page.getByTestId("no-price-set").click();
-  await expect(page).toHaveURL(/\/settings\/services$/);
+  await expect(page).toHaveURL(/\/settings\/services\?link=consultation$/);
+  const choice = page.getByTestId("check-in-billing").getByLabel("Consultation");
+  await expect(choice).toBeFocused();
+  await expect(choice).toBeInViewport();
+  await choice.selectOption("svc-1");
+  await expect(page.getByTestId("check-in-billing").getByRole("status")).toBeVisible();
 });
 
 test("visits left open from earlier days are in Backlog and closed one by one; their bill stays due", async ({ page }) => {

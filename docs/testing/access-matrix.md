@@ -191,6 +191,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `list_stock_setup` | ✓ | ✓ |  |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |
 | `list_supplier_bills` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `list_suppliers` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `list_unbilled_visits` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
 | `list_unpaid_invoices` | ✓ |  |  | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
 | `list_visit_lab_orders` |  |  |  |  | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `list_visit_moves` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |

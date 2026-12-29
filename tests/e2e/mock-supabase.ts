@@ -1871,9 +1871,21 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
               reversed: !!r.reversed_at, invoice_ids: [r.invoice_id] })),
           // 03.08d: the visit's decision at the payment gate (the mock keeps one per visit, made by the signed-in person).
           decisions: v.gate_outcome ? [{ id: `pd-${v.id}`, lab_order_id: null, lab_order_number: null, outcome: v.gate_outcome,
-            source: "board", reason: v.gate_reason ?? null, payer_kind: null, payer_name: null, due_on: null, amount_minor: null,
+            prepaid: !!v.prepaid, source: "board", reason: v.gate_reason ?? null, payer_kind: null, payer_name: null, due_on: null, amount_minor: null,
             method: null, decided_at: v.gate_at ?? v.checked_in_at, decided_by_name: USER.fullName, requested_by_name: null }] : [],
         });
+      }
+      if (name === "list_unbilled_visits") {
+        // Paid later while no price was linked, and only tests or medicines on the bill (ADR 0016).
+        return json(route, state.visits.filter((v) => v.gate_outcome === "pay_later" && v.status !== "cancelled"
+          && !state.invoices.some((i) => i.visit_id === v.id && i.status !== "void" && i.items.some((it) =>
+            !["laboratory", "medication"].includes(state.services.find((x) => x.id === it.service_id)?.category ?? ""))))
+          .map((v) => {
+            const p = state.patients.find((x) => x.id === v.patient_id)!;
+            return { visit_id: v.id, ticket_date: v.ticket_date ?? localDate(v.checked_in_at), service_label: v.service_label ?? "",
+              facility_id: state.facility.id, facility_name: state.facility.name, patient_id: p.id, patient_number: p.patient_number,
+              family_name: p.family_name, given_names: p.given_names, visit_type: v.visit_type, gate_reason: v.gate_reason ?? null };
+          }));
       }
       if (name === "list_unpaid_invoices") {
         // UAT-12: open (draft) visit bills are owed too, flagged bill_open (private.owed_bills).
@@ -2537,6 +2549,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
               patient: { id: p.id, patient_number: p.patient_number, family_name: p.family_name, given_names: p.given_names, sex: p.sex,
                 date_of_birth: p.date_of_birth, dob_is_estimated: p.dob_is_estimated },
               notes: state.notes.filter((n) => n.visit_id === v.id && (n.mine || n.current_version > 0)).map(noteJson),
+              unsigned_notes: state.notes.filter((n) => n.visit_id === v.id && !n.mine && n.kind === "consultation" && n.current_version === 0)
+                .map((n) => ({ author_name: n.author_name, started_at: n.started_at })),
               can_write_consultation: perms.includes("visit.close_clinical") && perms.includes("clinical.sign"),
               can_write_nursing: perms.includes("triage.record") && perms.includes("clinical.sign"),
               can_prescribe: perms.includes("prescription.create"),
@@ -2956,7 +2970,7 @@ function mockLabRequested(state: MockState, o: MockState["labOrders"][number]) {
   o.sent_to_payment_at = new Date(nowMs()).toISOString();
   if (due.length > 0 && !["invoiced", "pay_later"].includes(v?.gate_outcome ?? "")) return;
   for (const i of due) i.billing = "invoiced";
-  o.gate_outcome = "covered";
+  o.gate_outcome = due.length > 0 ? v!.gate_outcome : "covered";
 }
 /** A doctor's own result, all confirmed: opening it takes it off Ready (private.lab_result_opened). */
 function mockResultOpened(state: MockState, o: MockState["labOrders"][number]) {
@@ -3276,7 +3290,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
         service: v.service ?? "consultation", service_label: mockLabel(v), bill_tag: mockBillTag(state, v),
         stale: !!v.stale, to_close: !!v.to_close, ticket_date: v.ticket_date ?? localDate(v.checked_in_at),
         // 03.08d: the board, the stage, the gate and the lab stage of the visit's request.
-        board: mockBoard(v), stage: mockStage(v), gate_outcome: v.gate_outcome === undefined ? "before_gate" : v.gate_outcome,
+        board: mockBoard(v), stage: mockStage(v), gate_outcome: v.gate_outcome === undefined ? "before_gate" : v.gate_outcome, gate_prepaid: !!v.prepaid,
         gate_at: v.gate_at ?? null, at_lab_since: v.at_lab_since ?? null, lab_wait: mockLabWait(state, v),
         lab_stage: (() => { const o = state.labOrders.find((x) => x.visit_id === v.id && !x.cancelled_at); return o ? mockLabBoardStage(o) : null; })(),
         follow_up_id: state.followUps.find((f) => f.arrived_visit_id === v.id)?.id ?? null,
@@ -3406,7 +3420,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     } else if (settle === "emergency") {
       // Emergency, pay later: the bill waits under the patient's name; the patient goes straight to the doctor.
       if (due > 0) mockPayLater(state, v);
-      Object.assign(v, { gate_outcome: due > 0 ? "pay_later" : "covered", gate_at: new Date(nowMs()).toISOString(),
+      Object.assign(v, { gate_outcome: due > 0 || !v.prepaid ? "pay_later" : "covered", gate_at: new Date(nowMs()).toISOString(),
         gate_reason: String(body.p_waive_reason).trim() });
     } else if (settle === "waive") {
       const refused = askWaiver(v, body.p_waive_reason, body.p_waive_approver);
@@ -3422,7 +3436,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (v.prepaid && visitPayment(state, v).due_minor === 0 && (settle === "pay" || settle === "none")) v.pay_choice = "paid";
     mockGateAuto(state, v);
     return json({ ...visitJson(state, v), flow: visitFlow(state, v), appointment_id: a?.id ?? null, line_number: v.line_number,
-      pay_choice: v.pay_choice, service_label: v.service_label });
+      pay_choice: v.pay_choice, service_label: v.service_label, stage: mockStage(v) });
   }
   // ── 03.08d: the payment gate, steps back, Close consultation, follow-ups and the backlogs (mirrors the server).
   const now = () => new Date(nowMs()).toISOString();
@@ -3468,7 +3482,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     if (body.p_amount_minor !== null && body.p_amount_minor !== undefined && Number(body.p_amount_minor) !== due) return fail("AMOUNT_CHANGED");
     let result = outcome;
     const receiptIds: string[] = [];
-    if (due === 0) result = "covered";
+    if (due === 0) result = outcome === "pay_later" && !gv.prepaid ? "pay_later" : "covered";
     else if (outcome === "paid") {
       if (body.p_method === "mobile_money" && !body.p_reference) return fail("REFERENCE_REQUIRED");
       if (isLab) {

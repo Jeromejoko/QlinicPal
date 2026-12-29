@@ -12,8 +12,10 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { addWalkInCard, listWaiverApprovers, mayArrive, PAY_CHOICES, payChoices, requestVisitWaiver, settleVisit,
-  type PayChoice } from "./board";
+import type { VisitStage } from "@/features/board/stages";
+import { addWalkInCard, arriveVisit, listWaiverApprovers, mayArrive, PAY_CHOICES, payChoices, requestVisitWaiver, settleVisit,
+  type Arrival, type BookedCard, type PayChoice } from "./board";
+import { EmergencyDialog, NoPriceDialog } from "./CheckInDialogs";
 import { checkInService, desk, mayCheckIn, type OtherService, type QueueService, type ServiceSetting } from "./services";
 import { BillLaterForm, FlowDialog, TakePaymentForm } from "./FlowDialogs";
 import { takeVisitPayment, type FlowState, type QuickMethod } from "./flow";
@@ -39,14 +41,22 @@ export interface VitalsDraft { measures: Measures; note: string }
 /** A FlowState for the forms when nothing was sent yet (the choice is held until Next). */
 const HELD: FlowState = { journey: "waiting_doctor", payTag: null, dueMinor: 0, hasVitals: false, paymentRequired: false };
 
-/** "Check a patient in": find or register the walk-in; their card goes on "Booked" with the same controls. */
-export function WalkInDialog({ organizationId, siteId, has, services = [], onClose, onAdded }: {
+/**
+ * "Check in": find or register the patient, who gets a ticket at once: To pay, or Waiting when nothing is due (ADR 0016).
+ * Someone expected today is checked in on their own appointment, so nobody is on the board twice. With no price linked, the
+ * patient stays in Expected and the person chooses what to do.
+ */
+export function WalkInDialog({ organizationId, siteId, has, services = [], booked = [], onClose, onAdded, onExpected }: {
   organizationId: string; siteId: string; has: (p: string) => boolean;
   /** The clinic's services that are on (queue-services.md); Consultation only when empty. */
   services?: ServiceSetting[];
+  /** Who is expected today at this site. */
+  booked?: BookedCard[];
   onClose: () => void;
-  /** `label` is the service number (L-001…) when the patient went straight to Lab, Pharmacy or Imaging. */
-  onAdded: (name: string, sent?: { service: OtherService; label: string }) => void;
+  /** Checked in with this ticket; `service` when the patient went straight to Lab, Pharmacy or Imaging, else its step. */
+  onAdded: (name: string, ticket: string, to: { service: OtherService } | { stage: VisitStage }) => void;
+  /** Closed without checking in a patient who now waits in Expected (no price). */
+  onExpected: () => void;
 }) {
   const { t } = useI18n();
   useI18nArea("queue"); // its error messages (03.08), downloaded in the background
@@ -56,17 +66,32 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
   const choices = services.filter((s) => s.enabled && mayCheckIn(s.service, has));
   const [service, setService] = useState<QueueService>(() => (desk(has) ? "consultation" : choices[0]?.service ?? "consultation"));
   const [urgent, setUrgent] = useState(false);
+  const [waiting, setWaiting] = useState<{ arrival: Pick<Arrival, "appointment" | "walkInId">; name: string; visitType: string } | null>(null);
+  const [emergency, setEmergency] = useState(false);
 
+  async function arrive(w: NonNullable<typeof waiting>, reason: string | null) {
+    const v = await arriveVisit(organizationId, { facilityId: siteId, urgent: !!reason, settle: reason ? "emergency" : "none",
+      waiveReason: reason, ...w.arrival }, newIdempotencyKey());
+    onAdded(w.name, v.serviceLabel ?? "", { stage: v.stage });
+  }
   async function add(patient: ChosenPatient) {
     setBusy(true);
     setError(null);
     try {
       if (service === "consultation") {
-        await addWalkInCard(organizationId, siteId, patient.id, newIdempotencyKey());
-        onAdded(patient.name);
+        const card = booked.filter((b) => b.patient.id === patient.id).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+        const arrival = card?.appointmentId ? { appointment: { id: card.appointmentId, rowVersion: card.rowVersion } }
+          : { walkInId: card?.walkInId ?? await addWalkInCard(organizationId, siteId, patient.id, newIdempotencyKey()) };
+        const w = { arrival, name: patient.name, visitType: card?.appointmentType ?? "consultation" };
+        try {
+          await arrive(w, null);
+        } catch (caught) {
+          if (errorMessageKey(caught) !== "error.NO_SERVICE_PRICE") throw caught;
+          setWaiting(w);
+        }
       } else {
         const v = await checkInService(organizationId, siteId, patient.id, service, urgent, newIdempotencyKey());
-        onAdded(patient.name, { service, label: v.label });
+        onAdded(patient.name, v.label, { service });
       }
     } catch (caught) {
       setError(errorMessageKey(caught));
@@ -74,6 +99,12 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], onClo
     }
   }
 
+  if (waiting && emergency) {
+    return <EmergencyDialog name={waiting.name} onClose={onExpected} onSubmit={(reason) => arrive(waiting, reason)} />;
+  }
+  if (waiting) {
+    return <NoPriceDialog name={waiting.name} visitType={waiting.visitType} has={has} onEmergency={() => setEmergency(true)} onClose={onExpected} />;
+  }
   return (
     <FlowDialog title={ops ? t("arrive.title") : ""} onClose={onClose} testId="walk-in-dialog" wide
       footer={<Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>}>

@@ -152,14 +152,19 @@ function Today() {
       <ToastBar toast={toast} />
       <Suspense fallback={null}>
         {walkIn && organizationId && siteId && (
-          <WalkInDialog organizationId={organizationId} siteId={siteId} has={has} services={board?.services}
+          <WalkInDialog organizationId={organizationId} siteId={siteId} has={has} services={board?.services} booked={board?.booked}
             onClose={() => setWalkIn(false)}
-            onAdded={(name, sent) => {
+            onExpected={() => {
               setWalkIn(false);
-              if (sent) say(t("svc.sent", { number: sent.label, name, service: t(`svc.name.${sent.service}`) }));
+              setStage("expected");
+              void refresh();
+            }}
+            onAdded={(name, ticket, to) => {
+              setWalkIn(false);
+              if ("service" in to) say(t("svc.sent", { number: ticket, name, service: t(`svc.name.${to.service}`) }));
               else {
-                setStage("expected");
-                say(t("board.added", { name }));
+                setStage(to.stage);
+                say(t("board.ticketGiven", { name, ticket }));
               }
               void refresh();
             }} />

@@ -67,9 +67,10 @@ test("UAT-32, 33: one question on the record, then Send message to that patient:
   await expect(messages.getByTestId("news-estimate")).toContainText("Partira à 1 patients : 0 par WhatsApp, 1 par SMS.");
   await expect(messages.getByTestId("news-estimate")).toContainText("Coût estimé : 100 FCFA");
   await messages.getByRole("button", { name: "Envoyer à 1 patients" }).click();
-  expect(state.rpcCalls.find((c) => c.name === "send_news")?.body).toMatchObject({ p_filter: { patient_id: "p-1" }, p_expected_recipients: 1 });
   const sent = messages.getByTestId("patient-message");
   await expect(sent).toHaveCount(1);
+  // Only once the message is listed: right after the click, the request may not have left yet.
+  expect(state.rpcCalls.find((c) => c.name === "send_news")?.body).toMatchObject({ p_filter: { patient_id: "p-1" }, p_expected_recipients: 1 });
   await expect(sent).toContainText("Message de la clinique");
   await expect(sent).toContainText("Journée de dépistage samedi.");
   await expect(sent).toContainText("En attente d'envoi");
@@ -298,7 +299,7 @@ test("TD-293: reception sends a message to one patient who agreed", async ({ pag
   await messages.getByLabel("Message", { exact: true }).fill("Votre carnet de vaccination est prêt.");
   await messages.getByRole("button", { name: "Voir les destinataires et le coût" }).click();
   await messages.getByRole("button", { name: "Envoyer à 1 patients" }).click();
-  expect(state.rpcCalls.find((c) => c.name === "send_news")?.body).toMatchObject({ p_filter: { patient_id: "p-1" }, p_segment_id: null });
+  await expect.poll(() => state.rpcCalls.find((c) => c.name === "send_news")?.body).toMatchObject({ p_filter: { patient_id: "p-1" }, p_segment_id: null });
   await expect(messages.getByTestId("patient-message")).toContainText("Votre carnet de vaccination est prêt.");
 });
 

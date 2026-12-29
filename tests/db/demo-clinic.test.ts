@@ -92,7 +92,8 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
       await client.query("begin");
       await client.query("select set_config('app.gate_migrating', 'on', true), set_config('app.gate_write', 'on', true)");
       await client.query("update visits set gate_outcome = 'before_gate', gate_at = coalesce(checked_in_at, now()) where organization_id = $1", [org]);
-      await client.query("update lab_orders set gate_outcome = 'before_gate', gate_at = coalesce(gate_at, created_at), sent_to_payment_at = coalesce(sent_to_payment_at, created_at) where organization_id = $1", [org]);
+      await client.query("select set_config('app.lab_check_in_write', 'on', true)");
+      await client.query("update lab_orders set gate_outcome = 'before_gate', gate_at = coalesce(gate_at, created_at), sent_to_payment_at = coalesce(sent_to_payment_at, created_at), checked_in_at = coalesce(checked_in_at, created_at) where organization_id = $1", [org]);
       await client.query("commit");
     } finally {
       client.release();
@@ -112,7 +113,7 @@ describe("the demo clinic (scripts/demo-clinic)", () => {
     await call(lab, "list_backlog", [org, facility, "lab"]);
     // The Laboratory board.
     const work = await call<{ orders: { board_stage?: string }[] }>(lab, "list_lab_worklist", [org, facility]);
-    expect(work.orders.filter((o) => o.board_stage === "payment")).toEqual([]);
+    expect(work.orders.filter((o) => o.board_stage === "requested")).toEqual([]);
     // Finance: every visit's bill page and the unpaid list.
     const visits = await asSuperuser<{ id: string }>("select id from visits where organization_id = $1", [org]);
     expect(visits.rows.length).toBeGreaterThan(0);

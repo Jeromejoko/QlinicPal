@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  allowedOutcomes, gateBadge, LAB_STAGES, labMainAction, mayDecide, labStageOf, labStepsBack, urgentFirst, visitMainAction, visitStageOf, visitStepsBack,
+  allowedOutcomes, gateBadge, LAB_LISTS, LAB_STAGES, labMainAction, mayDecide, labStageOf, labStepsBack, urgentFirst, visitMainAction, visitStageOf, visitStepsBack,
   waitingMinutes,
 } from "@/features/board/stages";
 
@@ -38,8 +38,9 @@ describe("stages and badges", () => {
     expect(visitStageOf("after")).toBe("waiting");
     expect(labStageOf("cancelled")).toBe("done");
     expect(labStageOf("take_sample")).toBe("take_sample");
-    // A database older than ADR 0012 still says "requested": the request is to pay, as it would be there.
-    expect(labStageOf("requested")).toBe("payment");
+    expect(labStageOf("requested")).toBe("requested");
+    // A database older than ADR 0018 says "payment" (To pay): the request is not checked in.
+    expect(labStageOf("payment")).toBe("requested");
     // Never guessed: a request with results was shown at Requested while the database was older than the app.
     expect(labStageOf(undefined)).toBeNull();
     expect(labStageOf("something_new")).toBeNull();
@@ -73,16 +74,17 @@ describe("one main button per card", () => {
     expect(visitMainAction(card("with_doctor"), reception)).toBeNull();
     expect(visitMainAction(card("done"), owner)).toBeNull();
   });
-  it("lab: Take payment, then the request's page; a ready result is Open for the doctor's, Give result for a walk-in", () => {
-    expect(LAB_STAGES).toEqual(["payment", "take_sample", "enter_result", "check_result", "give_result"]);
-    expect(labMainAction("payment", null, labCashier)).toBe("payment");
-    expect(labMainAction("payment", null, lab)).toBeNull();
-    expect(mayDecide(null, lab, true)).toBe(true);
-    expect(labMainAction("payment", "pending", labCashier)).toBeNull();
-    expect(labMainAction("take_sample", null, lab)).toBe("sample");
-    expect(labMainAction("give_result", null, lab, true)).toBe("open");
-    expect(labMainAction("give_result", null, lab, false)).toBe("give");
-    expect(labMainAction("done", null, lab)).toBeNull();
+  it("lab: Check in, Sample taken, then the request's page; Open for who may not take the step; payment is no step (ADR 0018)", () => {
+    expect(LAB_STAGES).toEqual(["requested", "take_sample", "enter_result", "check_result", "give_result"]);
+    expect(Object.values(LAB_LISTS).flat()).toEqual([...LAB_STAGES]);
+    for (const who of [lab, labCashier, reception, cashier]) expect(labMainAction("requested", who)).toBe("check_in");
+    expect(labMainAction("requested", roles("lab.worklist.read"))).toBe("open");
+    expect(labMainAction("take_sample", lab)).toBe("sample");
+    expect(labMainAction("take_sample", labCashier)).toBe("open");
+    expect(labMainAction("enter_result", lab)).toBe("result");
+    expect(labMainAction("check_result", lab)).toBe("check");
+    expect(labMainAction("give_result", lab)).toBe("open");
+    expect(labMainAction("done", lab)).toBeNull();
   });
 });
 
@@ -94,7 +96,7 @@ describe("back one step", () => {
     expect(visitStepsBack({ ...base, stage: "done", status: "clinically_closed", leftReason: "finished", closedToday: true })).toBe(true);
     expect(visitStepsBack({ ...base, stage: "done", status: "clinically_closed", leftReason: "finished", closedToday: false })).toBe(false);
     expect(visitStepsBack({ ...base, stage: "done", status: "cancelled", leftReason: null, closedToday: true })).toBe(false);
-    expect(labStepsBack("payment")).toBe(false);
+    expect(labStepsBack("requested")).toBe(false);
     expect(labStepsBack("enter_result")).toBe(true);
     expect(labStepsBack("take_sample")).toBe(false);
   });

@@ -478,7 +478,7 @@ function GateDecisions({ decisions, dateTime }: { decisions: GateDecision[]; dat
               {billingReady && d.payerKind && d.outcome === "invoiced" && (
                 <span className="text-sm">{t("billLater.payerLine", { payer: d.payerName ?? t(`billLater.payer.${d.payerKind}`) })}</span>
               )}
-              {d.reason && <span className="text-sm" data-testid="gate-reason">{t("gateInfo.reason", { reason: d.reason })}</span>}
+              {d.reason && <span className="text-sm" data-testid="gate-reason">{t("gateInfo.reason", { reason: d.reasonCode && d.reasonCode !== "other" && billingReady ? t(`checkIn.reason.${d.reasonCode}`) : d.reason })}</span>}
               <span className="text-[13px] text-muted">
                 {d.decidedByName ? t("gateInfo.by", { name: d.decidedByName, date }) : t("gateInfo.at", { date })}
                 {d.requestedByName && d.requestedByName !== d.decidedByName && <> · {t("gateInfo.asked", { name: d.requestedByName })}</>}

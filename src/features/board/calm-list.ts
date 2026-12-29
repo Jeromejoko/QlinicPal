@@ -31,8 +31,8 @@ export function followUpGroup(day: string | null, today: string): FollowUpGroup 
 /** Seven days ago is still in the last 7 days. */
 export const labBacklogGroup = (day: string, today: string): LabBacklogGroup => (daysBetween(day, today) > 7 ? "over_week" : "last_week");
 
-/** A lab request of an earlier day, still at To pay: it is in Backlog only, never also on the board. */
-export const isOlderUnpaid = (boardStage: string | null, day: string, today: string) => labStageOf(boardStage) === "payment" && day < today;
+/** A lab request of an earlier day, still not checked in: it is in Backlog only, never also on the board. */
+export const isOlderRequest = (boardStage: string | null, day: string, today: string) => labStageOf(boardStage) === "requested" && day < today;
 
 /** The rows by group, in the order of the groups; empty groups are left out. */
 export function groupRows<T, G extends string>(rows: T[], order: readonly G[], groupOf: (row: T) => G): { group: G; rows: T[] }[] {

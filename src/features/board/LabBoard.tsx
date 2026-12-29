@@ -1,40 +1,35 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Alert } from "@/components/ui/Alert";
-import { titleCaseName } from "@/features/patients/format";
-import { needsDoctor } from "@/features/lab/lab-helpers";
+import { siteDate, siteToday } from "@/features/appointments/api";
+import { owedMinor } from "@/features/lab/check-in";
 import { listLabWorklist, type Worklist, type WorklistOrder } from "@/features/lab/orders-api";
+import { useLabSteps, type Say } from "@/features/lab/use-lab-steps";
+import { titleCaseName } from "@/features/patients/format";
+import { useWait } from "@/features/today/format";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { newIdempotencyKey } from "@/lib/supabase";
 import { useRefresh } from "@/lib/use-refresh";
-import { useWait } from "@/features/today/format";
-import { siteDate, siteToday } from "@/features/appointments/api";
-import { openLabGate } from "./api";
-import { isOlderUnpaid } from "./calm-list";
-import { StageBoard, TicketCard, type TicketLabel, type TicketSignal } from "./Board";
-import { gateBadge, LAB_STAGES, labMainAction, labStageOf, oneOf, GATE_OUTCOMES, isCritical, labFirst,
-  waitingMinutes, type LabMain, type LabStage } from "./stages";
-
-const GateDialog = lazy(() => import("./GateDialog").then((m) => ({ default: m.GateDialog })));
+import { Filters, StageBoard, TicketCard, type TicketLabel, type TicketSignal } from "./Board";
+import { isOlderRequest } from "./calm-list";
+import { isCritical, LAB_LISTS, labFirst, labMainAction, labStageOf, waitingMinutes, type LabMain, type LabStage } from "./stages";
 
 const REFRESH_MS = 5_000;
-const MAIN_LABEL: Record<LabMain, TranslationKey> = {
-  payment: "stage.paymentAction", sample: "lab.board.sample", result: "lab.board.result",
-  check: "lab.board.check", open: "lab.board.openResult", give: "lab.board.give",
+const MAIN_LABEL: Record<Exclude<LabMain, "check_in">, TranslationKey> = {
+  sample: "lab.board.sample", result: "lab.board.result", check: "lab.board.check", open: "lab.board.open",
 };
 
+const IN_LAB = ["all", ...LAB_LISTS.in_lab] as const;
+
 /**
- * The Laboratory board (docs/feature-specs/screen-standard-phase-2.md, ADR 0012): To pay → Take sample → Enter result →
- * Check result → Ready, one button per ticket. Taking the sample, entering, checking and giving results happen on the
- * request's page as before (doctor confirmation of abnormal results, critical alerts, result versions, sample labels
- * and reagents are unchanged). A finished request is in History. Critical results come first, then urgent requests (ADR 0017).
- * A request of an earlier day still to pay is in Backlog only.
+ * The Laboratory (docs/feature-specs/06.05-lab-check-in.md, ADR 0018): Requested, In lab, Ready. One button per ticket: Check in,
+ * Sample taken (both done here, with Undo), Enter result, Check result and Open (on the request's page). Payment is a word on the
+ * ticket, checked once, at check-in. Critical results come first, then urgent requests (ADR 0017). A finished request is in
+ * History; one of an earlier day not checked in is in Backlog only.
  */
 export function LabBoard({ organizationId, siteId, timeZone, currency, has, say, waiting }: {
-  organizationId: string; siteId: string; timeZone: string; currency: string; has: (p: string) => boolean;
-  say: (text: string, tone?: "ok" | "warn") => void;
+  organizationId: string; siteId: string; timeZone: string; currency: string; has: (p: string) => boolean; say: Say;
   /** Lab-only visits still waiting for a request (shown above the board). */
   waiting?: (list: Worklist, refresh: () => void) => ReactNode;
 }) {
@@ -62,14 +57,26 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
   useEffect(() => { if (asked > 0) void refresh(); }, [asked, refresh]);
   const again = useCallback(() => setAsked((n) => n + 1), []);
 
+  const [inLab, setInLab] = useState<(typeof IN_LAB)[number]>("all");
+  const [requested, setRequested] = useState<"all" | "unpaid">("all");
+  const steps = useLabSteps({ organizationId, siteId, currency, has, say, onChanged: read });
+
   if (error) return <Alert>{t(error)}</Alert>;
   if (!list) return <p className="text-muted">{t("common.loading")}</p>;
   const today = siteToday(timeZone);
-  const onBoard = list.orders.filter((o) => !isOlderUnpaid(o.boardStage, siteDate(o.createdAt, timeZone), today));
+  const onBoard = list.orders.filter((o) => !isOlderRequest(o.boardStage, siteDate(o.createdAt, timeZone), today));
   const by = (s: LabStage) => labFirst(onBoard.filter((o) => labStageOf(o.boardStage) === s));
   // No stage from the server (the app is newer than the database): listed apart, to open, never on a guessed stage.
   const unknown = list.orders.filter((o) => labStageOf(o.boardStage) === null);
-  const changed = (text?: string, warn = false) => { if (text) say(text, warn ? "warn" : "ok"); void refresh(); };
+  const ticket = (o: WorklistOrder) => <LabTicket key={o.id} order={o} now={now} timeZone={timeZone} has={has} steps={steps} />;
+  const unpaid = by("requested").filter((o) => owedMinor(o) > 0);
+  const work = labFirst(LAB_LISTS.in_lab.flatMap(by));
+  const lists = {
+    requested: { all: by("requested"), shown: requested === "unpaid" ? unpaid : by("requested"),
+      empty: t(requested === "unpaid" ? "lab.listEmpty.unpaid" : "lab.listEmpty.requested") },
+    in_lab: { all: work, shown: inLab === "all" ? work : by(inLab), empty: t(inLab === "all" ? "lab.listEmpty.in_lab" : `lab.stageEmpty.${inLab}`) },
+    ready: { all: by("give_result"), shown: by("give_result"), empty: t("lab.stageEmpty.give_result") },
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -77,70 +84,51 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
       {unknown.length > 0 && (
         <section className="flex flex-col gap-3" data-testid="lab-updating">
           <Alert>{t("lab.board.updating")}</Alert>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {unknown.map((o) => (
-              <LabTicket key={o.id} order={o} stage={null} now={now} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
-                currency={currency} has={has} onChanged={changed} />
-            ))}
-          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{unknown.map(ticket)}</div>
         </section>
       )}
-      <StageBoard label={t("lab.board.title")} testId="lab-board" stages={LAB_STAGES.map((s) => {
-        const cards = by(s);
-        return {
-          key: s, title: t(`lab.stage.${s}`), count: cards.length, empty: t(`lab.stageEmpty.${s}`),
-          cards: cards.map((o) => (
-            <LabTicket key={o.id} order={o} stage={s} now={now} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
-              currency={currency} has={has} onChanged={changed} />
-          )),
-        };
-      })} />
+      <StageBoard label={t("lab.board.title")} testId="lab-board" stages={(["requested", "in_lab", "ready"] as const).map((key) => ({
+        key, title: t(`lab.list.${key}`), count: lists[key].all.length,
+        tools: key === "requested" ? (
+          <Filters testId="filter-requested" label={t("lab.filter.payment")} value={requested} onChange={setRequested}
+            options={[{ key: "all", label: t("lab.filter.all"), count: lists.requested.all.length },
+              { key: "unpaid", label: t("checkIn.unpaid"), count: unpaid.length }]} />
+        ) : key === "in_lab" ? (
+          <Filters testId="filter-in-lab" label={t("lab.filter.step")} value={inLab} onChange={setInLab}
+            options={IN_LAB.map((k) => (k === "all" ? { key: k, label: t("lab.filter.all"), count: work.length }
+              : { key: k, label: t(`lab.stage.${k}`), count: by(k).length }))} />
+        ) : undefined,
+        empty: lists[key].shown.length === 0 ? lists[key].empty : null, cards: lists[key].shown.map(ticket),
+      }))} />
+      {steps.sheet}
     </div>
   );
 }
 
-/** One request: its button, and everything else on its page (/lab/orders/<id>). */
-function LabTicket({ order, stage, now, organizationId, siteId, timeZone, currency, has, onChanged }: {
-  order: WorklistOrder; stage: LabStage | null; now: number; organizationId: string; siteId: string; timeZone: string; currency: string;
-  has: (p: string) => boolean; onChanged: (text?: string, warn?: boolean) => void;
+/** One request: its button, and everything else on its page (/lab/orders/<id>). Labels only when something needs attention. */
+function LabTicket({ order, now, timeZone, has, steps }: {
+  order: WorklistOrder; now: number; timeZone: string; has: (p: string) => boolean; steps: ReturnType<typeof useLabSteps>;
 }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const wait = useWait();
-  const [gate, setGate] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const stage = labStageOf(order.boardStage);
   const name = titleCaseName(order);
   const to = `/lab/orders/${order.id}`;
   const live = order.items.filter((i) => i.status !== "cancelled");
   const abnormal = live.filter((i) => i.resultFlag === "abnormal");
   const others = live.filter((i) => i.resultFlag !== "abnormal").map((i) => i.testName).join(", ");
-  const forDoctor = live.some((i) => i.status === "resulted" && needsDoctor(i.resultFlag));
   const waited = waitingMinutes(order.createdAt, now);
   // How long ago it was asked for; the day, once that is more than a day ago.
   const when = waited < 24 * 60 ? wait(waited)
     : new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { day: "numeric", month: "short", timeZone }).format(new Date(order.createdAt));
-  const badge = gateBadge(oneOf(GATE_OUTCOMES, order.gateOutcome), order.waiver);
-  const main = stage && labMainAction(stage, order.waiver, has, order.forDoctor);
-  const label = !stage ? t("lab.board.open") : main ? t(MAIN_LABEL[main]) : null;
-
-  async function pay() {
-    setBusy(true);
-    try {
-      if (await openLabGate(organizationId, order, newIdempotencyKey())) setGate(true);
-      else onChanged();
-    } catch (caught) {
-      onChanged(t(errorMessageKey(caught)), true);
-    }
-    setBusy(false);
-  }
+  const main = (stage && labMainAction(stage, has)) ?? "open";
+  const label = main === "check_in" ? t(order.inClinic ? "checkIn.sendToSample" : "checkIn.action") : t(MAIN_LABEL[main]);
   const signals: TicketSignal[] = [
     ...(isCritical(order) ? [{ key: "critical", text: t("labResult.flag.critical"), testId: "lab-flag" } as const] : []),
     ...(order.urgent ? [{ key: "urgent", text: t("labOrder.urgent"), testId: "badge-urgent" } as const] : []),
   ];
-  const labels: TicketLabel[] = [
-    ...(forDoctor ? [{ key: "doctor", text: t("lab.board.forDoctor"), tone: "plain", testId: "for-doctor" } as const] : []),
-    ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: "plain", testId: "gate-badge" } as const] : []),
-  ];
+  const labels: TicketLabel[] = owedMinor(order) > 0 ? [{ key: "unpaid", text: t("checkIn.unpaid"), tone: "due", testId: "badge-unpaid" }] : [];
   // An abnormal test is named with its word, on a line of its own that wraps: never cut off. The others share one line.
   const detail = abnormal.length === 0 ? others : (
     <>
@@ -153,20 +141,9 @@ function LabTicket({ order, stage, now, organizationId, siteId, timeZone, curren
   );
 
   return (
-    <>
-      <TicketCard testId="lab-order" code={order.serviceLabel ?? order.orderNumber} side={when} name={name} to={to} busy={busy}
-        detail={detail} signals={signals} labels={labels}
-        waiting={stage === "payment" ? t("stage.waitingPayment") : null}
-        action={label ? { label, ariaLabel: `${label} · ${name}`, testId: stage ? "card-main" : "card-open",
-          onClick: () => { if (main === "payment") void pay(); else void navigate(to); } } : null} />
-      <Suspense fallback={null}>
-        {gate && (
-          <GateDialog name={name} target={{ visitId: order.visitId, labOrderId: order.id }} organizationId={organizationId} siteId={siteId}
-            timeZone={timeZone} dueMinor={order.dueMinor} currency={order.bill?.currency ?? currency} has={has}
-            onClose={() => { setGate(false); onChanged(); }}
-            onDecided={(r) => { setGate(false); onChanged(r.requested ? t("gate.freeAsked", { name }) : t("gate.decided", { name })); }} />
-        )}
-      </Suspense>
-    </>
+    <TicketCard testId="lab-order" code={order.serviceLabel ?? order.orderNumber} side={when} name={name} to={to} busy={steps.busy === order.id}
+      detail={detail} signals={signals} labels={labels}
+      action={{ label, ariaLabel: `${label} · ${name}`, testId: stage ? "card-main" : "card-open",
+        onClick: () => { if (main === "check_in") steps.checkIn(order); else if (main === "sample") steps.sampleTaken(order); else void navigate(to); } }} />
   );
 }

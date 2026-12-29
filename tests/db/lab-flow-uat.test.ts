@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, passLabGate, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, checkInLab, createClinic, key, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -173,12 +173,12 @@ describe("UAT batch 2: handover and shares (UAT-43, UAT-49, UAT-56)", () => {
     expect(JSON.stringify(n)).not.toMatch(/Positif|Glyc|Goutte|(?<!\d)0\.9/);
   });
 
-  it("an urgent unpaid request is first on the list and sampled once Emergency, pay later is recorded; its bill stays owed (UAT-44, 03.08d)", async () => {
+  it("an urgent unpaid request is first on the list and sampled once checked in unpaid with a reason; its bill stays owed (UAT-44, 03.08d)", async () => {
     const c = await clinic("LabFlow-Urgent");
     const plain = await c.order([c.tests.glu], { pay: false });
     const urgent = await c.order([c.tests.ge], { pay: false, urgent: true });
     expect((await detail(c.lab.user, c.org, plain.id)).pay_first).toBe(true);
-    // 03.08d: urgent is not let through on its own; the lab records Emergency, pay later with a reason (below).
+    // 03.08d: urgent is not let through on its own; the lab checks it in with a reason (below).
     let u = await detail(c.lab.user, c.org, urgent.id);
     expect(u).toMatchObject({ pay_first: true, stage: "to_sample" });
     // An ordinary request for an urgent visit is urgent too: tagged, before the others.
@@ -186,9 +186,7 @@ describe("UAT batch 2: handover and shares (UAT-43, UAT-49, UAT-56)", () => {
     expect((await detail(c.lab.user, c.org, forUrgentVisit.id)).pay_first).toBe(true);
     const list = await call<{ orders: { id: string; urgent: boolean }[] }>(c.lab.user, "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
     expect(list.orders.map((o) => [o.id, o.urgent])).toEqual([[urgent.id, true], [forUrgentVisit.id, true], [plain.id, false]]);
-    await call(c.lab.user,
-      "select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null, 'Urgence vitale', null, null, null, null, $3) as r",
-      [c.org, urgent.id, key()]);
+    await checkInLab(c.lab.user, c.org, urgent.id, { reason: "urgent" });
     u = await detail(c.lab.user, c.org, urgent.id);
     expect(u.pay_first).toBe(false);
     await collect(c.lab.user, c.org, u);

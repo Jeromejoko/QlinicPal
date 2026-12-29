@@ -2,7 +2,7 @@
 // the tests to the lab and moves the ticket: Finished, Tests today (back in Waiting, "At lab" then "Results ready", no
 // second fee) or Come back another day. Synthetic data only.
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, checkInLab, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -87,6 +87,7 @@ async function clinic(label: string) {
   const work = async (order: string) => {
     type Detail = { row_version: number; items: { id: string; status: string; row_version: number }[] };
     const read = () => call<Detail>(lab.user, "select public.get_lab_order($1, $2) as r", [c.org, order]);
+    await checkInLab(lab.user, c.org, order);
     let d = await read();
     await call(lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r", [c.org, order, d.items.map((i) => i.id), key()]);
     d = await read();
@@ -120,7 +121,7 @@ describe("Tests today", () => {
     // One ticket, the same number, At lab.
     expect(await c.card(v)).toEqual([expect.objectContaining({ service_label: "C-001", stage: "waiting", lab_wait: "at_lab" })]);
     const [order] = await orders(v);
-    expect(order).toMatchObject({ board_stage: "payment", tests: ["Hémoglobine"], note_id: n.id });
+    expect(order).toMatchObject({ board_stage: "requested", tests: ["Hémoglobine"], note_id: n.id });
     // The desk cannot cancel someone already seen, nor say they left before being seen.
     await expect(call(c.reception.user, "select public.patient_left($1, $2, $3, 'left_before_seen', $4) as r",
       [c.org, v, (await visitRow(v)).row_version, key()])).rejects.toThrow("INVALID_TRANSITION");
@@ -156,11 +157,11 @@ describe("Tests today", () => {
     await c.start(v);
     const again = await c.note(v);
     await c.finish(v, "tests_today", { note: again, content: content({ requests: [c.ask(c.hb, "Hémoglobine"), c.ask(c.crp, "CRP")] }) });
-    expect(await orders(v)).toMatchObject([{ board_stage: "take_sample", tests: ["Hémoglobine"] },
-      { board_stage: "payment", gate_outcome: null, tests: ["CRP"] }]);
+    expect(await orders(v)).toMatchObject([{ board_stage: "requested", gate_outcome: "paid", tests: ["Hémoglobine"] },
+      { board_stage: "requested", gate_outcome: null, tests: ["CRP"] }]);
     await c.start(v);
     await c.finish(v, "finished", { note: await c.note(v), content: content({ requests: [c.ask(c.hb, "Hémoglobine")] }) });
-    expect(await orders(v)).toMatchObject([{ board_stage: "take_sample" }, { board_stage: "cancelled", tests: [] }]);
+    expect(await orders(v)).toMatchObject([{ board_stage: "requested" }, { board_stage: "cancelled", tests: [] }]);
   });
 
   it("the doctor may take the patient before the results, and see someone else meanwhile; no test, no Tests today", async () => {

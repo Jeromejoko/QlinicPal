@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase";
 import type { CurrencyCode } from "@/lib/money";
-import { GATE_OUTCOMES, oneOf, type GateOutcome } from "@/features/board/stages";
+import { GATE_OUTCOMES, oneOf, UNPAID_REASONS, type GateOutcome, type UnpaidReason } from "@/features/board/stages";
 export { canViewBilling } from "@/features/finance/access";
 
 /** 04.03-04.08, 04.12: invoices of a visit, payments and receipts. */
@@ -135,19 +135,19 @@ export interface GateDecision {
   /** Money paid in advance settled it. */
   prepaid: boolean;
   source: string;
-  reason: string | null;
+  reason: string | null; reasonCode: UnpaidReason | null;
   payerKind: UnpaidInvoice["payerKind"]; payerName: string | null; dueOn: string | null;
   amountMinor: number | null; method: string | null;
   decidedAt: string; decidedByName: string | null; requestedByName: string | null;
 }
 
 type GateDecisionJson = { id: string; lab_order_id: string | null; lab_order_number: string | null; outcome: string; prepaid?: boolean; source: string;
-  reason: string | null; payer_kind: string | null; payer_name: string | null; due_on: string | null; amount_minor: number | null;
+  reason: string | null; reason_code?: string | null; payer_kind: string | null; payer_name: string | null; due_on: string | null; amount_minor: number | null;
   method: string | null; decided_at: string; decided_by_name: string | null; requested_by_name: string | null };
 
 const toGateDecision = (d: GateDecisionJson): GateDecision => ({
   id: d.id, labOrderId: d.lab_order_id, labOrderNumber: d.lab_order_number,
-  outcome: oneOf(GATE_OUTCOMES, d.outcome) ?? "before_gate", prepaid: d.prepaid === true, source: d.source, reason: d.reason,
+  outcome: oneOf(GATE_OUTCOMES, d.outcome) ?? "before_gate", prepaid: d.prepaid === true, source: d.source, reason: d.reason, reasonCode: oneOf(UNPAID_REASONS, d.reason_code),
   payerKind: (d.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: d.payer_name, dueOn: d.due_on,
   amountMinor: d.amount_minor == null ? null : Number(d.amount_minor), method: d.method,
   decidedAt: d.decided_at, decidedByName: d.decided_by_name, requestedByName: d.requested_by_name,
@@ -289,6 +289,8 @@ export interface UnpaidInvoice {
   payerKind: "patient" | "insurer" | "employer" | "family" | null; payerName: string | null; dueOn: string | null;
   /** 03.08d: how the bill passed the payment gate (Billed to invoice, Emergency pay later…) and the reason given. */
   gateOutcome: GateOutcome | null; gateReason: string | null;
+  /** ADR 0018: why it was left unpaid (chosen from a list, with a note) and who let it. */
+  unpaidReason: UnpaidReason | null; unpaidNote: string | null; approvedBy: string | null;
   /** What the bill is for (screen standard, phase 2); empty on a database older than the app. */
   billFor: BillFor[];
 }
@@ -313,6 +315,8 @@ export async function listUnpaidInvoices(organizationId: string, facilityId: str
     payerKind: (r.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: r.payer_name == null ? null : String(r.payer_name),
     dueOn: r.due_on == null ? null : String(r.due_on),
     gateOutcome: oneOf(GATE_OUTCOMES, r.gate_outcome), gateReason: r.gate_reason == null ? null : String(r.gate_reason),
+    unpaidReason: oneOf(UNPAID_REASONS, r.unpaid_reason), unpaidNote: r.unpaid_note == null ? null : String(r.unpaid_note),
+    approvedBy: r.approved_by == null ? null : String(r.approved_by),
   }));
 }
 

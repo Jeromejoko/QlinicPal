@@ -2,21 +2,18 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { SelectField, TextField } from "@/components/ui/Field";
+import { TextField } from "@/components/ui/Field";
 import { buttonClass } from "@/components/ui/styles";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { format, money, type CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { LAB_STEPS, labStepOf } from "./lab-helpers";
-import {
-  cancelLabOrder, recordLabDelivery, takeLabPayment, type LabOrderDetail, type PaymentPart,
-} from "./orders-api";
+import { cancelLabOrder, recordLabDelivery, type LabOrderDetail } from "./orders-api";
 
 /**
- * UAT-40: the same steps as the worklist (To pay, Take sample, Enter result, Check result, Ready),
+ * UAT-40: the same steps as the worklist (Requested, Take sample, Enter result, Check result, Ready),
  * then "Given to patient" once handed over (UAT-43).
  */
 export function Lifecycle({ order }: { order: LabOrderDetail }) {
@@ -47,92 +44,6 @@ export function Lifecycle({ order }: { order: LabOrderDetail }) {
         </li>
       )}
     </ol>
-  );
-}
-
-const METHODS = ["cash", "mobile_money", "card"] as const;
-const PROVIDERS = ["mtn", "orange", "other"] as const;
-
-/** Pay-before-sample: the lab takes the money of a "lab only" visit, or sends the patient to the cashier. */
-export function PayPanel({ organizationId, order, onPaid }: {
-  organizationId: string; order: LabOrderDetail; onPaid: (o: LabOrderDetail) => void;
-}) {
-  const { t, locale } = useI18n();
-  const { clinic } = useClinic();
-  const canTake = (clinic?.permissions.has("lab.payment.record") || clinic?.permissions.has("payment.record")) ?? false;
-  const [method, setMethod] = useState<(typeof METHODS)[number]>("cash");
-  const [provider, setProvider] = useState("");
-  const [reference, setReference] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<TranslationKey | null>(null);
-  const [receipt, setReceipt] = useState<{ id: string | null; number: string | null } | null>(null);
-  const [key] = useState(newIdempotencyKey);
-  const bill = order.bill;
-  const fmt = locale === "fr" ? "fr-CM" : "en-CM";
-  const amount = bill ? format(money(bill.dueMinor, bill.currency as CurrencyCode), fmt) : "";
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!bill) return;
-    if (method === "mobile_money" && !provider) { setError("error.PROVIDER_REQUIRED"); return; }
-    const part: PaymentPart = { method, amount_minor: bill.dueMinor };
-    if (method === "mobile_money") part.provider = provider;
-    if (reference.trim()) part.reference = reference.trim();
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await takeLabPayment(organizationId, order.id, [part], key);
-      setReceipt({ id: r.receiptId, number: r.receiptNumber });
-      onPaid(r.order);
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-      setBusy(false);
-    }
-  }
-
-  if (receipt) {
-    return (
-      <section aria-labelledby="pay-title" className="flex flex-col gap-2 rounded-[14px] border border-success bg-surface p-4" role="status">
-        <h2 id="pay-title" className="text-lg font-bold">{t("labx.payTitle")}</h2>
-        <p className="font-semibold text-success">{t("labx.paidReceipt", { number: receipt.number ?? "" })}</p>
-        {receipt.id && (
-          <Link to={`/finance/invoices/receipts/${receipt.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
-            {t("labx.openReceipt")}
-          </Link>
-        )}
-      </section>
-    );
-  }
-  if (!order.payFirst) return null;
-
-  return (
-    <section aria-labelledby="pay-title" className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4">
-      <h2 id="pay-title" className="text-lg font-bold">{t("labx.payTitle")}</h2>
-      {bill && bill.dueMinor > 0 && <p className="text-lg font-bold" data-testid="lab-due">{t("labx.due", { amount })}</p>}
-      {canTake && bill?.labVisit ? (
-        <form onSubmit={(e) => void submit(e)} aria-label={t("labx.payTitle")} className="flex flex-col gap-3">
-          <p className="text-sm text-muted">{t("labx.payFirstNotice")}</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <SelectField label={t("labx.method")} value={method} onChange={(e) => setMethod(e.target.value as (typeof METHODS)[number])}>
-              {METHODS.map((m) => <option key={m} value={m}>{t(`labx.method.${m}`)}</option>)}
-            </SelectField>
-            {method === "mobile_money" && (
-              <SelectField label={t("labx.provider")} value={provider} onChange={(e) => setProvider(e.target.value)}>
-                <option value="">—</option>
-                {PROVIDERS.map((p) => <option key={p} value={p}>{t(`labx.provider.${p}`)}</option>)}
-              </SelectField>
-            )}
-            {method !== "cash" && (
-              <TextField label={t("labx.reference")} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} />
-            )}
-          </div>
-          {error && <p className="text-[13px] text-danger" role="alert">{t(error)}</p>}
-          <div><Button type="submit" disabled={busy}>{t("labx.takePayment", { amount })}</Button></div>
-        </form>
-      ) : (
-        <p className="text-sm text-muted">{t("labx.payAtCashier")}</p>
-      )}
-    </section>
   );
 }
 

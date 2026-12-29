@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  byDayAndTime, dayText, daysBetween, endOfWeek, FOLLOW_UP_GROUPS, followUpGroup, groupRows, isOlderUnpaid, labBacklogGroup,
+  byDayAndTime, dayText, daysBetween, endOfWeek, FOLLOW_UP_GROUPS, followUpGroup, groupRows, isOlderRequest, labBacklogGroup,
 } from "@/features/board/calm-list";
 import { labFirst } from "@/features/board/stages";
 
@@ -54,12 +54,12 @@ describe("laboratory", () => {
     expect(labBacklogGroup("2026-12-21", TODAY)).toBe("over_week");
   });
   it("only an unpaid request of an earlier day leaves the board for Backlog", () => {
-    expect(isOlderUnpaid("payment", "2026-12-28", TODAY)).toBe(true);
-    expect(isOlderUnpaid("requested", "2026-12-28", TODAY)).toBe(true);
-    expect(isOlderUnpaid("payment", TODAY, TODAY)).toBe(false);
-    for (const stage of ["take_sample", "enter_result", "check_result", "give_result"]) expect(isOlderUnpaid(stage, "2026-12-01", TODAY)).toBe(false);
+    expect(isOlderRequest("payment", "2026-12-28", TODAY)).toBe(true);
+    expect(isOlderRequest("requested", "2026-12-28", TODAY)).toBe(true);
+    expect(isOlderRequest("payment", TODAY, TODAY)).toBe(false);
+    for (const stage of ["take_sample", "enter_result", "check_result", "give_result"]) expect(isOlderRequest(stage, "2026-12-01", TODAY)).toBe(false);
     // An unknown step is never hidden from the board.
-    expect(isOlderUnpaid(null, "2026-12-01", TODAY)).toBe(false);
+    expect(isOlderRequest(null, "2026-12-01", TODAY)).toBe(false);
   });
   it("a column has Critical first, then Urgent, then the oldest", () => {
     const o = (id: string, createdAt: string, urgent: boolean, resultFlag: string | null, status = "resulted") =>

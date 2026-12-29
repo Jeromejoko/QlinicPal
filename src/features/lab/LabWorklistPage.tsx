@@ -19,7 +19,9 @@ import { AlertText } from "@/features/board/CalmList";
 import { LabBacklog } from "@/features/board/LabBacklog";
 import { LabBoard } from "@/features/board/LabBoard";
 import { ToastBar } from "@/features/today/ToastBar";
+import { useToast } from "@/features/today/use-toast";
 import { needsDoctor, requesterLabel, useLabSite } from "./lab-helpers";
+import { owedMinor } from "./check-in";
 import { createLabOrder, type LabPatient, type WaitingVisit, type WorklistOrder } from "./orders-api";
 
 
@@ -37,7 +39,7 @@ export function SitePicker({ sites, siteId, choose }: { sites: Site[] | null; si
 }
 
 /**
- * The site's requests on the Laboratory board (To pay → Take sample → Enter result → Check result → Ready) and, above it,
+ * The site's requests on the Laboratory board (Requested, In lab, Ready) and, above it,
  * "lab only" patients checked in at reception who still wait for a request.
  */
 export function LabWorklistPage() {
@@ -52,18 +54,12 @@ export function LabWorklistPage() {
   const [tests, setTests] = useState<LabTest[]>([]);
   const [entering, setEntering] = useState<string | null>(null);
   const backlog = useSearchParams()[0].get("view") === "backlog";
-  const [toast, setToast] = useState<{ text: string; tone: "ok" | "warn"; at: number } | null>(null);
+  const { toast, say, hold, clear } = useToast();
 
   useEffect(() => {
     if (!organizationId || !allowed) return;
     listLabTests(organizationId).then(setTests, () => setTests([]));
   }, [organizationId, allowed]);
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3_000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-  const say = useCallback((text: string, tone: "ok" | "warn" = "ok") => setToast({ text, tone, at: Date.now() }), []);
 
   // Catalogue keepers and lab price setters without the worklist go to the catalogue.
   if (clinic && !allowed) {
@@ -76,9 +72,10 @@ export function LabWorklistPage() {
       <LabTabs />
       <SitePicker sites={sites} siteId={siteId} choose={choose} />
       {siteError && <Alert>{t(siteError)}</Alert>}
-      {/* Requests of earlier days still to pay (they were in Today's Backlog before phase 5). */}
+      {/* Requests of earlier days not checked in (they were in Today's Backlog before phase 5). */}
       {backlog && organizationId && siteId && (
-        <LabBacklog key={siteId} organizationId={organizationId} siteId={siteId} timeZone={timezone} />
+        <LabBacklog key={siteId} organizationId={organizationId} siteId={siteId} timeZone={timezone}
+          currency={clinic?.defaultCurrency ?? "XAF"} has={has} say={say} />
       )}
       {!backlog && organizationId && siteId && (
         <LabBoard organizationId={organizationId} siteId={siteId} timeZone={timezone} currency={clinic?.defaultCurrency ?? "XAF"} has={has}
@@ -102,7 +99,7 @@ export function LabWorklistPage() {
             </section>
           )} />
       )}
-      <ToastBar toast={toast} />
+      <ToastBar toast={toast} onHold={hold} onClear={clear} />
     </div>
   );
 }
@@ -127,7 +124,7 @@ export function LabRequestCard({ order, timezone, extra }: { order: WorklistOrde
         )}
         {order.urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
         {order.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
-        {order.payFirst && <Badge tone="danger">{t("labx.payFirst")}</Badge>}
+        {owedMinor(order) > 0 && <Badge tone="warning">{t("checkIn.unpaid")}</Badge>}
         {forDoctor && <Badge tone="warning">{t("labx.waitingDoctor")}</Badge>}
         {order.deliveredAt && <Badge tone="success">{t("labx.given")}</Badge>}
       </div>

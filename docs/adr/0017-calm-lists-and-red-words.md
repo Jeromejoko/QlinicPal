@@ -1,6 +1,7 @@
 # 0017 — Calm lists, and red words instead of pills for Urgent and Critical
 
-- **Status:** accepted (product owner, 29 December 2026)
+- **Status:** accepted (product owner, 29 December 2026); ADR 0018: Backlog also holds paid requests not checked in, the rule is now
+  `isOlderRequest`, and an unpaid request says so in a word
 - **Context:** with 40 patients or more, Backlog was a wall of cards, and labels in pills all looked equally important. An unpaid
   lab request of an earlier day was both at To pay and in Backlog.
 - **Decision** (changes ADR 0012 for the screens named here):

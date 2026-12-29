@@ -104,7 +104,7 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                         {r.gateOutcome === "pay_later" && billingReady && (
                           <span className="block text-[13px] text-muted" data-testid="unpaid-pay-later">
                             <Badge tone="warning">{t("unpaid.payLater")}</Badge>
-                            {r.gateReason && <> {t("gateInfo.reason", { reason: r.gateReason })}</>}
+                            {r.gateReason && !r.unpaidReason && <> {t("gateInfo.reason", { reason: r.gateReason })}</>}
                           </span>
                         )}
                         {r.payerKind && billingReady && r.gateOutcome !== "pay_later" && (
@@ -112,6 +112,12 @@ export function UnpaidList({ organizationId }: { organizationId: string }) {
                             <Badge tone="brand">{t("payTag.invoiced")}</Badge>{" "}
                             {t("billLater.payerLine", { payer: r.payerName ?? t(`billLater.payer.${r.payerKind}`) })}
                             {r.dueOn && <> · {t("billLater.dueLine", { date: dateFormat.format(new Date(`${r.dueOn}T00:00:00Z`)) })}</>}
+                          </span>
+                        )}
+                        {billingReady && (r.unpaidReason || r.approvedBy) && (
+                          <span className="block text-[13px] text-muted" data-testid="unpaid-approved">
+                            {[r.unpaidReason && t("gateInfo.reason", { reason: r.unpaidReason === "other" && r.unpaidNote ? r.unpaidNote : t(`checkIn.reason.${r.unpaidReason}`) }),
+                              r.approvedBy && t("unpaid.approvedBy", { name: r.approvedBy })].filter(Boolean).join(" · ")}
                           </span>
                         )}
                       </td>

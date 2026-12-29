@@ -13,8 +13,11 @@ export interface BoardStage {
   key: string;
   title: string;
   count: number;
-  empty: string;
+  /** Said when the list shows no ticket; null when it shows some. */
+  empty: string | null;
   cards: ReactNode;
+  /** Filters, under the title. */
+  tools?: ReactNode;
 }
 
 export function StageBoard({ stages, label, initial, testId = "board", chosen: held, onChoose }: {
@@ -50,8 +53,9 @@ export function StageBoard({ stages, label, initial, testId = "board", chosen: h
               <span className="shrink-0 rounded-full bg-line-soft px-2 py-0.5 text-[13px] font-semibold text-muted"
                 data-testid={`board-count-${s.key}`}>{s.count}</span>
             </h2>
+            {s.tools}
             <div className="flex flex-col gap-3">
-              {s.count === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{s.empty}</p>}
+              {s.empty !== null && (s.tools !== undefined || s.count === 0) && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{s.empty}</p>}
               {s.cards}
             </div>
           </section>
@@ -67,12 +71,12 @@ export function Signals({ signals }: { signals: TicketSignal[] }) {
   return signals.map((x) => <AlertText key={x.key} icon={x.key === "critical"} testId={x.testId}>{x.text}</AlertText>);
 }
 
-/** A label on a ticket: grey for information, green for ready, red for urgent (ADR 0012); `plain` is grey text, no pill (ADR 0017). */
-export interface TicketLabel { key: string; text: string; tone: "info" | "ready" | "alert" | "plain"; testId?: string }
+/** A label on a ticket: grey for information, green for ready, red for urgent (ADR 0012); `plain` is grey text and `due` amber words, no pill (ADR 0017, 0018). */
+export interface TicketLabel { key: string; text: string; tone: "info" | "ready" | "alert" | "due" | "plain"; testId?: string }
 const PILL = "inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-semibold";
 const LABEL_TONE: Record<TicketLabel["tone"], string> = {
   info: `${PILL} bg-line-soft text-muted`, ready: `${PILL} bg-success-soft text-success`, alert: `${PILL} bg-danger-soft text-danger`,
-  plain: "mr-2 text-[13px] text-muted",
+  plain: "mr-2 text-[13px] text-muted", due: "mr-2 text-sm font-semibold text-warning",
 };
 /** At most two labels on a ticket; the red ones (Urgent, Critical) always show, even when there are more. */
 export const ticketLabels = (labels: TicketLabel[]): TicketLabel[] => {
@@ -123,6 +127,23 @@ export function TicketCard({ id, testId, code, side, name, to, detail, signals =
         <button type="button" disabled={busy} onClick={action.onClick} data-testid={action.testId ?? "card-main"} aria-label={action.ariaLabel}
           className={`relative z-10 mt-2 w-full ${buttonClass("soft")}`}>{action.label}</button>
       ) : waiting && <p className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-muted" data-testid="card-waiting">{waiting}</p>}
+    </div>
+  );
+}
+
+/** The filters of a list: one is always on. Each says how many it keeps. */
+export function Filters<K extends string>({ label, options, value, onChange, testId }: {
+  label: string; options: { key: K; label: string; count: number }[]; value: K; onChange: (key: K) => void; testId: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="-mt-1 flex flex-wrap gap-x-4" data-testid={testId}>
+      {options.map((o) => (
+        <button key={o.key} type="button" aria-pressed={o.key === value} onClick={() => onChange(o.key)} data-testid={`${testId}-${o.key}`}
+          className={`min-h-11 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-brand ${
+            o.key === value ? "font-semibold text-ink underline decoration-2 underline-offset-8" : "text-brand hover:underline"}`}>
+          {o.label} <span className="tabular-nums">{o.count}</span>
+        </button>
+      ))}
     </div>
   );
 }

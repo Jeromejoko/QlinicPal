@@ -2,7 +2,7 @@
 // docs/adr/0011-payment-gate.md): nothing passes Payment without a decision, whatever the command; the four outcomes
 // on visits and lab requests, and how they show in Finance; Already covered; the stage log. Synthetic data only.
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, checkInLab, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -127,19 +127,20 @@ describe("nothing passes Payment without a decision", () => {
     expect((await visitRow(v.id)).stage).toBe("payment");
   });
 
-  it("a lab request waits at To pay, and no sample is taken before a decision", async () => {
+  it("a lab request waits at Requested, and no sample is taken before its check-in (ADR 0018)", async () => {
     const c = await clinic("Gate-Lab-Bypass");
     const o = await c.labWalkIn("Bisi");
-    expect(o.board_stage).toBe("payment");
-    await expect(c.collect(o.id)).rejects.toThrow("PAYMENT_REQUIRED");
+    expect(o.board_stage).toBe("requested");
+    await expect(c.collect(o.id)).rejects.toThrow("CHECK_IN_REQUIRED");
     // Urgent requests are no longer let through on their own.
     const u = await c.labWalkIn("Urgent", true);
-    await expect(c.collect(u.id)).rejects.toThrow("PAYMENT_REQUIRED");
+    await expect(c.collect(u.id)).rejects.toThrow("CHECK_IN_REQUIRED");
     // "Send to payment" of a screen opened before the release: nothing to send, no error.
-    expect((await c.send(o.id)).board_stage).toBe("payment");
-    await expect(c.collect(o.id)).rejects.toThrow("PAYMENT_REQUIRED");
+    expect((await c.send(o.id)).board_stage).toBe("requested");
+    await expect(c.collect(o.id)).rejects.toThrow("CHECK_IN_REQUIRED");
     await expect(asSuperuser("update lab_order_items set status = 'collected' where order_id = $1", [o.id]))
-      .rejects.toThrow("PAYMENT_REQUIRED");
+      .rejects.toThrow("CHECK_IN_REQUIRED");
+    await expect(asSuperuser("update lab_orders set checked_in_at = now() where id = $1", [o.id])).rejects.toThrow("IMMUTABLE_RECORD");
     await expect(asSuperuser("update lab_orders set gate_outcome = 'covered', gate_at = now() where id = $1", [o.id]))
       .rejects.toThrow("IMMUTABLE_RECORD");
     // Decisions are never changed or removed.
@@ -147,6 +148,9 @@ describe("nothing passes Payment without a decision", () => {
     expect(paid.outcome).toBe("paid");
     await expect(asSuperuser("update payment_decisions set outcome = 'free' where lab_order_id = $1", [o.id])).rejects.toThrow("APPEND_ONLY");
     await expect(asSuperuser("delete from payment_decisions where lab_order_id = $1", [o.id])).rejects.toThrow("APPEND_ONLY");
+    // Paid is not checked in.
+    await expect(c.collect(o.id)).rejects.toThrow("CHECK_IN_REQUIRED");
+    await checkInLab(c.lab.user, c.org, o.id);
     expect((await c.collect(o.id)).board_stage).toBe("enter_result");
   });
 });
@@ -252,37 +256,41 @@ describe("never charged twice", () => {
 });
 
 describe("the four outcomes, on a lab request", () => {
-  it("Paid by the lab's till, Free, Billed to invoice and Emergency each pass the request on", async () => {
+  it("Paid by the lab's till, Free, Billed to invoice and Emergency settle the request; it is checked in after", async () => {
     const c = await clinic("Gate-Lab-Outcomes");
     const a = await c.labWalkIn("LabPaid");
     await expect(c.decide(c.lab.user, { order: a.id, outcome: "paid", amount: 3000 })).rejects.toThrow("PERMISSION_DENIED");
     expect(await c.decide(c.labCash.user, { order: a.id, outcome: "paid", amount: 3000 })).toMatchObject({ outcome: "paid",
-      board_stage: "take_sample" });
+      board_stage: "requested" });
+    expect((await checkInLab(c.lab.user, c.org, a.id)).board_stage).toBe("take_sample");
 
     const f = await c.labWalkIn("LabFree");
     const ask = await c.decide(c.lab.user, { order: f.id, outcome: "free", reason: "Dépistage offert", approver: c.approver.user });
-    expect((await orderRow(f.id)).board_stage).toBe("payment");
+    expect((await orderRow(f.id)).board_stage).toBe("requested");
     await call(c.approver.user, "select public.decide_visit_waiver($1, $2, true, null, $3) as r", [c.org, ask.waiver_id, key()]);
-    expect(await orderRow(f.id)).toMatchObject({ board_stage: "take_sample", gate_outcome: "free" });
+    expect(await orderRow(f.id)).toMatchObject({ board_stage: "requested", gate_outcome: "free" });
+    // Nothing left to pay: no reason asked.
+    expect((await checkInLab(c.lab.user, c.org, f.id)).board_stage).toBe("take_sample");
 
     const i = await c.labWalkIn("LabInvoiced");
     expect(await c.decide(c.reception.user, { order: i.id, outcome: "invoiced", payerKind: "employer", payerName: "Entreprise Test" }))
-      .toMatchObject({ outcome: "invoiced", board_stage: "take_sample" });
+      .toMatchObject({ outcome: "invoiced", board_stage: "requested" });
     expect(await bills(i.visit_id)).toMatchObject([{ payer_kind: "employer", paid_minor: "0" }]);
 
     const e = await c.labWalkIn("LabEmergency");
     expect(await c.decide(c.lab.user, { order: e.id, outcome: "pay_later", reason: "Urgence vitale" }))
-      .toMatchObject({ outcome: "pay_later", board_stage: "take_sample" });
+      .toMatchObject({ outcome: "pay_later", board_stage: "requested" });
+    await checkInLab(c.lab.user, c.org, e.id, { reason: "urgent" });
     expect((await c.collect(e.id)).board_stage).toBe("enter_result");
   });
 
-  it("tests of a consultation billed to invoice or paid later pass with the same payer; a cash-paid one stops at Payment", async () => {
+  it("tests of a consultation billed to invoice or paid later keep the same payer; every request waits at Requested", async () => {
     const c = await clinic("Gate-Lab-Parent");
     const inv = await c.arrive("Parent invoiced");
     await c.decide(c.reception.user, { visit: inv.id, outcome: "invoiced", payerKind: "insurer", payerName: "Assurance Test SA" });
     await c.start(inv.id);
     const o1 = await c.order(inv.id);
-    expect((await orderRow(o1.id)).board_stage).toBe("take_sample");
+    expect((await orderRow(o1.id)).board_stage).toBe("requested");
     expect(await decisions(inv.id)).toMatchObject([{ outcome: "invoiced", lab_order_id: null },
       { outcome: "invoiced", source: "auto", payer_kind: "insurer", lab_order_id: o1.id }]);
 
@@ -290,8 +298,8 @@ describe("the four outcomes, on a lab request", () => {
     await c.decide(c.cashier.user, { visit: cash.id, outcome: "paid", amount: 5000 });
     await c.start(cash.id, c.doctor2.user);
     const o2 = await c.order(cash.id);
-    expect((await orderRow(o2.id)).board_stage).toBe("payment");
-    expect(await c.decide(c.cashier.user, { order: o2.id, outcome: "paid", amount: 3000 })).toMatchObject({ board_stage: "take_sample" });
+    expect((await orderRow(o2.id)).board_stage).toBe("requested");
+    expect(await c.decide(c.cashier.user, { order: o2.id, outcome: "paid", amount: 3000 })).toMatchObject({ board_stage: "requested" });
     expect((await bills(cash.id)).map((b) => b.status)).toEqual(["paid", "paid"]);
   });
 });
@@ -318,17 +326,18 @@ describe("the stage log and going back", () => {
       [c.org, v.id, (await visitRow(v.id)).row_version, key()])).rejects.toThrow("INVALID_TRANSITION");
 
     const o = await c.labWalkIn("LabBack");
-    // To pay is the first step.
+    // Requested is the first step.
     await expect(call(c.lab.user, "select public.step_back($1, null, $2, $3, 'Envoyé trop tôt', $4) as r",
       [c.org, o.id, (await orderRow(o.id)).row_version, key()])).rejects.toThrow("INVALID_TRANSITION");
     await c.decide(c.labCash.user, { order: o.id, outcome: "paid", amount: 3000 });
+    await checkInLab(c.lab.user, c.org, o.id);
     await c.collect(o.id);
     await call(c.lab.user, "select public.step_back($1, null, $2, $3, 'Échantillon hémolysé', $4) as r",
       [c.org, o.id, (await orderRow(o.id)).row_version, key()]);
     expect((await orderRow(o.id)).board_stage).toBe("take_sample");
     const lab = await asSuperuser<{ from_stage: string | null; to_stage: string; reason: string | null }>(
       "select from_stage, to_stage, reason from stage_moves where lab_order_id = $1 order by occurred_at", [o.id]);
-    expect(lab.rows.map((m) => [m.from_stage, m.to_stage])).toEqual([[null, "payment"], ["payment", "take_sample"], ["take_sample", "enter_result"],
+    expect(lab.rows.map((m) => [m.from_stage, m.to_stage])).toEqual([[null, "requested"], ["requested", "take_sample"], ["take_sample", "enter_result"],
       ["enter_result", "take_sample"]]);
     expect(lab.rows.at(-1)!.reason).toBe("Échantillon hémolysé");
   });

@@ -9,9 +9,12 @@ export type BoardKind = (typeof BOARDS)[number];
 /** Today: Expected → To pay → Waiting → With doctor → Done. */
 export const VISIT_STAGES = ["expected", "payment", "waiting", "with_doctor", "done"] as const;
 export type VisitStage = (typeof VISIT_STAGES)[number];
-/** Laboratory: To pay → Take sample → Enter result → Check result → Ready. Then the request is in History. */
-export const LAB_STAGES = ["payment", "take_sample", "enter_result", "check_result", "give_result"] as const;
+/** Laboratory: Requested → Take sample → Enter result → Check result → Ready (ADR 0018). Then the request is in History. */
+export const LAB_STAGES = ["requested", "take_sample", "enter_result", "check_result", "give_result"] as const;
 export type LabStage = (typeof LAB_STAGES)[number] | "done";
+/** The three lists of the Laboratory; In lab holds the three steps of the work. */
+export const LAB_LISTS = { requested: ["requested"], in_lab: ["take_sample", "enter_result", "check_result"], ready: ["give_result"] } as const;
+export type LabList = keyof typeof LAB_LISTS;
 
 export const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null =>
   ((list as readonly unknown[]).includes(v) ? v as T : null);
@@ -19,11 +22,11 @@ export const oneOf = <T extends string>(list: readonly T[], v: unknown): T | nul
 /** A visit's stage as the server gives it ("payment", "waiting"…); anything unknown reads as Waiting. */
 export const visitStageOf = (v: unknown): Exclude<VisitStage, "expected"> =>
   oneOf(["payment", "waiting", "with_doctor", "done"] as const, v) ?? "waiting";
-/** A lab request's stage; cancelled requests count as Done. "requested" is To pay on a database older than ADR 0012.
+/** A lab request's stage; cancelled requests count as Done. "payment" (To pay) is Requested on a database older than ADR 0018.
  *  Null when the server gives none this app knows: never guessed, since a request with results shown at the first step
  *  would ask for payment again. */
 export const labStageOf = (v: unknown): LabStage | null =>
-  (v === "done" || v === "cancelled" ? "done" : v === "requested" ? "payment" : oneOf(LAB_STAGES, v));
+  (v === "done" || v === "cancelled" ? "done" : v === "payment" ? "requested" : oneOf(LAB_STAGES, v));
 
 /** The decision at the payment gate, as the server stores it. */
 export const GATE_OUTCOMES = ["paid", "free", "invoiced", "pay_later", "covered", "before_gate"] as const;
@@ -31,6 +34,10 @@ export type GateOutcome = (typeof GATE_OUTCOMES)[number];
 /** The four outcomes someone chooses (Already covered is the server's own). */
 export const CHOSEN_OUTCOMES = ["paid", "free", "invoiced", "pay_later"] as const;
 export type ChosenOutcome = (typeof CHOSEN_OUTCOMES)[number];
+
+/** Why a request goes on unpaid (ADR 0018). */
+export const UNPAID_REASONS = ["urgent", "insurance", "pay_later", "other"] as const;
+export type UnpaidReason = (typeof UNPAID_REASONS)[number];
 
 /** The badge on a card: Paid / Free / Invoiced / Pay later. Already covered is Paid only when money was received in advance
  *  (`prepaid`), else Nothing to pay (ADR 0016); data from before the gate shows none (its bill tag tells the story). */
@@ -90,18 +97,16 @@ export function visitMainAction(c: { stage: VisitStage; service: string; waiver:
   }
 }
 
-/** The one main button of a lab ticket, by step. Take sample to Ready open the request's page. A ready result a doctor
- *  asked for goes to that doctor ("Open"); a walk-in's is given to the patient. */
-export type LabMain = "payment" | "sample" | "result" | "check" | "open" | "give";
-export function labMainAction(stage: LabStage, waiver: string | null, has: (p: string) => boolean, forDoctor = false): LabMain | null {
+/** The one main button of a lab ticket, by step (ADR 0018). Check in and Sample taken are done from the card; the rest opens the
+ *  request's page. Someone who may not take the step gets Open. */
+export type LabMain = "check_in" | "sample" | "result" | "check" | "open";
+export function labMainAction(stage: LabStage, has: (p: string) => boolean): LabMain | null {
   switch (stage) {
-    case "payment":
-      return waiver !== "pending" && allowedOutcomes(has, true).paid ? "payment" : null;
-    // The request's page does the work (and checks who may): the button opens it.
-    case "take_sample": return has("lab.worklist.read") ? "sample" : null;
-    case "enter_result": return has("lab.worklist.read") ? "result" : null;
-    case "check_result": return has("lab.worklist.read") ? "check" : null;
-    case "give_result": return !has("lab.worklist.read") ? null : forDoctor ? "open" : "give";
+    case "requested": return allowedOutcomes(has, true).pay_later ? "check_in" : "open";
+    case "take_sample": return has("lab.specimen.manage") ? "sample" : "open";
+    case "enter_result": return has("lab.result.enter") ? "result" : "open";
+    case "check_result": return has("lab.worklist.read") ? "check" : "open";
+    case "give_result": return "open";
     default: return null;
   }
 }

@@ -136,6 +136,8 @@ export interface MockState {
     delivered_at?: string | null; cancelled_at?: string | null;
     /** 03.08d: the gate (undefined: a request from before the gate) and when it was sent to payment. */
     gate_outcome?: string | null; sent_to_payment_at?: string | null; before_adr_0012?: boolean; waiver?: string | null;
+    /** ADR 0018: when it was checked in (null or an undecided gate: not yet), and why it went on unpaid. */
+    checked_in_at?: string | null; unpaid_reason?: string | null; unpaid_note?: string | null;
     deliveries?: { method: string; status: string; delivered_at: string; delivered_by_name: string }[];
     items: { id: string; test_id: string; test_name: string; note: string | null; status: string; price_minor: number | null;
       billing: string; cancel_reason: string | null; row_version: number; specimen_id?: string | null; specimen_number?: string | null;
@@ -157,6 +159,8 @@ export interface MockState {
       refund_due_minor: number; created_at: string }[];
     /** Queue flow: billed to pay later ("Invoiced"). */
     billed_later_at?: string | null; payer_kind?: string | null; payer_name?: string | null; due_on?: string | null;
+    /** ADR 0018: why it went on unpaid, and who allowed it. */
+    unpaid_reason?: string | null; unpaid_note?: string | null; approved_by?: string | null;
     items: { id: string; service_id: string; description: string; unit_price_minor: number; quantity: number; line_total_minor: number }[] }[];
   /** Requests for a second person (04.10/04.11). requested_by is a user id; USER.id is the signed-in person. */
   adjustments: { id: string; invoice_id: string; kind: string; status: string; amount_minor: number | null; reason: string;
@@ -231,6 +235,10 @@ export interface MockState {
   batchRecipients?: Record<string, unknown>[];
   /** Screen standard, phase 4: a database older than the app (no pharmacy board, no visit lines). */
   oldPharmacy?: boolean;
+  /** A database older than ADR 0018 (TD-330): To pay is a step of the laboratory, and there is no check-in command. */
+  oldLabCheckIn?: boolean;
+  /** ADR 0018: the log of check-ins and undos, and the answers kept by idempotency key. */
+  labCheckIns?: Record<string, unknown>[]; labAnswers?: Record<string, unknown>;
   /** 11.01 part 2: counter sales (their bill is in invoices, kind "counter"). */
   counterSales?: { sale_id: string; invoice_id: string; location_id: string; created_at: string; handed_over_at: string | null;
     lines: { line_id: string; index: number; item_id: string; item_name: string; unit: string; quantity: number; unit_price_minor: number;
@@ -750,6 +758,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         "list_waiver_approvers", "remove_walk_in_card", "settle_visit", "move_visit_to", "list_visit_moves", "close_earlier_visit",
         "record_payment_decision", "step_back", "close_consultation", "list_backlog", "schedule_follow_up", "add_follow_up_card",
         "send_lab_to_payment"].includes(name)) {
+        // ADR 0018: the gate of a request does not check it in.
+        const asked = state.oldLabCheckIn || name !== "record_payment_decision" ? null : state.labOrders.find((o) => o.id === body.p_lab_order_id);
+        if (asked && !mockCheckedIn(asked)) asked.checked_in_at = null;
         return receptionRpc(route, state, name, body);
       }
       if (["take_visit_payment", "bill_visit_later"].includes(name)) {
@@ -1051,15 +1062,22 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         return "done";
       };
       const unpaid = (o: MockState["labOrders"][number]) => o.items.filter((i) => i.status !== "cancelled" && ["draft", "to_pay"].includes(i.billing));
+      // ADR 0018: everything not settled, also what was billed for later. An older database does not say it.
+      const owed = (o: MockState["labOrders"][number]) => o.items
+        .filter((i) => i.status !== "cancelled" && ["draft", "to_pay", "invoiced"].includes(i.billing)).reduce((sum, i) => sum + (i.price_minor ?? 0), 0);
+      const checkInFields = (o: MockState["labOrders"][number], v: MockState["visits"][number] | undefined) => (state.oldLabCheckIn ? {} : {
+        checked_in_at: mockCheckedIn(o) ? o.checked_in_at ?? o.created_at : null, unpaid_minor: owed(o),
+        in_clinic: !!v && ["checked_in", "in_care"].includes(v.status) && localDate(v.checked_in_at) === localDate(new Date(nowMs()).toISOString()),
+        usual_reason: ["invoiced", "pay_later"].includes(v?.gate_outcome ?? "") ? "pay_later" : null });
       const enrich = (o: MockState["labOrders"][number]) => {
         const v = state.visits.find((x) => x.id === o.visit_id);
         // As private.lab_unpaid_before_sample: never for an urgent request or an urgent visit (UAT-44).
         const urgent = o.urgent || v?.priority === "urgent";
-        return { ...o, urgent, stage: labStage(o), delivered_at: o.delivered_at ?? null,
+        return { ...o, urgent, stage: labStage(o), delivered_at: o.delivered_at ?? null, ...checkInFields(o, v),
           // 03.08d: the board stage and the gate (a request from before the gate has passed it).
-          board_stage: mockLabBoardStage(o), for_doctor: v?.visit_type !== "lab_only", gate_outcome: o.gate_outcome === undefined ? "before_gate" : o.gate_outcome,
+          board_stage: mockLabBoardStage(o, state.oldLabCheckIn), for_doctor: v?.visit_type !== "lab_only", gate_outcome: o.gate_outcome === undefined ? "before_gate" : o.gate_outcome,
           waiver: o.waiver ?? null, due_minor: unpaid(o).reduce((sum, i) => sum + (i.price_minor ?? 0), 0),
-          pay_first: !urgent && billingInUse(state) && unpaid(o).length > 0,
+          pay_first: state.oldLabCheckIn ? !urgent && billingInUse(state) && unpaid(o).length > 0 : !mockCheckedIn(o) && !o.cancelled_at,
           bill: { lab_visit: v?.visit_type === "lab_only", state: unpaid(o).length ? "to_pay" : "paid",
             due_minor: unpaid(o).reduce((sum, i) => sum + (i.price_minor ?? 0), 0), currency: state.org.default_currency } };
       };
@@ -1067,7 +1085,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         urgent: boolean; clinical_info: string | null; prescriber: string | null }) => {
         const o = { id: `lo-${state.labOrders.length + 1}`, order_number: `KIN-LAB-2026-${String(state.labOrders.length + 1).padStart(6, "0")}`,
           visit_id: visitId, source, ...extra, requested_by_me: source === "consultation", created_at: new Date(nowMs()).toISOString(), row_version: 1,
-          gate_outcome: null, sent_to_payment_at: null,
+          gate_outcome: null, sent_to_payment_at: null, checked_in_at: null,
           items: tests.map((x, i) => {
             const t = state.labTests.find((v) => v.id === x.id)!;
             const price = state.services.find((v) => v.id === t.service_id)?.prices[0]?.amount_minor ?? null;
@@ -1168,7 +1186,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         const items = o.items.filter((i) => ids.includes(i.id));
         if (items.some((i) => i.status !== "requested")) return fail("INVALID_TRANSITION");
         // 03.08d: no sample before the gate decides (Paid, Free, Invoiced, Pay later or covered).
-        if (o.gate_outcome === null) return fail("PAYMENT_REQUIRED");
+        if (state.oldLabCheckIn ? o.gate_outcome === null : !mockCheckedIn(o)) return fail(state.oldLabCheckIn ? "PAYMENT_REQUIRED" : "CHECK_IN_REQUIRED");
         const types = [...new Set(items.map((i) => state.labTests.find((t) => t.id === i.test_id)!.sample_type))];
         for (const type of types) {
           const mine = items.filter((i) => state.labTests.find((t) => t.id === i.test_id)!.sample_type === type);
@@ -1355,22 +1373,81 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         if (v.visit_type === "lab_only" && v.waiting_for === "lab") Object.assign(v, { status: "completed", outcome: "completed", closed_at: at });
         return json(route, labDetail(o));
       }
-      if (name === "take_lab_payment") {
+      // ADR 0018: check-in, payment at any step, and Undo.
+      if (["check_in_lab_order", "pay_lab_order", "undo_lab_step"].includes(name)) {
+        if (state.oldLabCheckIn) return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
         const perms = state.permissions ?? [];
-        if (!perms.includes("lab.payment.record") && !perms.includes("payment.record")) return fail("PERMISSION_DENIED");
+        const key = `${name}:${String(body.p_idempotency_key)}`;
+        const again = state.labAnswers?.[key];
+        if (again) return json(route, again);
         const o = state.labOrders.find((x) => x.id === body.p_order_id);
         if (!o) return fail("NOT_FOUND");
-        if (state.visits.find((v) => v.id === o.visit_id)?.visit_type !== "lab_only") return fail("NOT_LAB_VISIT");
-        const due = unpaid(o).reduce((sum, i) => sum + (i.price_minor ?? 0), 0);
-        if (due === 0) return fail("NOTHING_TO_PAY");
-        const parts = body.p_parts as { amount_minor: number }[];
-        if (parts.reduce((sum, x) => sum + x.amount_minor, 0) !== due) return fail("INVALID_AMOUNT");
-        for (const i of unpaid(o)) i.billing = "paid";
+        const pays = ["payment.record", "lab.payment.record"].some((k) => perms.includes(k));
+        const at = new Date(nowMs()).toISOString();
+        const log = (action: string, extra: Record<string, unknown> = {}) => (state.labCheckIns ??= []).push({ order_id: o.id, action, at, ...extra });
+        const answer = (extra: Record<string, unknown> = {}) => {
+          const r = { ...labDetail(o), ...extra };
+          (state.labAnswers ??= {})[key] = structuredClone(r);
+          return json(route, r);
+        };
+        const receipts: string[] = [];
+        const take = (p: { amount_minor: number; method: string; provider: string | null; reference: string | null }) => {
+          if (!pays) return "PERMISSION_DENIED";
+          if (o.waiver === "pending") return "WAIVER_PENDING";
+          if (owed(o) === 0) return "NOTHING_TO_PAY";
+          if (p.amount_minor !== owed(o)) return "AMOUNT_CHANGED";
+          if (p.method === "mobile_money" && !p.reference) return "REFERENCE_REQUIRED";
+          const id = `r-${state.receipts.length + 1}`;
+          state.receipts.push({ id, receipt_number: `${state.facility.code}-REC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`,
+            invoice_id: `inv-lab-${o.id}`, total_minor: p.amount_minor, received_at: at,
+            parts: [{ method: p.method, provider: p.provider, reference: p.reference, amount_minor: p.amount_minor }],
+            invoice_after: null } as unknown as (typeof state.receipts)[number]);
+          receipts.push(id);
+          for (const i of o.items) if (["draft", "to_pay", "invoiced"].includes(i.billing)) i.billing = "paid";
+          if (o.checked_in_at === undefined && o.gate_outcome === null) o.checked_in_at = null;
+          o.gate_outcome ??= "paid";
+          return null;
+        };
+        const payment = body.p_payment as Parameters<typeof take>[0] | null;
+        if (name === "pay_lab_order") {
+          const refused = take(payment!);
+          return refused ? fail(refused) : answer({ receipt_ids: receipts });
+        }
+        if (!["visit.checkin", "payment.record", "lab.specimen.manage", "lab.walk_in", "lab.payment.record"].some((k) => perms.includes(k))) {
+          return fail("PERMISSION_DENIED");
+        }
+        if (o.row_version !== body.p_row_version) return fail("CONFLICT");
+        const stage = mockLabBoardStage(o);
+        if (name === "undo_lab_step") {
+          if (body.p_step === "check_in") {
+            if (stage !== "take_sample") return fail("INVALID_TRANSITION");
+            o.checked_in_at = null;
+            log("undo_check_in");
+          } else {
+            if (stage !== "enter_result") return fail("INVALID_TRANSITION");
+            for (const sp of state.labSpecimens.filter((x) => x.order_id === o.id && !x.rejected_at)) Object.assign(sp, { rejected_at: at, reject_reason: "Undo" });
+            for (const i of o.items.filter((x) => x.status === "collected")) Object.assign(i, { status: "requested", specimen_id: null, specimen_number: null });
+            log("undo_sample");
+          }
+          o.row_version += 1;
+          return answer();
+        }
+        if (stage !== "requested") return fail("INVALID_TRANSITION");
+        const refused = payment ? take(payment) : null;
+        if (refused) return fail(refused);
+        const left = owed(o);
+        const reason = body.p_reason_code as string | null;
+        const note = body.p_note as string | null;
+        if (left > 0) {
+          if (!reason) return fail("PAYMENT_NOT_RECEIVED");
+          if (reason === "other" && String(note ?? "").trim().length < 3) return fail("REASON_REQUIRED");
+          for (const i of o.items) if (["draft", "to_pay"].includes(i.billing)) i.billing = "invoiced";
+          Object.assign(o, { unpaid_reason: reason, unpaid_note: note, gate_outcome: o.gate_outcome ?? "pay_later" });
+        } else o.gate_outcome ??= "covered";
+        o.checked_in_at = at;
         o.row_version += 1;
-        // 03.08d: money settled on the request's page passes its gate (private.gate_auto, source finance).
-        if (o.gate_outcome === null) Object.assign(o, { gate_outcome: "paid", sent_to_payment_at: o.sent_to_payment_at ?? new Date(nowMs()).toISOString() });
-        const number = `KIN-RC-2026-${String(state.receipts.length + 1).padStart(6, "0")}`;
-        return json(route, { ...labDetail(o), receipt: { receipt_id: `rc-lab-${state.receipts.length + 1}`, receipt_number: number } });
+        log("check_in", { unpaid_minor: left, reason_code: left > 0 ? reason : null });
+        return answer({ receipt_ids: receipts });
       }
       if (name === "list_lab_to_confirm") {
         if (!(state.permissions ?? []).includes("lab.result.confirm_abnormal")) return fail("PERMISSION_DENIED");
@@ -1912,6 +1989,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
           const v = state.visits.find((x) => x.id === i.visit_id)!;
           const p = state.patients.find((x) => x.id === v.patient_id)!;
           return { gate_outcome: v.gate_outcome ?? null, gate_reason: v.gate_reason ?? null,
+            // ADR 0018: why it went on unpaid, and who allowed it.
+            unpaid_reason: i.unpaid_reason ?? null, unpaid_note: i.unpaid_note ?? null, approved_by: i.approved_by ?? null,
             invoice_id: i.id, invoice_number: i.invoice_number, status: i.status, issued_at: i.issued_at, visit_id: v.id,
             ticket_date: v.ticket_date ?? "2026-12-06", ticket_number: v.ticket_number, facility_id: state.facility.id,
             facility_name: state.facility.name, patient_id: p.id, patient_number: p.patient_number, family_name: p.family_name,
@@ -2938,7 +3017,7 @@ function mockStage(v: MockState["visits"][number]): "payment" | "waiting" | "wit
 /** private.visit_lab_wait: sent for tests and waiting; ready when every live test is confirmed. */
 function mockLabWait(state: MockState, v: MockState["visits"][number]): "at_lab" | "results_ready" | null {
   if (!v.at_lab_since || mockStage(v) !== "waiting") return null;
-  const live = state.labOrders.filter((o) => o.visit_id === v.id).map(mockLabBoardStage).filter((x) => x !== "cancelled");
+  const live = state.labOrders.filter((o) => o.visit_id === v.id).map((o) => mockLabBoardStage(o)).filter((x) => x !== "cancelled");
   return live.every((x) => x === "give_result" || x === "done") ? "results_ready" : "at_lab";
 }
 /** private.last_visit_json: the last finished visit before this one, from signed notes only. */
@@ -2987,15 +3066,17 @@ function mockBillFor(state: MockState, i: MockState["invoices"][number]): string
   const kinds = new Set<string>(i.items.map((l) => (tests.has(l.description) ? "tests" : /consult/i.test(l.description) ? "consultation" : "other")));
   return ["consultation", "tests", "medicines", "other"].filter((k) => kinds.has(k));
 }
-/** The board stage of a lab request (lab_orders.board_stage). A request from before the gate has passed it. */
-function mockLabBoardStage(o: MockState["labOrders"][number]): string {
+/** ADR 0018: checked in. A request made without a gate, or past it, was checked in when the step was made. */
+const mockCheckedIn = (o: MockState["labOrders"][number]) => !!o.checked_in_at || (o.checked_in_at === undefined && o.gate_outcome !== null);
+/** The board stage of a lab request (lab_orders.board_stage); `old`: as a database older than ADR 0018 says it. */
+function mockLabBoardStage(o: MockState["labOrders"][number], old = false): string {
   const live = o.items.filter((i) => i.status !== "cancelled").map((i) => i.status);
   if (live.length === 0 || o.cancelled_at) return "cancelled";
   if (o.delivered_at) return "done";
   if (live.includes("requested")) {
-    if (o.gate_outcome !== null) return "take_sample";
-    // `before_adr_0012`: a database older than the app still keeps new requests at "requested".
-    return o.before_adr_0012 && !o.sent_to_payment_at ? "requested" : "payment";
+    if (old ? o.gate_outcome !== null : mockCheckedIn(o)) return "take_sample";
+    // `before_adr_0012`: an even older one still keeps new requests at "requested".
+    return old && !(o.before_adr_0012 && !o.sent_to_payment_at) ? "payment" : "requested";
   }
   if (live.includes("collected")) return "enter_result";
   if (live.includes("resulted")) return "check_result";
@@ -3455,7 +3536,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
       for (const i of labUnpaid(o)) i.billing = "invoiced";
       o.gate_outcome = "covered";
     }
-    return json({ lab_order_id: o.id, row_version: o.row_version, board_stage: mockLabBoardStage(o), gate_outcome: o.gate_outcome ?? null });
+    return json({ lab_order_id: o.id, row_version: o.row_version, board_stage: mockLabBoardStage(o, state.oldLabCheckIn), gate_outcome: o.gate_outcome ?? null });
   }
   if (name === "record_payment_decision") {
     const o = body.p_lab_order_id ? state.labOrders.find((x) => x.id === body.p_lab_order_id) : null;
@@ -3648,7 +3729,7 @@ function receptionRpc(route: Route, state: MockState, name: string, body: Record
     const dueToday: Record<string, unknown>[] = [];
     if (board === "lab") {
       if (perms && !perms.includes("lab.worklist.read")) return fail("PERMISSION_DENIED");
-      for (const o of state.labOrders.filter((x) => mockLabBoardStage(x) === "payment")) {
+      for (const o of state.labOrders.filter((x) => mockLabBoardStage(x) === "requested")) {
         const day = localDate(o.created_at);
         if (day === today) continue;
         items.push({ kind: "lab_order", id: o.id, row_version: o.row_version, day, overdue: day < today, order_number: o.order_number, service_label: mockLabel(state.visits.find((x) => x.id === o.visit_id)!),

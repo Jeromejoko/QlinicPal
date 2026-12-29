@@ -22,9 +22,11 @@ const DONE: FlowState = { journey: "waiting_doctor", payTag: null, dueMinor: 0, 
  * Billed to invoice (who pays: an unpaid invoice in Finance) or Emergency, pay later (a reason). The server records
  * who decided and when, checks who may choose each, and never charges twice.
  */
-export function GateDialog({ name, target, organizationId, siteId, timeZone, dueMinor, currency, has, onClose, onDecided }: {
+export function GateDialog({ name, target, organizationId, siteId, timeZone, dueMinor, currency, has, only, onClose, onDecided }: {
   name: string; target: { visitId?: string | null; labOrderId?: string | null }; organizationId: string; siteId: string;
-  timeZone: string; dueMinor: number; currency: string; has: (p: string) => boolean; onClose: () => void;
+  timeZone: string; dueMinor: number; currency: string; has: (p: string) => boolean;
+  /** Offer these only: the lab takes payment and goes on unpaid at check-in (ADR 0018). */
+  only?: readonly ChosenOutcome[]; onClose: () => void;
   onDecided: (r: GateResult) => void;
 }) {
   const { t } = useI18n();
@@ -51,7 +53,7 @@ export function GateDialog({ name, target, organizationId, siteId, timeZone, due
             <div className="flex flex-col gap-3">
               <p className="text-lg font-bold" data-testid="gate-due">{t("gate.due", { amount: money(dueMinor, currency as CurrencyCode) })}</p>
               <ul className="flex flex-col gap-2">
-                {CHOSEN_OUTCOMES.filter((o) => allowed[o]).map((o) => (
+                {CHOSEN_OUTCOMES.filter((o) => allowed[o] && (!only || only.includes(o))).map((o) => (
                   <li key={o}>
                     <button type="button" onClick={() => { setError(null); setStep(o); }} data-testid={`gate-${o}`}
                       className="flex min-h-11 w-full flex-col items-start rounded-lg border border-line px-3 py-2 text-left hover:border-ink">
@@ -61,7 +63,7 @@ export function GateDialog({ name, target, organizationId, siteId, timeZone, due
                   </li>
                 ))}
               </ul>
-              {!allowed.paid && <p className="text-sm text-muted">{t("gate.askCashier")}</p>}
+              {!only && !allowed.paid && <p className="text-sm text-muted">{t("gate.askCashier")}</p>}
               <div><Button variant="secondary" size="sm" onClick={onClose}>{t("common.cancel")}</Button></div>
             </div>
           )}

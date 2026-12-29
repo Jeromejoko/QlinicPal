@@ -3,7 +3,7 @@
 // follow-up has a day (optional) and a time (optional); "Lab results needed" links it to the lab request and never
 // blocks; a follow-up goes through the payment gate. Synthetic data only.
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, checkInLab, createClinic, key, passLabGate, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -108,11 +108,12 @@ describe("Close consultation", () => {
     const due = await one<{ n: string }>("select count(*) as n from invoices where visit_id = $1 and status in ('issued', 'partially_paid')",
       [v]);
     expect(Number(due.n)).toBeGreaterThan(0);
-    // The lab request is on the Laboratory board, on its own. Its consultation was Pay later: it passed with the same payer.
+    // The lab request is on the Laboratory board, on its own, at Requested. Its consultation was Pay later: that reason is suggested.
     const w = await call<{ orders: { id: string; board_stage: string }[] }>(c.lab.user,
       "select public.list_lab_worklist($1, $2) as r", [c.org, c.facility]);
     expect(w.orders.find((o) => o.id === closed.lab_orders[0]!.id))
-      .toMatchObject({ board_stage: "take_sample", service_label: "C-001", for_doctor: true });
+      .toMatchObject({ board_stage: "requested", service_label: "C-001", for_doctor: true,
+        gate_outcome: "pay_later", usual_reason: "pay_later", unpaid_minor: 3000 });
     // With doctor → Done is logged, with who.
     const moves = await asSuperuser<{ from_stage: string; to_stage: string; actor_user_id: string }>(
       "select from_stage, to_stage, actor_user_id from stage_moves where visit_id = $1 and lab_order_id is null order by occurred_at",
@@ -269,6 +270,7 @@ describe("follow-ups", () => {
     expect((await c.backlog("follow_up")).items[0]).toMatchObject({ lab_results: "not_ready" });
     // The lab works the request: passed with the consultation's Pay later, sample, result, check by a colleague.
     const id = closed.lab_orders[0]!.id;
+    await passLabGate(id);
     let d = await call<Order>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
       [c.org, id, (await c.detail(id)).items.map((i) => i.id), key()]);
     d = await call<Order>(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
@@ -286,16 +288,15 @@ describe("the lab request of a consultation (screen standard, phase 2)", () => {
   const stageOf = (id: string) => one<{ board_stage: string }>("select board_stage from lab_orders where id = $1", [id]).then((r) => r.board_stage);
   const payments = (org: string) => one<{ n: string }>("select count(*) as n from payments where organization_id = $1", [org]).then((r) => Number(r.n));
 
-  it("starts at To pay under the consultation's number; Finance says the bill is for tests; paid, it moves on", async () => {
+  it("starts at Requested under the consultation's number; Finance says the bill is for tests; let through, it moves on", async () => {
     const c = await clinic("Std-ToPay");
     const id = (await c.close(await c.seenPaid("Awa"), { lab: { test_ids: [c.hb], urgent: true } })).lab_orders[0]!.id;
-    expect(await worklist(c)).toMatchObject([{ id, board_stage: "payment", service_label: "C-001", for_doctor: true }]);
+    expect(await worklist(c)).toMatchObject([{ id, board_stage: "requested", service_label: "C-001", for_doctor: true }]);
     const unpaid = await asUser<{ bill_for: string[]; due_minor: string }>(c.cashier.user,
       "select bill_for, due_minor from public.list_unpaid_invoices($1)", [c.org]);
     expect(unpaid.rows.map((r) => r.bill_for)).toEqual([["tests"]]);
     // Urgent is never stuck: whoever may check in lets it through with a reason, the bill stays due.
-    await call(c.reception.user, `select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null,
-      'Urgence vitale', null, null, null, null, $3) as r`, [c.org, id, key()]);
+    await checkInLab(c.reception.user, c.org, id, { reason: "urgent" });
     expect(await stageOf(id)).toBe("take_sample");
     expect(await payments(c.org)).toBe(1);
   });
@@ -306,6 +307,7 @@ describe("the lab request of a consultation (screen standard, phase 2)", () => {
     const open = (user: string, fn = "get_lab_report") => call(user, `select public.${fn}($1, $2) as r`, [c.org, id]);
     // Opened before the result is ready: nothing happens.
     await open(c.doctor.user, "get_lab_order");
+    await passLabGate(id);
     let d = await call<Order>(c.lab.user, "select public.collect_lab_samples($1, $2, $3, $4) as r",
       [c.org, id, (await c.detail(id)).items.map((i) => i.id), key()]);
     d = await call<Order>(c.lab.user, "select public.enter_lab_result($1, $2, $3, $4, null, null, $5) as r",
@@ -332,7 +334,7 @@ describe("the lab request of a consultation (screen standard, phase 2)", () => {
 });
 
 describe("backlogs", () => {
-  it("consultations to come, lab requests not paid from earlier days; who may read them; other clinics see nothing", async () => {
+  it("consultations to come, lab requests not checked in from earlier days; who may read them; other clinics see nothing", async () => {
     const c = await clinic("Backlog-Lists");
     const p = await c.patient("Ines");
     const at = await c.at10(4);
@@ -347,13 +349,13 @@ describe("backlogs", () => {
     expect(items[0]!.doctor_name).toEqual(expect.any(String));
     expect((await c.backlog("follow_up")).items).toEqual([]);
 
-    // A lab request left at To pay yesterday is in the Laboratory backlog; today's is on the board.
+    // A lab request left at Requested yesterday is in the Laboratory backlog; today's is on the board.
     const v = await c.seenPaid("Jade");
     const closed = await c.close(v, { lab: { test_ids: [c.hb], urgent: false } });
     expect((await c.backlog("lab", c.lab.user)).items).toEqual([]);
     await asSuperuser("update lab_orders set created_at = created_at - interval '1 day' where id = $1", [closed.lab_orders[0]!.id]);
     expect((await c.backlog("lab", c.lab.user)).items).toMatchObject([{ kind: "lab_order", id: closed.lab_orders[0]!.id,
-      board_stage: "payment" }]);
+      board_stage: "requested" }]);
 
     await expect(c.backlog("lab", c.reception.user)).rejects.toThrow("PERMISSION_DENIED");
     await expect(c.backlog("pharmacy")).rejects.toThrow("INVALID_REQUEST");

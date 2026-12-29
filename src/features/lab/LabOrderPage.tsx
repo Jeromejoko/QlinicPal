@@ -6,9 +6,9 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { MoreMenu } from "@/components/ui/MoreMenu";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
-import { openLabGate, stepBack } from "@/features/board/api";
-import { allowedOutcomes, labStageOf, labStepsBack, mayDecide } from "@/features/board/stages";
-import { patientAge, patientName } from "@/features/patients/format";
+import { stepBack } from "@/features/board/api";
+import { allowedOutcomes, labStageOf, labStepsBack } from "@/features/board/stages";
+import { patientAge, patientName, titleCaseName } from "@/features/patients/format";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
@@ -17,7 +17,13 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { ExtraUse } from "./ExtraUse";
 import { FlagBadge } from "./FlagBadge";
 import { ValuesTable } from "./ResultValues";
-import { CancelPanel, DeliverPanel, Lifecycle, PayPanel } from "./LabOrderPanels";
+import { ToastBar } from "@/features/today/ToastBar";
+import { useToast } from "@/features/today/use-toast";
+import { useMoney } from "@/features/billing/format";
+import type { CurrencyCode } from "@/lib/money";
+import { mayTakeLabPayment, owedMinor } from "./check-in";
+import { CancelPanel, DeliverPanel, Lifecycle } from "./LabOrderPanels";
+import { useLabSteps } from "./use-lab-steps";
 import { needsDoctor, requesterLabel, useLabSite } from "./lab-helpers";
 import {
   collectLabSamples, enterLabResult, getLabOrder, rejectLabSample, validateLabResult,
@@ -49,6 +55,15 @@ export function LabOrderPage() {
   const { siteId: labSite } = useLabSite();
   const [dialog, setDialog] = useState<"gate" | "back" | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
+  const [receipts, setReceipts] = useState<string[]>([]);
+  const { toast, say, hold, clear } = useToast();
+  const money = useMoney();
+  const has = (p: string) => clinic?.permissions.has(p) ?? false;
+  const reread = () => getLabOrder(organizationId ?? "", orderId).then((o) => { setOrder(o); setError(null); },
+    (caught: unknown) => setError(errorMessageKey(caught)));
+  const currency = order?.bill?.currency ?? clinic?.defaultCurrency ?? "XAF";
+  const steps = useLabSteps({ organizationId: organizationId ?? "", siteId: labSite, currency, has, say, onChanged: () => void reread(),
+    onReceipts: setReceipts });
 
   useEffect(() => {
     if (!organizationId) return;
@@ -68,17 +83,16 @@ export function LabOrderPage() {
   const critical = order.items.some((i) => i.status !== "cancelled" && i.resultFlag === "critical");
   const canCancel = order.stage === "to_sample" && (canCollect || order.requestedByMe);
 
-  // The gate and "Back one step" of the Laboratory board's ticket: a ticket has one button, its page has the rest.
-  const has = (p: string) => clinic?.permissions.has(p) ?? false;
+  // A ticket has one button; its page has the rest: payment at any time, free care or an invoice, and one step back (ADR 0018).
   const boardStage = labStageOf(order.boardStage);
-  const mayGate = boardStage === "payment" && mayDecide(order.waiver, has, true);
-  const paysHere = order.payFirst && !!order.bill?.labVisit;
+  const owed = owedMinor(order);
+  const allowed = allowedOutcomes(has, true);
+  const freeAsked = order.waiver === "pending";
+  const mayGate = boardStage === "requested" && owed > 0 && order.gateOutcome === null && !freeAsked && (allowed.free || allowed.invoiced);
+  // An older database has no payment on its own: there, paying is what checks in.
+  const mayPay = owed > 0 && !freeAsked && mayTakeLabPayment(has);
   const canBack = !!boardStage && labStepsBack(boardStage)
     && (has("lab.specimen.manage") || has("lab.result.enter") || has("visit.checkin") || has("payment.record"));
-  const reread = () => getLabOrder(organizationId, orderId).then((o) => { setOrder(o); setError(null); },
-    (caught: unknown) => setError(errorMessageKey(caught)));
-  const openGate = () => openLabGate(organizationId, order, newIdempotencyKey())
-    .then((due) => { if (due) setDialog("gate"); else void reread(); }, (caught: unknown) => setError(errorMessageKey(caught)));
   const more = [
     ...(canBack ? [{ key: "back", label: t("stage.back"), onClick: () => setDialog("back") }] : []),
     ...(canCancel ? [{ key: "cancel", label: t("labx.cancelRequest"), danger: true, onClick: () => setCancelling(true) }] : []),
@@ -114,17 +128,44 @@ export function LabOrderPage() {
         </PageHeader>
         <Lifecycle order={order} />
         {critical && <Alert>{t("labResult.criticalAlert")}</Alert>}
-        <PayPanel organizationId={organizationId} order={order} onPaid={setOrder} />
-        {mayGate && (
-          <div><Button variant="soft" onClick={() => void openGate()} data-testid="lab-gate">
-            {t(allowedOutcomes(has, true).paid && !paysHere ? "stage.paymentAction" : "gate.others")}</Button></div>
+        {boardStage === "requested" && allowed.pay_later && (
+          <div><Button disabled={steps.busy === order.id} onClick={() => steps.checkIn(order)} data-testid="lab-check-in">
+            {t(order.inClinic ? "checkIn.sendToSample" : "checkIn.action")}</Button></div>
+        )}
+        {(owed > 0 || receipts.length > 0) && (
+          <section aria-labelledby="pay-title" className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4" data-testid="lab-payment">
+            <h2 id="pay-title" className="text-lg font-bold">{t("labx.payTitle")}</h2>
+            {owed > 0 && (
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-semibold text-warning" data-testid="badge-unpaid">{t("checkIn.unpaid")}</span>
+                <span className="font-bold tabular-nums" data-testid="lab-due">{money(owed, currency as CurrencyCode)}</span>
+              </p>
+            )}
+            {owed > 0 && freeAsked && <p className="text-sm text-muted">{t("gate.badge.free_requested")}</p>}
+            {owed > 0 && !freeAsked && !mayTakeLabPayment(has) && <p className="text-sm text-muted">{t("labx.payAtCashier")}</p>}
+            {(mayPay || mayGate) && (
+              <div className="flex flex-wrap gap-2">
+                {mayPay && <Button variant="soft" onClick={() => steps.pay(order)} data-testid="lab-pay">{t("stage.paymentAction")}</Button>}
+                {mayGate && <Button variant="quiet" onClick={() => setDialog("gate")} data-testid="lab-gate">{t("checkIn.freeOrInvoice")}</Button>}
+              </div>
+            )}
+            {receipts.length > 0 && (
+              <ul role="status">
+                {receipts.map((id) => (
+                  <li key={id}><Link to={`/finance/invoices/receipts/${id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-hover underline">
+                    {t("labx.openReceipt")}</Link></li>
+                ))}
+              </ul>
+            )}
+          </section>
         )}
 
         {requested.length > 0 && (
           <section aria-labelledby="collect-title" className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4">
             <h2 id="collect-title" className="text-lg font-bold">{t("labSample.toCollect")}</h2>
             {canCollect && !order.payFirst
-              ? <CollectForm organizationId={organizationId} order={order} items={requested} onSaved={setOrder} />
+              ? <CollectForm organizationId={organizationId} order={order} items={requested}
+                  onSaved={(o) => { setOrder(o); steps.sampled(o); }} />
               : <ul>{requested.map((i) => <li key={i.id}>{i.testName}</li>)}</ul>}
           </section>
         )}
@@ -170,12 +211,18 @@ export function LabOrderPage() {
         )}
       </div>
       <Labels order={order} when={when} />
+      {steps.sheet}
+      <ToastBar toast={toast} onHold={hold} onClear={clear} />
       <Suspense fallback={null}>
         {dialog === "gate" && (
           <GateDialog name={patientName(order)} target={{ visitId: order.visitId, labOrderId: order.id }} organizationId={organizationId}
             siteId={order.facilityId ?? labSite} timeZone={order.timezone} dueMinor={order.dueMinor}
-            currency={order.bill?.currency ?? clinic?.defaultCurrency ?? "XAF"} has={has} onClose={() => setDialog(null)}
-            onDecided={() => { setDialog(null); void reread(); }} />
+            currency={currency} has={has} only={["free", "invoiced"]} onClose={() => setDialog(null)}
+            onDecided={(r) => {
+              setDialog(null);
+              say(t(r.requested ? "gate.freeAsked" : "gate.decided", { name: titleCaseName(order) }));
+              void reread();
+            }} />
         )}
         {dialog === "back" && (
           <ReasonDialog title={t("stage.backTitle", { name: patientName(order) })} help={t("stage.backHelp")} confirm={t("stage.back")}

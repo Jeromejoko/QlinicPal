@@ -10,6 +10,7 @@ import { rankLabTests, useLabPrice } from "@/features/lab/lab-picker";
 import { cancelLabItem, type LabOrder } from "@/features/lab/orders-api";
 import { ResultValueText, ValuesTable } from "@/features/lab/ResultValues";
 import { ReasonDialog } from "@/features/board/ReasonDialog";
+import { labStageOf } from "@/features/board/stages";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
@@ -65,7 +66,7 @@ const itemState = (l: Line): { key: TranslationKey; tone: "success" | "neutral" 
   if (!l.item) return { key: l.request?.test_id ? "cons.test.new" : "cons.test.elsewhere", tone: "neutral" };
   if (l.item.status === "cancelled") return { key: "labOrder.status.cancelled", tone: "neutral" };
   if (l.item.status === "validated") return { key: "followUp.results.ready", tone: "success" };
-  return { key: l.order?.boardStage === "payment" ? "stage.payment" : "stage.atLab", tone: "neutral" };
+  return { key: labStageOf(l.order?.boardStage) === "requested" ? "lab.stage.requested" : "stage.atLab", tone: "neutral" };
 };
 
 function TestLine({ line, editable, onPatch, onRemove, onCancel }: {

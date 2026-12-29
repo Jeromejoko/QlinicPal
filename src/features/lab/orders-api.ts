@@ -47,7 +47,7 @@ export interface LabOrder {
   rowVersion: number;
   stage: OrderStage;
   deliveredAt: string | null;
-  /** Samples wait for payment (the clinic asks patients to pay first; never for urgent requests). */
+  /** Not checked in yet: no sample before (ADR 0018; on an older database, before the payment). */
   payFirst: boolean;
   bill: LabBill | null;
   /** 03.08d: the Laboratory board's stage, the payment gate's decision, a pending Free request and what is due.
@@ -60,6 +60,12 @@ export interface LabOrder {
   gateOutcome: string | null;
   waiver: string | null;
   dueMinor: number;
+  /** ADR 0018: everything left to pay, also when it is billed later; null on a database older than the app. */
+  unpaidMinor: number | null;
+  /** The patient has a visit open today: the button says "Send to sample". */
+  inClinic: boolean;
+  /** What was decided before, as the reason the sheet selects first. */
+  usualReason: string | null;
 }
 
 /** The lab sees only what identifies the patient (docs/04). */
@@ -89,6 +95,7 @@ export interface OrderJson { id: string; order_number: string; visit_id: string;
   prescriber: string | null; requested_by_me: boolean | null; created_at: string; items: ItemJson[]; row_version: number;
   results?: ValidatedJson[]; stage?: OrderStage; delivered_at?: string | null; pay_first?: boolean;
   facility_id?: string; board_stage?: string; for_doctor?: boolean; gate_outcome?: string | null; waiver?: string | null; due_minor?: number | string | null;
+  unpaid_minor?: number | string | null; in_clinic?: boolean; usual_reason?: string | null;
   bill?: { lab_visit: boolean; state: string; due_minor: number | string; currency: string } | null }
 interface ValidatedJson { item_id: string; test_name: string; specimen_number: string | null; collected_at: string | null; version: number;
   values: ResultValue[]; flag: ResultFlag | null; comment: string | null; validated_at: string; validated_by_name: string; correcting: boolean }
@@ -106,7 +113,8 @@ export const toOrder = (o: OrderJson): LabOrder => ({
   stage: o.stage ?? stageOf(o.items.map((i) => i.status)), deliveredAt: o.delivered_at ?? null, payFirst: o.pay_first ?? false,
   bill: o.bill ? { labVisit: o.bill.lab_visit, state: o.bill.state, dueMinor: Number(o.bill.due_minor), currency: o.bill.currency } : null,
   facilityId: o.facility_id ?? null, boardStage: o.board_stage ?? null, forDoctor: o.for_doctor ?? (o.source === "consultation"), gateOutcome: o.gate_outcome ?? null, waiver: o.waiver ?? null,
-  dueMinor: Number(o.due_minor ?? 0),
+  dueMinor: Number(o.due_minor ?? 0), unpaidMinor: o.unpaid_minor === undefined || o.unpaid_minor === null ? null : Number(o.unpaid_minor),
+  inClinic: o.in_clinic ?? false, usualReason: o.usual_reason ?? null,
 });
 
 /** The same rule as private.lab_order_stage, for answers that do not carry it. */
@@ -331,14 +339,6 @@ export const cancelLabOrder = (organizationId: string, order: LabOrder, reason: 
 export const recordLabDelivery = (organizationId: string, orderId: string, method: LabDelivery["method"], idempotencyKey: string) =>
   call<DetailJson>("record_lab_delivery", { p_organization_id: organizationId, p_order_id: orderId, p_method: method,
     p_idempotency_key: idempotencyKey }).then(toDetail);
-
-export type PaymentPart = { method: "cash" | "mobile_money" | "card" | "bank_transfer"; amount_minor: number; provider?: string; reference?: string };
-
-/** The lab takes payment for a "lab only" visit: the bill is issued and paid. */
-export const takeLabPayment = (organizationId: string, orderId: string, parts: PaymentPart[], idempotencyKey: string) =>
-  call<DetailJson & { receipt: { receipt_id: string | null; receipt_number: string | null } }>("take_lab_payment",
-    { p_organization_id: organizationId, p_order_id: orderId, p_parts: parts, p_idempotency_key: idempotencyKey })
-    .then((r) => ({ order: toDetail(r), receiptId: r.receipt.receipt_id, receiptNumber: r.receipt.receipt_number }));
 
 /** Finished requests of a site, newest first: by patient, test or number, and dates. */
 export const listLabHistory = (organizationId: string, facilityId: string, o: { query: string; from: string; to: string; offset: number }) =>

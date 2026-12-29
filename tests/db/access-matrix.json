@@ -168,6 +168,15 @@
   "nurse",
   "doctor"
  ],
+ "check_in_lab_order": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician"
+ ],
  "check_in_patient": [
   "owner",
   "clinic_admin",
@@ -1061,6 +1070,10 @@
   "cashier",
   "inventory_officer"
  ],
+ "pay_lab_order": [
+  "owner",
+  "cashier"
+ ],
  "pay_supplier_bill": [
   "owner",
   "clinic_admin",
@@ -1599,6 +1612,15 @@
   "owner",
   "clinic_admin",
   "register_import"
+ ],
+ "undo_lab_step": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor",
+  "lab_technician"
  ],
  "undo_message_sent": [],
  "update_background_item": [

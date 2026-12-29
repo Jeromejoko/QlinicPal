@@ -18,7 +18,7 @@ const REFRESH_MS = 5_000;
 /** How long a toast stays. */
 const TOAST_MS = 3_000;
 
-export interface Toast { text: string; tone: "ok" | "warn"; at: number }
+export interface Toast { text: string; tone: "ok" | "warn"; at: number; undo?: () => void }
 
 /** Today's tickets at the site this device works at, for the board and for a ticket's page. */
 export function useToday() {

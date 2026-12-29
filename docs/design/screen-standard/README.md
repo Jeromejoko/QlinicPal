@@ -40,7 +40,8 @@ Where a picture differs from these, the document wins.
 1. **One ticket component** everywhere: number and time / patient / visit type or test / at most two labels / one button.
    Urgent and Critical always show. Other actions go on the page that opens from the ticket.
 2. **One solid button per screen.** The button on a ticket is the soft style.
-3. Labels: grey for information, green for ready, red for urgent, critical and allergies.
+3. Labels: grey for information, green for ready, red for urgent, critical and allergies. On Today and Laboratory, Urgent and
+   Critical are red words on the first line, not pills; long lists are rows in groups (ADR 0017).
 4. C = doctor, L = lab only. The number stays the same for the whole visit, also in the lab and pharmacy. Long lab order
    numbers appear only in the details and on the report.
 5. Plain words in French and English. On a phone, show one step at a time.
@@ -60,7 +61,7 @@ Add a test for each. Say if a production database step is needed; the product ow
 
 ## Phase 2: Today and Laboratory
 - Merge Queue into Today and redirect `/visits`. Steps: Expected, To pay, Waiting, With doctor, Done.
-- Follow-up is a visit type shown on the ticket, not a tab. Keep Backlog as a small filter, with the follow-ups still to
+- Follow-up is a visit type shown on the ticket, not a tab. Keep Backlog as a small filter (since ADR 0017: a text tab beside Queue), with the follow-ups still to
   schedule and older lab requests.
 - Laboratory steps: To pay, Take sample, Enter result, Check result, Ready. At Ready, results a doctor asked for go to
   that doctor; a walk-in's ticket shows "Give result". Completed requests move to History.

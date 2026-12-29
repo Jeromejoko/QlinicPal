@@ -50,6 +50,9 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   - **one ticket** (`TicketCard` in `src/features/board/Board.tsx`): number and time / patient / visit type or tests / at most
     two labels / one button. The whole ticket opens its page, which has every other action;
   - labels are grey for information, green for ready, red for urgent, critical and allergies. Urgent and Critical always show;
+  - on Today and Laboratory tickets, Urgent and Critical are red words on the first line (`Signals`), Critical with a warning sign; Laboratory
+    has no pills (ADR 0017);
+  - **a long list** is one-line rows in groups that open and close (`RowGroup` and `CalmRow` in `src/features/board/CalmList.tsx`);
   - **the consultation** (`docs/design/screen-standard/4-consultation.png`): what is written on the left, allergies, vitals and
     last visit on the right (below on a phone); each row has one soft button; the rest is behind one link, "Add more";
     writing saves by itself, with a small "Saved";
@@ -78,8 +81,8 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 - **The menu** (ADR 0015) has two groups. **Patients**: Today · Appointments · Patients · Laboratory · Pharmacy. **Clinic**: Stock ·
   Finance · Reports · Settings (with Staff). Each person sees only their own pages and starts on the first. The selected item is
   `menu-selected` with the same dark text. A small `Count` beside an item or a tab says how many wait for this person; zero is not shown.
-- **Today**: the title, **Check in** (the one solid button), the small Backlog filter (with a doctor's consultations of earlier
-  days), then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
+- **Today**: the title, **Check in** (the one solid button), the text tabs Queue and Backlog (with a doctor's consultations of earlier
+  days; `TextTabs`, as on Laboratory), then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
   own five steps.
 - **Pharmacy** (ADR 0014) has the same board: To pay · To give · Done, with **New sale** as the solid button.
 - **Patient's page** (ADR 0014): the name, then sex, age and phone; **Book** as a link, **Check in** (or **Open visit**) solid, and ⋯.

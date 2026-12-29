@@ -5,7 +5,8 @@ import { Alert } from "@/components/ui/Alert";
 import { SelectField } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass } from "@/components/ui/styles";
-import { BacklogList } from "@/features/board/Backlog";
+import { TextTabs } from "@/components/ui/TextTabs";
+import { AppointmentsToCome, FollowUpsToCome } from "@/features/board/Backlog";
 import { StageBoard, TicketCard } from "@/features/board/Board";
 import { oneOf, urgentFirst, VISIT_STAGES, type VisitStage } from "@/features/board/stages";
 import { bookedKey, mayArrive, type VisitCard } from "@/features/visits/board";
@@ -103,26 +104,21 @@ function Today() {
       <PageHeader title={t("nav.today")}
         action={mayAdd ? <button type="button" onClick={() => setWalkIn(true)} data-testid="board-check-in" className={buttonClass("solid")}>
           {t("board.next")}</button> : null}>
-        {(canSee || (sites && sites.length > 1)) && (
-          <>
-            {sites && sites.length > 1 && (
-              <div className="w-full sm:w-56">
-                <SelectField label={t("checkin.site")} value={siteId} onChange={(e) => chooseSite(e.target.value)}>
-                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </SelectField>
-              </div>
-            )}
-            {canSee && (
-              <button type="button" aria-pressed={backlog} data-testid="today-backlog"
-                onClick={() => setParams((p) => { if (backlog) p.delete("view"); else p.set("view", "backlog"); return p; }, { replace: true })}
-                className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
-                  backlog ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink hover:border-line-strong"}`}>
-                {t("queue.view.backlog")}<Count n={counts.myToClose} className="ml-1.5" />
-              </button>
-            )}
-          </>
+        {canSee && (
+          <TextTabs label={t("nav.today")} tabs={[
+            { to: "/today", label: t("queue.view.queue"), current: !backlog, testId: "today-queue" },
+            { to: "/today?view=backlog", label: <>{t("queue.view.backlog")}<Count n={counts.myToClose} className="ml-1.5" /></>,
+              current: backlog, testId: "today-backlog" },
+          ]} />
         )}
       </PageHeader>
+      {sites && sites.length > 1 && (
+        <div className="w-full sm:w-56">
+          <SelectField label={t("checkin.site")} value={siteId} onChange={(e) => chooseSite(e.target.value)}>
+            {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </SelectField>
+        </div>
+      )}
       {error && <Alert>{t(error)}</Alert>}
       {!canSee ? <p className="text-muted" data-testid="today-no-board">{t("today.noBoard")}</p>
         : !board && !error && <p className="text-muted">{t("common.loading")}</p>}
@@ -132,10 +128,9 @@ function Today() {
             <EarlierVisits organizationId={organizationId} visits={board.earlier} mayClose={has("queue.manage") || has("visit.assign")}
               onChanged={() => { void refresh(); recount(); }} />
           )}
-          {(["follow_up", "consultation"] as const).map((k) => (
-            <BacklogList key={`${k}-${siteId}`} board={k} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
-              onChanged={(text) => changed(false, text)} />
-          ))}
+          <FollowUpsToCome key={`follow_up-${siteId}`} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
+            onChanged={(text) => changed(false, text)} />
+          <AppointmentsToCome key={`consultation-${siteId}`} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has} />
         </div>
       ) : (
         <StageBoard label={t("nav.today")} testId="today-board" chosen={stage} onChoose={setStage}
@@ -183,7 +178,7 @@ function BoardTicket({ view: v, focused }: { view: TicketView; focused: boolean 
   return (
     <>
       <TicketCard id={id} testId={v.testId} code={v.codeTestId ? <span data-testid={v.codeTestId}>{v.code}</span> : v.code} side={v.side}
-        name={v.name} to={ticketPath(v.key)} detail={v.detail} labels={v.labels} action={v.main ?? (v.done ? { label: open, to: ticketPath(v.key), testId: "card-open", ariaLabel: `${open} · ${v.name}` } : null)} waiting={v.waiting} done={v.done}
+        name={v.name} to={ticketPath(v.key)} detail={v.detail} signals={v.signals} labels={v.labels} action={v.main ?? (v.done ? { label: open, to: ticketPath(v.key), testId: "card-open", ariaLabel: `${open} · ${v.name}` } : null)} waiting={v.waiting} done={v.done}
         busy={v.busy} focused={focused} />
       {v.dialogs}
     </>

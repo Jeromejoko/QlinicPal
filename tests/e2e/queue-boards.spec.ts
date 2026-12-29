@@ -310,9 +310,10 @@ test("Finish: Done at once, a lab request to pay on Laboratory and a follow-up t
   // The follow-up waits in Backlog, To schedule, its results not ready.
   await page.goto("/today");
   await page.getByTestId("today-backlog").click();
-  const toSchedule = page.getByTestId("backlog-follow_up").getByTestId("backlog-group-to_schedule");
+  const toSchedule = page.getByTestId("backlog-follow_up").getByTestId("backlog-group-no_date");
+  await toSchedule.getByRole("button", { name: /^Pas encore de date/ }).click();
   const item = toSchedule.getByTestId("backlog-item").filter({ hasText: "Mballa" });
-  await expect(item.getByTestId("lab-results")).toHaveText("Résultats pas prêts");
+  await expect(item.getByTestId("row-detail")).toContainText("Résultats pas prêts");
   await item.getByTestId("backlog-schedule").click();
   const schedule = page.getByTestId("schedule-dialog");
   await schedule.getByTestId("schedule-day").fill(new Date(NOW_MS + 3_600_000 + 7 * 86_400_000).toISOString().slice(0, 10));
@@ -490,9 +491,10 @@ test("older links to the Queue open the right place", async ({ page }) => {
   state.permissions = ["queue.manage", "patient.read"];
   await page.goto("/visits?earlier=mine");
   await expect(page).toHaveURL(/\/today\?view=backlog$/);
-  await expect(page.getByTestId("today-backlog")).toHaveAttribute("aria-pressed", "true");
-  // The Queue is no longer in the menu.
-  await expect(page.getByRole("navigation").getByRole("link", { name: "File d'attente" })).toHaveCount(0);
+  await expect(page.getByTestId("today-backlog")).toHaveAttribute("aria-current", "page");
+  // The Queue is no longer in the menu: it is the first tab of Today.
+  await expect(page.getByRole("link", { name: "File d'attente" })).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("link", { name: "File d'attente" })).toHaveAttribute("href", "/today");
 });
 
 test("a database not yet updated: a request still at Requested shows at To pay, and Take payment opens the gate", async ({ page }) => {

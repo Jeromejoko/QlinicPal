@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { buttonClass } from "@/components/ui/styles";
+import { AlertText } from "./CalmList";
 import { useI18n } from "@/lib/i18n/context";
 
 /**
@@ -60,10 +61,18 @@ export function StageBoard({ stages, label, initial, testId = "board", chosen: h
   );
 }
 
-/** A label on a ticket: grey for information, green for ready, red for urgent and critical (ADR 0012). */
-export interface TicketLabel { key: string; text: string; tone: "info" | "ready" | "alert"; testId?: string }
+/** Urgent and Critical: red words on the ticket's first line, Critical with a warning sign (ADR 0017). */
+export interface TicketSignal { key: "critical" | "urgent"; text: string; testId?: string }
+export function Signals({ signals }: { signals: TicketSignal[] }) {
+  return signals.map((x) => <AlertText key={x.key} icon={x.key === "critical"} testId={x.testId}>{x.text}</AlertText>);
+}
+
+/** A label on a ticket: grey for information, green for ready, red for urgent (ADR 0012); `plain` is grey text, no pill (ADR 0017). */
+export interface TicketLabel { key: string; text: string; tone: "info" | "ready" | "alert" | "plain"; testId?: string }
+const PILL = "inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-semibold";
 const LABEL_TONE: Record<TicketLabel["tone"], string> = {
-  info: "bg-line-soft text-muted", ready: "bg-success-soft text-success", alert: "bg-danger-soft text-danger",
+  info: `${PILL} bg-line-soft text-muted`, ready: `${PILL} bg-success-soft text-success`, alert: `${PILL} bg-danger-soft text-danger`,
+  plain: "mr-2 text-[13px] text-muted",
 };
 /** At most two labels on a ticket; the red ones (Urgent, Critical) always show, even when there are more. */
 export const ticketLabels = (labels: TicketLabel[]): TicketLabel[] => {
@@ -73,7 +82,7 @@ export const ticketLabels = (labels: TicketLabel[]): TicketLabel[] => {
 export function Labels({ labels }: { labels: TicketLabel[] }) {
   return labels.map((l) => (
     <span key={l.key} data-testid={l.testId}
-      className={`inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-semibold ${LABEL_TONE[l.tone]}`}>{l.text}</span>
+      className={LABEL_TONE[l.tone]}>{l.text}</span>
   ));
 }
 
@@ -81,10 +90,10 @@ export function Labels({ labels }: { labels: TicketLabel[] }) {
  * The one ticket (screen standard, ADR 0012): the number and the time, the patient, the visit type or the tests, at most
  * two labels and one button. The whole ticket opens its page, which holds every other action. No clinical content.
  */
-export function TicketCard({ id, testId, code, side, name, to, detail, labels = [], action, waiting, done = false, focused = false,
+export function TicketCard({ id, testId, code, side, name, to, detail, signals = [], labels = [], action, waiting, done = false, focused = false,
   busy = false }: {
-  id?: string; testId: string; code: ReactNode; side?: string | null; name: string; to: string; detail?: string | null;
-  labels?: TicketLabel[];
+  id?: string; testId: string; code: ReactNode; side?: string | null; name: string; to: string; detail?: ReactNode;
+  signals?: TicketSignal[]; labels?: TicketLabel[];
   /** `to` for a button that only opens a page. */
   action?: { label: string; onClick?: () => void; to?: string; testId?: string; ariaLabel: string } | null;
   /** In place of the button, for someone who may not take this step ("Waiting for payment"). */
@@ -95,15 +104,17 @@ export function TicketCard({ id, testId, code, side, name, to, detail, labels = 
     <div id={id} data-testid={testId} aria-busy={busy || undefined}
       className={`relative flex flex-col gap-1 rounded-[14px] border border-line bg-surface p-3.5 hover:border-line-strong ${
         focused ? "ring-4 ring-brand" : ""} ${busy ? "opacity-70" : ""}`}>
-      <div className="flex min-w-0 items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-xl leading-tight font-bold whitespace-nowrap" data-testid="queue-number">{code}</span>
-        {side && <span className="shrink-0 text-[13px] text-muted" data-testid="ticket-side">{side}</span>}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className="max-w-full min-w-0 truncate text-xl leading-tight font-bold whitespace-nowrap" data-testid="queue-number">{code}</span>
+        <Signals signals={signals} />
+        {side && <span className="ml-auto shrink-0 text-[13px] text-muted" data-testid="ticket-side">{side}</span>}
       </div>
       <Link to={to} title={name} data-testid="card-name"
         className={`truncate text-[15px] font-semibold after:absolute after:inset-0 after:rounded-[14px] after:content-[''] ${done ? "text-muted" : ""}`}>
         {name}
       </Link>
-      {detail && <span className="truncate text-[13px] text-muted" title={detail} data-testid="card-meta">{detail}</span>}
+      {typeof detail === "string" ? detail && <span className="truncate text-[13px] text-muted" title={detail} data-testid="card-meta">{detail}</span>
+        : detail && <div className="flex min-w-0 flex-col text-[13px] text-muted" data-testid="card-meta">{detail}</div>}
       {shown.length > 0 && <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="card-badges"><Labels labels={shown} /></div>}
       {action?.to ? (
         <Link to={action.to} data-testid={action.testId ?? "card-main"} aria-label={action.ariaLabel}

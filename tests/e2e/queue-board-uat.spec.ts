@@ -98,7 +98,7 @@ test("UAT-18: the doctor sees their own visits to close on Today, and closes one
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
-  // Its number is on the Backlog button (screen standard, phase 5).
+  // Its number is on the Backlog tab (ADR 0017).
   const backlog = page.getByTestId("today-backlog");
   await expect(backlog).toHaveText("À venir1 à traiter");
   await backlog.click();
@@ -110,7 +110,7 @@ test("UAT-18: the doctor sees their own visits to close on Today, and closes one
   await expect(dialog).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "close_earlier_visit").map((c) => c.body.p_visit_id)).toEqual(["v-1"]);
   // With the doctor today: Finish is the button.
-  await page.getByTestId("today-backlog").click();
+  await page.getByTestId("today-queue").click();
   await card(page, "Mballa").getByTestId("card-main").click();
   await expect(col(page, "with_doctor").getByTestId("card-main")).toHaveText("Terminer");
 });

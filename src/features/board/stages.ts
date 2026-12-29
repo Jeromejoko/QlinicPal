@@ -118,6 +118,14 @@ export function urgentFirst<T>(cards: T[], urgent: (c: T) => boolean, at: (c: T)
   return [...cards].sort((a, b) => Number(urgent(b)) - Number(urgent(a)) || at(a).localeCompare(at(b)));
 }
 
+/** A column of the Laboratory: Critical, then Urgent, then the oldest (ADR 0017). */
+export function labFirst<T extends { urgent: boolean; createdAt: string; items: { status: string; resultFlag: string | null }[] }>(orders: T[]): T[] {
+  const rank = (o: T) => (isCritical(o) ? 2 : 0) + (o.urgent ? 1 : 0);
+  return [...orders].sort((a, b) => rank(b) - rank(a) || a.createdAt.localeCompare(b.createdAt));
+}
+export const isCritical = (o: { items: { status: string; resultFlag: string | null }[] }) =>
+  o.items.some((i) => i.status !== "cancelled" && i.resultFlag === "critical");
+
 /** "12 min", "1 h 05": how long since a time, in minutes (never negative). */
 export function waitingMinutes(since: string, now: number): number {
   return Math.max(0, Math.floor((now - new Date(since).getTime()) / 60_000));

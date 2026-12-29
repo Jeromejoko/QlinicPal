@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { BacklogItem } from "@/features/board/api";
-import type { TicketLabel } from "@/features/board/Board";
+import type { TicketLabel, TicketSignal } from "@/features/board/Board";
 import type { InRoom } from "@/features/visits/board";
 
 /** What a ticket on Today needs from its page: who is looking, where, and how to answer. */
@@ -24,7 +24,7 @@ export interface TicketView {
   key: string;
   testId: string; codeTestId?: string;
   code: string; side: string | null; name: string; patientId: string; detail: string | null;
-  labels: TicketLabel[]; done: boolean; busy: boolean;
+  signals?: TicketSignal[]; labels: TicketLabel[]; done: boolean; busy: boolean;
   main: { label: string; onClick: () => void; testId: string; ariaLabel: string } | null;
   waiting: string | null;
   /** The page only: what is known, line by line, and every other action. */

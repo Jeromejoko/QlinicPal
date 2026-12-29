@@ -84,7 +84,7 @@ test("a ticket shows its number and time, name, visit type, at most two labels a
   const state = freshState();
   seed(state);
   await open(page, state);
-  for (const [c, n] of [["expected", 1], ["payment", 0], ["waiting", 3], ["with_doctor", 1], ["done", 2]] as const) {
+  for (const [c, n] of [["expected", 1], ["waiting", 3], ["with_doctor", 1], ["done", 2]] as const) {
     await expect(page.getByTestId(`board-count-${c}`)).toHaveText(String(n));
   }
   const bello = card(page, "Bello Fictif");
@@ -162,7 +162,7 @@ test("a step that fails leaves the card where it was, with a short toast", async
   await expect(col(page, "waiting")).toContainText("Achu Kevin");
 });
 
-test("a service with no price says whom to ask, or offers Emergency check-in (with a reason); closing leaves the patient expected", async ({ page }) => {
+test("a service with no price says whom to ask, or offers Emergency check-in; closing leaves the patient expected", async ({ page }) => {
   const state = freshState();
   seed(state, { priced: false });
   await open(page, state);
@@ -179,14 +179,11 @@ test("a service with no price says whom to ask, or offers Emergency check-in (wi
   await expect(page.getByTestId("board-columns").getByTestId("queue-card").filter({ hasText: "Haman" })).toHaveCount(0);
   await haman.getByTestId("booked-next").click();
   await dialog.getByTestId("no-price-free").click();
-  await page.getByTestId("emergency-dialog").getByTestId("reason-text").fill("Blessure à la main");
-  await page.getByTestId("emergency-dialog").getByTestId("reason-confirm").click();
-  // Urgent: straight to the doctor's line, first, with its ticket; still to be paid later, never "Paid" (ADR 0016).
+  // Urgent: straight to the doctor's line, first, with its ticket. No bill yet: Finance lists it (ADR 0016).
   const ticket = card(page, "Haman Joel");
   await expect(col(page, "waiting").getByTestId("queue-card").first()).toContainText("Haman Joel");
   await expect(ticket.getByTestId("queue-number")).toHaveText(/^C-\d{3}$/);
   await expect(ticket.getByTestId("badge-urgent")).toBeVisible();
-  await expect(ticket.getByTestId("gate-badge")).toHaveText("Payer plus tard");
   await expect(page.getByTestId("booked-card")).toHaveCount(0);
 });
 

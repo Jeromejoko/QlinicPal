@@ -3,6 +3,7 @@ import { listBacklog, type BacklogItem } from "@/features/board/api";
 import { titleCaseName } from "@/features/patients/format";
 import { canSeeToday } from "@/features/shell/menu";
 import { loadSites, type Site } from "@/features/visits/api";
+import { undoVisitCheckIn, type UndoCheckIn } from "@/features/visits/check-in";
 import { busyDetail, loadReceptionBoard, type ReceptionBoard } from "@/features/visits/board";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useClinic } from "@/lib/clinic-context";
@@ -11,12 +12,12 @@ import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { useRefresh } from "@/lib/use-refresh";
+import { newIdempotencyKey } from "@/lib/supabase";
 import type { TicketContext } from "./ticket-view";
+import { useToast } from "./use-toast";
 
 /** Live: read again every 5 seconds, and at once when the page comes back into view. */
 const REFRESH_MS = 5_000;
-/** How long a toast stays. */
-const TOAST_MS = 3_000;
 
 export interface Toast { text: string; tone: "ok" | "warn"; at: number; undo?: () => void }
 
@@ -34,7 +35,7 @@ export function useToday() {
   const [board, setBoard] = useState<ReceptionBoard | null>(null);
   const [dueToday, setDueToday] = useState<BacklogItem[]>([]);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const { toast, say, hold, clear } = useToast();
   const [now, setNow] = useState(() => Date.now());
   const latest = useRef(0);
 
@@ -63,13 +64,6 @@ export function useToday() {
   // Colleagues pay, start and finish from other screens.
   useRefresh(read, REFRESH_MS, canSee && !!siteId);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
-  const say = useCallback((text: string, tone: "ok" | "warn" = "ok") => setToast({ text, tone, at: Date.now() }), []);
   /** Why a request failed, in a few words: the busy doctor, a colleague's change, or the server's reason. */
   const reasonOf = useCallback((caught: unknown) => {
     const busy = busyDetail(caught);
@@ -80,6 +74,11 @@ export function useToday() {
     const code = errorMessageKey(caught);
     return code === "error.CONFLICT" || code === "error.INVALID_TRANSITION" ? t("queue.changed") : t(code);
   }, [t]);
+  /** Says what was done, with Undo after a check-in that can be taken back. */
+  const tell = useCallback((text: string, undo?: UndoCheckIn | null) => say(text, "ok", undo ? () => {
+    undoVisitCheckIn(organizationId, undo, newIdempotencyKey()).then(() => say(t("board.checkInUndone", { name: undo.name })),
+      (caught: unknown) => say(reasonOf(caught), "warn")).finally(() => void refresh());
+  } : undefined), [organizationId, reasonOf, refresh, say, t]);
   const chooseSite = useCallback((id: string) => {
     setSiteId(id);
     setBoard(null);
@@ -89,6 +88,7 @@ export function useToday() {
 
   const timeZone = board?.timezone ?? sites?.find((s) => s.id === siteId)?.timezone ?? "UTC";
   const ctx: TicketContext = { organizationId, siteId, timeZone, currency: board?.currency ?? "", has, me,
-    inRoom: board?.inRoom ?? [], now, today: board?.today ?? "", say, reasonOf };
-  return { organizationId, has, canSee, sites, siteId, chooseSite, board, dueToday, error, toast, say, refresh, ctx, timeZone };
+    inRoom: board?.inRoom ?? [], now, today: board?.today ?? "", say, reasonOf,
+    checkIn: board?.checkIn ?? false };
+  return { organizationId, has, canSee, sites, siteId, chooseSite, board, dueToday, error, toast, hold, clear, say, tell, refresh, ctx, timeZone };
 }

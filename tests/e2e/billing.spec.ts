@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixClinicClock, CLINIC_MORNING_MS, freshState, mockSupabase, ORG_ID, type MockState } from "./mock-supabase";
-import { ticketAction } from "./today";
 
 // Group B of billing: invoices (04.03/04.04), payments (04.05-04.08), receipts (04.12) and the payment gate (03.08d). Synthetic patients only.
 const CASHIER = ["invoice.read", "invoice.create", "payment.record", "receipt.print"];
@@ -168,34 +167,20 @@ function withVitals(state: MockState, ...visitIds: string[]) {
   }
 }
 
-test("03.08d: nothing skips Payment; the doctor may only choose Pay later; one patient per doctor", async ({ page }) => {
+test("an unpaid patient never holds the doctor up, urgent first; one patient per doctor", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
   state.roleKey = "doctor";
-  // Ngo Testa has not passed the payment gate; Mballa (urgent) was checked in before the gate existed.
+  // Neither has paid. Nobody has said yet why Ngo Testa has not (a visit that was at To pay before ADR 0019).
   state.visits = [visit("v-1", "p-1", 1, { gate_outcome: null }), visit("v-2", "p-2", 2, { priority: "urgent" })];
   issued(state, "v-1");
   issued(state, "v-2");
   withVitals(state, "v-1", "v-2");
   await signIn(page, state);
   await page.goto("/today");
-  const payment = page.getByRole("region", { name: /^À payer/ });
-  const ngo = payment.getByTestId("queue-card").filter({ hasText: "Ngo Testa Hélène" });
-  // At To pay a doctor reads "Waiting for payment"; on the ticket's page, the gate offers them only Pay later.
-  await expect(ngo.getByTestId("card-waiting")).toHaveText("En attente de paiement");
-  await expect(ngo.getByTestId("card-main")).toHaveCount(0);
-  await ticketAction(page, ngo, "gate");
-  const gate = page.getByTestId("gate-dialog");
-  await expect(gate.getByTestId("gate-pay_later")).toBeVisible();
-  for (const o of ["paid", "free", "invoiced"]) await expect(gate.getByTestId(`gate-${o}`)).toHaveCount(0);
-  await gate.getByTestId("gate-pay_later").click();
-  await gate.getByTestId("gate-reason").fill("Douleur thoracique");
-  await gate.getByTestId("gate-confirm").click();
-  await expect(gate).toHaveCount(0);
   const waiting = page.getByRole("region", { name: /^En attente/ });
-  await expect(waiting.getByTestId("queue-card").filter({ hasText: "Ngo Testa" }).getByTestId("gate-badge")).toHaveText("Payer plus tard");
-  expect(state.rpcCalls.find((c) => c.name === "record_payment_decision")!.body).toMatchObject({ p_visit_id: "v-1",
-    p_outcome: "pay_later", p_reason: "Douleur thoracique" });
+  await expect(waiting.getByTestId("badge-unpaid")).toHaveText(["Impayé", "Impayé"]);
+  await expect(waiting.getByTestId("card-main")).toHaveText(["Commencer", "Commencer"]);
   // The urgent patient is first; the doctor calls them in.
   await expect(waiting.getByTestId("queue-card").first()).toContainText("Mballa Paul");
   await callIn(page, "Mballa Paul");
@@ -206,14 +191,14 @@ test("03.08d: nothing skips Payment; the doctor may only choose Pay later; one p
   await expect(waiting).toContainText("Ngo Testa Hélène");
 });
 
-test("reception sees only the gate badge, never the invoices", async ({ page }) => {
+test("reception sees only the word Unpaid, never the invoices", async ({ page }) => {
   const state = freshState();
   seed(state, ["patient.read", "visit.checkin", "queue.manage", "visit.assign", "invoice.read"]);
   state.visits = [visit("v-1", "p-1", 1, { gate_outcome: "invoiced" })];
   issued(state, "v-1");
   await signIn(page, state);
   await page.goto("/today");
-  await expect(page.getByRole("region", { name: /^En attente/ }).getByTestId("gate-badge")).toHaveText("Facturé");
+  await expect(page.getByRole("region", { name: /^En attente/ }).getByTestId("badge-unpaid")).toHaveText("Impayé");
   await page.goto("/finance/invoices/visits/v-1");
   await expect(page.getByRole("heading", { name: "Services et tarifs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Caisse", exact: true })).toHaveCount(0);

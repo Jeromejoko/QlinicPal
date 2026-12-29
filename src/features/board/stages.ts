@@ -6,9 +6,11 @@
 export const BOARDS = ["consultation", "follow_up", "lab"] as const;
 export type BoardKind = (typeof BOARDS)[number];
 
-/** Today: Expected → To pay → Waiting → With doctor → Done. */
-export const VISIT_STAGES = ["expected", "payment", "waiting", "with_doctor", "done"] as const;
-export type VisitStage = (typeof VISIT_STAGES)[number];
+/** Today: Expected → Waiting → With doctor → Done; payment is a status, checked at check-in (ADR 0019). */
+export const VISIT_STAGES = ["expected", "waiting", "with_doctor", "done"] as const;
+/** The same with To pay, on a database older than ADR 0019 (TD-334). */
+export const OLD_VISIT_STAGES = ["expected", "payment", "waiting", "with_doctor", "done"] as const;
+export type VisitStage = (typeof OLD_VISIT_STAGES)[number];
 /** Laboratory: Requested → Take sample → Enter result → Check result → Ready (ADR 0018). Then the request is in History. */
 export const LAB_STAGES = ["requested", "take_sample", "enter_result", "check_result", "give_result"] as const;
 export type LabStage = (typeof LAB_STAGES)[number] | "done";
@@ -75,23 +77,24 @@ export function mayDecide(waiver: string | null, has: (p: string) => boolean, la
   return waiver !== "pending" && (a.paid || a.free || a.invoiced || a.pay_later);
 }
 
-/** The one main button of a visit card, by stage; null when this person has none here. At To pay it is for those who
- *  take money; the others see "Waiting for payment" (Free, invoice and emergency are on the ticket's page). */
+/** The one main button of a visit card, by stage; null when this person has none here. Whoever moves the patient on has that
+ *  button, paid or not; whoever only takes money has Take payment while the patient owes some (`unpaid`). */
 export type VisitMain = "payment" | "call_in" | "close" | "finish";
-export function visitMainAction(c: { stage: VisitStage; service: string; waiver: string | null; status: string },
+export function visitMainAction(c: { stage: VisitStage; service: string; waiver: string | null; status: string; unpaid: boolean },
   has: (p: string) => boolean): VisitMain | null {
   if (c.service !== "consultation") {
     // Pharmacy and imaging walk-ins keep their own pages (TD-302): the desk finishes them here.
     return c.stage === "done" ? null : (has("queue.manage") || has("visit.checkin") || has("pharmacy.dispense")) ? "finish" : null;
   }
+  const pay = c.waiver !== "pending" && allowedOutcomes(has, false).paid ? "payment" : null;
   switch (c.stage) {
-    case "payment":
-      return c.waiver !== "pending" && allowedOutcomes(has, false).paid ? "payment" : null;
+    case "payment": // TD-334
+      return pay;
     case "waiting":
       return has("visit.close_clinical") || has("queue.manage") || has("visit.assign") || has("triage.record")
-        || has("visit.checkin") ? "call_in" : null;
+        || has("visit.checkin") ? "call_in" : c.unpaid ? pay : null;
     case "with_doctor":
-      return has("visit.close_clinical") ? "close" : null;
+      return has("visit.close_clinical") ? "close" : c.unpaid ? pay : null;
     default:
       return null;
   }

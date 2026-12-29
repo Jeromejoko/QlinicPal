@@ -26,7 +26,7 @@ const cancel = async (user: string, org: string, appt: string, money: string | n
   call<Appt>(user, "select public.cancel_appointment($1, $2, $3, 'patient_request', $4, $5) as r",
     [org, appt, await apptVersion(appt), key(), money]);
 const arrive = async (user: string, org: string, facility: string, appt: string, settle: string, o: Pay = {}) =>
-  call<Visit>(user, "select public.arrive_visit($1, $2, $3, $4, null, false, $5, $6, null, null, $7, $8, null, $9) as r",
+  call<Visit>(user, "select test_support.arrive_visit($1, $2, $3, $4, null, false, $5, $6, null, null, $7, $8, null, $9) as r",
     [org, facility, appt, await apptVersion(appt), settle, o.method ?? (settle === "pay" ? "cash" : null),
       o.payerKind ?? null, o.payerName ?? null, key()]);
 const decide = (user: string, org: string, adjustment: string, approve: boolean) =>
@@ -226,7 +226,7 @@ describe("On the day", () => {
     // Free became Waive at check-in (queue fixes): a reason and someone else who approves.
     await expect(arrive(c.reception.user, c.org, c.facility, b.id, "free")).rejects.toThrow("INVALID_REQUEST");
     const w = await call<Visit>(c.reception.user,
-      "select public.arrive_visit($1, $2, $3, $4, null, false, 'waive', null, null, null, null, null, null, $5, 'Indigent patient', $6) as r",
+      "select test_support.arrive_visit($1, $2, $3, $4, null, false, 'waive', null, null, null, null, null, null, $5, 'Indigent patient', $6) as r",
       [c.org, c.facility, b.id, await apptVersion(b.id), key(), c.owner]);
     expect(w.pay_choice).toBe("waived");
   });

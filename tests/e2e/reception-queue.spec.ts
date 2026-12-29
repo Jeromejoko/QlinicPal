@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
-import { openTicket, ticketAction } from "./today";
+import { continueUnpaid, openTicket, takePayment, ticketAction } from "./today";
 import { chooseLanguage } from "./menu";
 
 // Reception queue (docs/feature-specs/reception-queue.md, 03.08c-queue-simplify.md, 03.08d-payment-gate-and-boards.md):
 // an Expected row has Check in (and Emergency check-in, Vital signs on its page); Check in gives the ticket (C-001)
-// that never changes and the patient goes to To pay, where the gate decides (Paid, Free, Billed to invoice, Pay later).
+// that never changes and the patient goes to Waiting, once paid or once someone said why not (ADR 0019).
 // Synthetic patients only.
 const RECEPTION = ["patient.read", "patient.create", "visit.checkin", "queue.manage", "visit.assign", "appointment.manage"];
 const CASHIER = [...RECEPTION, "invoice.read", "payment.record"];
@@ -59,7 +59,7 @@ const card = (page: Page, name: string) => page.getByTestId("queue-card").filter
 const expected = (page: Page) => col(page, "expected").getByTestId("booked-card");
 const toast = (page: Page) => page.getByTestId("board-toast");
 
-test("a booked patient: Check in gives ticket C-001 at Payment, then the cashier takes the payment there", async ({ page }) => {
+test("a booked patient: Check in asks for the payment; once taken, ticket C-001 is in Waiting", async ({ page }) => {
   const state = freshState();
   seed(state, CASHIER);
   await signIn(page, state);
@@ -69,68 +69,56 @@ test("a booked patient: Check in gives ticket C-001 at Payment, then the cashier
   await expect(booked.getByTestId("card-name")).toHaveText("Achu Kevin");
   await expect(booked).not.toContainText("Déjà dans la file");
   await booked.getByTestId("booked-next").click();
-  await expect(toast(page)).toContainText("Achu Kevin a le ticket C-001.");
+  await takePayment(page, FCFA("Enregistrer 5 000"));
+  await expect(toast(page)).toContainText("C-001");
   await expect(expected(page)).toHaveCount(0);
-  const achu = col(page, "payment").getByTestId("queue-card").filter({ hasText: "Achu" });
+  const achu = col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Achu" });
   await expect(achu.getByTestId("queue-number")).toHaveText("C-001");
-  expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({
-    p_appointment_id: "a-1", p_appointment_row_version: 1, p_walk_in_id: null, p_settle: "none", p_urgent: false });
+  await expect(achu.getByTestId("badge-unpaid")).toHaveCount(0);
+  expect(state.rpcCalls.filter((c) => c.name === "check_in_visit").map((c) => c.body)).toMatchObject([
+    { p_target: { appointment_id: "a-1", row_version: 1 }, p_settle: null, p_urgent: false },
+    { p_target: { appointment_id: "a-1", row_version: 1 }, p_settle: { how: "paid", amount_minor: 5000, method: "cash" } }]);
   expect(state.appointments[0]!.status).toBe("checked_in");
-
-  await achu.getByTestId("card-main").click();
-  const gate = page.getByTestId("gate-dialog");
-  // The cashier has no right to invoice: not offered.
-  await expect(gate.getByTestId("gate-invoiced")).toHaveCount(0);
-  await expect(gate.getByTestId("gate-due")).toContainText(FCFA("5 000"));
-  await gate.getByTestId("gate-paid").click();
-  await expect(gate.getByTestId("register-closed")).toBeVisible();
-  await gate.getByLabel("Fonds de caisse (XAF)").fill("10000");
-  await gate.getByRole("button", { name: "Ouvrir la caisse" }).click();
-  await gate.getByRole("button", { name: FCFA("Enregistrer 5 000") }).click();
-  await expect(gate).toHaveCount(0);
-  await expect(col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Achu" }).getByTestId("gate-badge")).toHaveText("Payé");
   expect(state.invoices.find((i) => i.visit_id === "v-1")!.status).toBe("paid");
 });
 
-test("Check in owes the bill at once; a Free asked of an approver waits at Payment, then passes once approved", async ({ page }) => {
+test("Free asked of an approver from the ticket's page: checked in, still owed until it is approved", async ({ page }) => {
   const state = freshState();
   seed(state, [...RECEPTION, "invoice.bill_later"]);
   await signIn(page, state);
   await page.goto("/today");
-  await expected(page).getByTestId("booked-next").click();
-  const achu = col(page, "payment").getByTestId("queue-card").filter({ hasText: "Achu" });
-  await expect(achu).toBeVisible();
-  // The bill is a debt in Finance at once.
-  expect(state.invoices.find((i) => i.visit_id === "v-1")!.status).toBe("issued");
-
-  await expect(achu.getByTestId("card-waiting")).toHaveText("En attente de paiement");
-  await ticketAction(page, achu, "gate");
+  await ticketAction(page, expected(page), "gate");
   const gate = page.getByTestId("gate-dialog");
-  // Pay now is the cashier's; reception sees who to ask.
-  await expect(gate.getByTestId("gate-paid")).toHaveCount(0);
-  await expect(gate.getByText("Demandez au caissier d'encaisser le paiement.")).toBeVisible();
+  // Only these two here: a payment, or none for now, are the sheet's.
+  await expect(gate.getByTestId(/^gate-(paid|pay_later)$/)).toHaveCount(0);
+  await expect(gate.getByTestId("gate-invoiced")).toBeVisible();
   await gate.getByTestId("gate-free").click();
   await gate.getByTestId("gate-reason").fill("ab");
   await gate.getByTestId("gate-confirm").click();
   await expect(gate.getByRole("alert")).toBeVisible();
-  expect(state.rpcCalls.some((c) => c.name === "record_payment_decision")).toBe(false);
+  expect(state.rpcCalls.some((c) => c.name === "check_in_visit")).toBe(false);
   await gate.getByTestId("gate-reason").fill("Patient sans ressources");
   await gate.getByTestId("gate-approver").selectOption("44444444-4444-4444-8444-444444444444");
   await gate.getByTestId("gate-confirm").click();
   await expect(toast(page)).toContainText("Achu Kevin : gratuité soumise à approbation.");
+  const achu = col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Achu" });
   await expect(achu.getByTestId("gate-badge")).toHaveText("Gratuité demandée");
-  expect(state.rpcCalls.find((c) => c.name === "record_payment_decision")!.body).toMatchObject({ p_visit_id: "v-1",
-    p_outcome: "free", p_reason: "Patient sans ressources", p_approver: "44444444-4444-4444-8444-444444444444" });
+  await expect(achu.getByTestId("badge-unpaid")).toHaveText("Impayé");
+  // The bill waits for the answer; refused, it becomes a debt in Finance.
+  expect(state.invoices.find((i) => i.visit_id === "v-1")!.status).toBe("draft");
+  expect(state.rpcCalls.find((c) => c.name === "check_in_visit")!.body).toMatchObject({ p_settle: { how: "free",
+    note: "Patient sans ressources", approver_id: "44444444-4444-4444-8444-444444444444" } });
 
-  // Approved in Finance → Approvals (another person): the gate passes as Free.
+  // Approved in Finance → Approvals (another person): nothing is owed any more.
   const v = state.visits.find((x) => x.id === "v-1")!;
   Object.assign(v, { waiver: "approved", gate_outcome: "free" });
   Object.assign(state.invoices.find((i) => i.visit_id === "v-1")!, { status: "void" });
   await page.reload();
-  await expect(col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Achu" }).getByTestId("gate-badge")).toHaveText("Gratuit");
+  await expect(achu).toBeVisible();
+  await expect(achu.getByTestId("card-badges")).toHaveCount(0);
 });
 
-test("a walk-in is checked in once, straight to To pay, then Billed to the insurer at Payment", async ({ page }) => {
+test("a walk-in cancelled at the payment stays in Expected, then is Billed to the insurer from its page", async ({ page }) => {
   const state = freshState();
   seed(state, ADMIN);
   await signIn(page, state);
@@ -140,23 +128,22 @@ test("a walk-in is checked in once, straight to To pay, then Billed to the insur
   const dialog = page.getByTestId("walk-in-dialog");
   await dialog.getByLabel("Trouver le patient").fill("Bello");
   await dialog.getByRole("option", { name: /BELLO Fictif/ }).click();
+  await page.getByTestId("sheet-cancel").click();
   await expect(dialog).toHaveCount(0);
-  await expect(toast(page)).toHaveText(/Fictif a le ticket C-001\.$/);
-  await expect(expected(page).filter({ hasText: "Bello" })).toHaveCount(0);
-  const bello = col(page, "payment").getByTestId("queue-card").filter({ hasText: "Bello" });
-  await ticketAction(page, bello, "gate");
+  await expect(page.getByTestId("board-count-waiting")).toHaveText("0");
+  await ticketAction(page, expected(page).filter({ hasText: "Bello" }), "gate");
   const gate = page.getByTestId("gate-dialog");
   await gate.getByTestId("gate-invoiced").click();
   await gate.getByLabel("Qui paie").selectOption("insurer");
   await gate.getByLabel("Nom de l'assureur").fill("Assureur Fictif");
   await gate.getByRole("button", { name: /^Mettre sur facture/ }).click();
   await expect(gate).toHaveCount(0);
-  await expect(col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Bello" }).getByTestId("gate-badge")).toHaveText("Facturé");
+  await expect(toast(page)).toContainText("Bello Fictif a le ticket C-001.");
+  await expect(expected(page).filter({ hasText: "Bello" })).toHaveCount(0);
+  await expect(col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Bello" }).getByTestId("badge-unpaid")).toHaveText("Impayé");
   expect(state.rpcCalls.find((c) => c.name === "add_walk_in_card")!.body).toMatchObject({ p_patient_id: "p-3" });
-  expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_appointment_id: null, p_walk_in_id: "wi-1",
-    p_settle: "none" });
-  expect(state.rpcCalls.find((c) => c.name === "record_payment_decision")!.body).toMatchObject({ p_outcome: "invoiced",
-    p_payer_kind: "insurer", p_payer_name: "Assureur Fictif" });
+  expect(state.rpcCalls.filter((c) => c.name === "check_in_visit").at(-1)!.body).toMatchObject({ p_target: { walk_in_id: "wi-1" },
+    p_settle: { how: "invoiced", payer_kind: "insurer", payer_name: "Assureur Fictif" } });
 });
 
 test("a new walk-in is quick-registered and has a ticket at once; vital signs are added on the ticket", async ({ page }) => {
@@ -172,6 +159,7 @@ test("a new walk-in is quick-registered and has a ticket at once; vital signs ar
   await dialog.getByTestId("quick-register").click();
   await dialog.getByLabel("Téléphone").fill("677000111");
   await dialog.getByRole("button", { name: "Enregistrer et choisir" }).click();
+  await continueUnpaid(page, "Payer plus tard");
   await expect(expected(page)).toHaveCount(0);
   const ewane = card(page, "Ewane");
   await expect(ewane.getByTestId("queue-number")).toHaveText("C-002");
@@ -197,6 +185,7 @@ test("+ New patient in Check-in: registered without a search, with an age, and c
   await dialog.getByLabel("Téléphone").fill("677000222");
   await dialog.getByLabel("Âge ou date de naissance").fill("34");
   await dialog.getByRole("button", { name: "Enregistrer et choisir" }).click();
+  await continueUnpaid(page, "Payer plus tard");
   await expect(card(page, "Ewane").getByTestId("card-name")).toHaveText("Ewane Fictive");
   await expect(expected(page)).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "register_patient")!.body)
@@ -246,7 +235,7 @@ test("in English, and on a phone the stages are tabs", async ({ page }) => {
   await page.goto("/today");
   await chooseLanguage(page, "en");
   const tabs = page.getByTestId("today-board").getByRole("tab");
-  await expect(tabs).toHaveText([/^Expected/, /^To pay/, /^Waiting/, /^With doctor/, /^Done/]);
+  await expect(tabs).toHaveText([/^Expected/, /^Waiting/, /^With doctor/, /^Done/]);
   await expect(page.getByTestId("board-count-expected")).toHaveText("1");
   await expect(page.getByTestId("booked-card").getByTestId("booked-next")).toHaveText("Check in");
   await page.getByTestId("board-tab-waiting").click();

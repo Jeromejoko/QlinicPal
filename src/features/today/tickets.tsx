@@ -2,18 +2,22 @@ import { lazy, Suspense, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/Button";
 import { markNoShow, type Appointment } from "@/features/appointments/api";
-import { addFollowUpCard, stepBack, type BacklogItem } from "@/features/board/api";
+import { stepBack, type BacklogItem } from "@/features/board/api";
 import type { TicketLabel } from "@/features/board/Board";
+import { CheckInSheetSlot } from "@/features/board/CheckInSheetSlot";
 import {
-  gateBadge, labStageOf, mayDecide, visitMainAction, visitStepsBack, waitingMinutes, type VisitMain,
+  allowedOutcomes, gateBadge, labStageOf, mayDecide, visitMainAction, visitStepsBack, waitingMinutes, type VisitMain,
 } from "@/features/board/stages";
 import { recordVitalSigns } from "@/features/clinical/api";
+import { useMoney } from "@/features/billing/format";
 import { knownAge, titleCaseName } from "@/features/patients/format";
 import type { VitalsDraft } from "@/features/visits/ArrivalDialog";
 import {
-  arriveVisit, bookedKey, callInTarget, cancelVisit, finishServiceVisitCard, mayArrive, moveVisitTo, patientLeft, removeWalkInCard,
+  bookedKey, callInTarget, cancelVisit, finishServiceVisitCard, mayArrive, moveVisitTo, patientLeft, removeWalkInCard,
   type BoardPatient, type BookedCard, type VisitCard,
 } from "@/features/visits/board";
+import { payVisit, type Arrived } from "@/features/visits/check-in";
+import { useCheckIn, type Arriving } from "@/features/visits/use-check-in";
 import { VitalsDialog } from "@/features/visits/FlowActions";
 import { cardFlowEntry } from "@/features/visits/flow";
 import { FlowDialog } from "@/features/visits/FlowDialogs";
@@ -21,6 +25,7 @@ import { drName } from "@/lib/doctor";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { useClock, useWait } from "./format";
 import { dueKey, type OnChanged, type TicketAction, type TicketContext, type TicketView } from "./ticket-view";
@@ -31,8 +36,6 @@ const CancelVisitDialog = lazy(() => import("@/features/visits/QueueMoveDialogs"
 const BookedAppointmentDialog = lazy(() => import("@/features/appointments/BookedAppointmentDialog")
   .then((m) => ({ default: m.BookedAppointmentDialog })));
 const GateDialog = lazy(() => import("@/features/board/GateDialog").then((m) => ({ default: m.GateDialog })));
-const EmergencyDialog = lazy(() => import("@/features/visits/CheckInDialogs").then((m) => ({ default: m.EmergencyDialog })));
-const NoPriceDialog = lazy(() => import("@/features/visits/CheckInDialogs").then((m) => ({ default: m.NoPriceDialog })));
 const ReasonDialog = lazy(() => import("@/features/board/ReasonDialog").then((m) => ({ default: m.ReasonDialog })));
 const NextDialog = lazy(() => import("@/features/board/NextDialog").then((m) => ({ default: m.NextDialog })));
 const CallInDialog = lazy(() => import("./VisitDialogs").then((m) => ({ default: m.CallInDialog })));
@@ -63,57 +66,57 @@ function useResultsLabel() {
   return (r: "ready" | "not_ready" | null): TicketLabel[] => (r
     ? [{ key: "results", text: t(`followUp.results.${r}`), tone: r === "ready" ? "ready" : "info", testId: "lab-results" }] : []);
 }
+/** The check-in of a ticket in Expected, by its button or as an emergency, or settled as Free or an invoice from its page. */
+function useTicketCheckIn(ctx: TicketContext, onChanged: OnChanged, saveVitals?: (r: Arrived) => Promise<"saved" | "none" | "failed">) {
+  const { t } = useI18n();
+  return useCheckIn({
+    ...ctx,
+    onArrived: async (r, a, paid) => {
+      const vitals = await saveVitals?.(r) ?? "none";
+      const notice = vitals === "failed" ? t("board.vitalsNotSaved", { name: a.name })
+        : r.freeAsked ? t("gate.freeAsked", { name: a.name }) : t(paid ? "board.paidTicketGiven" : "board.ticketGiven", { name: a.name, ticket: r.ticket });
+      // With vital signs saved, the visit has started: the server would refuse to take it back.
+      onChanged(false, notice, false, r.canUndo && vitals === "none" ? { id: r.visit.id, rowVersion: r.visit.rowVersion, name: a.name } : undefined);
+    },
+    onFailed: (caught, a) => {
+      const code = errorMessageKey(caught);
+      if (isConflict(code) || code === "error.APPOINTMENT_CLOSED") onChanged(true);
+      else ctx.say(t("board.notMoved", { name: a.name, reason: ctx.reasonOf(caught) }), "warn");
+    },
+  });
+}
 /** Vital signs taken before Check in, kept until it is pressed on the ticket or its page. In memory only, never stored. */
 const heldVitals = new Map<string, VitalsDraft>();
 
 /**
- * Expected: today's appointments and walk-in cards not yet arrived. "Check in" opens the visit and gives the ticket;
- * it goes to To pay (or straight on when already covered).
+ * Expected: today's appointments and walk-in cards not yet arrived. "Check in" gives the ticket and the patient is in Waiting;
+ * with money owed it asks first, and the patient stays here until it is answered (ADR 0019).
  */
 export function ExpectedTicket({ card, ctx, onChanged, children }: { card: BookedCard; ctx: TicketContext; onChanged: OnChanged; children: Render }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { organizationId, siteId, timeZone, has, now, say, reasonOf } = ctx;
+  const { organizationId, timeZone, has, now, say, reasonOf, currency } = ctx;
   const clock = useClock(timeZone);
   const who = useWho();
   const detail = useDetail();
   const results = useResultsLabel();
   const held = `${ctx.me?.membershipId}:${bookedKey(card)}`;
   const [vitals, setVitals] = useState<VitalsDraft | null>(() => heldVitals.get(held) ?? null);
-  const [dialog, setDialog] = useState<"vitals" | "move" | "cancel" | "no-show" | "no-price" | "emergency" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [key, setKey] = useState(newIdempotencyKey);
+  const [dialog, setDialog] = useState<"vitals" | "move" | "cancel" | "no-show" | null>(null);
+  const [working, setBusy] = useState(false);
   const name = titleCaseName(card.patient);
   const desk = mayArrive(has);
 
-  async function arrive(emergency: string | null) {
-    setDialog(null);
-    setBusy(true);
-    try {
-      const v = await arriveVisit(organizationId, {
-        facilityId: siteId, urgent: !!emergency, settle: emergency ? "emergency" : "none", waiveReason: emergency,
-        ...(card.appointmentId ? { appointment: { id: card.appointmentId, rowVersion: card.rowVersion } } : { walkInId: card.walkInId! }),
-      }, key);
-      let saved = true;
-      if (vitals) {
-        try {
-          await recordVitalSigns(organizationId, v.visitId, vitals.measures, vitals.note, `${key}:vitals`);
-        } catch {
-          saved = false;
-        }
-        heldVitals.delete(held);
-      }
-      onChanged(false, saved ? t("board.ticketGiven", { name, ticket: v.serviceLabel ?? "" }) : t("board.vitalsNotSaved", { name }));
-    } catch (caught) {
-      const code = errorMessageKey(caught);
-      setKey(newIdempotencyKey());
-      setBusy(false);
-      // No price for the service: ask what to do instead of an error. The patient stays in Expected until then.
-      if (code === "error.NO_SERVICE_PRICE") setDialog("no-price");
-      else if (isConflict(code) || code === "error.APPOINTMENT_CLOSED") onChanged(true);
-      else say(t("board.notMoved", { name, reason: reasonOf(caught) }), "warn");
-    }
-  }
+  const arrival = useTicketCheckIn(ctx, onChanged, async (r) => {
+    if (!vitals) return "none";
+    heldVitals.delete(held);
+    return recordVitalSigns(organizationId, r.visit.id, vitals.measures, vitals.note, `${r.visit.id}:vitals`).then(() => "saved" as const, () => "failed" as const);
+  });
+  const busy = working || arrival.busy;
+  const arriving: Arriving = { name, visitType: card.appointmentType, reason: card.storedChoice === "invoiced" ? "insurance" : null,
+    target: card.appointmentId ? { appointment: { id: card.appointmentId, rowVersion: card.rowVersion } } : { walkInId: card.walkInId! } };
+  const mayGive = allowedOutcomes(has, false);
+
   async function quiet(task: () => Promise<unknown>, then?: () => void) {
     setBusy(true);
     setDialog(null);
@@ -130,7 +133,9 @@ export function ExpectedTicket({ card, ctx, onChanged, children }: { card: Booke
   const noShow = () => markNoShow(organizationId, { id: card.appointmentId, rowVersion: card.rowVersion } as Appointment, newIdempotencyKey());
   const manage = !!card.appointmentId && has("appointment.manage");
   const actions: TicketAction[] = [
-    ...show(desk, { key: "emergency", label: t("stage.emergency"), onClick: () => setDialog("emergency") }),
+    ...show(desk, { key: "emergency", label: t("stage.emergency"), onClick: () => arrival.checkIn({ ...arriving, urgent: true }) }),
+    ...show(ctx.checkIn && card.feeMinor > card.prepaidMinor && (mayGive.free || mayGive.invoiced),
+      { key: "gate", label: t("checkIn.freeOrInvoice"), onClick: () => arrival.settle(arriving, card.feeMinor, currency) }),
     ...show(has("triage.record") && desk, { key: "vitals", label: t("board.vitals"), onClick: () => setDialog("vitals") }),
     ...show(manage, { key: "reschedule", label: t("qb.reschedule"), onClick: () => setDialog("move") }),
     ...show(manage, { key: "cancel-appointment", label: t("qb.cancelAppointment"), onClick: () => setDialog("cancel") }),
@@ -146,15 +151,11 @@ export function ExpectedTicket({ card, ctx, onChanged, children }: { card: Booke
     labels: results(card.labResults), done: false, busy, step: t("stage.expected"), waiting: null,
     facts: [who(card.patient), ...show(!!vitals, t("board.vitalsKept"))].filter(Boolean),
     main: desk ? { label: t("board.next"), testId: "booked-next", ariaLabel: t("board.nextFor", { name }),
-      onClick: () => (card.priceMissing ? setDialog("no-price") : void arrive(null)) } : null,
+      onClick: () => arrival.checkIn(arriving) } : null,
     actions,
     dialogs: (
       <Suspense fallback={null}>
-        {dialog === "emergency" && <EmergencyDialog name={name} onClose={() => setDialog(null)} onSubmit={(reason) => arrive(reason)} />}
-        {dialog === "no-price" && (
-          <NoPriceDialog name={name} visitType={card.appointmentType} has={has} busy={busy} onClose={() => setDialog(null)}
-            onEmergency={() => setDialog("emergency")} />
-        )}
+        {arrival.dialogs}
         {(dialog === "move" || dialog === "cancel") && card.appointmentId && (
           <BookedAppointmentDialog organizationId={organizationId} appointmentId={card.appointmentId} patient={card.patient}
             mode={dialog} title={`${t(dialog === "move" ? "qb.reschedule" : "qb.cancelAppointment")} · ${name}`}
@@ -189,59 +190,33 @@ export function ExpectedTicket({ card, ctx, onChanged, children }: { card: Booke
   });
 }
 
-/** A follow-up due today with a day and no time: Check in makes its card and opens the visit, as for a walk-in. */
+/** A follow-up due today with a day and no time: Check in opens the visit, as for a walk-in. */
 export function DueTicket({ item, ctx, onChanged, children }: { item: BacklogItem; ctx: TicketContext; onChanged: OnChanged; children: Render }) {
   const { t } = useI18n();
-  const { organizationId, siteId, has, say, reasonOf } = ctx;
+  const { has } = ctx;
   const detail = useDetail();
   const results = useResultsLabel();
-  const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState<"emergency" | "no-price" | null>(null);
+  const arrival = useTicketCheckIn(ctx, onChanged);
   const name = titleCaseName(item.patient);
   const f = item.followUp!;
-  const [key, setKey] = useState(newIdempotencyKey);
-
-  async function arrive(reason: string | null) {
-    setDialog(null);
-    setBusy(true);
-    try {
-      const card = await addFollowUpCard(organizationId, f, `${key}:card`);
-      const v = await arriveVisit(organizationId, { facilityId: siteId, walkInId: card.walkInId, urgent: !!reason,
-        settle: reason ? "emergency" : "none", waiveReason: reason }, key);
-      onChanged(false, t("board.ticketGiven", { name, ticket: v.serviceLabel ?? "" }));
-    } catch (caught) {
-      setBusy(false);
-      setKey(newIdempotencyKey());
-      const code = errorMessageKey(caught);
-      if (code === "error.NO_SERVICE_PRICE") setDialog("no-price");
-      else if (isConflict(code)) onChanged(true);
-      else say(t("board.notMoved", { name, reason: reasonOf(caught) }), "warn");
-    }
-  }
+  const arriving: Arriving = { name, visitType: "follow_up", target: { followUp: { id: f.id, rowVersion: f.rowVersion } } };
   return children({
     key: dueKey(item), testId: "due-follow-up", code: t("today.anyTime"), side: null, name, patientId: item.patient.id,
-    detail: detail(true, "consultation", f.doctorName), labels: results(f.labResults), done: false, busy, step: t("stage.expected"),
+    detail: detail(true, "consultation", f.doctorName), labels: results(f.labResults), done: false, busy: arrival.busy, step: t("stage.expected"),
     waiting: null, facts: [item.patient.patientNumber, f.note ?? ""].filter(Boolean),
     main: mayArrive(has) ? { label: t("board.next"), testId: "booked-next", ariaLabel: t("board.nextFor", { name }),
-      onClick: () => void arrive(null) } : null,
-    actions: show(mayArrive(has), { key: "emergency", label: t("stage.emergency"), onClick: () => setDialog("emergency") }),
-    dialogs: (
-      <Suspense fallback={null}>
-        {dialog === "emergency" && <EmergencyDialog name={name} onClose={() => setDialog(null)} onSubmit={(reason) => arrive(reason)} />}
-        {dialog === "no-price" && (
-          <NoPriceDialog name={name} visitType="follow_up" has={has} busy={busy} onClose={() => setDialog(null)}
-            onEmergency={() => setDialog("emergency")} />
-        )}
-      </Suspense>
-    ),
+      onClick: () => arrival.checkIn(arriving) } : null,
+    actions: show(mayArrive(has), { key: "emergency", label: t("stage.emergency"),
+      onClick: () => arrival.checkIn({ ...arriving, urgent: true }) }),
+    dialogs: arrival.dialogs,
   });
 }
 
-type VisitDialog = "vitals" | "gate" | "close" | "back" | "assign" | "history" | "cancel" | "left" | "callIn" | null;
+type VisitDialog = "vitals" | "pay" | "gate" | "close" | "back" | "assign" | "history" | "cancel" | "left" | "callIn" | null;
 
 /**
- * A visit, in its step. The main button: Take payment (for those who take money), Start, Finish. Its page has the rest:
- * free, invoice or emergency, back one step (with a reason), left before being seen, cancel, vital signs, assignment,
+ * A visit, in its step. The main button: Start, Finish, or Take payment for those who only take money. Unpaid stays on it until it
+ * is settled, and never holds the patient back. Its page has the rest: take payment, free or invoice, back one step (with a reason), left before being seen, cancel, vital signs, assignment,
  * notes, the lab request, the medicines, the bill and the history.
  */
 export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCard; ctx: TicketContext; onChanged: OnChanged; children: Render }) {
@@ -252,13 +227,17 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
   const wait = useWait();
   const who = useWho();
   const detail = useDetail();
+  const money = useMoney();
   const results = useResultsLabel();
   const [dialog, setDialog] = useState<VisitDialog>(null);
   const [busy, setBusy] = useState(false);
   const name = titleCaseName(card.patient);
   const done = card.stage === "done";
   const early = card.stage === "payment" || card.stage === "waiting";
-  const main = visitMainAction({ stage: card.stage, service: card.service, waiver: card.waiver, status: card.status }, has);
+  // To pay is still a step on a database older than ADR 0019 (TD-334).
+  const old = card.stage === "payment";
+  const owed = card.unpaidMinor ?? 0;
+  const main = visitMainAction({ stage: card.stage, service: card.service, waiver: card.waiver, status: card.status, unpaid: owed > 0 }, has);
   const badge = gateBadge(card.gateOutcome, card.waiver, card.gatePrepaid);
   const lab = card.labStage ? labStageOf(card.labStage) : null;
 
@@ -292,7 +271,7 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
   }
   const onMain = () => {
     switch (main) {
-      case "payment": setDialog("gate"); return;
+      case "payment": setDialog(old ? "gate" : "pay"); return;
       case "call_in": callIn(null); return;
       case "close":
         if (writes) void navigate(`${notesPath}&finish=1`);
@@ -308,8 +287,13 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
   const closedToday = !!card.leftAt && card.ticketDate === today;
   const billed = card.billTag !== "none" || card.paidMinor > 0;
   const actions: TicketAction[] = [
+    ...show(owed > 0 && main !== "payment" && card.waiver !== "pending" && has("payment.record"),
+      { key: "pay", label: t("stage.paymentAction"), onClick: () => setDialog("pay") }),
+    // Nobody said yet why it is not paid (from To pay, or Free was refused).
+    ...show(owed > 0 && !card.gateOutcome && card.waiver !== "pending" && (allowedOutcomes(has, false).free || allowedOutcomes(has, false).invoiced),
+      { key: "gate", label: t("checkIn.freeOrInvoice"), onClick: () => setDialog("gate") }),
     // Free, invoice, or emergency pay later, for those who do not take money themselves (ADR 0011).
-    ...show(card.stage === "payment" && main !== "payment" && card.service === "consultation" && mayDecide(card.waiver, has, false),
+    ...show(old && main !== "payment" && card.service === "consultation" && mayDecide(card.waiver, has, false),
       { key: "gate", label: t("gate.others"), onClick: () => setDialog("gate") }),
     ...show(visitStepsBack({ stage: card.stage, service: card.service, status: card.status, leftReason: card.leftReason, closedToday })
       && (card.stage === "done" ? has("visit.close_clinical") : has("visit.close_clinical") || has("queue.manage") || has("visit.assign")),
@@ -335,7 +319,9 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
     ...(card.labWait === "at_lab" ? [{ key: "at-lab", text: t("stage.atLab"), tone: "info", testId: "lab-wait" } as TicketLabel]
       : card.labWait === "results_ready" ? [{ key: "at-lab", text: t("followUp.results.ready"), tone: "ready", testId: "lab-wait" } as TicketLabel]
         : results(card.labResults)),
-    ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: badge === "nothing_due" ? "plain" : "info", testId: "gate-badge" } as TicketLabel] : []),
+    ...show<TicketLabel>(owed > 0, { key: "unpaid", text: t("checkIn.unpaid"), tone: "due", testId: "badge-unpaid" }),
+    // Paid is the usual case and is not said on a ticket (ADR 0019); an older database does not say what is unpaid.
+    ...(badge && (card.unpaidMinor === null || badge === "free_requested") ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: badge === "nothing_due" ? "plain" : "info", testId: "gate-badge" } as TicketLabel] : []),
     ...show<TicketLabel>(card.stale && !done, { key: "stale", text: t("stage.stale"), tone: "info" }),
   ];
 
@@ -344,10 +330,12 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
     signals: show(card.priority === "urgent", { key: "urgent" as const, text: t("stage.urgent"), testId: "badge-urgent" }),
     side: done ? clock(card.leftAt ?? card.closedAt ?? card.checkedInAt) : waited,
     detail: detail(card.board === "follow_up", card.service, doctor), step: t(`stage.${card.stage}`),
-    waiting: card.stage === "payment" && !main ? t("stage.waitingPayment") : null,
+    waiting: old && !main ? t("stage.waitingPayment") : null,
     facts: [who(card.patient),
       [card.appointmentAt ? t("stage.appointmentAt", { time: clock(card.appointmentAt) }) : null,
         t("stage.arrivedAt", { time: clock(card.checkedInAt) })].filter(Boolean).join(" · "),
+      ...(owed > 0 ? [t("gate.due", { amount: money(owed, (card.currency || currency) as CurrencyCode) })]
+        : badge && card.unpaidMinor !== null && badge !== "free_requested" ? [t(`gate.badge.${badge}`)] : []),
       ...show(early && card.service === "consultation", t(card.hasVitals ? "board.tag.vitalsDone" : "board.tag.vitalsDue")),
       ...(lab && lab !== "done" ? [t("stage.labTag", { stage: t(`lab.stage.${lab}`) })] : []),
     ].filter(Boolean),
@@ -355,9 +343,19 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
     actions,
     dialogs: (
       <Suspense fallback={null}>
+        {dialog === "pay" && (
+          <CheckInSheetSlot name={name} what={{ label: t("checkin.type"), text: t(`visitType.${card.visitType}` as TranslationKey) }} dueMinor={owed}
+            currency={card.currency || currency} organizationId={organizationId} siteId={siteId} mayPay freeAsked={false} reason={null} onlyPay
+            onClose={() => setDialog(null)}
+            submit={async (c, key) => {
+              await payVisit(organizationId, card.id, c.payment!, key);
+              setDialog(null);
+              onChanged(false, t("gate.decided", { name }));
+            }} />
+        )}
         {dialog === "gate" && (
           <GateDialog name={name} target={{ visitId: card.id }} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
-            dueMinor={card.dueMinor} currency={card.currency || currency} has={has} onClose={() => setDialog(null)}
+            only={old ? undefined : ["free", "invoiced"]} dueMinor={old ? card.dueMinor : owed} currency={card.currency || currency} has={has} onClose={() => setDialog(null)}
             onDecided={(r) => { setDialog(null); onChanged(false, r.requested ? t("gate.freeAsked", { name }) : t("gate.decided", { name })); }} />
         )}
         {dialog === "close" && (

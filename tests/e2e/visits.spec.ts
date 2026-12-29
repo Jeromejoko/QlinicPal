@@ -44,21 +44,19 @@ test("reception checks a patient in from the record and sees them in the waiting
 
   await expect(page.getByRole("status")).toHaveText("Arrivée enregistrée. Donnez au patient son numéro de ticket.");
   await expect(page.getByTestId("active-visit")).toContainText("Ticket 1 · attend le médecin · Clinique Espoir");
-  expect(state.rpcCalls.find((c) => c.name === "check_in_patient")!.body).toMatchObject({
-    p_organization_id: ORG_ID, p_facility_id: "f-1", p_patient_id: "p-1", p_visit_type: "follow_up", p_priority: "normal",
-    p_waiting_for: "doctor", p_department_id: "d-1", p_assigned_membership_id: "m-doctor",
+  expect(state.rpcCalls.find((c) => c.name === "check_in_visit")!.body).toMatchObject({
+    p_organization_id: ORG_ID, p_facility_id: "f-1", p_urgent: false, p_settle: null, p_target: { patient_id: "p-1", visit_type: "follow_up",
+      waiting_for: "doctor", department_id: "d-1", assigned_membership_id: "m-doctor" },
   });
   await expect(page.getByRole("button", { name: "Enregistrer l'arrivée" })).toHaveCount(0);
 
   // The main button is now the visit's ticket.
   await expect(page.getByTestId("patient-open-visit")).toHaveAttribute("href", /^\/today\/tickets\//);
   await page.goto("/today");
-  // Checked in, the patient stops at To pay; a follow-up is on the same board, its visit type on the ticket.
-  const payment = page.getByRole("region", { name: /^À payer/ });
-  await expect(payment.getByTestId("card-name")).toHaveText("Ngo Testa Hélène");
-  await expect(payment.getByTestId("card-meta")).toHaveText("Suivi · Dr Daniel");
-  // Reception here takes no money.
-  await expect(payment.getByTestId("queue-card").getByTestId("card-waiting")).toHaveText("En attente de paiement");
+  // Checked in, the patient is in Waiting; a follow-up is on the same board, its visit type on the ticket.
+  const waiting = page.getByRole("region", { name: /^En attente/ });
+  await expect(waiting.getByTestId("card-name")).toHaveText("Ngo Testa Hélène");
+  await expect(waiting.getByTestId("card-meta")).toHaveText("Suivi · Dr Daniel");
 });
 
 test("an emergency is always urgent and goes to the top of the queue", async ({ page }) => {
@@ -76,11 +74,11 @@ test("an emergency is always urgent and goes to the top of the queue", async ({ 
   await expect(page.getByRole("checkbox", { name: /Urgent/ })).toBeDisabled();
   await page.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
   await expect(page.getByTestId("active-visit")).toContainText("Urgent");
-  expect(state.rpcCalls.filter((c) => c.name === "check_in_patient").at(-1)!.body).toMatchObject({ p_priority: "urgent", p_visit_type: "emergency" });
+  expect(state.rpcCalls.filter((c) => c.name === "check_in_visit").at(-1)!.body).toMatchObject({ p_urgent: true, p_target: { visit_type: "emergency" } });
 
   await page.goto("/today");
-  // Both checked in from the record wait at To pay: the urgent one is first, with its Urgent badge.
-  const cards = page.getByTestId("board-col-payment").getByTestId("queue-card");
+  // Both checked in from the record are in Waiting: the urgent one is first, with its Urgent badge.
+  const cards = page.getByTestId("board-col-waiting").getByTestId("queue-card");
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("Ébodé Hélène");
   await expect(cards.first().getByTestId("badge-urgent")).toBeVisible();

@@ -60,7 +60,7 @@ async function clinic(label: string, priced = true) {
     const card = await call<{ walk_in_id: string }>(reception.user, "select public.add_walk_in_card($1, $2, $3, $4) as r",
       [c.org, c.facility, await patient(family), key()]);
     return call<{ id: string; stage: string; gate_outcome: string | null }>(user,
-      "select public.arrive_visit($1, $2, null, null, $3, $4, $5, null, null, null, null, null, null, $6, $7) as r",
+      "select test_support.arrive_visit($1, $2, null, null, $3, $4, $5, null, null, null, null, null, null, $6, $7) as r",
       [c.org, c.facility, card.walk_in_id, urgent, settle, key(), reason]);
   };
   const decide = (user: string, o: { visit?: string | null; order?: string | null; outcome: string; amount?: number | null;
@@ -92,39 +92,30 @@ async function clinic(label: string, priced = true) {
     labWalkIn, order, send, collect };
 }
 
-describe("nothing passes Payment without a decision", () => {
-  it("a consultation waits at Payment, and no command, old or new, sends it to the doctor", async () => {
+describe("payment is a status, no longer a step (ADR 0019)", () => {
+  it("an undecided visit is in Waiting, still to pay, and the doctor is never held back", async () => {
     const c = await clinic("Gate-Bypass");
     const v = await c.arrive("Abena");
-    expect(v.stage).toBe("payment");
+    expect(v.stage).toBe("waiting");
     expect(v.gate_outcome).toBeNull();
-    await expect(c.start(v.id)).rejects.toThrow("PAYMENT_REQUIRED");
-    // Putting the card in the doctor's line does not pass the gate: it is still at Payment.
     await c.moveTo(c.reception.user, v.id, "waiting");
-    expect((await visitRow(v.id)).stage).toBe("payment");
-    await expect(c.moveTo(c.nurse.user, v.id, "with_doctor")).rejects.toThrow("PAYMENT_REQUIRED");
-    // An urgent arrival is not let through on its own either: Emergency, pay later is the choice for it.
-    const u = await c.arrive("Urgent", "none", null, true);
-    expect((await visitRow(u.id)).stage).toBe("payment");
-    await expect(c.start(u.id)).rejects.toThrow("PAYMENT_REQUIRED");
-    // The older check-in command asked for the doctor's line straight away: it is at Payment all the same.
+    expect((await visitRow(v.id)).stage).toBe("waiting");
+    // The older check-in command: an urgent patient goes in, left unpaid for that reason.
     const p = await c.patient("Old");
     const old = await call<{ id: string }>(c.reception.user,
       "select public.check_in_patient($1, $2, $3, 'consultation', 'urgent', 'doctor', null, null, $4) as r",
       [c.org, c.facility, p, key()]);
-    expect((await visitRow(old.id)).stage).toBe("payment");
-    await expect(c.start(old.id)).rejects.toThrow("PAYMENT_REQUIRED");
+    expect(await visitRow(old.id)).toMatchObject({ stage: "waiting", gate_outcome: "pay_later" });
     // Writing the table directly: staff cannot touch it at all, and even the database owner is stopped by the rule.
     await expect(asUser(c.doctor.user, "update public.visits set status = 'in_care' where id = $1", [v.id]))
       .rejects.toThrow(/permission denied/);
-    await expect(asSuperuser("update visits set status = 'in_care', waiting_for = 'doctor' where id = $1", [v.id]))
-      .rejects.toThrow("PAYMENT_REQUIRED");
     // The decision columns change only through a decision.
     await expect(asSuperuser("update visits set gate_outcome = 'paid', gate_at = now() where id = $1", [v.id]))
       .rejects.toThrow("IMMUTABLE_RECORD");
     await expect(call(c.doctor.user, "select public.record_payment_decision($1, $2, null, 'paid', 5000, 'mobile_money', null, 'X', null, null, null, null, null, $3) as r",
       [c.org, v.id, key()])).rejects.toThrow("PERMISSION_DENIED");
-    expect((await visitRow(v.id)).stage).toBe("payment");
+    await c.start(v.id);
+    expect((await visitRow(v.id)).stage).toBe("with_doctor");
   });
 
   it("a lab request waits at Requested, and no sample is taken before its check-in (ADR 0018)", async () => {
@@ -171,7 +162,7 @@ describe("the four outcomes, on a visit", () => {
     expect((await visitRow(v.id)).stage).toBe("with_doctor");
   });
 
-  it("Free: a discount approver records it at once; anyone else asks, and the card waits for the answer", async () => {
+  it("Free: a discount approver records it at once; anyone else asks, and nobody pays or decides meanwhile", async () => {
     const c = await clinic("Gate-Free");
     const v = await c.arrive("Asked");
     await expect(c.decide(c.reception.user, { visit: v.id, outcome: "free", reason: "x" })).rejects.toThrow("WAIVER_REASON_REQUIRED");
@@ -179,19 +170,18 @@ describe("the four outcomes, on a visit", () => {
       .rejects.toThrow("WAIVER_APPROVER_REQUIRED");
     const asked = await c.decide(c.reception.user, { visit: v.id, outcome: "free", reason: "Patient indigent", approver: c.approver.user });
     expect(asked).toMatchObject({ outcome: null, status: "pending" });
-    expect((await visitRow(v.id)).stage).toBe("payment");
+    expect((await visitRow(v.id)).stage).toBe("waiting");
     await expect(c.decide(c.cashier.user, { visit: v.id, outcome: "paid", amount: 5000 })).rejects.toThrow("WAIVER_PENDING");
-    await expect(c.start(v.id)).rejects.toThrow("PAYMENT_REQUIRED");
     await call(c.approver.user, "select public.decide_visit_waiver($1, $2, true, null, $3) as r", [c.org, asked.waiver_id, key()]);
     expect(await visitRow(v.id)).toMatchObject({ stage: "waiting", gate_outcome: "free", pay_choice: "waived" });
     expect(await decisions(v.id)).toMatchObject([{ outcome: "free", reason: "Patient indigent", requested_by: c.reception.user,
       decided_by: c.approver.user }]);
 
-    // A rejection issues the bill; the card stays at Payment.
+    // A rejection issues the bill; the patient stays in Waiting, unpaid.
     const r = await c.arrive("Rejected");
     const ask = await c.decide(c.reception.user, { visit: r.id, outcome: "free", reason: "Patient indigent", approver: c.approver.user });
     await call(c.approver.user, "select public.decide_visit_waiver($1, $2, false, null, $3) as r", [c.org, ask.waiver_id, key()]);
-    expect(await visitRow(r.id)).toMatchObject({ stage: "payment", pay_choice: "unpaid" });
+    expect(await visitRow(r.id)).toMatchObject({ stage: "waiting", pay_choice: "unpaid" });
     expect(await bills(r.id)).toMatchObject([{ status: "issued", total_minor: "5000" }]);
 
     // The approver's own Free: at once, with a 0 receipt for Finance.
@@ -318,9 +308,9 @@ describe("the stage log and going back", () => {
     const moves = await asSuperuser<{ from_stage: string; to_stage: string; reason: string | null; actor_user_id: string | null }>(
       "select from_stage, to_stage, reason, actor_user_id from stage_moves where visit_id = $1 and lab_order_id is null order by occurred_at",
       [v.id]);
-    expect(moves.rows.map((m) => [m.from_stage, m.to_stage, m.reason])).toEqual([["expected", "payment", null],
-      ["payment", "waiting", null], ["waiting", "with_doctor", null], ["with_doctor", "waiting", "Appelé par erreur"]]);
-    expect(moves.rows.map((m) => m.actor_user_id)).toEqual([c.reception.user, c.cashier.user, c.doctor.user, c.doctor.user]);
+    expect(moves.rows.map((m) => [m.from_stage, m.to_stage, m.reason])).toEqual([["expected", "waiting", null],
+      ["waiting", "with_doctor", null], ["with_doctor", "waiting", "Appelé par erreur"]]);
+    expect(moves.rows.map((m) => m.actor_user_id)).toEqual([c.reception.user, c.doctor.user, c.doctor.user]);
     // Payment is not left backwards once decided.
     await expect(call(c.doctor.user, "select public.step_back($1, $2, null, $3, 'Encore une fois', $4) as r",
       [c.org, v.id, (await visitRow(v.id)).row_version, key()])).rejects.toThrow("INVALID_TRANSITION");

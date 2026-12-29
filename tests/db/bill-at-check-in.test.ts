@@ -16,7 +16,7 @@ const register = (user: string, org: string, facility: string, family: string) =
     [org, facility, family, key()]).then((r) => r.rows[0]!.r.patient_id);
 const checkIn = (user: string, org: string, facility: string, patient: string, type = "consultation", idem = key()) =>
   asUser<{ r: { id: string } }>(user,
-    "select public.check_in_patient($1, $2, $3, $4, 'normal', 'triage', null, null, $5) as r",
+    "select test_support.check_in_patient($1, $2, $3, $4, 'normal', 'triage', null, null, $5) as r",
     [org, facility, patient, type, idem]).then((r) => r.rows[0]!.r);
 const service = (user: string, org: string, name: string, amount: number, category = "consultation") =>
   asUser<{ r: Service }>(user, "select public.create_service($1, $2, null, $3, $4, $5) as r",

@@ -1,6 +1,6 @@
 # 0018 — In the laboratory, payment is a status checked once, at check-in
 
-- **Status:** accepted (product owner, 29 December 2026). Laboratory only; Today keeps To pay until its own phase.
+- **Status:** accepted (product owner, 29 December 2026). Laboratory only; Today follows in ADR 0019.
 - **Context:** To pay was a step of the laboratory. A request could only be waiting for money or waiting for a sample, so staff had to
   know who does what next, and a paid patient who was not there yet stood at Take sample.
 - **Decision** (changes ADR 0011, 0012 and 0017 for the laboratory):

@@ -5,16 +5,17 @@ import { SelectField } from "@/components/ui/Field";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { newIdempotencyKey } from "@/lib/supabase";
+import { useClinic } from "@/lib/clinic-context";
 import {
-  checkInPatient, listSiteClinicians, listSiteDepartments, loadSites, VISIT_TYPES,
+  listSiteClinicians, listSiteDepartments, loadSites, VISIT_TYPES,
   type Clinician, type Site, type Visit, type VisitType, type WaitingFor,
 } from "./api";
 import { rememberedSite, rememberSite } from "./site";
+import { useCheckIn } from "./use-check-in";
 
-/** 03.05 / 03.06: check a patient in. Urgent patients are never held up by anything. */
-export function CheckInForm({ organizationId, patientId, onDone, onCancel }: {
-  organizationId: string; patientId: string; onDone: (v: Visit, siteName: string) => void; onCancel: () => void;
+/** 03.05 / 03.06: check a patient in, with the same payment check as Today (ADR 0019). Urgent patients are never held up by it. */
+export function CheckInForm({ organizationId, patientId, name, onDone, onCancel }: {
+  organizationId: string; patientId: string; name: string; onDone: (v: Visit, siteName: string) => void; onCancel: () => void;
 }) {
   const { t } = useI18n();
   useI18nArea("queue"); // its error messages (03.08), downloaded in the background
@@ -28,8 +29,12 @@ export function CheckInForm({ organizationId, patientId, onDone, onCancel }: {
   const [departmentId, setDepartmentId] = useState("");
   const [assigned, setAssigned] = useState("");
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [requestKey] = useState(newIdempotencyKey);
+  const { clinic } = useClinic();
+  const site = sites?.find((s) => s.id === facilityId);
+  const { checkIn, busy, dialogs } = useCheckIn({
+    organizationId, siteId: facilityId, timeZone: site?.timezone ?? "UTC", has: (p) => clinic?.permissions.has(p) ?? false,
+    onArrived: (r) => onDone(r.visit, site?.name ?? ""), onFailed: (caught) => setError(errorMessageKey(caught)),
+  });
 
   useEffect(() => {
     loadSites(organizationId).then((list) => {
@@ -44,26 +49,18 @@ export function CheckInForm({ organizationId, patientId, onDone, onCancel }: {
       .then(([d, c]) => { setDepartments(d); setClinicians(c); }, (caught: unknown) => setError(errorMessageKey(caught)));
   }, [organizationId, facilityId]);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true);
     setError(null);
-    try {
-      rememberSite(organizationId, facilityId);
-      const visit = await checkInPatient(organizationId, {
-        facilityId, patientId, visitType, urgent: urgent || visitType === "emergency", waitingFor,
-        departmentId: departmentId || null, assignedMembershipId: assigned || null,
-      }, requestKey);
-      onDone(visit, sites?.find((s) => s.id === facilityId)?.name ?? "");
-    } catch (caught) {
-      setError(errorMessageKey(caught));
-      setBusy(false);
-    }
+    rememberSite(organizationId, facilityId);
+    checkIn({ name, visitType, urgent: urgent || visitType === "emergency", target: { patient: { patientId, visitType, waitingFor,
+      departmentId: departmentId || null, assignedMembershipId: assigned || null } } });
   }
 
   if (!sites) return <p className="text-muted">{t("common.loading")}</p>;
   return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+    <>
+    <form onSubmit={submit} className="flex flex-col gap-4">
       {error && <Alert>{t(error)}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">
         {sites.length > 1 && (
@@ -115,5 +112,7 @@ export function CheckInForm({ organizationId, patientId, onDone, onCancel }: {
         <Button type="submit" disabled={busy || !facilityId}>{busy ? t("common.loading") : t("checkin.submit")}</Button>
       </div>
     </form>
+    {dialogs}
+    </>
   );
 }

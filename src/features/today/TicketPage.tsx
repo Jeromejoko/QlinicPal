@@ -23,11 +23,11 @@ function Ticket() {
   const { t } = useI18n();
   const { ticketKey = "" } = useParams();
   const navigate = useNavigate();
-  const { canSee, has, board, dueToday, error, toast, say, refresh, ctx, organizationId } = useToday();
-  const changed = useCallback<OnChanged>((conflict, notice, stay = false) => {
+  const { canSee, has, board, dueToday, error, toast, hold, clear, say, refresh, ctx, organizationId } = useToday();
+  const changed = useCallback<OnChanged>((conflict, notice, stay = false, undo) => {
     if (conflict) { say(t("queue.changed"), "warn"); void refresh(); return; }
     if (stay) { if (notice) say(notice); void refresh(); return; }
-    void navigate("/today", { state: notice ? { notice } : null });
+    void navigate("/today", { state: notice ? { notice, undo } : null });
   }, [navigate, refresh, say, t]);
 
   if (organizationId && !canSee) return <Navigate to="/today" replace />;
@@ -45,7 +45,7 @@ function Ticket() {
         : booked ? <ExpectedTicket key={bookedKey(booked)} card={booked} ctx={ctx} onChanged={changed}>{show}</ExpectedTicket>
           : due ? <DueTicket key={dueKey(due)} item={due} ctx={ctx} onChanged={changed}>{show}</DueTicket>
             : board && <p className="text-muted" data-testid="ticket-gone">{t("today.ticketGone")}</p>}
-      <ToastBar toast={toast} />
+      <ToastBar toast={toast} onHold={hold} onClear={clear} />
     </div>
   );
 }

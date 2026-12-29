@@ -1,6 +1,7 @@
 # 0016 — Pay later stays pay later without a price; one check-in for a walk-in
 
-- **Status:** accepted (product owner, 29 December 2026, after the first demo visit)
+- **Status:** accepted (product owner, 29 December 2026, after the first demo visit); ADR 0019: Paid and Nothing to pay are no longer said on
+  Today, and check-in asks for the payment
 - **Context:** ADR 0011 passed a visit as "Already covered" whenever nothing was due, whatever was chosen. With no price linked to
   the visit type, "Emergency, pay later" was recorded as covered, its reason was lost, the ticket said Paid, and nothing in
   Finance called for a bill. A walk-in chosen in the Check in window had to be checked in a second time on the board.

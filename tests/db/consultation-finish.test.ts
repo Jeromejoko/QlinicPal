@@ -62,7 +62,7 @@ async function clinic(label: string) {
     const card = await call<{ walk_in_id: string }>(reception.user, "select public.add_walk_in_card($1, $2, $3, $4) as r",
       [c.org, c.facility, patientId, key()]);
     const v = await call<{ id: string }>(reception.user,
-      "select public.arrive_visit($1, $2, null, null, $3, false, 'none', null, null, null, null, null, null, $4, null) as r",
+      "select test_support.arrive_visit($1, $2, null, null, $3, false, 'none', null, null, null, null, null, null, $4, null) as r",
       [c.org, c.facility, card.walk_in_id, key()]);
     await pay({ visit: v.id }, 5000);
     await start(v.id, by);

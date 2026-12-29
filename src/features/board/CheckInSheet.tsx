@@ -10,17 +10,19 @@ import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { UNPAID_REASONS, type UnpaidReason } from "@/features/board/stages";
-import type { CheckInChoice } from "./check-in";
+import type { CheckInChoice } from "./check-in-choice";
+import { UNPAID_REASONS, type UnpaidReason } from "./stages";
 
 const DONE: FlowState = { journey: "waiting_doctor", payTag: null, dueMinor: 0, hasVitals: false, paymentRequired: false };
 
 /**
- * "Payment not received" (ADR 0018): shown when an unpaid request is checked in. Take payment (which then checks in), Continue
- * unpaid with a reason, or Cancel, which leaves the request at Requested. `onlyPay`: the payment alone, from the request's page.
+ * "Payment not received" (ADR 0018, 0019), the same on Today and Laboratory: shown when a check-in is not paid. Take payment (which
+ * then checks in), Continue unpaid with a reason, or Cancel, which changes nothing. `onlyPay`: the payment alone, from the page.
  */
-export function CheckInSheet({ name, tests, dueMinor, currency, organizationId, siteId, mayPay, freeAsked, reason: first, onlyPay = false, submit, onClose }: {
-  name: string; tests: string; dueMinor: number; currency: string; organizationId: string; siteId: string; mayPay: boolean;
+export function CheckInSheet({ name, what, dueMinor, currency, organizationId, siteId, mayPay, freeAsked, reason: first, onlyPay = false, submit, onClose }: {
+  name: string;
+  /** The tests, or the type of visit. */
+  what: { label: string; text: string }; dueMinor: number; currency: string; organizationId: string; siteId: string; mayPay: boolean;
   /** Free care is asked for: no money is taken until it is answered. */
   freeAsked: boolean; reason: UnpaidReason | null; onlyPay?: boolean;
   submit: (c: CheckInChoice, idempotencyKey: string) => Promise<void>; onClose: () => void;
@@ -37,7 +39,7 @@ export function CheckInSheet({ name, tests, dueMinor, currency, organizationId, 
         <>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[15px]">
             <dt className="text-muted">{t("checkIn.patient")}</dt><dd className="font-semibold break-words" data-testid="sheet-patient">{name}</dd>
-            <dt className="text-muted">{t("checkIn.test")}</dt><dd className="break-words" data-testid="sheet-test">{tests}</dd>
+            <dt className="text-muted">{what.label}</dt><dd className="break-words" data-testid="sheet-what">{what.text}</dd>
             <dt className="text-muted">{t("checkIn.due")}</dt>
             <dd className="font-bold tabular-nums" data-testid="sheet-due">{money(dueMinor, currency as CurrencyCode)}</dd>
           </dl>

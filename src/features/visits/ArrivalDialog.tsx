@@ -13,9 +13,10 @@ import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import type { VisitStage } from "@/features/board/stages";
-import { addWalkInCard, arriveVisit, listWaiverApprovers, mayArrive, PAY_CHOICES, payChoices, requestVisitWaiver, settleVisit,
-  type Arrival, type BookedCard, type PayChoice } from "./board";
-import { EmergencyDialog, NoPriceDialog } from "./CheckInDialogs";
+import { addWalkInCard, listWaiverApprovers, mayArrive, PAY_CHOICES, payChoices, requestVisitWaiver, settleVisit,
+  type BookedCard, type PayChoice } from "./board";
+import type { UndoCheckIn } from "./check-in";
+import { useCheckIn } from "./use-check-in";
 import { checkInService, desk, mayCheckIn, type OtherService, type QueueService, type ServiceSetting } from "./services";
 import { BillLaterForm, FlowDialog, TakePaymentForm } from "./FlowDialogs";
 import { takeVisitPayment, type FlowState, type QuickMethod } from "./flow";
@@ -42,20 +43,21 @@ export interface VitalsDraft { measures: Measures; note: string }
 const HELD: FlowState = { journey: "waiting_doctor", payTag: null, dueMinor: 0, hasVitals: false, paymentRequired: false };
 
 /**
- * "Check in": find or register the patient, who gets a ticket at once: To pay, or Waiting when nothing is due (ADR 0016).
- * Someone expected today is checked in on their own appointment, so nobody is on the board twice. With no price linked, the
- * patient stays in Expected and the person chooses what to do.
+ * "Check in": find or register the patient, who gets a ticket and is in Waiting. With money owed or no price linked, the person
+ * chooses what to do (ADR 0019); the patient is in Expected meanwhile, and stays there when nothing is chosen. Someone expected
+ * today is checked in on their own appointment, so nobody is on the board twice.
  */
-export function WalkInDialog({ organizationId, siteId, has, services = [], booked = [], onClose, onAdded, onExpected }: {
-  organizationId: string; siteId: string; has: (p: string) => boolean;
+export function WalkInDialog({ organizationId, siteId, timeZone, has, services = [], booked = [], onClose, onAdded, onExpected }: {
+  organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
   /** The clinic's services that are on (queue-services.md); Consultation only when empty. */
   services?: ServiceSetting[];
   /** Who is expected today at this site. */
   booked?: BookedCard[];
   onClose: () => void;
   /** Checked in with this ticket; `service` when the patient went straight to Lab, Pharmacy or Imaging, else its step. */
-  onAdded: (name: string, ticket: string, to: { service: OtherService } | { stage: VisitStage }) => void;
-  /** Closed without checking in a patient who now waits in Expected (no price). */
+  onAdded: (name: string, ticket: string, to: { service: OtherService } | { stage: VisitStage },
+    how?: { paid: boolean; undo: UndoCheckIn | null }) => void;
+  /** Closed without checking in a patient who now waits in Expected. */
   onExpected: () => void;
 }) {
   const { t } = useI18n();
@@ -66,29 +68,26 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], booke
   const choices = services.filter((s) => s.enabled && mayCheckIn(s.service, has));
   const [service, setService] = useState<QueueService>(() => (desk(has) ? "consultation" : choices[0]?.service ?? "consultation"));
   const [urgent, setUrgent] = useState(false);
-  const [waiting, setWaiting] = useState<{ arrival: Pick<Arrival, "appointment" | "walkInId">; name: string; visitType: string } | null>(null);
-  const [emergency, setEmergency] = useState(false);
+  // The patient found is on Expected from here on: closing says so.
+  const [expected, setExpected] = useState(false);
+  const arrival = useCheckIn({
+    organizationId, siteId, timeZone, has, onClosed: onExpected,
+    onArrived: (r, a, paid) => onAdded(a.name, r.ticket, { stage: r.stage },
+      { paid, undo: r.canUndo ? { id: r.visit.id, rowVersion: r.visit.rowVersion, name: a.name } : null }),
+    onFailed: (caught) => { setError(errorMessageKey(caught)); setBusy(false); },
+  });
 
-  async function arrive(w: NonNullable<typeof waiting>, reason: string | null) {
-    const v = await arriveVisit(organizationId, { facilityId: siteId, urgent: !!reason, settle: reason ? "emergency" : "none",
-      waiveReason: reason, ...w.arrival }, newIdempotencyKey());
-    onAdded(w.name, v.serviceLabel ?? "", { stage: v.stage });
-  }
   async function add(patient: ChosenPatient) {
     setBusy(true);
     setError(null);
     try {
       if (service === "consultation") {
         const card = booked.filter((b) => b.patient.id === patient.id).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
-        const arrival = card?.appointmentId ? { appointment: { id: card.appointmentId, rowVersion: card.rowVersion } }
+        const target = card?.appointmentId ? { appointment: { id: card.appointmentId, rowVersion: card.rowVersion } }
           : { walkInId: card?.walkInId ?? await addWalkInCard(organizationId, siteId, patient.id, newIdempotencyKey()) };
-        const w = { arrival, name: patient.name, visitType: card?.appointmentType ?? "consultation" };
-        try {
-          await arrive(w, null);
-        } catch (caught) {
-          if (errorMessageKey(caught) !== "error.NO_SERVICE_PRICE") throw caught;
-          setWaiting(w);
-        }
+        setExpected(true);
+        arrival.checkIn({ target, name: patient.name, visitType: card?.appointmentType ?? "consultation",
+          reason: card?.storedChoice === "invoiced" ? "insurance" : null });
       } else {
         const v = await checkInService(organizationId, siteId, patient.id, service, urgent, newIdempotencyKey());
         onAdded(patient.name, v.label, { service });
@@ -99,15 +98,11 @@ export function WalkInDialog({ organizationId, siteId, has, services = [], booke
     }
   }
 
-  if (waiting && emergency) {
-    return <EmergencyDialog name={waiting.name} onClose={onExpected} onSubmit={(reason) => arrive(waiting, reason)} />;
-  }
-  if (waiting) {
-    return <NoPriceDialog name={waiting.name} visitType={waiting.visitType} has={has} onEmergency={() => setEmergency(true)} onClose={onExpected} />;
-  }
+  if (arrival.dialogs) return arrival.dialogs;
+  const close = expected && !busy ? onExpected : onClose;
   return (
-    <FlowDialog title={ops ? t("arrive.title") : ""} onClose={onClose} testId="walk-in-dialog" wide
-      footer={<Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>}>
+    <FlowDialog title={ops ? t("arrive.title") : ""} onClose={close} testId="walk-in-dialog" wide
+      footer={<Button variant="secondary" onClick={close}>{t("common.cancel")}</Button>}>
       {!ops ? <p className="text-muted">{t("common.loading")}</p> : (
         <>
           {choices.length > 1 && (

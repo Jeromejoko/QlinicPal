@@ -607,6 +607,14 @@ No permission changes. The laboratory has no To pay step: whoever may put a lab 
 a reason, checked by the server. Undo needs the same rights, and `lab.specimen.manage` for a sample. Finance → Unpaid, for whoever sees
 bills, says why and who let it.
 
+#### Check-in on Today (ADR 0019)
+No permission changes. Today has no To pay step and the database no longer refuses an unpaid consultation reaching the doctor
+(`PAYMENT_REQUIRED`). Whoever checks patients in today does it with `check_in_visit`: with money owed the server wants the payment
+(`payment.record`), a reason, Free (asked of an approver, or at once with `discount.approve`) or an invoice (`invoice.bill_later`).
+Payment afterwards: `pay_visit` (`payment.record`). Undo, two minutes: whoever may check in. `visit_check_ins` is not readable by staff
+directly. Audit: `visit.arrived`, `visit.undo_check_in`.
+**Tests:** `tests/db/today-check-in.test.ts`.
+
 #### Results on the Laboratory board (ADR 0012)
 A result a doctor asked for leaves **Ready** when that doctor opens it (`get_lab_order`, `get_lab_report`, with the rights they
 already need); anyone else opening it changes nothing. "Given to patient" stays with the lab. Finance → Unpaid says what a

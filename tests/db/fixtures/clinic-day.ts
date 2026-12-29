@@ -89,10 +89,6 @@ export async function runClinicDay(label = "Clinic-Day") {
   let inv = await call(cashier.user, "select public.start_invoice($1, $2, $3) as r", [org, visitId, key()]);
   inv = await call(cashier.user, "select public.add_invoice_item($1, $2, $3, $4, 1, $5) as r", [org, inv.id, inv.row_version, consultation.id, key()]);
 
-  // ── D12: the doctor cannot call before the consultation is paid ──
-  await expect(call(doctor.user, "select public.move_visit($1, $2, $3, 'call', null, $4) as r",
-    [org, visitId, (await current()).row_version, key()])).rejects.toThrow();
-
   // ── Cashier: open the register and take cash ──
   const session = await call(cashier.user, "select public.open_cash_session($1, $2, 10000, null, $3) as r", [org, facility, key()]);
   inv = await call(cashier.user, "select public.issue_invoice($1, $2, $3, $4) as r", [org, inv.id, inv.row_version, key()]);

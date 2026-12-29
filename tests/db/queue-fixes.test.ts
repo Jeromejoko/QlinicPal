@@ -61,7 +61,7 @@ async function clinic(label: string) {
     const card = await call<{ walk_in_id: string }>(reception.user, "select public.add_walk_in_card($1, $2, $3, $4) as r",
       [c.org, c.facility, p, key()]);
     return call<{ id: string; service_label: string; pay_choice: string; line_number: number }>(o.by ?? reception.user,
-      "select public.arrive_visit($1, $2, null, null, $3, $4, $5, null, null, null, $6, $7, null, $8, $9, $10) as r",
+      "select test_support.arrive_visit($1, $2, null, null, $3, $4, $5, null, null, null, $6, $7, null, $8, $9, $10) as r",
       [c.org, c.facility, card.walk_in_id, o.urgent ?? false, o.settle ?? "none",
         o.settle === "bill" ? "employer" : null, o.settle === "bill" ? "Brasseries Test SA" : null, key(),
         o.reason ?? null, o.approver ?? null]);
@@ -196,9 +196,7 @@ describe("waivers", () => {
     expect(v.pay_choice).toBe("waived");
     let card = (await board(c.reception.user, c.org, c.facility)).visits[0]!;
     expect(card).toMatchObject({ waiver: "pending", settled: false });
-    // 03.08d: a pending waiver holds the card at Payment (the doctor waits), and no money can be taken meanwhile.
-    await expect(call(c.doctor.user, "select public.start_visit($1, $2, $3, $4) as r", [c.org, v.id, await version(v.id), key()]))
-      .rejects.toThrow("PAYMENT_REQUIRED");
+    // No money can be taken meanwhile; the patient waits for the doctor as any other (ADR 0019).
     await expect(c.pay(v.id)).rejects.toThrow("WAIVER_PENDING");
     // Finance → Approvals lists it for the approver only.
     const pending = await call<{ waiver_id: string; reason: string }[]>(c.owner, "select public.list_pending_waivers($1) as r", [c.org]);

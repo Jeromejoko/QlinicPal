@@ -29,7 +29,7 @@ Record these in a new ADR and update the documents they touch, in the pull reque
 Where a picture differs from these, the document wins.
 - **Permissions** (`docs/04-Roles-and-Permissions.md`): no permission changes. Only show each role its own pages.
   The cashier takes money, not the receptionist or pharmacist, unless a person holds that role too. Someone who may not
-  take the payment sees "Waiting for payment" instead of the "Take payment" button. An owner sees no clinical notes.
+  take the payment reads whom to ask (on Pharmacy: "Waiting for payment"). An owner sees no clinical notes.
 - **Payment gate** (ADR 0011): Paid, Free, Billed to invoice, Emergency pay later, Already covered. Emergency care is
   never held.
 - Names on tickets (ADR 0007), signed notes, audit log, tenant isolation, idempotency.
@@ -60,7 +60,8 @@ Seen in the demo clinic on production on 28 December 2026 at 05:15 (Amsterdam), 
 Add a test for each. Say if a production database step is needed; the product owner runs it.
 
 ## Phase 2: Today and Laboratory
-- Merge Queue into Today and redirect `/visits`. Steps: Expected, To pay, Waiting, With doctor, Done.
+- Merge Queue into Today and redirect `/visits`. Steps (since ADR 0019): Expected, Waiting, With doctor, Done. Payment is
+  the word "Unpaid" on the ticket, checked once at check-in.
 - Follow-up is a visit type shown on the ticket, not a tab. Keep Backlog as a small filter (since ADR 0017: a text tab beside Queue), with the follow-ups still to
   schedule and older lab requests.
 - Laboratory lists (since ADR 0018): Requested, In lab (Take sample, Enter result, Check result), Ready. Payment is the word

@@ -43,6 +43,9 @@ language, sign out. Staff is in Settings.
    / Walk-in: from the patient record, check in; priority *urgent* when needed.
 5. **Aujourd'hui** : tous les patients du jour, un ticket chacun, un bouton par ticket ; touchez le ticket pour les autres
    actions. / **Today**: every patient of the day, one ticket and one button each; tap a ticket for the other actions.
+   S'il reste à payer, l'arrivée demande : **Encaisser**, ou **Continuer sans paiement** avec un motif. « Impayé » reste sur le ticket
+   jusqu'au paiement ; il n'arrête jamais le médecin. / When money is owed, check-in asks: **Take payment**, or **Continue unpaid** with a
+   reason. "Unpaid" stays on the ticket until it is paid; it never stops the doctor.
 
 ## Infirmier / Nurse
 1. **Aujourd'hui** : appelez le patient, saisissez les constantes, puis envoyez-le au médecin.
@@ -67,8 +70,8 @@ language, sign out. Staff is in Settings.
    its ticket, "Sale 012" → Give medicine. Unpaid on the same day: Cancel the sale.
 
 ## Médecin / Doctor
-1. **Aujourd'hui** → **Commencer** : la consultation s'ouvre (une consultation non payée ne peut pas commencer, sauf urgence).
-   / **Today** → **Start**: the consultation opens (an unpaid consultation cannot start, except emergencies).
+1. **Aujourd'hui** → **Commencer** : la consultation s'ouvre (« Impayé » ne vous arrête pas).
+   / **Today** → **Start**: the consultation opens ("Unpaid" does not stop you).
 2. Écrivez : motif, ce que vous constatez, diagnostic, examens, médicaments. Tout s'enregistre tout seul. Antécédents,
    conseils, orientation et certificats : **Ajouter autre chose**. / Write: why they came, what you found, diagnosis,
    tests, medicines. It saves by itself. History, advice, referral and certificates: **Add more**.

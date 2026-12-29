@@ -1,21 +1,11 @@
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/Button";
-import { ReasonDialog } from "@/features/board/ReasonDialog";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { FlowDialog } from "./FlowDialogs";
 
 /** The visit types that can have a price at check-in (Settings → Services and prices → Billed at check-in). */
 const LINKED_TYPES = ["consultation", "follow_up", "emergency", "procedure"] as const;
-
-/** "Emergency check-in": why, then to the doctor at once, to pay later. Software never holds an emergency. */
-export function EmergencyDialog({ name, onClose, onSubmit }: { name: string; onClose: () => void; onSubmit: (reason: string) => Promise<void> }) {
-  const { t } = useI18n();
-  return (
-    <ReasonDialog title={t("stage.emergencyTitle", { name })} help={t("stage.emergencyHelp")} confirm={t("stage.emergencyConfirm")}
-      testId="emergency-dialog" danger onClose={onClose} onSubmit={onSubmit} />
-  );
-}
 
 /**
  * No price is linked to this type of visit: link one (straight to its line in Settings, for whoever may change it; the

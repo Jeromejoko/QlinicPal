@@ -193,6 +193,14 @@
   "doctor",
   "lab_technician"
  ],
+ "check_in_visit": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "check_patient_import": [
   "owner",
   "clinic_admin",
@@ -1080,6 +1088,10 @@
   "cashier",
   "inventory_officer"
  ],
+ "pay_visit": [
+  "owner",
+  "cashier"
+ ],
  "place_purchase_order": [
   "owner",
   "inventory_officer"
@@ -1623,6 +1635,14 @@
   "lab_technician"
  ],
  "undo_message_sent": [],
+ "undo_visit_check_in": [
+  "owner",
+  "clinic_admin",
+  "receptionist",
+  "cashier",
+  "nurse",
+  "doctor"
+ ],
  "update_background_item": [
   "nurse",
   "doctor"

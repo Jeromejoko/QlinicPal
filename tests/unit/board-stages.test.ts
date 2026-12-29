@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  allowedOutcomes, gateBadge, LAB_LISTS, LAB_STAGES, labMainAction, mayDecide, labStageOf, labStepsBack, urgentFirst, visitMainAction, visitStageOf, visitStepsBack,
+  allowedOutcomes, gateBadge, LAB_LISTS, LAB_STAGES, labMainAction, mayDecide, labStageOf, labStepsBack, urgentFirst, VISIT_STAGES, visitMainAction, visitStageOf, visitStepsBack,
   waitingMinutes,
 } from "@/features/board/stages";
 
@@ -57,8 +57,8 @@ describe("stages and badges", () => {
 });
 
 describe("one main button per card", () => {
-  const card = (stage: "payment" | "waiting" | "with_doctor" | "done", waiver: string | null = null) =>
-    ({ stage, service: "consultation", waiver, status: "checked_in" });
+  const card = (stage: "payment" | "waiting" | "with_doctor" | "done", waiver: string | null = null, unpaid = false) =>
+    ({ stage, service: "consultation", waiver, status: "checked_in", unpaid });
   it("Take payment, Start, Finish; at To pay only for those who take money", () => {
     expect(visitMainAction(card("payment"), cashier)).toBe("payment");
     // Reception and doctors read "Waiting for payment"; the ticket's page still offers invoice, free or an emergency.
@@ -73,6 +73,18 @@ describe("one main button per card", () => {
     expect(visitMainAction(card("with_doctor"), doctor)).toBe("close");
     expect(visitMainAction(card("with_doctor"), reception)).toBeNull();
     expect(visitMainAction(card("done"), owner)).toBeNull();
+  });
+  it("Unpaid never takes the place of Start or Finish; whoever only takes money gets Take payment (ADR 0019)", () => {
+    expect(VISIT_STAGES).toEqual(["expected", "waiting", "with_doctor", "done"]);
+    for (const stage of ["waiting", "with_doctor"] as const) {
+      const main = stage === "waiting" ? "call_in" : "close";
+      expect(visitMainAction(card(stage, null, true), doctor)).toBe(main);
+      expect(visitMainAction(card(stage, null, true), owner)).toBe(main);
+      expect(visitMainAction(card(stage, null, true), cashier)).toBe("payment");
+      expect(visitMainAction(card(stage, "pending", true), cashier)).toBeNull();
+      expect(visitMainAction(card(stage), cashier)).toBeNull();
+    }
+    expect(visitMainAction(card("done", null, true), owner)).toBeNull();
   });
   it("lab: Check in, Sample taken, then the request's page; Open for who may not take the step; payment is no step (ADR 0018)", () => {
     expect(LAB_STAGES).toEqual(["requested", "take_sample", "enter_result", "check_result", "give_result"]);

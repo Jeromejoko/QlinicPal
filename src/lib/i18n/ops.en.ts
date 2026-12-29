@@ -646,6 +646,8 @@ export const opsEn = {
   "board.showDone": "Show who left today",
   "board.hideDone": "Hide",
   "board.ticketGiven": "{name} has ticket {ticket}.",
+  "board.paidTicketGiven": "Payment received. {name} has ticket {ticket}.",
+  "board.checkInUndone": "{name} is back in Expected.",
   "board.choice.waived": "Waive",
   "board.choiceHelp.waived": "No charge. Needs a reason and someone else who approves discounts.",
   "board.stop.lab": "Lab",

@@ -7,9 +7,10 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass } from "@/components/ui/styles";
 import { TextTabs } from "@/components/ui/TextTabs";
 import { AppointmentsToCome, FollowUpsToCome } from "@/features/board/Backlog";
-import { StageBoard, TicketCard } from "@/features/board/Board";
-import { oneOf, urgentFirst, VISIT_STAGES, type VisitStage } from "@/features/board/stages";
+import { Filters, StageBoard, TicketCard } from "@/features/board/Board";
+import { OLD_VISIT_STAGES, oneOf, urgentFirst, VISIT_STAGES, type VisitStage } from "@/features/board/stages";
 import { bookedKey, mayArrive, type VisitCard } from "@/features/visits/board";
+import type { UndoCheckIn } from "@/features/visits/check-in";
 import { mayCheckIn } from "@/features/visits/services";
 import { Count } from "@/components/ui/Count";
 import { useMenuCounts } from "@/features/shell/menu-counts";
@@ -27,7 +28,7 @@ const LEGACY_COLUMN: Record<string, VisitStage> = { checked_in: "waiting", after
 
 /**
  * Today (docs/feature-specs/screen-standard-phase-2.md, ADR 0012), in place of the Queue: every patient of the day on one
- * board, Expected → To pay → Waiting → With doctor → Done. A follow-up is a visit type written on its ticket. Lab-only
+ * board, Expected → Waiting → With doctor → Done; payment is checked at check-in (ADR 0019). A follow-up is a visit type written on its ticket. Lab-only
  * patients are on Laboratory. A ticket has one button; tapping it opens its page with every other action. The server
  * checks the order of the steps and who may move a ticket. `?view=backlog` shows what is not for today;
  * `?arrive=walk-in`, `?focus=<appointment id>` and `?column=<step>` (a phone) are read once.
@@ -40,26 +41,27 @@ const TODAY_AREAS = ["ops", "queue"] as const;
 function Today() {
   const { t } = useI18n();
   const today = useToday();
-  const { organizationId, has, canSee, sites, siteId, chooseSite, board, dueToday, error, toast, say, refresh, ctx, timeZone } = today;
+  const { organizationId, has, canSee, sites, siteId, chooseSite, board, dueToday, error, toast, hold, clear, say, tell, refresh, ctx, timeZone } = today;
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const backlog = params.get("view") === "backlog";
   const [stage, setStage] = useState<string | null>(() => {
     const c = params.get("column") ?? "";
-    return LEGACY_COLUMN[c] ?? oneOf(VISIT_STAGES, c);
+    return LEGACY_COLUMN[c] ?? oneOf(OLD_VISIT_STAGES, c);
   });
+  const [owing, setOwing] = useState<"all" | "unpaid">("all");
   const { counts, refresh: recount } = useMenuCounts();
   const [walkIn, setWalkIn] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
 
   // What a ticket's page did, said here once it is back.
-  const notice = (location.state as { notice?: string } | null)?.notice;
+  const { notice, undo } = (location.state as { notice?: string; undo?: UndoCheckIn } | null) ?? {};
   useEffect(() => {
     if (!notice) return;
-    say(notice);
+    tell(notice, undo);
     void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-  }, [notice, say, navigate, location.pathname, location.search]);
+  }, [notice, undo, tell, navigate, location.pathname, location.search]);
 
   // "Check in" from another page, or a booked patient to show (an older "?arrive=<id>" link too).
   const wanted = params.get("focus") ?? params.get("arrive");
@@ -81,11 +83,11 @@ function Today() {
     setParams((p) => { p.delete("column"); return p; }, { replace: true });
   }, [params, setParams]);
 
-  const changed = useCallback<OnChanged>((conflict, text) => {
+  const changed = useCallback<OnChanged>((conflict, text, _stay, back) => {
     if (conflict) say(t("queue.changed"), "warn");
-    else if (text) say(text);
+    else if (text) tell(text, back);
     void refresh();
-  }, [refresh, say, t]);
+  }, [refresh, say, tell, t]);
 
   const mayAdd = !!siteId && (mayArrive(has) || (board?.services ?? []).some((s) => s.service !== "consultation" && mayCheckIn(s.service, has)));
   const show = (v: TicketView) => <BoardTicket view={v} focused={focused === v.key} />;
@@ -97,6 +99,11 @@ function Today() {
   const cards = (list: VisitCard[]) => list.map((card) => (
     <VisitTicket key={card.id} card={card} ctx={ctx} onChanged={changed}>{show}</VisitTicket>
   ));
+  // An older link or tab may still ask for To pay: those patients are in Waiting now.
+  const stages: readonly VisitStage[] = board?.checkIn ? VISIT_STAGES : OLD_VISIT_STAGES;
+  const waiting = at("waiting");
+  const unpaid = waiting.filter((v) => (v.unpaidMinor ?? 0) > 0);
+  const waitingShown = owing === "unpaid" && board?.checkIn ? unpaid : waiting;
   const booked = urgentFirst(board?.booked ?? [], () => false, (b) => b.startsAt);
 
   return (
@@ -133,8 +140,8 @@ function Today() {
           <AppointmentsToCome key={`consultation-${siteId}`} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has} />
         </div>
       ) : (
-        <StageBoard label={t("nav.today")} testId="today-board" chosen={stage} onChoose={setStage}
-          stages={VISIT_STAGES.map((s) => s === "expected"
+        <StageBoard label={t("nav.today")} testId="today-board" chosen={stage === "payment" && board.checkIn ? "waiting" : stage} onChoose={setStage}
+          stages={stages.map((s) => s === "expected"
             ? {
               key: s, title: t("stage.expected"), count: booked.length + dueToday.length, empty: t("board.emptyExpected"),
               cards: <>
@@ -142,24 +149,31 @@ function Today() {
                 {dueToday.map((item) => <DueTicket key={dueKey(item)} item={item} ctx={ctx} onChanged={changed}>{show}</DueTicket>)}
               </>,
             }
+            : s === "waiting" && board.checkIn ? {
+              key: s, title: t("stage.waiting"), count: waiting.length, cards: cards(waitingShown),
+              empty: waitingShown.length > 0 ? null : t(owing === "unpaid" ? "stage.empty.unpaid" : "stage.empty.waiting"),
+              tools: <Filters testId="filter-waiting" label={t("lab.filter.payment")} value={owing} onChange={setOwing}
+                options={[{ key: "all", label: t("lab.filter.all"), count: waiting.length },
+                  { key: "unpaid", label: t("checkIn.unpaid"), count: unpaid.length }]} />,
+            }
             : { key: s, title: t(`stage.${s}`), count: at(s).length, empty: t(`stage.empty.${s}`), cards: cards(at(s)) })} />
       ))}
-      <ToastBar toast={toast} />
+      <ToastBar toast={toast} onHold={hold} onClear={clear} />
       <Suspense fallback={null}>
         {walkIn && organizationId && siteId && (
-          <WalkInDialog organizationId={organizationId} siteId={siteId} has={has} services={board?.services} booked={board?.booked}
+          <WalkInDialog organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has} services={board?.services} booked={board?.booked}
             onClose={() => setWalkIn(false)}
             onExpected={() => {
               setWalkIn(false);
               setStage("expected");
               void refresh();
             }}
-            onAdded={(name, ticket, to) => {
+            onAdded={(name, ticket, to, how) => {
               setWalkIn(false);
               if ("service" in to) say(t("svc.sent", { number: ticket, name, service: t(`svc.name.${to.service}`) }));
               else {
                 setStage(to.stage);
-                say(t("board.ticketGiven", { name, ticket }));
+                tell(t(how?.paid ? "board.paidTicketGiven" : "board.ticketGiven", { name, ticket }), how?.undo);
               }
               void refresh();
             }} />

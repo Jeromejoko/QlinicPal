@@ -151,9 +151,9 @@ describe("the whole visit (the brief's \"Done when\")", () => {
 
     const row = await asSuperuser<{ v: number }>("select row_version as v from appointments where id = $1", [appt.id]);
     const visit = await call<{ id: string }>(c.reception.user,
-      "select public.arrive_visit($1, $2, $3, $4, null, false, 'none', null, null, null, null, null, null, $5, null) as r",
+      "select test_support.arrive_visit($1, $2, $3, $4, null, false, 'none', null, null, null, null, null, null, $5, null) as r",
       [c.org, c.facility, appt.id, row.rows[0]!.v, key()]).then((r) => r.id);
-    expect(await onToday()).toEqual(["C-001 payment"]);
+    expect(await onToday()).toEqual(["C-001 waiting"]);
     await pay(visit, null, 5000);
     expect(await onToday()).toEqual(["C-001 waiting"]);
     const start = async () => call(c.doctor.user, "select public.start_visit($1, $2, $3, $4) as r", [c.org, visit, await version(visit), key()]);

@@ -20,7 +20,7 @@ import {
   listPatientAccess, loadRegistrationSetup, openPatientRecord,
   type AccessEntry, type PatientRecord, type RegistrationSetup,
 } from "./api";
-import { patientAge, patientName } from "./format";
+import { patientAge, patientName, titleCaseName } from "./format";
 import { Attachments } from "./Attachments";
 import { EmergencyContactsEditor, InsuranceEditor } from "./RecordEditors";
 import { PatientMessagesSection } from "./PatientMessagesSection";
@@ -325,7 +325,7 @@ export function PatientProfilePage() {
           ) : !view && editing === "checkin" && organizationId ? (
             <Card className="flex flex-col gap-4 p-5">
               <h2 className="text-lg font-bold">{t("checkin.title")}</h2>
-              <CheckInForm organizationId={organizationId} patientId={record.id}
+              <CheckInForm organizationId={organizationId} patientId={record.id} name={titleCaseName(record)}
                 onDone={(v, siteName) => {
                   setRecord({ ...record, activeVisit: { ...v, facilityName: siteName } });
                   setEditing(null);

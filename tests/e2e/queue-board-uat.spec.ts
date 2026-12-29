@@ -58,7 +58,7 @@ test("UAT-20 / UAT-21: Expected first, then the stages; Start is the button and 
   await signIn(page, state);
   await page.goto("/today");
   const titles = page.getByTestId("board-columns").locator("h2");
-  await expect(titles).toHaveText([/^Attendus/, /^À payer/, /^En attente/, /^Chez le médecin/, /^Terminé/]);
+  await expect(titles).toHaveText([/^Attendus/, /^En attente/, /^Chez le médecin/, /^Terminé/]);
   await expect(col(page, "expected").getByTestId("booked-card")).toContainText("Bello Fictif");
   await expect(col(page, "waiting").getByTestId("queue-card")).toContainText("Mballa Fictive");
   await expect(page.getByTestId("board-count-done")).toHaveText("0");

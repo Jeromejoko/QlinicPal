@@ -15,7 +15,8 @@ import { newIdempotencyKey } from "@/lib/supabase";
 import { canSetLabPrices, listLabTests, type LabTest } from "./api";
 import { FlagBadge } from "./FlagBadge";
 import { LabTabs } from "./LabTabs";
-import { BacklogList } from "@/features/board/Backlog";
+import { AlertText } from "@/features/board/CalmList";
+import { LabBacklog } from "@/features/board/LabBacklog";
 import { LabBoard } from "@/features/board/LabBoard";
 import { ToastBar } from "@/features/today/ToastBar";
 import { needsDoctor, requesterLabel, useLabSite } from "./lab-helpers";
@@ -77,8 +78,7 @@ export function LabWorklistPage() {
       {siteError && <Alert>{t(siteError)}</Alert>}
       {/* Requests of earlier days still to pay (they were in Today's Backlog before phase 5). */}
       {backlog && organizationId && siteId && (
-        <BacklogList key={siteId} board="lab" organizationId={organizationId} siteId={siteId} timeZone={timezone} has={has}
-          onChanged={(text) => { if (text) say(text); }} />
+        <LabBacklog key={siteId} organizationId={organizationId} siteId={siteId} timeZone={timezone} />
       )}
       {!backlog && organizationId && siteId && (
         <LabBoard organizationId={organizationId} siteId={siteId} timeZone={timezone} currency={clinic?.defaultCurrency ?? "XAF"} has={has}
@@ -161,8 +161,8 @@ export function PatientLine({ patient, extra, urgent }: { patient: LabPatient; e
         <span className="font-mono">{patient.patientNumber}</span> · {t(`patients.sex.${patient.sex}` as TranslationKey)} · {patientAge(t, patient)}
         {extra && <> · {extra}</>}
       </span>
-      {urgent && <Badge tone="danger">{t("labOrder.urgent")}</Badge>}
-      {patient.registeredAtLab && <Badge tone="neutral">{t("labx.registeredAtLab")}</Badge>}
+      {urgent && <AlertText>{t("labOrder.urgent")}</AlertText>}
+      {patient.registeredAtLab && <span className="text-sm text-muted">{t("labx.registeredAtLab")}</span>}
     </span>
   );
 }

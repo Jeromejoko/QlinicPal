@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { addDays, listFreeSlots, siteToday } from "@/features/appointments/api";
 import { titleCaseName } from "@/features/patients/format";
+import { useClock } from "@/features/today/format";
 import { FlowDialog } from "@/features/visits/FlowDialogs";
 import { drName } from "@/lib/doctor";
 import { errorMessageKey } from "@/lib/errors";
@@ -13,23 +13,16 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { listBacklog, scheduleFollowUp, type Backlog, type BacklogItem } from "./api";
-import { TicketCard } from "./Board";
-import type { BoardKind } from "./stages";
+import { byDayAndTime, dayText, daysBetween, FOLLOW_UP_GROUPS, followUpGroup, groupRows } from "./calm-list";
+import { AlertText, CalmRow, RowGroup } from "./CalmList";
 
-/**
- * Today's Backlog: what is not for today. Appointments after today; follow-ups to schedule (no day), with a later day or
- * time, or overdue; lab requests of earlier days still to pay. Read again every time Backlog opens.
- */
-export function BacklogList({ board, organizationId, siteId, timeZone, has, onChanged }: {
-  board: BoardKind; organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean;
-  onChanged: (text?: string) => void;
-}) {
-  const { t, locale } = useI18n();
+type Props = { organizationId: string; siteId: string; timeZone: string; has: (p: string) => boolean };
+
+/** One of Today's two lists of what is not for today, read again every time Backlog opens. */
+function useBacklog(organizationId: string, siteId: string, board: "consultation" | "follow_up") {
   const [list, setList] = useState<Backlog | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [scheduling, setScheduling] = useState<BacklogItem | null>(null);
   const latest = useRef(0);
-
   const read = useCallback(async () => {
     const request = ++latest.current;
     try {
@@ -41,89 +34,116 @@ export function BacklogList({ board, organizationId, siteId, timeZone, has, onCh
   }, [organizationId, siteId, board]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after the request returns
   useEffect(() => { void read(); }, [read]);
+  return { list, error, read };
+}
 
-  const dayLabel = (d: string) => new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
-    { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
-  const shortDay = (d: string) => new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
-    { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
-  const time = (iso: string) => new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB",
-    { hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
-
-  if (error) return <Alert>{t(error)}</Alert>;
-  if (!list) return <p className="text-muted">{t("common.loading")}</p>;
-  // Grouped: To schedule, Overdue, then by day.
-  const groups = new Map<string, BacklogItem[]>();
-  for (const item of list.items) {
-    const g = !item.day ? "to_schedule" : item.overdue ? "overdue" : item.day;
-    groups.set(g, [...(groups.get(g) ?? []), item]);
-  }
-  const order = [...groups.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const mayPlan = has("appointment.manage") || has("visit.close_clinical");
-
+function Section({ board, empty, children }: { board: "consultation" | "follow_up"; empty: boolean; children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <section className="flex flex-col gap-4" data-testid={`backlog-${board}`} aria-label={t(`backlog.title.${board}`)}>
       <h2 className="-mb-2 text-lg font-bold">{t(`backlog.title.${board}`)}</h2>
       <p className="text-sm text-muted">{t(`backlog.help.${board}`)}</p>
-      {list.items.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t("backlog.empty")}</p>}
-      {order.map((g) => (
-        <div key={g} className="flex flex-col gap-2" data-testid={`backlog-group-${g === "to_schedule" || g === "overdue" ? g : "day"}`}>
-          <h3 className="text-sm font-semibold text-muted">
-            {g === "to_schedule" ? t("backlog.toSchedule") : g === "overdue" ? t("backlog.overdue") : dayLabel(g)} · {groups.get(g)!.length}
-          </h3>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {groups.get(g)!.map((item) => {
-              const name = titleCaseName(item.patient);
-              const f = item.followUp;
-              if (item.kind === "lab_order") {
-                return (
-                  <li key={item.id}>
-                    <TicketCard testId="backlog-item" code={item.serviceLabel ?? item.orderNumber ?? ""} name={name}
-                      side={item.day ? shortDay(item.day) : null} detail={item.tests.join(", ")} to={`/lab/orders/${item.id}`}
-                      labels={item.urgent ? [{ key: "urgent", text: t("labOrder.urgent"), tone: "alert" }] : []}
-                      action={{ label: t("backlog.open"), to: `/lab/orders/${item.id}`, testId: "backlog-open", ariaLabel: `${t("backlog.open")} · ${name}` }} />
-                  </li>
-                );
-              }
-              return (
-                <li key={`${item.kind}-${item.id}`} data-testid="backlog-item"
-                  className={`flex flex-col gap-1 rounded-[14px] border border-line bg-surface p-3.5`}>
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold" title={name}>
-                      {has("patient.read") ? <Link to={`/patients/${item.patient.id}`} className="hover:underline">{name}</Link> : name}
-                    </span>
-                  </span>
+      {empty && <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{t("backlog.empty")}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** Appointments after today, by day. */
+export function AppointmentsToCome({ organizationId, siteId, timeZone, has }: Props) {
+  const { t, locale } = useI18n();
+  const { list, error } = useBacklog(organizationId, siteId, "consultation");
+  const clock = useClock(timeZone);
+  if (error) return <Alert>{t(error)}</Alert>;
+  if (!list) return <p className="text-muted">{t("common.loading")}</p>;
+  const today = list.today || siteToday(timeZone);
+  const days = [...new Set(list.items.map((i) => i.day ?? ""))].sort();
+  return (
+    <Section board="consultation" empty={list.items.length === 0}>
+      {days.map((d) => {
+        const items = list.items.filter((i) => (i.day ?? "") === d);
+        return (
+          <div key={d} className="flex flex-col gap-2" data-testid="backlog-group-day">
+            <h3 className="text-sm font-semibold text-muted">{d && dayText(d, today, locale, "long")} · {items.length}</h3>
+            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((item) => (
+                <li key={item.id} data-testid="backlog-item" className="flex flex-col gap-1 rounded-[14px] border border-line bg-surface p-3.5">
+                  <span className="truncate font-semibold"><PatientName item={item} link={has("patient.read")} /></span>
                   <span className="truncate text-sm text-muted">
-                    {[item.patient.patientNumber, item.startsAt ? time(item.startsAt) : null,
+                    {[item.patient.patientNumber, item.startsAt ? clock(item.startsAt) : null,
                       item.doctorName ? drName(t, item.doctorName) : null].filter(Boolean).join(" · ")}
                   </span>
-                  <span className="flex flex-wrap gap-1.5">
-                    {f && <Badge tone="neutral">{t(`backlog.when.${f.when}`)}</Badge>}
-                    {f?.labResults && <Badge tone={f.labResults === "ready" ? "success" : "warning"} data-testid="lab-results">
-                      {t(`followUp.results.${f.labResults}`)}</Badge>}
-                  </span>
-                  {f?.note && <span className="truncate text-sm text-muted" title={f.note}>{f.note}</span>}
-                  <span className="mt-1 flex flex-wrap gap-2">
-                    {f && f.when !== "time" && mayPlan && (
-                      <Button size="sm" variant="soft" onClick={() => setScheduling(item)} data-testid="backlog-schedule">
-                        {t("backlog.schedule")}</Button>
-                    )}
-                  </span>
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
+
+function PatientName({ item, link }: { item: BacklogItem; link: boolean }) {
+  const name = titleCaseName(item.patient);
+  return link ? <Link to={`/patients/${item.patient.id}`} title={name} className="hover:underline">{name}</Link> : <span title={name}>{name}</span>;
+}
+
+/** The server gives at most this many of a list. */
+const LIST_LIMIT = 500;
+
+/**
+ * Follow-ups to come (docs/feature-specs/calm-lists.md): one line each, in Overdue, This week, Later and No date yet. Every
+ * overdue one is shown; a follow-up without a time can be scheduled from its line.
+ */
+export function FollowUpsToCome({ organizationId, siteId, timeZone, has, onChanged }: Props & { onChanged: (text?: string) => void }) {
+  const { t, locale } = useI18n();
+  const { list, error, read } = useBacklog(organizationId, siteId, "follow_up");
+  const clock = useClock(timeZone);
+  const [scheduling, setScheduling] = useState<BacklogItem | null>(null);
+  if (error) return <Alert>{t(error)}</Alert>;
+  if (!list) return <p className="text-muted">{t("common.loading")}</p>;
+  const today = list.today || siteToday(timeZone);
+  const mayPlan = has("appointment.manage") || has("visit.close_clinical");
+  const groups = groupRows(byDayAndTime(list.items), FOLLOW_UP_GROUPS, (i) => followUpGroup(i.day, today));
+  // Two people with the same name are told apart by their patient number.
+  const names = list.items.map((i) => ({ id: i.patient.id, name: titleCaseName(i.patient) }));
+  const namesake = (item: BacklogItem) => names.some((n) => n.id !== item.patient.id && n.name === titleCaseName(item.patient));
+
+  return (
+    <Section board="follow_up" empty={list.items.length === 0}>
+      {list.items.length >= LIST_LIMIT && <Alert>{t("backlog.limit", { n: LIST_LIMIT })}</Alert>}
+      {groups.length > 0 && (
+        <div className="border-t border-line">
+          {groups.map(({ group, rows }) => (
+            <RowGroup key={group} testId={`backlog-group-${group}`} title={t(`backlog.group.${group}`)} rows={rows}
+              open={group === "overdue" || group === "week"} first={group === "overdue" ? rows.length : undefined}
+              row={(item) => {
+                const f = item.followUp;
+                const late = group === "overdue" ? daysBetween(item.day!, today) : 0;
+                return (
+                  <CalmRow key={`${item.kind}-${item.id}`} testId="backlog-item"
+                    name={<PatientName item={item} link={has("patient.read")} />}
+                    alert={late > 0 && <AlertText testId="row-late">{t(late === 1 ? "backlog.late.one" : "backlog.late.other", { n: late })}</AlertText>}
+                    detail={[namesake(item) ? item.patient.patientNumber : null, f?.note,
+                      f?.labResults ? t(`followUp.results.${f.labResults}`) : null].filter(Boolean).join(" · ")}
+                    when={item.day ? [dayText(item.day, today, locale), item.startsAt ? clock(item.startsAt) : null].filter(Boolean).join(", ") : null}
+                    action={f && !item.startsAt && mayPlan && (
+                      <Button size="sm" variant="soft" onClick={() => setScheduling(item)} data-testid="backlog-schedule"
+                        aria-label={`${t("backlog.schedule")} · ${titleCaseName(item.patient)}`}>{t("backlog.schedule")}</Button>
+                    )} />
+                );
+              }} />
+          ))}
         </div>
-      ))}
+      )}
       {scheduling?.followUp && (
         <ScheduleDialog item={scheduling} organizationId={organizationId} siteId={siteId} timeZone={timeZone}
           onClose={() => setScheduling(null)}
           onDone={() => { setScheduling(null); onChanged(t("backlog.scheduled", { name: titleCaseName(scheduling.patient) })); void read(); }} />
       )}
-    </section>
+    </Section>
   );
 }
-
-const rank = (g: string) => (g === "to_schedule" ? 0 : g === "overdue" ? 1 : 2);
 
 /** Schedule a follow-up: a day, and a time with its doctor if wanted (which books the appointment). */
 function ScheduleDialog({ item, organizationId, siteId, timeZone, onClose, onDone }: {
@@ -168,6 +188,8 @@ function ScheduleDialog({ item, organizationId, siteId, timeZone, onClose, onDon
     <FlowDialog title={t("backlog.scheduleTitle", { name: titleCaseName(item.patient) })} onClose={onClose} testId="schedule-dialog">
       <form onSubmit={(e) => void save(e)} className="flex flex-col gap-3">
         {error && <Alert>{t(error)}</Alert>}
+        <p className="text-sm text-muted" data-testid="schedule-about">
+          {[item.patient.patientNumber, f.note, f.doctorName ? drName(t, f.doctorName) : null].filter(Boolean).join(" · ")}</p>
         <TextField label={t("end.date")} type="date" value={day} min={addDays(today, 1)} max={addDays(today, 366)} required
           onChange={(e) => { setDay(e.target.value); setAt(null); setSlots(null); }} data-testid="schedule-day" />
         {f.membershipId && day && (

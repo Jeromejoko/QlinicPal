@@ -10,9 +10,11 @@ import type { TranslationKey } from "@/lib/i18n";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { useRefresh } from "@/lib/use-refresh";
 import { useWait } from "@/features/today/format";
+import { siteDate, siteToday } from "@/features/appointments/api";
 import { openLabGate } from "./api";
-import { StageBoard, TicketCard, type TicketLabel } from "./Board";
-import { gateBadge, LAB_STAGES, labMainAction, labStageOf, oneOf, GATE_OUTCOMES, urgentFirst,
+import { isOlderUnpaid } from "./calm-list";
+import { StageBoard, TicketCard, type TicketLabel, type TicketSignal } from "./Board";
+import { gateBadge, LAB_STAGES, labMainAction, labStageOf, oneOf, GATE_OUTCOMES, isCritical, labFirst,
   waitingMinutes, type LabMain, type LabStage } from "./stages";
 
 const GateDialog = lazy(() => import("./GateDialog").then((m) => ({ default: m.GateDialog })));
@@ -27,7 +29,8 @@ const MAIN_LABEL: Record<LabMain, TranslationKey> = {
  * The Laboratory board (docs/feature-specs/screen-standard-phase-2.md, ADR 0012): To pay → Take sample → Enter result →
  * Check result → Ready, one button per ticket. Taking the sample, entering, checking and giving results happen on the
  * request's page as before (doctor confirmation of abnormal results, critical alerts, result versions, sample labels
- * and reagents are unchanged). A finished request is in History. Urgent requests come first.
+ * and reagents are unchanged). A finished request is in History. Critical results come first, then urgent requests (ADR 0017).
+ * A request of an earlier day still to pay is in Backlog only.
  */
 export function LabBoard({ organizationId, siteId, timeZone, currency, has, say, waiting }: {
   organizationId: string; siteId: string; timeZone: string; currency: string; has: (p: string) => boolean;
@@ -61,7 +64,9 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
 
   if (error) return <Alert>{t(error)}</Alert>;
   if (!list) return <p className="text-muted">{t("common.loading")}</p>;
-  const by = (s: LabStage) => urgentFirst(list.orders.filter((o) => labStageOf(o.boardStage) === s), (o) => o.urgent, (o) => o.createdAt);
+  const today = siteToday(timeZone);
+  const onBoard = list.orders.filter((o) => !isOlderUnpaid(o.boardStage, siteDate(o.createdAt, timeZone), today));
+  const by = (s: LabStage) => labFirst(onBoard.filter((o) => labStageOf(o.boardStage) === s));
   // No stage from the server (the app is newer than the database): listed apart, to open, never on a guessed stage.
   const unknown = list.orders.filter((o) => labStageOf(o.boardStage) === null);
   const changed = (text?: string, warn = false) => { if (text) say(text, warn ? "warn" : "ok"); void refresh(); };
@@ -107,7 +112,8 @@ function LabTicket({ order, stage, now, organizationId, siteId, timeZone, curren
   const name = titleCaseName(order);
   const to = `/lab/orders/${order.id}`;
   const live = order.items.filter((i) => i.status !== "cancelled");
-  const worst = live.some((i) => i.resultFlag === "critical") ? "critical" : live.some((i) => i.resultFlag === "abnormal") ? "abnormal" : null;
+  const abnormal = live.filter((i) => i.resultFlag === "abnormal");
+  const others = live.filter((i) => i.resultFlag !== "abnormal").map((i) => i.testName).join(", ");
   const forDoctor = live.some((i) => i.status === "resulted" && needsDoctor(i.resultFlag));
   const waited = waitingMinutes(order.createdAt, now);
   // How long ago it was asked for; the day, once that is more than a day ago.
@@ -127,17 +133,29 @@ function LabTicket({ order, stage, now, organizationId, siteId, timeZone, curren
     }
     setBusy(false);
   }
-  const labels: TicketLabel[] = [
-    ...(order.urgent ? [{ key: "urgent", text: t("labOrder.urgent"), tone: "alert", testId: "badge-urgent" } as const] : []),
-    ...(worst ? [{ key: "flag", text: t(`labResult.flag.${worst}`), tone: worst === "critical" ? "alert" : "info", testId: "lab-flag" } as const] : []),
-    ...(forDoctor ? [{ key: "doctor", text: t("lab.board.forDoctor"), tone: "info" } as const] : []),
-    ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: "info", testId: "gate-badge" } as const] : []),
+  const signals: TicketSignal[] = [
+    ...(isCritical(order) ? [{ key: "critical", text: t("labResult.flag.critical"), testId: "lab-flag" } as const] : []),
+    ...(order.urgent ? [{ key: "urgent", text: t("labOrder.urgent"), testId: "badge-urgent" } as const] : []),
   ];
+  const labels: TicketLabel[] = [
+    ...(forDoctor ? [{ key: "doctor", text: t("lab.board.forDoctor"), tone: "plain", testId: "for-doctor" } as const] : []),
+    ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: "plain", testId: "gate-badge" } as const] : []),
+  ];
+  // An abnormal test is named with its word, on a line of its own that wraps: never cut off. The others share one line.
+  const detail = abnormal.length === 0 ? others : (
+    <>
+      {abnormal.map((i) => (
+        <span key={i.id} className="break-words">{i.testName}{" "}
+          <strong className="font-bold text-ink" data-testid="lab-abnormal">{t("labResult.flag.abnormal")}</strong></span>
+      ))}
+      {others && <span className="truncate" title={others}>{others}</span>}
+    </>
+  );
 
   return (
     <>
       <TicketCard testId="lab-order" code={order.serviceLabel ?? order.orderNumber} side={when} name={name} to={to} busy={busy}
-        detail={live.map((i) => i.testName).join(", ")} labels={labels}
+        detail={detail} signals={signals} labels={labels}
         waiting={stage === "payment" ? t("stage.waitingPayment") : null}
         action={label ? { label, ariaLabel: `${label} · ${name}`, testId: stage ? "card-main" : "card-open",
           onClick: () => { if (main === "payment") void pay(); else void navigate(to); } } : null} />

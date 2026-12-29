@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/Alert";
 import { SelectField } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass } from "@/components/ui/styles";
-import { BacklogList } from "@/features/board/Backlog";
+import { AppointmentsToCome, FollowUpsToCome } from "@/features/board/Backlog";
 import { StageBoard, TicketCard } from "@/features/board/Board";
 import { oneOf, urgentFirst, VISIT_STAGES, type VisitStage } from "@/features/board/stages";
 import { bookedKey, mayArrive, type VisitCard } from "@/features/visits/board";
@@ -132,10 +132,9 @@ function Today() {
             <EarlierVisits organizationId={organizationId} visits={board.earlier} mayClose={has("queue.manage") || has("visit.assign")}
               onChanged={() => { void refresh(); recount(); }} />
           )}
-          {(["follow_up", "consultation"] as const).map((k) => (
-            <BacklogList key={`${k}-${siteId}`} board={k} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
-              onChanged={(text) => changed(false, text)} />
-          ))}
+          <FollowUpsToCome key={`follow_up-${siteId}`} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has}
+            onChanged={(text) => changed(false, text)} />
+          <AppointmentsToCome key={`consultation-${siteId}`} organizationId={organizationId} siteId={siteId} timeZone={timeZone} has={has} />
         </div>
       ) : (
         <StageBoard label={t("nav.today")} testId="today-board" chosen={stage} onChoose={setStage}
@@ -183,7 +182,7 @@ function BoardTicket({ view: v, focused }: { view: TicketView; focused: boolean 
   return (
     <>
       <TicketCard id={id} testId={v.testId} code={v.codeTestId ? <span data-testid={v.codeTestId}>{v.code}</span> : v.code} side={v.side}
-        name={v.name} to={ticketPath(v.key)} detail={v.detail} labels={v.labels} action={v.main ?? (v.done ? { label: open, to: ticketPath(v.key), testId: "card-open", ariaLabel: `${open} · ${v.name}` } : null)} waiting={v.waiting} done={v.done}
+        name={v.name} to={ticketPath(v.key)} detail={v.detail} signals={v.signals} labels={v.labels} action={v.main ?? (v.done ? { label: open, to: ticketPath(v.key), testId: "card-open", ariaLabel: `${open} · ${v.name}` } : null)} waiting={v.waiting} done={v.done}
         busy={v.busy} focused={focused} />
       {v.dialogs}
     </>

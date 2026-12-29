@@ -310,9 +310,10 @@ test("Finish: Done at once, a lab request to pay on Laboratory and a follow-up t
   // The follow-up waits in Backlog, To schedule, its results not ready.
   await page.goto("/today");
   await page.getByTestId("today-backlog").click();
-  const toSchedule = page.getByTestId("backlog-follow_up").getByTestId("backlog-group-to_schedule");
+  const toSchedule = page.getByTestId("backlog-follow_up").getByTestId("backlog-group-no_date");
+  await toSchedule.getByRole("button", { name: /^Pas encore de date/ }).click();
   const item = toSchedule.getByTestId("backlog-item").filter({ hasText: "Mballa" });
-  await expect(item.getByTestId("lab-results")).toHaveText("Résultats pas prêts");
+  await expect(item.getByTestId("row-detail")).toContainText("Résultats pas prêts");
   await item.getByTestId("backlog-schedule").click();
   const schedule = page.getByTestId("schedule-dialog");
   await schedule.getByTestId("schedule-day").fill(new Date(NOW_MS + 3_600_000 + 7 * 86_400_000).toISOString().slice(0, 10));

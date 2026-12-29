@@ -50,6 +50,9 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   - **one ticket** (`TicketCard` in `src/features/board/Board.tsx`): number and time / patient / visit type or tests / at most
     two labels / one button. The whole ticket opens its page, which has every other action;
   - labels are grey for information, green for ready, red for urgent, critical and allergies. Urgent and Critical always show;
+  - on Today and Laboratory tickets, Urgent and Critical are red words on the first line (`Signals`), Critical with a warning sign; Laboratory
+    has no pills (ADR 0017);
+  - **a long list** is one-line rows in groups that open and close (`RowGroup` and `CalmRow` in `src/features/board/CalmList.tsx`);
   - **the consultation** (`docs/design/screen-standard/4-consultation.png`): what is written on the left, allergies, vitals and
     last visit on the right (below on a phone); each row has one soft button; the rest is behind one link, "Add more";
     writing saves by itself, with a small "Saved";

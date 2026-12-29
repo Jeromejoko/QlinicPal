@@ -332,16 +332,16 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
   const since = card.stage === "with_doctor" ? card.calledAt ?? card.checkedInAt : card.checkedInAt;
   const waited = wait(waitingMinutes(since, now));
   const labels: TicketLabel[] = [
-    ...show<TicketLabel>(card.priority === "urgent", { key: "urgent", text: t("stage.urgent"), tone: "alert", testId: "badge-urgent" }),
     ...(card.labWait === "at_lab" ? [{ key: "at-lab", text: t("stage.atLab"), tone: "info", testId: "lab-wait" } as TicketLabel]
       : card.labWait === "results_ready" ? [{ key: "at-lab", text: t("followUp.results.ready"), tone: "ready", testId: "lab-wait" } as TicketLabel]
         : results(card.labResults)),
-    ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: "info", testId: "gate-badge" } as TicketLabel] : []),
+    ...(badge ? [{ key: "gate", text: t(`gate.badge.${badge}`), tone: badge === "nothing_due" ? "plain" : "info", testId: "gate-badge" } as TicketLabel] : []),
     ...show<TicketLabel>(card.stale && !done, { key: "stale", text: t("stage.stale"), tone: "info" }),
   ];
 
   return children({
     key: card.id, testId: "queue-card", code: card.serviceLabel, name, patientId: card.patient.id, done, busy, labels,
+    signals: show(card.priority === "urgent", { key: "urgent" as const, text: t("stage.urgent"), testId: "badge-urgent" }),
     side: done ? clock(card.leftAt ?? card.closedAt ?? card.checkedInAt) : waited,
     detail: detail(card.board === "follow_up", card.service, doctor), step: t(`stage.${card.stage}`),
     waiting: card.stage === "payment" && !main ? t("stage.waitingPayment") : null,

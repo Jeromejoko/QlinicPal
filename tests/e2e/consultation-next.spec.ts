@@ -96,7 +96,7 @@ test("the side column: last visit, all visits, and the medical history one press
   await expect(side).toContainText("Pas encore demandé");
 });
 
-test("an older lab request in Backlog is the shared ticket, with its short number and its day", async ({ page }) => {
+test("an older lab request in Backlog is one row, with its short number and its day", async ({ page }) => {
   const state = freshState();
   seed(state, ["patient.read", "lab.worklist.read", "lab.specimen.manage", "lab.request", "queue.manage"]);
   Object.assign(state.visits[0]!, { status: "clinically_closed", outcome: "home", checked_in_at: at(-60 * 48), closed_at: at(-60 * 48),
@@ -108,7 +108,7 @@ test("an older lab request in Backlog is the shared ticket, with its short numbe
   await signIn(page, state);
   await page.goto("/lab?view=backlog");
   const item = page.getByTestId("backlog-item");
-  await expect(item.getByTestId("queue-number")).toHaveText("C-012");
+  await expect(item.getByTestId("row-code")).toHaveText("C-012");
   await expect(item).toContainText("Goutte épaisse");
   await expect(item).not.toContainText("KIN-LAB");
   await expect(item.getByTestId("backlog-open")).toHaveAttribute("href", "/lab/orders/lo-1");

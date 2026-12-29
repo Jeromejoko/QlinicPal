@@ -4,7 +4,7 @@ import { AreaTexts } from "@/components/AreaTexts";
 import { Alert } from "@/components/ui/Alert";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass, panelClass } from "@/components/ui/styles";
-import { Labels } from "@/features/board/Board";
+import { Labels, Signals } from "@/features/board/Board";
 import { bookedKey } from "@/features/visits/board";
 import { useI18n } from "@/lib/i18n/context";
 import { dueKey, type OnChanged, type TicketView } from "./ticket-view";
@@ -55,7 +55,7 @@ function TicketSheet({ view: v, patientLink }: { view: TicketView; patientLink: 
   return (
     <>
       <PageHeader title={<span data-testid="ticket-code">{v.code}</span>}
-        badges={v.labels.length > 0 && <Labels labels={v.labels} />}
+        badges={(v.labels.length > 0 || !!v.signals?.length) && <><Signals signals={v.signals ?? []} /><Labels labels={v.labels} /></>}
         action={v.main ? (
           <button type="button" disabled={v.busy} onClick={v.main.onClick} data-testid={v.main.testId} aria-label={v.main.ariaLabel}
             className={buttonClass("solid")}>{v.main.label}</button>

@@ -1,6 +1,7 @@
 -- 03.08d: after the release, how open tickets sit on the boards (docs/feature-specs/03.08d-payment-gate-and-boards.md).
 -- Read-only, counts only: no name, no patient, no clinical content. Run in the SQL editor of the project.
--- Expect: each clinic's earlier tickets as 'before_gate' or a money outcome; 'payment' only for tickets still to settle.
+-- Expect: each clinic's earlier tickets as 'before_gate' or a money outcome; 'payment' only for visits still to settle;
+-- a lab request waits at 'requested' until it is checked in, whatever its payment (ADR 0018).
 select o.name as clinic, 'visit' as kind, private.visit_stage(v) as stage, coalesce(v.gate_outcome, '(none yet)') as gate,
        count(*)::int as tickets
 from public.visits v

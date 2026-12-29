@@ -298,13 +298,13 @@ test("Finish: Done at once, a lab request to pay on Laboratory and a follow-up t
   await page.goto("/today");
   await expect(card(col(page, "done"), "Mballa")).toBeVisible();
 
-  // The lab request starts at To pay, with the patient's own number. This person takes no money: the button is not theirs.
+  // The lab request starts at Requested, unpaid, with the patient's own number.
   await page.goto("/lab");
-  const request = page.getByTestId("lab-board").getByTestId("board-col-payment").getByTestId("lab-order");
+  const request = page.getByTestId("lab-board").getByTestId("board-col-requested").getByTestId("lab-order");
   await expect(request).toContainText("Mballa Fictive");
   await expect(request).toContainText("NFS");
   await expect(request.getByTestId("queue-number")).toHaveText("C-002");
-  await expect(request.getByTestId("card-waiting")).toHaveText("En attente de paiement");
+  await expect(request.getByTestId("badge-unpaid")).toHaveText("Impayé");
   expect(state.rpcCalls.some((c) => c.name === "send_lab_to_payment")).toBe(false);
 
   // The follow-up waits in Backlog, To schedule, its results not ready.
@@ -355,7 +355,7 @@ test("a follow-up due today is Expected on the same board; free of charge it pas
   await expect(mballa.getByTestId("card-meta")).toContainText("Suivi");
 });
 
-test("Laboratory: a request starts at To pay, the gate (Pay later), then Take sample", async ({ page }) => {
+test("Laboratory: a request starts at Requested; Continue unpaid with a reason, then Take sample", async ({ page }) => {
   const state = freshState();
   seed(state, LAB);
   state.appointments = [];
@@ -368,23 +368,22 @@ test("Laboratory: a request starts at To pay, the gate (Pay later), then Take sa
   await page.goto("/lab");
   const board = page.getByTestId("lab-board");
   await expect(board.getByTestId("board-columns").locator("h2 > span:first-child"))
-    .toHaveText(["À payer", "Prélèvement", "Saisie du résultat", "Vérification", "Prêt"]);
-  await expect(board.getByTestId("board-count-payment")).toHaveText("1");
+    .toHaveText(["Demandé", "Au labo", "Prêt"]);
+  await expect(board.getByTestId("board-count-requested")).toHaveText("1");
   await expect(board.locator("[draggable=true]")).toHaveCount(0);
-  const atPayment = board.getByTestId("board-col-payment").getByTestId("lab-order");
-  await expect(atPayment.getByTestId("card-main")).toHaveText("Encaisser");
-  // No sample before the gate, even asked directly.
-  await atPayment.getByTestId("card-main").click();
-  const gate = page.getByTestId("gate-dialog");
-  await expect(gate.getByTestId("gate-due")).toHaveText(/À payer : 3\s000\sFCFA/);
-  await gate.getByTestId("gate-pay_later").click();
-  await gate.getByTestId("gate-reason").fill("Résultat urgent demandé");
-  await gate.getByTestId("gate-confirm").click();
-  await expect(gate).toHaveCount(0);
-  const sample = board.getByTestId("board-col-take_sample").getByTestId("lab-order");
-  await expect(sample.getByTestId("gate-badge")).toHaveText("Payer plus tard");
-  expect(state.rpcCalls.find((c) => c.name === "record_payment_decision")!.body).toMatchObject({
-    p_lab_order_id: "lo-1", p_outcome: "pay_later", p_reason: "Résultat urgent demandé" });
+  const requested = board.getByTestId("board-col-requested").getByTestId("lab-order");
+  await expect(requested.getByTestId("card-main")).toHaveText("Enregistrer l'arrivée");
+  await requested.getByTestId("card-main").click();
+  const sheet = page.getByTestId("check-in-sheet");
+  await expect(sheet.getByTestId("sheet-due")).toHaveText(/^3\s000\sFCFA/);
+  await sheet.getByTestId("sheet-unpaid").click();
+  await sheet.getByLabel("Payer plus tard").check();
+  await sheet.getByTestId("reason-confirm").click();
+  await expect(sheet).toHaveCount(0);
+  const sample = board.getByTestId("board-col-in_lab").getByTestId("lab-order");
+  await expect(sample.getByTestId("badge-unpaid")).toHaveText("Impayé");
+  expect(state.rpcCalls.find((c) => c.name === "check_in_lab_order")!.body).toMatchObject({
+    p_order_id: "lo-1", p_payment: null, p_reason_code: "pay_later" });
   // Finished requests are in History, a small link; the board has no Done column.
   await expect(page.getByRole("link", { name: "Historique" })).toBeVisible();
 });
@@ -453,7 +452,7 @@ test("Laboratory lists every request, also those a doctor asked for, with a crit
   await page.goto("/lab");
   await expect(page.getByTestId("lab-order")).toHaveCount(1);
   await expect(page.getByTestId("lab-order").getByTestId("lab-flag")).toHaveText("Critique");
-  await expect(page.getByTestId("board-col-check_result").getByTestId("lab-order")).toHaveCount(1);
+  await expect(page.getByTestId("board-col-in_lab").getByTestId("lab-order")).toHaveCount(1);
 });
 
 test("a database older than the app: no guessed lab step, no payment button, the request still opens", async ({ page }) => {
@@ -475,7 +474,7 @@ test("a database older than the app: no guessed lab step, no payment button, the
   const updating = page.getByTestId("lab-updating");
   await expect(updating).toContainText("QlinicPal est en cours de mise à jour");
   await expect(updating.getByTestId("lab-order")).toContainText("Mballa Fictive");
-  await expect(page.getByTestId("board-count-payment")).toHaveText("0");
+  await expect(page.getByTestId("board-count-requested")).toHaveText("0");
   await expect(page.getByRole("button", { name: /Envoyer au paiement/ })).toHaveCount(0);
   await updating.getByTestId("card-open").click();
   await expect(page).toHaveURL(/\/lab\/orders\/lo-1$/);
@@ -497,7 +496,7 @@ test("older links to the Queue open the right place", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("link", { name: "File d'attente" })).toHaveAttribute("href", "/today");
 });
 
-test("a database not yet updated: a request still at Requested shows at To pay, and Take payment opens the gate", async ({ page }) => {
+test("a database not yet updated: a request at To pay shows at Requested, and is paid and checked in with the older commands", async ({ page }) => {
   const state = freshState();
   seed(state, LAB);
   state.appointments = [];
@@ -507,10 +506,22 @@ test("a database not yet updated: a request still at Requested shows at To pay, 
     sent_to_payment_at: null, before_adr_0012: true, items: [{ id: "li-1-1", test_id: "lt-nfs", test_name: "NFS", note: null,
       status: "requested", price_minor: 3000, billing: "draft", cancel_reason: null, row_version: 1 }] });
   await signIn(page, state);
+  state.oldLabCheckIn = true;
   await page.goto("/lab");
-  await page.getByTestId("board-col-payment").getByTestId("lab-order").getByTestId("card-main").click();
-  await expect(page.getByTestId("gate-dialog").getByTestId("gate-due")).toHaveText(/À payer : 3\s000\sFCFA/);
+  const card = page.getByTestId("board-col-requested").getByTestId("lab-order");
+  await expect(card.getByTestId("badge-unpaid")).toHaveText("Impayé");
+  await card.getByTestId("card-main").click();
+  const sheet = page.getByTestId("check-in-sheet");
+  await expect(sheet.getByTestId("sheet-due")).toHaveText(/^3\s000\sFCFA/);
+  await sheet.getByTestId("sheet-unpaid").click();
+  await sheet.getByLabel("Urgent").check();
+  await sheet.getByTestId("reason-confirm").click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId("board-col-in_lab").getByTestId("lab-order")).toHaveCount(1);
+  // There is no undo there.
+  await expect(page.getByTestId("toast-undo")).toHaveCount(0);
   expect(state.rpcCalls.filter((c) => c.name === "send_lab_to_payment")).toHaveLength(1);
+  expect(state.rpcCalls.filter((c) => c.name === "record_payment_decision")).toHaveLength(1);
 });
 
 test("a result a doctor asked for leaves Ready when that doctor opens it, and is in History; a colleague opening it changes nothing", async ({ page }) => {
@@ -525,7 +536,7 @@ test("a result a doctor asked for leaves Ready when that doctor opens it, and is
   state.labOrders.push(order as MockState["labOrders"][number]);
   await signIn(page, state);
   await page.goto("/lab");
-  const ready = page.getByTestId("board-col-give_result").getByTestId("lab-order");
+  const ready = page.getByTestId("board-col-ready").getByTestId("lab-order");
   await expect(ready.getByTestId("card-main")).toHaveText("Ouvrir");
   await ready.getByTestId("card-main").click();
   await expect(page.getByTestId("lab-order-number")).toBeVisible();
@@ -536,7 +547,7 @@ test("a result a doctor asked for leaves Ready when that doctor opens it, and is
   await ready.getByTestId("card-main").click();
   await expect(page.getByTestId("lab-order-number")).toBeVisible();
   await page.goto("/lab");
-  await expect(page.getByTestId("board-count-give_result")).toHaveText("0");
+  await expect(page.getByTestId("board-count-ready")).toHaveText("0");
   await page.goto("/lab/history");
   await expect(page.getByTestId("lab-order")).toHaveCount(1);
 });

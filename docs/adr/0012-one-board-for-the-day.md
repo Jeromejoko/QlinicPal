@@ -1,6 +1,7 @@
 # 0012 — One board for the day: Today replaces the Queue, five lab steps, two check-in services
 
-- **Status:** accepted (product owner, 28 December 2026: `docs/design/screen-standard/README.md`, phase 2)
+- **Status:** accepted (product owner, 28 December 2026: `docs/design/screen-standard/README.md`, phase 2); the steps of the
+  laboratory are changed by ADR 0018
 - **Context:** the Queue had three tabs (Consultations, Follow-up, Laboratory) beside a Today page that listed the same
   patients again with number cards; the lab had seven steps, two of which (Requested, Payment) waited for the same
   thing; check-in offered Pharmacy, although nobody needs a ticket to buy medicine. The product owner asked for one

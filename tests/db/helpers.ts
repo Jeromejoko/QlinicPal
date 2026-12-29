@@ -170,10 +170,23 @@ export async function passGate(visitId: string): Promise<void> {
   await passGateRow(visitId, null);
 }
 
+// ADR 0018: a sample also needs the request checked in; set here directly, as the data migration does.
 export async function passLabGate(orderId: string): Promise<void> {
   const r = await asSuperuser<{ visit_id: string; gate_outcome: string | null }>(
     "select visit_id, gate_outcome from lab_orders where id = $1", [orderId]);
   if (r.rows[0]!.gate_outcome === null) await passGateRow(r.rows[0]!.visit_id, orderId);
+  await asSuperuser(`with w as (select set_config('app.lab_check_in_write', 'on', true) as x)
+    update lab_orders o set checked_in_at = now() from w where o.id = $1 and w.x = 'on' and o.checked_in_at is null`, [orderId]);
+}
+
+/** ADR 0018: check a lab request in as staff do. `extra`: the payment taken, or the reason it goes on unpaid. */
+export async function checkInLab<T = { id: string; row_version: number; board_stage: string }>(user: string, org: string, orderId: string,
+  extra: { payment?: object; reason?: string; note?: string; idempotencyKey?: string; version?: number } = {}): Promise<T> {
+  const version = extra.version
+    ?? (await asSuperuser<{ row_version: number }>("select row_version from lab_orders where id = $1", [orderId])).rows[0]!.row_version;
+  const r = await asUser<{ r: T }>(user, "select public.check_in_lab_order($1,$2,$3,$4,$5,$6,$7) as r", [org, orderId, version,
+    extra.payment ? JSON.stringify(extra.payment) : null, extra.reason ?? null, extra.note ?? null, extra.idempotencyKey ?? key()]);
+  return r.rows[0]!.r;
 }
 
 async function passGateRow(visitId: string, orderId: string | null): Promise<void> {

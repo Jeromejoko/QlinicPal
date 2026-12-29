@@ -601,6 +601,12 @@ staff directly. Audit: `payment.gate` (outcome, source, amount), `lab.send_to_pa
 (`list_unbilled_visits`, same rights and sites as `list_unpaid_invoices`).
 **Tests:** `tests/db/payment-gate.test.ts`, `demo-visit-fixes.test.ts`.
 
+#### Check-in at the laboratory (ADR 0018)
+No permission changes. The laboratory has no To pay step: whoever may put a lab request on Pay later (reception, the cashier, the lab,
+`triage.record`, `visit.close_clinical`) checks it in. An unpaid request needs the payment (`payment.record` or `lab.payment.record`) or
+a reason, checked by the server. Undo needs the same rights, and `lab.specimen.manage` for a sample. Finance → Unpaid, for whoever sees
+bills, says why and who let it.
+
 #### Results on the Laboratory board (ADR 0012)
 A result a doctor asked for leaves **Ready** when that doctor opens it (`get_lab_order`, `get_lab_report`, with the rights they
 already need); anyone else opening it changes nothing. "Given to patient" stays with the lab. Finance → Unpaid says what a

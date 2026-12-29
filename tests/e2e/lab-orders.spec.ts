@@ -63,7 +63,7 @@ test("the doctor picks a test of the clinic's lab, signs, sees it sent and cance
     p_note: { content: { requests: [{ category: "lab", test: "Goutte épaisse", test_id: "lt-1" }] } },
   });
 
-  await expect(line).toContainText("À payer");
+  await expect(line).toContainText("Demandé");
   await line.getByRole("button", { name: /^Modifier/ }).click();
   await line.getByRole("button", { name: "Annuler", exact: true }).click();
   const cancel = page.getByTestId("cancel-test");

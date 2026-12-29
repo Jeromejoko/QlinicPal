@@ -63,7 +63,8 @@ Add a test for each. Say if a production database step is needed; the product ow
 - Merge Queue into Today and redirect `/visits`. Steps: Expected, To pay, Waiting, With doctor, Done.
 - Follow-up is a visit type shown on the ticket, not a tab. Keep Backlog as a small filter (since ADR 0017: a text tab beside Queue), with the follow-ups still to
   schedule and older lab requests.
-- Laboratory steps: To pay, Take sample, Enter result, Check result, Ready. At Ready, results a doctor asked for go to
+- Laboratory lists (since ADR 0018): Requested, In lab (Take sample, Enter result, Check result), Ready. Payment is the word
+  "Unpaid" on the ticket, checked once at check-in. At Ready, results a doctor asked for go to
   that doctor; a walk-in's ticket shows "Give result". Completed requests move to History.
 - Check-in offers Consultation and Laboratory. Imaging appears only if the clinic switches it on in Settings (off by
   default). Pharmacy is never a check-in option. Existing P and I tickets must still open.

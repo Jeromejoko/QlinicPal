@@ -82,8 +82,9 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   Finance · Reports · Settings (with Staff). Each person sees only their own pages and starts on the first. The selected item is
   `menu-selected` with the same dark text. A small `Count` beside an item or a tab says how many wait for this person; zero is not shown.
 - **Today**: the title, **Check in** (the one solid button), the text tabs Queue and Backlog (with a doctor's consultations of earlier
-  days; `TextTabs`, as on Laboratory), then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
-  own five steps.
+  days; `TextTabs`, as on Laboratory), then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with
+  three lists: Requested · In lab · Ready (ADR 0018), the first two with a filter (`Filters`: words with a count, underlined when on).
+  **Unpaid** is a bold amber word on the ticket (label tone `due`); paid is not said. A message with **Undo** stays ten seconds (`ToastBar`).
 - **Pharmacy** (ADR 0014) has the same board: To pay · To give · Done, with **New sale** as the solid button.
 - **Patient's page** (ADR 0014): the name, then sex, age and phone; **Book** as a link, **Check in** (or **Open visit**) solid, and ⋯.
   Below, the visits, one row each; beside them allergies (red), medicines, the next appointment and links to the rest. The

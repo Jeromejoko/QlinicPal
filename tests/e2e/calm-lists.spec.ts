@@ -145,8 +145,9 @@ for (const [size, width] of [["desktop", 1366], ["phone", 375]] as const) {
       manyLabRequests(state);
       await signIn(page, state);
       await page.goto("/lab");
-      if (size === "phone") await page.getByTestId("board-tab-check_result").click();
-      const col = page.getByTestId("board-col-check_result");
+      if (size === "phone") await page.getByTestId("board-tab-in_lab").click();
+      await page.getByTestId("filter-in-lab-check_result").click();
+      const col = page.getByTestId("board-col-in_lab");
       await expect(col.getByTestId("queue-number")).toHaveText(["C-048", "C-047", "C-049", "C-046"]);
       const critical = col.getByTestId("lab-order").first();
       await inFull(critical.getByTestId("lab-flag"));
@@ -158,12 +159,13 @@ for (const [size, width] of [["desktop", 1366], ["phone", 375]] as const) {
       const abnormal = col.getByTestId("lab-order").nth(2).getByTestId("card-meta");
       await expect(abnormal).toContainText("Goutte épaisse Anormal");
       await inFull(abnormal.getByTestId("lab-abnormal"));
-      await expect(critical.getByTestId("for-doctor")).toHaveText("À confirmer par un médecin");
-      await expect(critical.getByTestId("gate-badge")).toHaveText("Rien à payer");
+      // ADR 0018: quiet when all is well: no word for paid or nothing to pay.
+      await expect(col.getByTestId("gate-badge")).toHaveCount(0);
+      await expect(critical.getByTestId("badge-unpaid")).toHaveCount(0);
       await expect(page.getByTestId("lab-board").getByTestId("lab-order").locator('[class*="rounded-full"]')).toHaveCount(0);
       // Critical and urgent together: both in full.
-      if (size === "phone") await page.getByTestId("board-tab-give_result").click();
-      const both = page.getByTestId("board-col-give_result").getByTestId("lab-order");
+      if (size === "phone") await page.getByTestId("board-tab-ready").click();
+      const both = page.getByTestId("board-col-ready").getByTestId("lab-order");
       await inFull(both.getByTestId("lab-flag"));
       await inFull(both.getByTestId("badge-urgent"));
       await noSideScroll(page);
@@ -217,27 +219,27 @@ test("groups work with the keyboard: open, close, Show more goes on from the fir
   await expect(visibleRows(later)).toHaveCount(0);
 });
 
-test("an unpaid request of an earlier day is in Backlog only, is paid there, then goes on the board", async ({ page }) => {
+test("a request of an earlier day not checked in is in Backlog only, is paid and checked in there, then goes on the board", async ({ page }) => {
   const state = freshState();
   clinic(state, 2);
   labRequest(state, 1, -1, "requested", ["NFS"]);
   labRequest(state, 2, 0, "requested", ["NFS"]);
   await signIn(page, state);
   await page.goto("/lab");
-  await expect(page.getByTestId("board-col-payment").getByTestId("queue-number")).toHaveText(["C-002"]);
-  await expect(page.getByTestId("board-count-payment")).toHaveText("1");
+  await expect(page.getByTestId("board-col-requested").getByTestId("queue-number")).toHaveText(["C-002"]);
+  await expect(page.getByTestId("board-count-requested")).toHaveText("1");
   await page.goto("/lab?view=backlog");
   await expect(page.getByTestId("row-code")).toHaveText(["C-001"]);
-  await page.getByTestId("backlog-open").click();
-  await page.getByTestId("lab-gate").click();
-  const gate = page.getByTestId("gate-dialog");
-  await gate.getByTestId("gate-paid").click();
-  await openRegister(gate);
-  await gate.getByRole("button", { name: /^Enregistrer 3\s000/ }).click();
-  await expect(page.getByTestId("gate-dialog")).toHaveCount(0);
+  await expect(page.getByTestId("badge-unpaid")).toHaveText("Impayé");
+  await page.getByTestId("backlog-check-in").click();
+  const sheet = page.getByTestId("check-in-sheet");
+  await sheet.getByTestId("sheet-pay").click();
+  await openRegister(sheet);
+  await sheet.getByRole("button", { name: /^Enregistrer 3\s000/ }).click();
+  await expect(sheet).toHaveCount(0);
   expect(state.labOrders[0]!.gate_outcome).toBe("paid");
   await page.goto("/lab");
-  await expect(page.getByTestId("board-col-take_sample").getByTestId("queue-number")).toHaveText(["C-001"]);
+  await expect(page.getByTestId("board-col-in_lab").getByTestId("queue-number")).toHaveText(["C-001"]);
   await page.goto("/lab?view=backlog");
   await expect(page.getByTestId("backlog-lab")).toContainText("Rien ici.");
 });

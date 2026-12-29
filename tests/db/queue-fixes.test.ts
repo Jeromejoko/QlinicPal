@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, oldPharmacyVisit, passGate, pool, turnImagingOn } from "./helpers";
+import { addStaff, asSuperuser, asUser, checkInLab, createClinic, key, oldPharmacyVisit, passGate, pool, turnImagingOn } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -241,7 +241,7 @@ describe("waivers", () => {
 });
 
 describe("pay before service", () => {
-  it("lab: no sample before the tests are paid (NOT_PAID), unless urgent", async () => {
+  it("lab: no sample before the request is checked in, paid or with a reason", async () => {
     const c = await clinic("Qf-Lab");
     const svc = await call<{ id: string }>(c.owner, "select public.create_service($1, 'Hémoglobine', null, 'laboratory', 3000, $2) as r",
       [c.org, key()]);
@@ -256,23 +256,23 @@ describe("pay before service", () => {
     };
     const v = await c.service("Lima", "lab");
     const collect = await order(v.id, false);
-    await expect(collect()).rejects.toThrow("PAYMENT_REQUIRED");
+    await expect(collect()).rejects.toThrow("CHECK_IN_REQUIRED");
     const finishWalkIn = async () => call<{ left_queue_at: string | null }>(c.lab.user,
       "select public.finish_service_visit($1, $2, $3, $4) as r", [c.org, v.id, await version(v.id), key()]);
     await expect(finishWalkIn()).rejects.toThrow("NOT_SETTLED");
     await c.pay(v.id);
+    const vo = await asSuperuser<{ id: string }>("select id from lab_orders where visit_id = $1", [v.id]).then((r) => r.rows[0]!.id);
+    await checkInLab(c.lab.user, c.org, vo);
     await collect();
     // The lab walk-in's Finish on the board (finish_service_visit) once paid.
     expect((await finishWalkIn()).left_queue_at).not.toBeNull();
 
-    // 03.08d: urgent is not let through on its own; Emergency, pay later is recorded with a reason, then the sample.
+    // 03.08d: urgent is not let through on its own; checked in with a reason, then the sample.
     const u = await c.service("Uniform", "lab", true);
     const urgent = await order(u.id, true);
-    await expect(urgent()).rejects.toThrow("PAYMENT_REQUIRED");
+    await expect(urgent()).rejects.toThrow("CHECK_IN_REQUIRED");
     const uo = await asSuperuser<{ id: string }>("select id from lab_orders where visit_id = $1", [u.id]).then((r) => r.rows[0]!.id);
-    await call(c.lab.user,
-      "select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null, 'Urgence vitale', null, null, null, null, $3) as r",
-      [c.org, uo, key()]);
+    await checkInLab(c.lab.user, c.org, uo, { reason: "urgent" });
     await urgent();
   });
 

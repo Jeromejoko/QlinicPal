@@ -1,7 +1,7 @@
 # 0011 — One payment gate before the doctor and the sample; the doctor closes the consultation
 
 - **Status:** accepted (product owner, 27 December 2026; backlog row 43); "Already covered when nothing is due" changed for
-  pay later by ADR 0016
+  pay later by ADR 0016; in the laboratory the gate is checked at check-in and is no longer a step (ADR 0018)
 - **Context:** payment never held the doctor (queue-arrival-controls.md) and the clinic chose to be paid before the
   doctor or after the visit; lab samples waited for payment except for urgent requests; a visit reached Done only once
   settled (ADR 0008). The product owner asked for one payment step that nothing can skip, on the queue and in the lab,

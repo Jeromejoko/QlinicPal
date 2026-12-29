@@ -53,6 +53,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `cash_discrepancies` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `cash_flow` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `check_in_appointment` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `check_in_lab_order` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `check_in_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `check_in_service` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `check_patient_import` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |
@@ -212,6 +213,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `open_visit_notes` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `patient_left` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `pay_lab_order` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `place_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `possible_duplicate_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |  |
@@ -323,6 +325,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `transaction_register` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `transfer_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |  |
 | `undo_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
+| `undo_lab_step` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `undo_message_sent` |  |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder marked today; the day has none. Reception, nurses and doctors: `message-sending.test.ts`. |
 | `update_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `update_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |

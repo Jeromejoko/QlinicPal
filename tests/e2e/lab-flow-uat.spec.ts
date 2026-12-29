@@ -95,21 +95,21 @@ test("UAT-46 / UAT-56: the doctor is told in the bell, opens the result and conf
   await expect(page.getByTestId("lab-confirm-empty")).toBeVisible();
 });
 
-test("UAT-44 / UAT-45: an urgent request is tagged, with the patient as headline; its main button opens Take sample", async ({ page }) => {
+test("UAT-44 / UAT-45: an urgent request is tagged, with the patient as headline; one tap says the sample is taken", async ({ page }) => {
   const state = freshState();
   seed(state, LAB, "lab_technician");
   state.labOrders[0]!.items[0]!.result_flag = "normal";
   await signIn(page, state);
   await page.goto("/lab");
-  // UAT-40 / 03.08d: the lab board's steps, in order, each with its count.
-  await expect(page.getByTestId("lab-board").locator("h2")).toHaveText([/^À payer/, /^Prélèvement/,
-    /^Saisie du résultat/, /^Vérification/, /^Prêt/]);
-  await expect(page.getByTestId("board-count-payment")).toHaveText("0");
-  await expect(page.getByTestId("board-count-take_sample")).toHaveText("1");
-  const card = page.getByTestId("board-col-take_sample").getByTestId("lab-order");
+  // ADR 0018: three lists, each with its count; no step for payment.
+  await expect(page.getByTestId("lab-board").locator("h2")).toHaveText([/^Demandé/, /^Au labo/, /^Prêt/]);
+  await expect(page.getByTestId("board-count-requested")).toHaveText("0");
+  await expect(page.getByTestId("filter-in-lab-take_sample")).toHaveText(/1$/);
+  const card = page.getByTestId("board-col-in_lab").getByTestId("lab-order").first();
   await expect(card.getByTestId("card-name")).toHaveText("Fictif Paul");
   await expect(card.getByTestId("badge-urgent")).toHaveText("Urgent");
-  await card.getByTestId("card-main").click();
+  await expect(card.getByTestId("card-main")).toHaveText("Prélèvement fait");
+  await card.getByTestId("card-name").click();
   await expect(page.getByTestId("lab-lifecycle").locator("[aria-current=step]")).toHaveText("Prélever");
   await expect(page.getByRole("form", { name: "Prélèvements à faire" })).toBeVisible();
 });

@@ -1,7 +1,7 @@
 // Laboratory redesign (spec: docs/feature-specs/lab-redesign.md): walk-ins at the lab, the pay-first rule on samples,
 // the lab's own payments and prices, cancelling a whole request, delivery, and what the lab still cannot open.
 import { afterAll, describe, expect, it } from "vitest";
-import { addStaff, asSuperuser, asUser, createClinic, key, pool } from "./helpers";
+import { addStaff, asSuperuser, asUser, checkInLab, createClinic, key, pool } from "./helpers";
 
 afterAll(async () => {
   await pool.end();
@@ -108,15 +108,17 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
     let w = await worklist(c.lab.user, c);
     expect(w.counts).toEqual({ to_sample: 1, in_progress: 0, to_validate: 0, done: 0 });
 
-    // Pay first: no sample before the payment gate (03.08d). The lab technician without the payments role cannot take it.
-    await expect(collect(c.lab.user, c, d)).rejects.toThrow("PAYMENT_REQUIRED");
+    // Pay first: no sample before the check-in (ADR 0018). The lab technician without the payments role cannot take it.
+    await expect(collect(c.lab.user, c, d)).rejects.toThrow("CHECK_IN_REQUIRED");
     await expect(pay(c.lab.user, c, d, 5500)).rejects.toThrow("PERMISSION_DENIED");
     await expect(pay(c.labCash.user, c, d, 6000)).rejects.toThrow("AMOUNT_TOO_HIGH");
     const paid = await pay(c.labCash.user, c, d, 5500);
     expect(paid.receipt.receipt_number).toMatch(/-REC-/);
-    expect(paid).toMatchObject({ pay_first: false, bill: { state: "paid", due_minor: 0 } });
+    // Paid is not checked in: it stays at Requested (ADR 0018).
+    expect(paid).toMatchObject({ pay_first: true, board_stage: "requested", unpaid_minor: 0, bill: { state: "paid", due_minor: 0 } });
     await expect(pay(c.labCash.user, c, d, 100)).rejects.toThrow("NOTHING_TO_PAY");
 
+    expect(await checkInLab(c.lab.user, c.org, d.id)).toMatchObject({ board_stage: "take_sample", pay_first: false });
     d = await collect(c.lab.user, c, paid);
     expect(d.stage).toBe("in_progress");
     d = await enter(c.lab.user, c, byName(d, "Hémoglobine"), { hb: 13.1 });
@@ -202,14 +204,12 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
     expect(dob.patient_created).toBe(true);
   });
 
-  it("an urgent request is sampled once Emergency, pay later is recorded; a whole request is cancelled with a reason and its visit closes", async () => {
+  it("an urgent request is sampled once checked in unpaid with a reason; a whole request is cancelled with a reason and its visit closes", async () => {
     const c = await clinic("LabUrgentCancel");
     const urgent = await walkIn(c.lab.user, c, { newPatient: AMINA, tests: [c.tests.hb], urgent: true });
-    // 03.08d: urgent is not let through on its own; the lab records Emergency, pay later with a reason.
+    // 03.08d: urgent is not let through on its own; the lab checks it in with a reason.
     expect(urgent.pay_first).toBe(true);
-    await call(c.lab.user,
-      "select public.record_payment_decision($1, null, $2, 'pay_later', null, null, null, null, 'Urgence vitale', null, null, null, null, $3) as r",
-      [c.org, urgent.id, key()]);
+    await checkInLab(c.lab.user, c.org, urgent.id, { reason: "urgent" });
     expect((await collect(c.lab.user, c, urgent)).stage).toBe("in_progress");
     // Sampled: the request can no longer be cancelled.
     await expect(cancelOrder(c.lab.user, c, await detail(c.lab.user, c, urgent.id), "Erreur")).rejects.toThrow("INVALID_TRANSITION");
@@ -239,7 +239,7 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
       [c.org, v.id, [c.tests.hb], key()]);
     let d = await detail(c.lab.user, c, o.id);
     expect(d).toMatchObject({ stage: "to_sample", pay_first: true, bill: { lab_visit: false } });
-    await expect(collect(c.lab.user, c, d)).rejects.toThrow("PAYMENT_REQUIRED");
+    await expect(collect(c.lab.user, c, d)).rejects.toThrow("CHECK_IN_REQUIRED");
     // Not a lab-only visit: the lab's payments role does not take it.
     await expect(pay(c.labCash.user, c, d, 3000)).rejects.toThrow("NOT_LAB_VISIT");
 
@@ -250,6 +250,7 @@ describe("laboratory redesign: walk-ins, pay first, deliver", () => {
       "select public.issue_invoice($1, $2, $3, $4) as r", [c.org, inv.id, inv.row_version, key()]);
     await call(cashier.user, "select public.record_payment($1, $2, $3, $4, $5) as r",
       [c.org, inv.id, issued.row_version, JSON.stringify([{ method: "cash", amount_minor: issued.total_minor }]), key()]);
+    await checkInLab(c.lab.user, c.org, o.id);
     d = await collect(c.lab.user, c, await detail(c.lab.user, c, o.id));
     d = await enter(c.lab.user, c, d.items[0]!, { hb: 12 });
     d = await validate(c.lab2.user, c, d.items[0]!);

@@ -128,7 +128,7 @@ test("the ticket's page has the vital signs, the lab request, the medicines, the
     ["bill", /\/finance\/invoices\/visits\/v-1$/], ["patient", /\/patients\/p-1$/]] as const) {
     await page.goto("/today");
     await openTicket(page, card(page, "Achu Kevin"));
-    await expect(page.getByTestId("ticket-sheet")).toContainText("Labo : À payer");
+    await expect(page.getByTestId("ticket-sheet")).toContainText("Labo : Demandé");
     await page.getByTestId(`ticket-${action}`).click();
     await expect(page).toHaveURL(url);
   }

@@ -130,7 +130,7 @@ test("Check in owes the bill at once; a Free asked of an approver waits at Payme
   await expect(col(page, "waiting").getByTestId("queue-card").filter({ hasText: "Achu" }).getByTestId("gate-badge")).toHaveText("Gratuit");
 });
 
-test("a walk-in is Expected; Check in, then Billed to the insurer at Payment", async ({ page }) => {
+test("a walk-in is checked in once, straight to To pay, then Billed to the insurer at Payment", async ({ page }) => {
   const state = freshState();
   seed(state, ADMIN);
   await signIn(page, state);
@@ -141,10 +141,8 @@ test("a walk-in is Expected; Check in, then Billed to the insurer at Payment", a
   await dialog.getByLabel("Trouver le patient").fill("Bello");
   await dialog.getByRole("option", { name: /BELLO Fictif/ }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(toast(page)).toContainText("Fictif est dans");
-  const walkIn = expected(page).filter({ hasText: "Bello" });
-  await expect(walkIn.getByTestId("walk-in-chip")).toHaveText("Sans rendez-vous");
-  await walkIn.getByTestId("booked-next").click();
+  await expect(toast(page)).toHaveText(/Fictif a le ticket C-001\.$/);
+  await expect(expected(page).filter({ hasText: "Bello" })).toHaveCount(0);
   const bello = col(page, "payment").getByTestId("queue-card").filter({ hasText: "Bello" });
   await ticketAction(page, bello, "gate");
   const gate = page.getByTestId("gate-dialog");
@@ -161,7 +159,7 @@ test("a walk-in is Expected; Check in, then Billed to the insurer at Payment", a
     p_payer_kind: "insurer", p_payer_name: "Assureur Fictif" });
 });
 
-test("a new walk-in is quick-registered; vitals taken before Check in are saved then; urgent and others in order of arrival", async ({ page }) => {
+test("a new walk-in is quick-registered and has a ticket at once; vital signs are added on the ticket", async ({ page }) => {
   const state = freshState();
   seed(state, [...CASHIER, "triage.record"]);
   state.appointments = [];
@@ -174,22 +172,14 @@ test("a new walk-in is quick-registered; vitals taken before Check in are saved 
   await dialog.getByTestId("quick-register").click();
   await dialog.getByLabel("Téléphone").fill("677000111");
   await dialog.getByRole("button", { name: "Enregistrer et choisir" }).click();
-  const walkIn = expected(page);
-  await expect(walkIn).toContainText("Ewane");
-  // Vitals never block: the menu opens the quick form, and nothing is saved before Check in.
-  await ticketAction(page, walkIn, "vitals");
+  await expect(expected(page)).toHaveCount(0);
+  const ewane = card(page, "Ewane");
+  await expect(ewane.getByTestId("queue-number")).toHaveText("C-002");
+  await ticketAction(page, ewane, "vitals");
   const vitals = page.getByTestId("vitals-dialog");
   await vitals.getByLabel(/^Température/).fill("37,8");
   await vitals.getByRole("button", { name: "Enregistrer" }).click();
   await expect(vitals).toHaveCount(0);
-  expect(state.rpcCalls.some((c) => c.name === "record_vital_signs")).toBe(false);
-  await expect(page.getByTestId("ticket-sheet")).toContainText("Signes vitaux prêts");
-  // Kept until Check in, also when that is pressed back on the board.
-  await page.getByRole("link", { name: "← Aujourd'hui" }).click();
-  await walkIn.getByTestId("booked-next").click();
-  const ewane = card(page, "Ewane");
-  await expect(ewane.getByTestId("queue-number")).toHaveText("C-002");
-  await openTicket(page, ewane);
   await expect(page.getByTestId("ticket-sheet")).toContainText("Constantes ✓");
   expect(state.rpcCalls.find((c) => c.name === "record_vital_signs")!.body).toMatchObject({ p_measures: { temperature: 37.8 } });
 });
@@ -207,7 +197,8 @@ test("+ New patient in Check-in: registered without a search, with an age, and c
   await dialog.getByLabel("Téléphone").fill("677000222");
   await dialog.getByLabel("Âge ou date de naissance").fill("34");
   await dialog.getByRole("button", { name: "Enregistrer et choisir" }).click();
-  await expect(expected(page).getByTestId("card-name")).toHaveText("Ewane Fictive");
+  await expect(card(page, "Ewane").getByTestId("card-name")).toHaveText("Ewane Fictive");
+  await expect(expected(page)).toHaveCount(0);
   expect(state.rpcCalls.find((c) => c.name === "register_patient")!.body)
     .toMatchObject({ p_family_name: "EWANE", p_estimated_age_years: 34, p_date_of_birth: null });
 });

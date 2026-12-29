@@ -462,7 +462,8 @@ function GateDecisions({ decisions, dateTime }: { decisions: GateDecision[]; dat
       <h2 className="text-lg font-bold">{t("gateInfo.title")}</h2>
       <ul className="flex flex-col gap-3">
         {decisions.map((d) => {
-          const badge = gateBadge(d.outcome);
+          const badge = gateBadge(d.outcome, null, d.prepaid);
+          const said = d.outcome === "covered" && d.prepaid ? "prepaid" : d.outcome;
           const date = dateTime.format(new Date(d.decidedAt));
           return (
             <li key={d.id} className="flex flex-col gap-0.5" data-testid="gate-decision">
@@ -471,7 +472,7 @@ function GateDecisions({ decisions, dateTime }: { decisions: GateDecision[]; dat
                   {d.labOrderId ? t("gateInfo.lab", { number: d.labOrderNumber ?? "" }) : t("gateInfo.visit")}
                 </span>
                 {badge && badge !== "free_requested"
-                  ? <Badge tone={BADGE_TONE[badge]}>{t(`gateInfo.outcome.${d.outcome}`)}</Badge>
+                  ? <Badge tone={BADGE_TONE[badge]}>{t(`gateInfo.outcome.${said}`)}</Badge>
                   : <span className="text-sm text-muted">{t(`gateInfo.outcome.${d.outcome}`)}</span>}
               </span>
               {billingReady && d.payerKind && d.outcome === "invoiced" && (

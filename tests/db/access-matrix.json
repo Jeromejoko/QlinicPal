@@ -921,6 +921,12 @@
   "cashier",
   "inventory_officer"
  ],
+ "list_unbilled_visits": [
+  "owner",
+  "cashier",
+  "discount_approver",
+  "refund_approver"
+ ],
  "list_unpaid_invoices": [
   "owner",
   "cashier",

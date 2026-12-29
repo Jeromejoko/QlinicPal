@@ -132,6 +132,8 @@ export interface GateDecision {
   id: string;
   labOrderId: string | null; labOrderNumber: string | null;
   outcome: GateOutcome;
+  /** Money paid in advance settled it. */
+  prepaid: boolean;
   source: string;
   reason: string | null;
   payerKind: UnpaidInvoice["payerKind"]; payerName: string | null; dueOn: string | null;
@@ -139,13 +141,13 @@ export interface GateDecision {
   decidedAt: string; decidedByName: string | null; requestedByName: string | null;
 }
 
-type GateDecisionJson = { id: string; lab_order_id: string | null; lab_order_number: string | null; outcome: string; source: string;
+type GateDecisionJson = { id: string; lab_order_id: string | null; lab_order_number: string | null; outcome: string; prepaid?: boolean; source: string;
   reason: string | null; payer_kind: string | null; payer_name: string | null; due_on: string | null; amount_minor: number | null;
   method: string | null; decided_at: string; decided_by_name: string | null; requested_by_name: string | null };
 
 const toGateDecision = (d: GateDecisionJson): GateDecision => ({
   id: d.id, labOrderId: d.lab_order_id, labOrderNumber: d.lab_order_number,
-  outcome: oneOf(GATE_OUTCOMES, d.outcome) ?? "before_gate", source: d.source, reason: d.reason,
+  outcome: oneOf(GATE_OUTCOMES, d.outcome) ?? "before_gate", prepaid: d.prepaid === true, source: d.source, reason: d.reason,
   payerKind: (d.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: d.payer_name, dueOn: d.due_on,
   amountMinor: d.amount_minor == null ? null : Number(d.amount_minor), method: d.method,
   decidedAt: d.decided_at, decidedByName: d.decided_by_name, requestedByName: d.requested_by_name,
@@ -311,6 +313,26 @@ export async function listUnpaidInvoices(organizationId: string, facilityId: str
     payerKind: (r.payer_kind ?? null) as UnpaidInvoice["payerKind"], payerName: r.payer_name == null ? null : String(r.payer_name),
     dueOn: r.due_on == null ? null : String(r.due_on),
     gateOutcome: oneOf(GATE_OUTCOMES, r.gate_outcome), gateReason: r.gate_reason == null ? null : String(r.gate_reason),
+  }));
+}
+
+/** A visit that went on without a known price (Emergency, pay later) and still has no service on a bill (ADR 0016). */
+export interface UnbilledVisit {
+  visitId: string; ticketDate: string; serviceLabel: string; facilityId: string; facilityName: string; visitType: string;
+  patient: { id: string; patientNumber: string; familyName: string; givenNames: string };
+  reason: string | null;
+}
+export const UNBILLED_LIMIT = 200;
+
+/** The visits with no bill yet, oldest first; none on a database older than the app (TD-325). */
+export async function listUnbilledVisits(organizationId: string): Promise<UnbilledVisit[]> {
+  const { data, error } = await getSupabase().rpc("list_unbilled_visits", { p_organization_id: organizationId, p_facility_id: null });
+  if (error?.code === "PGRST202") return [];
+  if (error) throw error;
+  return ((data ?? []) as Record<string, string | null>[]).map((r) => ({
+    visitId: String(r.visit_id), ticketDate: String(r.ticket_date), serviceLabel: r.service_label ?? "", facilityId: String(r.facility_id),
+    facilityName: r.facility_name ?? "", visitType: r.visit_type ?? "consultation", reason: r.gate_reason ?? null,
+    patient: { id: String(r.patient_id), patientNumber: r.patient_number ?? "", familyName: r.family_name ?? "", givenNames: r.given_names ?? "" },
   }));
 }
 

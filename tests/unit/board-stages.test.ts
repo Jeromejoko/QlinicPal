@@ -45,7 +45,9 @@ describe("stages and badges", () => {
     expect(labStageOf("something_new")).toBeNull();
   });
   it("one badge: Paid, Free, Invoiced or Pay later; covered shows Paid, data from before the gate none", () => {
-    expect(gateBadge("covered")).toBe("paid");
+    // Paid only when money was received (ADR 0016).
+    expect(gateBadge("covered")).toBe("nothing_due");
+    expect(gateBadge("covered", null, true)).toBe("paid");
     expect(gateBadge("pay_later")).toBe("pay_later");
     expect(gateBadge("before_gate")).toBeNull();
     expect(gateBadge(null, "pending")).toBe("free_requested");

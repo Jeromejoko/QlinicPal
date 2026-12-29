@@ -73,7 +73,7 @@ test("reception sends a walk-in straight to the lab; Pharmacy and Imaging are no
   expect(state.visits.find((v) => v.service_label === "P-001")!.status).toBe("clinically_closed");
 });
 
-test("a consultation walk-in is Expected until Check in; Imaging is offered once the clinic turns it on, Pharmacy never", async ({ page }) => {
+test("a consultation walk-in gets a ticket at once; Imaging is offered once the clinic turns it on, Pharmacy never", async ({ page }) => {
   const state = freshState();
   seed(state, RECEPTION);
   state.org.queue_services = [
@@ -89,10 +89,9 @@ test("a consultation walk-in is Expected until Check in; Imaging is offered once
   await expect(dialog.getByTestId("service-pharmacy")).toHaveCount(0);
   await dialog.getByLabel("Trouver le patient").fill("Essomba");
   await dialog.getByRole("option", { name: /ESSOMBA Fictif/ }).click();
-  // Not arrived yet: Expected, without a ticket.
-  const expected = page.getByTestId("board-col-expected");
-  await expect(expected.getByTestId("booked-card")).toContainText("Essomba Fictif");
-  await expect(expected.getByTestId("walk-in-chip")).toHaveText("Sans rendez-vous");
+  // Checked in at once (ADR 0016): a ticket, and nothing left in Expected.
+  await expect(page.getByTestId("queue-card").filter({ hasText: "Essomba Fictif" }).getByTestId("queue-number")).toHaveText(/^C-\d{3}$/);
+  await expect(page.getByTestId("booked-card")).toHaveCount(0);
   expect(state.rpcCalls.some((c) => c.name === "check_in_service")).toBe(false);
 });
 

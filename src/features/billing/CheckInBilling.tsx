@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { SelectField } from "@/components/ui/Field";
@@ -13,7 +14,8 @@ import {
 
 /**
  * Backlog task 8: which service of the price list each type of visit bills at check-in. People who manage the price list
- * choose; everyone else who sees prices reads it. Each choice is saved at once.
+ * choose; everyone else who sees prices reads it. Each choice is saved at once. `?link=<visit type>` (the "No price" message of
+ * check-in) shows that line, ready to choose.
  */
 export function CheckInBilling({ organizationId, services, canManage, price }: {
   organizationId: string; services: Service[]; canManage: boolean;
@@ -31,6 +33,14 @@ export function CheckInBilling({ organizationId, services, canManage, price }: {
     listCheckInServices(organizationId).then((c) => live && setChosen(c), (caught: unknown) => live && setError(errorMessageKey(caught)));
     return () => { live = false; };
   }, [organizationId]);
+
+  const [params] = useSearchParams();
+  const link = params.get("link");
+  const section = useRef<HTMLElement>(null);
+  const shown = ready && !!chosen;
+  useEffect(() => {
+    if (link && shown) section.current?.scrollIntoView?.({ block: "center" });
+  }, [link, shown]);
 
   if (!ready) return null;
   const active = services.filter((s) => !s.archived);
@@ -52,7 +62,7 @@ export function CheckInBilling({ organizationId, services, canManage, price }: {
 
   return (
     <Card className="flex flex-col gap-4 p-5">
-      <section aria-labelledby="check-in-billing" className="flex flex-col gap-4" data-testid="check-in-billing">
+      <section ref={section} aria-labelledby="check-in-billing" className="flex flex-col gap-4" data-testid="check-in-billing">
         <div>
           <h2 id="check-in-billing" className="text-lg font-bold">{t("checkInBilling.title")}</h2>
           <p className="text-muted">{t("checkInBilling.intro")}</p>
@@ -66,7 +76,7 @@ export function CheckInBilling({ organizationId, services, canManage, price }: {
               const service = services.find((s) => s.id === current);
               return canManage ? (
                 <div key={type} className="flex flex-col gap-1">
-                  <SelectField label={t(`visitType.${type}`)} value={current} disabled={busy !== null}
+                  <SelectField label={t(`visitType.${type}`)} value={current} disabled={busy !== null} autoFocus={link === type}
                     onChange={(e) => void choose(type, e.target.value)}>
                     <option value="">{t("checkInBilling.none")}</option>
                     {/* A service archived since it was chosen stays visible, so the choice is not lost silently. */}

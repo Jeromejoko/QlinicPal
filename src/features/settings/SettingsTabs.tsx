@@ -29,7 +29,7 @@ export function SettingsTabs() {
     { to: "/staff", label: t("nav.staff") },
   ];
   return (
-    <nav aria-label={t("settings.title")} className="flex w-full gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label={t("settings.title")} className="flex w-full flex-wrap gap-x-1 border-b border-line">
       {tabs.map((tab) => (
         <NavLink key={tab.to} to={tab.to} end
           className={({ isActive }) =>

@@ -344,9 +344,9 @@ test("a follow-up due today is Expected on the same board; free of charge it pas
   await expect(page.getByTestId("ticket-sheet")).toContainText("Contrôle tension");
   await page.goBack();
   await due.getByTestId("booked-next").click();
-  // No fee for a follow-up here: the gate passes by itself (Already covered, shown as Paid); never charged.
+  // No fee for a follow-up here: the gate passes by itself (Already covered). Nothing was received, so it is not Paid (ADR 0016).
   const mballa = card(col(page, "waiting"), "Mballa");
-  await expect(mballa.getByTestId("gate-badge")).toHaveText("Payé");
+  await expect(mballa.getByTestId("gate-badge")).toHaveText("Rien à payer");
   await expect(page.getByTestId("board-count-payment")).toHaveText("0");
   expect(state.rpcCalls.map((c) => c.name).filter((n) => ["add_follow_up_card", "arrive_visit", "record_payment_decision"].includes(n)))
     .toEqual(["add_follow_up_card", "arrive_visit"]);

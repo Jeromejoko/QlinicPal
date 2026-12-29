@@ -4,6 +4,10 @@
  * must exist for every key (tests/unit/i18n.test.ts).
  */
 export const billingEn = {
+  "unbilled.title": "No bill yet ({count})",
+  "unbilled.intro": "These visits went on to be paid later while no price was linked. Open the bill and add the service.",
+  "unbilled.more": "Only the oldest {count} are shown.",
+  "unbilled.open": "Open the bill",
   "unpaid.for.consultation": "Consultation",
   "unpaid.for.tests": "Tests",
   "unpaid.for.medicines": "Medicines",

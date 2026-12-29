@@ -78,6 +78,8 @@ export interface VisitNotes {
   patient: { id: string; patientNumber: string; familyName: string; givenNames: string; sex: Sex; dateOfBirth: string | null;
     dobIsEstimated: boolean };
   notes: ClinicalNote[];
+  /** Consultation notes colleagues started and have not signed: who and since when, never the text (ADR 0016). */
+  unsignedNotes: { authorName: string; startedAt: string }[];
   /** For the prescribing warning (05.09). */
   allergies: { label: string; severity: string }[];
   canPrescribe: boolean;
@@ -103,7 +105,7 @@ export async function openVisitNotes(organizationId: string, visitId: string): P
       timezone: string };
     patient: { id: string; patient_number: string; family_name: string; given_names: string; sex: Sex; date_of_birth: string | null;
       dob_is_estimated: boolean };
-    notes: NoteJson[]; can_write_consultation: boolean; can_write_nursing: boolean; can_prescribe: boolean;
+    notes: NoteJson[]; unsigned_notes?: { author_name: string | null; started_at: string }[]; can_write_consultation: boolean; can_write_nursing: boolean; can_prescribe: boolean;
     allergies: { label: string; severity: string }[];
     finish?: { stage: string; service: string; service_label: string; doctor_membership_id: string | null; currency: string } | null;
     last_visit?: { visit_id: string; date: string; visit_type: string; complaint: string | null; diagnoses: string[];
@@ -114,7 +116,9 @@ export async function openVisitNotes(organizationId: string, visitId: string): P
       facilityName: r.visit.facility_name, timezone: r.visit.timezone },
     patient: { id: r.patient.id, patientNumber: r.patient.patient_number, familyName: r.patient.family_name,
       givenNames: r.patient.given_names, sex: r.patient.sex, dateOfBirth: r.patient.date_of_birth, dobIsEstimated: r.patient.dob_is_estimated },
-    notes: r.notes.map(toNote), allergies: r.allergies, canPrescribe: r.can_prescribe, canWriteConsultation: r.can_write_consultation, canWriteNursing: r.can_write_nursing,
+    notes: r.notes.map(toNote),
+    unsignedNotes: (r.unsigned_notes ?? []).map((n) => ({ authorName: n.author_name ?? "", startedAt: n.started_at })),
+    allergies: r.allergies, canPrescribe: r.can_prescribe, canWriteConsultation: r.can_write_consultation, canWriteNursing: r.can_write_nursing,
     finish: r.finish ? { stage: r.finish.stage, service: r.finish.service, serviceLabel: r.finish.service_label,
       doctorMembershipId: r.finish.doctor_membership_id, currency: r.finish.currency } : null,
     lastVisit: r.last_visit ? { visitId: r.last_visit.visit_id, date: r.last_visit.date, visitType: r.last_visit.visit_type,

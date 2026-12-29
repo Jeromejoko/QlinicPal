@@ -226,7 +226,8 @@ Allergies, medicines and history are changed with `clinical.write`. Audit entrie
 ### 5d. Consultation and nursing notes (05.04-05.06, 05.14)
 Opening a visit's notes needs `clinical.read` and `clinical.write` (nurse, doctor) and is audited. A consultation
 note needs `visit.close_clinical` (doctor); a nursing note needs `triage.record` (nurse, doctor); signing needs
-`clinical.sign`. Drafts are seen only by their author. Only the author can amend their signed note, with
+`clinical.sign`. Drafts are seen only by their author; a colleague who opens the visit is told that an unsigned consultation note
+exists, by whom and since when, never its text (ADR 0016). Only the author can amend their signed note, with
 `clinical.amend` and a reason; every signed version is kept and can never be changed. The audit log records who
 opened, started, signed or amended, never the text.
 
@@ -596,7 +597,9 @@ patients in (or the lab, for a lab request) and decided with `decide_visit_waive
 made: no one sends it there, and nothing goes back from To pay; `step_back` needs a reason and the rights
 of the move it makes (`move_visit_to`, `reject_lab_sample`). `payment_decisions` and `stage_moves` are not readable by
 staff directly. Audit: `payment.gate` (outcome, source, amount), `lab.send_to_payment`, `lab.step_back`.
-**Tests:** `tests/db/payment-gate.test.ts`.
+**Emergency, pay later** is kept as chosen when no price is known (ADR 0016); such visits are in Finance → Unpaid → No bill yet
+(`list_unbilled_visits`, same rights and sites as `list_unpaid_invoices`).
+**Tests:** `tests/db/payment-gate.test.ts`, `demo-visit-fixes.test.ts`.
 
 #### Results on the Laboratory board (ADR 0012)
 A result a doctor asked for leaves **Ready** when that doctor opens it (`get_lab_order`, `get_lab_report`, with the rights they
@@ -608,7 +611,7 @@ bill is for as a kind (consultation, tests, medicines, other), never the test or
   With doctor. It may open a lab request (as `create_lab_order`, `lab.request`) and a follow-up.
 - **What happens next?** (`finish_consultation`, ADR 0013): `visit.close_clinical`, on a consultation or follow-up that is With
   doctor. Signing also needs what `sign_note` needs, for the caller's own note only; tests need `lab.request`. With "Tests
-  today" the note stays a draft: another doctor who takes the patient sees the results, not the draft.
+  today" the note stays a draft: another doctor who takes the patient sees the results and that an unsigned note exists, not its text.
 - **Schedule a follow-up** (`schedule_follow_up`): `appointment.manage` (reception, owner, admin) or `visit.close_clinical`.
 - **A follow-up's card** (`add_follow_up_card`): whoever checks patients in (`visit.checkin`, `payment.record`,
   `invoice.bill_later`).

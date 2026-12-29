@@ -13,6 +13,7 @@ import { useClinic } from "@/lib/clinic-context";
 import { AreaTexts } from "@/components/AreaTexts";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import { drName } from "@/lib/doctor";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { canReadClinical } from "./api";
 import { ConsultationSide } from "./ConsultationSide";
@@ -36,7 +37,7 @@ type Settled = { note: ClinicalNote; content: NoteContent };
 const toPrint = (c: NoteContent) => (c.prescriptions?.length ?? 0) + (c.requests?.length ?? 0) + (c.certificates?.length ?? 0) > 0 || !!c.referral;
 
 function Consultation() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { clinic } = useClinic();
   const navigate = useNavigate();
   const organizationId = clinic?.organizationId;
@@ -142,6 +143,7 @@ function Consultation() {
   const age = years === null ? "—" : `${patient.dobIsEstimated ? "≈ " : ""}${t("cons.age", { years })}`;
   const active = visit.status === "checked_in" || visit.status === "in_care";
   const currency = page.finish?.currency ?? "XAF";
+  const dateTime = new Intl.DateTimeFormat(locale === "fr" ? "fr-CM" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: visit.timezone });
   const others = page.notes.filter((n) => !(n.isMine && n.status !== "signed")).sort((a, b) => Number(b.isMine) - Number(a.isMine));
   const mayNurse = page.canWriteNursing && !mine("nursing") && visit.status !== "cancelled";
   const nursingLink = mayNurse
@@ -182,6 +184,13 @@ function Consultation() {
         </p>
       </PageHeader>
       {error && <Alert>{t(error)}</Alert>}
+      {page.unsignedNotes.map((n) => (
+        <Alert key={n.startedAt} tone="info">
+          <span data-testid="unsigned-note">
+            {t("notes.unsignedBy", { name: drName(t, n.authorName), date: dateTime.format(new Date(n.startedAt)) })}
+          </span>
+        </Alert>
+      ))}
       {notice && <Alert tone="info">{t(notice, { name })}</Alert>}
 
       <div className="flex flex-col gap-10 lg:flex-row lg:gap-14">

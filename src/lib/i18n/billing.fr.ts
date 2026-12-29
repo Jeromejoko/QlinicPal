@@ -1,6 +1,10 @@
 import type { BillingKey } from "./billing.en";
 
 export const billingFr: Record<BillingKey, string> = {
+  "unbilled.title": "Pas encore de facture ({count})",
+  "unbilled.intro": "Ces visites sont passées pour être payées plus tard, sans prix associé. Ouvrez la facture et ajoutez le service.",
+  "unbilled.more": "Seules les {count} plus anciennes sont affichées.",
+  "unbilled.open": "Ouvrir la facture",
   "unpaid.for.consultation": "Consultation",
   "unpaid.for.tests": "Examens",
   "unpaid.for.medicines": "Médicaments",

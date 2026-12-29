@@ -16,6 +16,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { canViewBilling, listBillingVisits, type DeskVisit } from "./billing-api";
 import { ApprovalsList } from "./ApprovalsList";
+import { UnbilledVisits } from "./UnbilledVisits";
 import { UnpaidList } from "./UnpaidList";
 import { CounterBillsList } from "./CounterBillsList";
 import { FinanceTabs } from "@/features/finance/FinanceTabs";
@@ -104,7 +105,10 @@ export function BillingDeskPage() {
           {t("desk.viewApprovals")}
         </button>
       </div>
-      {view === "unpaid" && organizationId && <UnpaidList organizationId={organizationId} />}
+      {view === "unpaid" && organizationId && (<>
+        <UnbilledVisits organizationId={organizationId} />
+        <UnpaidList organizationId={organizationId} />
+      </>)}
       {view === "approvals" && organizationId && <ApprovalsList organizationId={organizationId} />}
       {view === "counter" && organizationId && siteId && <CounterBillsList organizationId={organizationId} siteId={siteId} />}
       {view === "day" && (<>

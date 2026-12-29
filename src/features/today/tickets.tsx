@@ -31,6 +31,8 @@ const CancelVisitDialog = lazy(() => import("@/features/visits/QueueMoveDialogs"
 const BookedAppointmentDialog = lazy(() => import("@/features/appointments/BookedAppointmentDialog")
   .then((m) => ({ default: m.BookedAppointmentDialog })));
 const GateDialog = lazy(() => import("@/features/board/GateDialog").then((m) => ({ default: m.GateDialog })));
+const EmergencyDialog = lazy(() => import("@/features/visits/CheckInDialogs").then((m) => ({ default: m.EmergencyDialog })));
+const NoPriceDialog = lazy(() => import("@/features/visits/CheckInDialogs").then((m) => ({ default: m.NoPriceDialog })));
 const ReasonDialog = lazy(() => import("@/features/board/ReasonDialog").then((m) => ({ default: m.ReasonDialog })));
 const NextDialog = lazy(() => import("@/features/board/NextDialog").then((m) => ({ default: m.NextDialog })));
 const CallInDialog = lazy(() => import("./VisitDialogs").then((m) => ({ default: m.CallInDialog })));
@@ -61,15 +63,6 @@ function useResultsLabel() {
   return (r: "ready" | "not_ready" | null): TicketLabel[] => (r
     ? [{ key: "results", text: t(`followUp.results.${r}`), tone: r === "ready" ? "ready" : "info", testId: "lab-results" }] : []);
 }
-/** "Emergency check-in": why, then to the doctor at once, to pay later. Software never holds an emergency. */
-function EmergencyDialog({ name, onClose, onSubmit }: { name: string; onClose: () => void; onSubmit: (reason: string) => Promise<void> }) {
-  const { t } = useI18n();
-  return (
-    <ReasonDialog title={t("stage.emergencyTitle", { name })} help={t("stage.emergencyHelp")} confirm={t("stage.emergencyConfirm")}
-      testId="emergency-dialog" danger onClose={onClose} onSubmit={onSubmit} />
-  );
-}
-
 /** Vital signs taken before Check in, kept until it is pressed on the ticket or its page. In memory only, never stored. */
 const heldVitals = new Map<string, VitalsDraft>();
 
@@ -159,18 +152,8 @@ export function ExpectedTicket({ card, ctx, onChanged, children }: { card: Booke
       <Suspense fallback={null}>
         {dialog === "emergency" && <EmergencyDialog name={name} onClose={() => setDialog(null)} onSubmit={(reason) => arrive(reason)} />}
         {dialog === "no-price" && (
-          <FlowDialog title={t("board.noPriceTitle", { service: t("svc.name.consultation") })} onClose={() => setDialog(null)}
-            testId="no-price-dialog">
-            <p className="text-[15px]">{t("board.noPriceHelp", { service: t("svc.name.consultation"), name })}</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={() => { void navigate("/settings/services"); }} data-testid="no-price-set">
-                {t("board.setPrice")}
-              </Button>
-              <Button size="sm" disabled={busy} data-testid="no-price-free" onClick={() => setDialog("emergency")}>
-                {t("stage.emergency")}
-              </Button>
-            </div>
-          </FlowDialog>
+          <NoPriceDialog name={name} visitType={card.appointmentType} has={has} busy={busy} onClose={() => setDialog(null)}
+            onEmergency={() => setDialog("emergency")} />
         )}
         {(dialog === "move" || dialog === "cancel") && card.appointmentId && (
           <BookedAppointmentDialog organizationId={organizationId} appointmentId={card.appointmentId} patient={card.patient}
@@ -213,13 +196,13 @@ export function DueTicket({ item, ctx, onChanged, children }: { item: BacklogIte
   const detail = useDetail();
   const results = useResultsLabel();
   const [busy, setBusy] = useState(false);
-  const [emergency, setEmergency] = useState(false);
+  const [dialog, setDialog] = useState<"emergency" | "no-price" | null>(null);
   const name = titleCaseName(item.patient);
   const f = item.followUp!;
   const [key, setKey] = useState(newIdempotencyKey);
 
   async function arrive(reason: string | null) {
-    setEmergency(false);
+    setDialog(null);
     setBusy(true);
     try {
       const card = await addFollowUpCard(organizationId, f, `${key}:card`);
@@ -229,7 +212,9 @@ export function DueTicket({ item, ctx, onChanged, children }: { item: BacklogIte
     } catch (caught) {
       setBusy(false);
       setKey(newIdempotencyKey());
-      if (isConflict(errorMessageKey(caught))) onChanged(true);
+      const code = errorMessageKey(caught);
+      if (code === "error.NO_SERVICE_PRICE") setDialog("no-price");
+      else if (isConflict(code)) onChanged(true);
       else say(t("board.notMoved", { name, reason: reasonOf(caught) }), "warn");
     }
   }
@@ -239,10 +224,14 @@ export function DueTicket({ item, ctx, onChanged, children }: { item: BacklogIte
     waiting: null, facts: [item.patient.patientNumber, f.note ?? ""].filter(Boolean),
     main: mayArrive(has) ? { label: t("board.next"), testId: "booked-next", ariaLabel: t("board.nextFor", { name }),
       onClick: () => void arrive(null) } : null,
-    actions: show(mayArrive(has), { key: "emergency", label: t("stage.emergency"), onClick: () => setEmergency(true) }),
+    actions: show(mayArrive(has), { key: "emergency", label: t("stage.emergency"), onClick: () => setDialog("emergency") }),
     dialogs: (
       <Suspense fallback={null}>
-        {emergency && <EmergencyDialog name={name} onClose={() => setEmergency(false)} onSubmit={(reason) => arrive(reason)} />}
+        {dialog === "emergency" && <EmergencyDialog name={name} onClose={() => setDialog(null)} onSubmit={(reason) => arrive(reason)} />}
+        {dialog === "no-price" && (
+          <NoPriceDialog name={name} visitType="follow_up" has={has} busy={busy} onClose={() => setDialog(null)}
+            onEmergency={() => setDialog("emergency")} />
+        )}
       </Suspense>
     ),
   });
@@ -270,7 +259,7 @@ export function VisitTicket({ card, ctx, onChanged, children }: { card: VisitCar
   const done = card.stage === "done";
   const early = card.stage === "payment" || card.stage === "waiting";
   const main = visitMainAction({ stage: card.stage, service: card.service, waiver: card.waiver, status: card.status }, has);
-  const badge = gateBadge(card.gateOutcome, card.waiver);
+  const badge = gateBadge(card.gateOutcome, card.waiver, card.gatePrepaid);
   const lab = card.labStage ? labStageOf(card.labStage) : null;
 
   // Who writes the consultation opens its page (screen standard, phase 3): from Start, and from Finish.

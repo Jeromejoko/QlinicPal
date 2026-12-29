@@ -32,18 +32,19 @@ export type GateOutcome = (typeof GATE_OUTCOMES)[number];
 export const CHOSEN_OUTCOMES = ["paid", "free", "invoiced", "pay_later"] as const;
 export type ChosenOutcome = (typeof CHOSEN_OUTCOMES)[number];
 
-/** The badge on a card: Paid / Free / Invoiced / Pay later. Already covered shows as Paid; data from before the gate
- *  shows none (its bill tag tells the story). */
-export function gateBadge(outcome: GateOutcome | null, waiver: string | null = null):
-  "paid" | "free" | "invoiced" | "pay_later" | "free_requested" | null {
+/** The badge on a card: Paid / Free / Invoiced / Pay later. Already covered is Paid only when money was received in advance
+ *  (`prepaid`), else Nothing to pay (ADR 0016); data from before the gate shows none (its bill tag tells the story). */
+export function gateBadge(outcome: GateOutcome | null, waiver: string | null = null, prepaid = false):
+  "paid" | "free" | "invoiced" | "pay_later" | "free_requested" | "nothing_due" | null {
   if (!outcome) return waiver === "pending" ? "free_requested" : null;
-  if (outcome === "covered") return "paid";
+  if (outcome === "covered") return prepaid ? "paid" : "nothing_due";
   if (outcome === "before_gate") return null;
   return outcome;
 }
 
 /** The badge's colour on the bill page (design tokens via Badge tones). */
-export const BADGE_TONE = { paid: "success", free: "neutral", invoiced: "brand", pay_later: "warning", free_requested: "warning" } as const;
+export const BADGE_TONE = { paid: "success", free: "neutral", invoiced: "brand", pay_later: "warning", free_requested: "warning",
+  nothing_due: "neutral" } as const;
 
 /**
  * Who may choose each outcome (the same rules as private.gate_decide, docs/04 5z-quinquies). `lab`: the gate of a lab

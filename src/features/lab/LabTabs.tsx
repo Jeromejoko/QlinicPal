@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/ui/PageHeader";
+import { TextTabs } from "@/components/ui/TextTabs";
 import { Link, useLocation } from "react-router";
 import { buttonClass } from "@/components/ui/styles";
 import { useClinic } from "@/lib/clinic-context";
@@ -22,17 +23,7 @@ export function LabTabs() {
   return (
     <PageHeader className="print:hidden" title={t("lab.title")}
       action={p?.has("lab.walk_in") ? <Link to="/lab/new" className={buttonClass("solid")}>{t("labx.newTest")}</Link> : null}>
-      {tabs.length > 1 && (
-        <nav aria-label={t("lab.title")} className="flex flex-wrap gap-x-5">
-          {tabs.map((tab) => (
-            <Link key={tab.to} to={tab.to}
-              aria-current={isOn(tab.to) ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center text-sm ${isOn(tab.to) ? "font-semibold text-ink" : "text-brand hover:underline"}`}>
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {tabs.length > 1 && <TextTabs label={t("lab.title")} tabs={tabs.map((tab) => ({ ...tab, current: isOn(tab.to) }))} />}
     </PageHeader>
   );
 }

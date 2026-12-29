@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui/Alert";
 import { SelectField } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buttonClass } from "@/components/ui/styles";
+import { TextTabs } from "@/components/ui/TextTabs";
 import { AppointmentsToCome, FollowUpsToCome } from "@/features/board/Backlog";
 import { StageBoard, TicketCard } from "@/features/board/Board";
 import { oneOf, urgentFirst, VISIT_STAGES, type VisitStage } from "@/features/board/stages";
@@ -103,26 +104,21 @@ function Today() {
       <PageHeader title={t("nav.today")}
         action={mayAdd ? <button type="button" onClick={() => setWalkIn(true)} data-testid="board-check-in" className={buttonClass("solid")}>
           {t("board.next")}</button> : null}>
-        {(canSee || (sites && sites.length > 1)) && (
-          <>
-            {sites && sites.length > 1 && (
-              <div className="w-full sm:w-56">
-                <SelectField label={t("checkin.site")} value={siteId} onChange={(e) => chooseSite(e.target.value)}>
-                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </SelectField>
-              </div>
-            )}
-            {canSee && (
-              <button type="button" aria-pressed={backlog} data-testid="today-backlog"
-                onClick={() => setParams((p) => { if (backlog) p.delete("view"); else p.set("view", "backlog"); return p; }, { replace: true })}
-                className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${
-                  backlog ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-ink hover:border-line-strong"}`}>
-                {t("queue.view.backlog")}<Count n={counts.myToClose} className="ml-1.5" />
-              </button>
-            )}
-          </>
+        {canSee && (
+          <TextTabs label={t("nav.today")} tabs={[
+            { to: "/today", label: t("queue.view.queue"), current: !backlog, testId: "today-queue" },
+            { to: "/today?view=backlog", label: <>{t("queue.view.backlog")}<Count n={counts.myToClose} className="ml-1.5" /></>,
+              current: backlog, testId: "today-backlog" },
+          ]} />
         )}
       </PageHeader>
+      {sites && sites.length > 1 && (
+        <div className="w-full sm:w-56">
+          <SelectField label={t("checkin.site")} value={siteId} onChange={(e) => chooseSite(e.target.value)}>
+            {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </SelectField>
+        </div>
+      )}
       {error && <Alert>{t(error)}</Alert>}
       {!canSee ? <p className="text-muted" data-testid="today-no-board">{t("today.noBoard")}</p>
         : !board && !error && <p className="text-muted">{t("common.loading")}</p>}

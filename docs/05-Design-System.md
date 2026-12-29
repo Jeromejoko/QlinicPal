@@ -81,8 +81,8 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
 - **The menu** (ADR 0015) has two groups. **Patients**: Today · Appointments · Patients · Laboratory · Pharmacy. **Clinic**: Stock ·
   Finance · Reports · Settings (with Staff). Each person sees only their own pages and starts on the first. The selected item is
   `menu-selected` with the same dark text. A small `Count` beside an item or a tab says how many wait for this person; zero is not shown.
-- **Today**: the title, **Check in** (the one solid button), the small Backlog filter (with a doctor's consultations of earlier
-  days), then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
+- **Today**: the title, **Check in** (the one solid button), the text tabs Queue and Backlog (with a doctor's consultations of earlier
+  days; `TextTabs`, as on Laboratory), then the board: Expected · To pay · Waiting · With doctor · Done. **Laboratory** has the same board with its
   own five steps.
 - **Pharmacy** (ADR 0014) has the same board: To pay · To give · Done, with **New sale** as the solid button.
 - **Patient's page** (ADR 0014): the name, then sex, age and phone; **Book** as a link, **Check in** (or **Open visit**) solid, and ⋯.

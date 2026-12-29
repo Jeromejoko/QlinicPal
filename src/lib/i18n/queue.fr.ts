@@ -105,6 +105,7 @@ export const queueFr: Record<QueueKey, string> = {
   "error.ALREADY_ON_BOARD": "Ce patient a déjà une carte sur le tableau du jour.",
   "error.AMOUNT_CHANGED": "Le montant dû a changé entre-temps. Vérifiez-le et réessayez.",
   "error.IMMUTABLE_RECORD": "Cet enregistrement ne peut pas être modifié.",
+  "queue.view.queue": "File d'attente",
   "queue.view.backlog": "À venir",
   "stage.chip": "{stage} · {n}",
   "today.start": "Commencer",

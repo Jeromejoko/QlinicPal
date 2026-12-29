@@ -61,7 +61,7 @@ Add a test for each. Say if a production database step is needed; the product ow
 
 ## Phase 2: Today and Laboratory
 - Merge Queue into Today and redirect `/visits`. Steps: Expected, To pay, Waiting, With doctor, Done.
-- Follow-up is a visit type shown on the ticket, not a tab. Keep Backlog as a small filter, with the follow-ups still to
+- Follow-up is a visit type shown on the ticket, not a tab. Keep Backlog as a small filter (since ADR 0017: a text tab beside Queue), with the follow-ups still to
   schedule and older lab requests.
 - Laboratory steps: To pay, Take sample, Enter result, Check result, Ready. At Ready, results a doctor asked for go to
   that doctor; a walk-in's ticket shows "Give result". Completed requests move to History.

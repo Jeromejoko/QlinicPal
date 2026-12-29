@@ -491,9 +491,10 @@ test("older links to the Queue open the right place", async ({ page }) => {
   state.permissions = ["queue.manage", "patient.read"];
   await page.goto("/visits?earlier=mine");
   await expect(page).toHaveURL(/\/today\?view=backlog$/);
-  await expect(page.getByTestId("today-backlog")).toHaveAttribute("aria-pressed", "true");
-  // The Queue is no longer in the menu.
-  await expect(page.getByRole("navigation").getByRole("link", { name: "File d'attente" })).toHaveCount(0);
+  await expect(page.getByTestId("today-backlog")).toHaveAttribute("aria-current", "page");
+  // The Queue is no longer in the menu: it is the first tab of Today.
+  await expect(page.getByRole("link", { name: "File d'attente" })).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("link", { name: "File d'attente" })).toHaveAttribute("href", "/today");
 });
 
 test("a database not yet updated: a request still at Requested shows at To pay, and Take payment opens the gate", async ({ page }) => {

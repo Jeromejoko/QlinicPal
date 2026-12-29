@@ -12,6 +12,8 @@
   - In a Laboratory column: Critical, then Urgent, then the oldest.
   - An unpaid lab request of an earlier day is in **Backlog only**. Both pages read the same list (`list_lab_worklist`) and use the
     same rule (`isOlderUnpaid`), so a request is always on exactly one of them.
+  - **Today** has two text tabs under its title, Queue (the board, open first) and Backlog, the same component as on Laboratory
+    (`TextTabs`), in place of the Backlog pill button.
 - **What does not change:** the database, the payment gate, who may see or do what.
 - **Consequences:** at midnight an unpaid request leaves To pay for Backlog, urgent or not; whoever takes payments has to look there.
   Pharmacy, the lab history and the appointments to come keep their look for now (TD-328).

@@ -21,7 +21,8 @@ Decisions: ADR 0017. Replaces, where they disagree: 03.08d-payment-gate-and-boar
    (closed, unless it is the only group). Urgent first, always shown; the group's title says how many are urgent. Payment is on
    the request's page, behind Open.
 6. **Laboratory → Requests:** ADR 0017. An unpaid request of an earlier day is not on the board.
-7. **Today:** Urgent as a red word on the first line; "Nothing to pay" as grey text.
+7. **Today** has the text tabs Queue and Backlog, as Laboratory has its own. Backlog keeps the number of consultations to close.
+8. **Today:** Urgent as a red word on the first line; "Nothing to pay" as grey text.
 
 ## Permissions
 Unchanged. Schedule: `appointment.manage` or `visit.close_clinical`. Laboratory → Backlog: `lab.worklist.read`.

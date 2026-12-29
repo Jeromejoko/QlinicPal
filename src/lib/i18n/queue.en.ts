@@ -110,6 +110,7 @@ export const queueEn = {
   "error.ALREADY_ON_BOARD": "This patient already has a card on today's board.",
   "error.AMOUNT_CHANGED": "The amount due changed meanwhile. Check it and try again.",
   "error.IMMUTABLE_RECORD": "This record cannot be changed.",
+  "queue.view.queue": "Queue",
   "queue.view.backlog": "Backlog",
   "stage.chip": "{stage} · {n}",
   "today.start": "Start",

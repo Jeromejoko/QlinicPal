@@ -47,6 +47,41 @@ for (const [size, width] of [["desktop", 1366], ["phone", 375]] as const) {
       }
     });
 
+    test("Today has the text tabs of Laboratory: Queue first, then Backlog", async ({ page }) => {
+      const state = freshState();
+      clinic(state, 1);
+      await signIn(page, state);
+      const look = async (path: string, name: string) => {
+        await page.goto(path);
+        const link = page.getByRole("main").getByRole("navigation", { name, exact: true }).getByRole("link");
+        await expect(link.first()).toHaveAttribute("aria-current", "page");
+        return link.first().evaluate((el) => {
+          const c = getComputedStyle(el); const r = el.getBoundingClientRect(); const nav = getComputedStyle(el.parentElement!);
+          return { x: r.x, height: r.height, color: c.color, size: c.fontSize, weight: c.fontWeight, border: c.borderWidth, gap: nav.columnGap,
+            underTitle: Math.round(r.y - document.querySelector('[data-testid="page-header-line"]')!.getBoundingClientRect().bottom) };
+        });
+      };
+      expect(await look("/today", "Aujourd'hui")).toEqual(await look("/lab", "Laboratoire"));
+
+      await page.goto("/today");
+      const tabs = page.getByRole("main").getByRole("navigation", { name: "Aujourd'hui", exact: true }).getByRole("link");
+      await expect(tabs).toHaveText(["File d'attente", "À venir"]);
+      await expect(page.getByTestId("today-board")).toBeVisible();
+      // With the keyboard, there and back.
+      await tabs.nth(0).focus();
+      await page.keyboard.press("Tab");
+      await expect(tabs.nth(1)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/today\?view=backlog$/);
+      await expect(page.getByTestId("backlog-follow_up")).toBeVisible();
+      await expect(tabs.nth(1)).toHaveAttribute("aria-current", "page");
+      await expect(tabs.nth(0)).not.toHaveAttribute("aria-current", "page");
+      await tabs.nth(0).press("Enter");
+      await expect(page.getByTestId("today-board")).toBeVisible();
+      await expect(page).toHaveURL(/\/today$/);
+      await noSideScroll(page);
+    });
+
     test("one patient: one group with one row", async ({ page }) => {
       const state = freshState();
       clinic(state, 2);

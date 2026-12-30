@@ -449,7 +449,7 @@ the person turned it on, they count only when the sign-in was confirmed with a 6
 The roles that hold them (Owner, Clinic administrator, Discount approver, Refund approver) also count as those roles only
 after the code. Before the code, such a person keeps every ordinary permission of their roles. The list lives in the
 database (`permissions.requires_second_factor`) and the screens read it, so the two cannot disagree.
-Everyone is signed out after 15 minutes without activity, with a one-minute warning.
+Everyone is signed out after 15 minutes without activity, with a one-minute warning; a browser reopened later than that asks for the password (TD-337).
 **Tests:** `tests/db/second-factor.test.ts`, `tests/e2e/second-factor.spec.ts`.
 
 ### 5v. Printing the whole record (TD-171)

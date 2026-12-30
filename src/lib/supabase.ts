@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { forgetIdleSession } from "./idle";
 import { sessionFetch } from "./session-fetch";
 
 /**
@@ -19,6 +20,7 @@ export function getSupabase(): SupabaseClient {
     if (!url || !anonKey) {
       throw new Error("Supabase is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY");
     }
+    forgetIdleSession();
     client = createClient(url, anonKey, { global: { fetch: sessionFetch(anonKey) } });
   }
   return client;

@@ -7,9 +7,9 @@ import { PasswordField } from "@/components/ui/PasswordField";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
+import { SIGNED_OUT_IDLE_KEY } from "@/lib/idle";
 import { getSupabase } from "@/lib/supabase";
 import { AuthLayout } from "./AuthLayout";
-import { SIGNED_OUT_IDLE_KEY } from "./IdleSignOut";
 
 export function SignInPage() {
   const { t } = useI18n();

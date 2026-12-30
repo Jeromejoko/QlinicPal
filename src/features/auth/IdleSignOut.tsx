@@ -2,17 +2,11 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth-context";
 import { useI18n } from "@/lib/i18n/context";
+import { idleTimeLeft, noteActivity, SIGNED_OUT_IDLE_KEY } from "@/lib/idle";
 
-/** 01.05: sign out after this long without activity, with a warning for the last minute. */
-export const IDLE_LIMIT_MS = 15 * 60 * 1000;
+/** 01.05: the last minute before the sign-out shows a warning. */
 const WARNING_MS = 60 * 1000;
-const LAST_ACTIVITY_KEY = "qlinicpal.lastActivity";
-/** Read once by the sign-in page to say why the person was signed out. */
-export const SIGNED_OUT_IDLE_KEY = "qlinicpal.signedOutIdle";
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll", "touchstart", "wheel"] as const;
-
-const lastActivity = () => Number(localStorage.getItem(LAST_ACTIVITY_KEY) ?? 0);
-const noteActivity = () => localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
 
 /**
  * Shared computers at reception or in a consultation room must not stay open on someone's account. Activity in any tab
@@ -24,19 +18,24 @@ export function IdleSignOut() {
   const { signOut } = useAuth();
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
-  useEffect(() => noteActivity(), []); // opening the app, once
+  useEffect(() => {
+    noteActivity(); // opening the app, once
+    sessionStorage.removeItem(SIGNED_OUT_IDLE_KEY); // signed in by an email link: the sign-in page never read it
+  }, []);
 
   useEffect(() => {
     let lastWrite = Date.now();
     const onActivity = () => {
       // Writing on every key or scroll is wasteful; once every few seconds is enough.
       if (Date.now() - lastWrite < 5000) return;
+      // A computer that wakes up too late is signed out by the timer: touching it first changes nothing (TD-337).
+      if (idleTimeLeft() <= 0) return;
       lastWrite = Date.now();
       noteActivity();
     };
     for (const name of ACTIVITY_EVENTS) window.addEventListener(name, onActivity, { passive: true, capture: true });
     const timer = window.setInterval(() => {
-      const left = IDLE_LIMIT_MS - (Date.now() - lastActivity());
+      const left = idleTimeLeft();
       if (left <= 0) {
         window.clearInterval(timer);
         sessionStorage.setItem(SIGNED_OUT_IDLE_KEY, "1");

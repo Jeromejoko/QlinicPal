@@ -151,6 +151,90 @@ test("without a connection, an unattended computer still signs out after 15 minu
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith("-auth-token")))).toEqual([]);
 });
 
+const storedSessions = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith("-auth-token")));
+
+/** The browser is closed (no page of the app runs, so no timer either) and opened again later, at `path`. */
+async function reopen(page: Page, state: MockState, later: string, path = "/patients") {
+  const context = page.context();
+  const at = await page.evaluate(() => Date.now());
+  await page.close();
+  const [minutes, seconds] = later.split(":").map(Number) as [number, number];
+  const next = await context.newPage();
+  await next.clock.install({ time: at + (minutes * 60 + seconds) * 1000 });
+  await mockSupabase(next, state);
+  await next.goto(path);
+  return next;
+}
+
+test("reopening the browser more than 15 minutes later asks for the password, and shows nothing of the last person", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  await signIn(page, state);
+  await dashboard(page);
+  const calls = state.rpcCalls.length;
+
+  const next = await reopen(page, state, "15:10");
+  await expect(next.getByText("Vous avez été déconnecté après 15 minutes sans activité.")).toBeVisible();
+  await expect(next).toHaveURL(/\/sign-in$/);
+  expect(await storedSessions(next)).toEqual([]);
+  expect(state.rpcCalls.length).toBe(calls);
+
+  // The password opens the app again, and it stays open after a reload.
+  await next.getByLabel("Adresse e-mail").fill("aline@example.test");
+  await next.getByLabel("Mot de passe").fill("correct-horse");
+  await next.getByRole("button", { name: "Se connecter" }).click();
+  await dashboard(next);
+  await next.reload();
+  await dashboard(next);
+});
+
+test("reopening the browser within 15 minutes, or opening a second tab, does not ask again", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  await signIn(page, state);
+  await dashboard(page);
+  const second = await page.context().newPage();
+  await mockSupabase(second, state);
+  await second.goto("/patients");
+  await dashboard(second);
+  await second.close();
+
+  const next = await reopen(page, state, "14:00");
+  await dashboard(next);
+});
+
+test("a password reset link opened long after the last use still leads to the new password", async ({ page }) => {
+  const state = freshState();
+  state.hasClinic = true;
+  await signIn(page, state);
+  await dashboard(page);
+  const token = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith("-auth-token"))!;
+    return (JSON.parse(localStorage.getItem(key)!) as { access_token: string }).access_token;
+  });
+
+  const next = await reopen(page, state, "20:00",
+    `/reset-password#access_token=${token}&refresh_token=new&expires_in=3600&token_type=bearer&type=recovery`);
+  await expect(next.getByLabel("Nouveau mot de passe").first()).toBeVisible();
+  await next.reload();
+  await expect(next.getByLabel("Nouveau mot de passe").first()).toBeVisible();
+});
+
+test("a computer waking up after 15 minutes signs out, even when it is touched at once", async ({ page }) => {
+  await page.clock.install();
+  const state = freshState();
+  state.hasClinic = true;
+  await signIn(page, state);
+  await dashboard(page);
+  // Asleep: time passes but no timer runs. The first thing that happens is a key.
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 16 * 60 * 1000;
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
+  });
+  await expect(page.getByText("Vous avez été déconnecté après 15 minutes sans activité.")).toBeVisible();
+});
+
 test("anyone can turn the authenticator app on in My account; sign-in then asks for the code; it can be turned off", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;

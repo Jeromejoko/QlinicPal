@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useNavigate } from "react-router";
 import { AuthContext } from "./auth-context";
+import { noteActivity } from "./idle";
 import { getSupabase } from "./supabase";
 
 /** The "aal" claim of the sign-in token (only read here to choose the screen; the database checks it on every call). */
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(next);
       setLoading(false);
       // A reset link always leads to the new-password form, even if it landed on another page.
+      if (event === "PASSWORD_RECOVERY") noteActivity(); // reloading that form must not lose the link
       if (event === "PASSWORD_RECOVERY" && window.location.pathname !== "/reset-password") {
         navigate("/reset-password", { replace: true });
       }

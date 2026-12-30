@@ -10,7 +10,7 @@ and things the roadmap does not cover.
 - Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
 - A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
 - Review this list at the end of each epic and pick the 🔴 items into the next work.
-- Next free ID: **TD-337** (IDs are never reused).
+- Next free ID: **TD-338** (IDs are never reused).
 
 ## Product gaps in built features
 
@@ -241,4 +241,4 @@ and things the roadmap does not cover.
 | TD-332 | The labels of samples taken with one tap on the board are printed from the request's page, one more tap | Offer "Print labels" beside Undo if the pilot asks for it | `use-lab-steps.tsx`, `LabOrderPage.tsx` | 🟢 |
 | TD-334 | The app still accepts a database from before `20270329000001`: Today keeps To pay with its older window, check-in uses the older commands, and there is no Undo | Only needed until production has that migration. Then remove `OLD_VISIT_STAGES`, the fallbacks in `check-in.ts`, `gate.others`, `visitBilling.payFirst` and `check_in`, and make `unpaid_minor` required | `src/features/visits/check-in.ts`, `board/stages.ts`, `today/` | 🟢 |
 | TD-335 | A browser tab opened before the update of the database cannot check in a patient who owes money until it is reloaded: its older command is refused | Only on the day of the update; urgent patients still go in. Ask staff to reload | `arrive_visit` | 🟢 |
-| TD-336 | The 15-minute inactivity sign-out starts again when the session is renewed (about once an hour): `signOut` is a new function each time, so `IdleSignOut` runs its effect again and notes activity | An unattended computer can stay signed in for almost 30 minutes instead of 15. Make `signOut` stable and note activity once at sign-in, with a test that renews the session while nobody is there | `src/lib/AuthProvider.tsx`, `src/features/auth/IdleSignOut.tsx` | 🟠 |
+| TD-337 | Opening the app counts as activity, even hours after the last use: closing the browser does not sign out, and reopening it starts a new 15 minutes without a password | On a shared computer, the next person who opens the browser gets the previous person's access. Compare with the time of the last activity when the app opens, and sign out when it is over 15 minutes old (first decide with the clinic: staff would sign in again each time they return) | `src/features/auth/IdleSignOut.tsx` | 🟠 |

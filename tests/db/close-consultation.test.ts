@@ -57,7 +57,7 @@ async function clinic(label: string, followUpPrice = 3000) {
     "select public.register_patient($1, $2, $3, 'Synthia', 'female', null, 41, null, null, null, null, null, null, '[]', $4) as r",
     [c.org, c.facility, family, key()]).then((r) => r.patient_id);
   const arriveCard = (card: string, settle = "emergency") => call<{ id: string; stage: string; gate_outcome: string | null }>(
-    reception.user, "select public.arrive_visit($1, $2, null, null, $3, false, $4, null, null, null, null, null, null, $5, $6) as r",
+    reception.user, "select test_support.arrive_visit($1, $2, null, null, $3, false, $4, null, null, null, null, null, null, $5, $6) as r",
     [c.org, c.facility, card, settle, key(), settle === "emergency" ? "Contrôle tensionnel" : null]);
   // Checked in as Emergency, pay later (the bill stays due in Finance), then taken by the doctor.
   const seen = async (family: string, by = doctor) => {
@@ -190,7 +190,7 @@ describe("follow-ups", () => {
     expect(other.follow_up!.membership_id).toBe(c.doctor.membership);
   });
 
-  it("a day, no time: on its day it is Expected on the Follow-up board, is checked in as a follow-up and goes through the gate", async () => {
+  it("a day, no time: on its day it is Expected on the Follow-up board, is checked in as a follow-up with its price", async () => {
     const c = await clinic("FollowUp-Day");
     const v = await c.seen("Esther");
     const closed = await c.close(v, { followUp: { on: await c.day(2) } });
@@ -216,17 +216,15 @@ describe("follow-ups", () => {
       "select public.reception_board($1, $2) as r", [c.org, c.facility]);
     expect(board.booked.find((x) => x.walk_in_id === card.walk_in_id)).toMatchObject({ appointment_type: "follow_up",
       follow_up_id: f.id, membership_id: c.doctor.membership, fee_minor: 3000, lab_results: null });
-    // Checked in: a follow-up visit with its doctor, at Payment (the follow-up costs 3000), then the gate as for anyone.
+    // Checked in: a follow-up visit with its doctor, in Waiting (the follow-up costs 3000, still to pay).
     const arrived = await c.arriveCard(card.walk_in_id, "none");
-    expect(arrived).toMatchObject({ stage: "payment", gate_outcome: null });
+    expect(arrived).toMatchObject({ stage: "waiting", gate_outcome: null });
     expect(await visitRow(arrived.id)).toMatchObject({ visit_type: "follow_up", board: "follow_up",
       assigned_membership_id: c.doctor.membership });
     expect((await followUp(f.id)).status).toBe("done");
     const later = await call<{ visits: Record<string, unknown>[] }>(c.reception.user,
       "select public.reception_board($1, $2) as r", [c.org, c.facility]);
     expect(later.visits.find((x) => x.visit_id === arrived.id)).toMatchObject({ follow_up_id: f.id });
-    await expect(call(c.doctor.user, "select public.start_visit($1, $2, $3, $4) as r",
-      [c.org, arrived.id, (await visitRow(arrived.id)).row_version, key()])).rejects.toThrow("PAYMENT_REQUIRED");
   });
 
   it("a follow-up that costs nothing passes the gate by itself as Already covered", async () => {

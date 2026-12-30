@@ -175,12 +175,12 @@ test.describe("phone list", () => {
     const booked = page.getByTestId("booked-card").filter({ hasText: "Ngo Testa Hélène" });
     await expect(booked).toHaveClass(/ring-brand/);
     await booked.getByTestId("booked-next").click();
-    // A follow-up that costs nothing passes Payment as covered (03.08d), with its ticket; on a phone, one stage at a time.
+    // A follow-up that costs nothing is checked in with one tap (ADR 0019), with its ticket; on a phone, one stage at a time.
     await page.getByTestId("board-tab-waiting").click();
     const arrived = page.getByTestId("board-col-waiting").getByTestId("queue-card");
     await expect(arrived).toContainText("Ngo Testa Hélène");
     await expect(arrived.getByTestId("queue-number")).toHaveText("C-001");
-    expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_appointment_id: "a-1", p_settle: "none" });
+    expect(state.rpcCalls.find((c) => c.name === "check_in_visit")!.body).toMatchObject({ p_target: { appointment_id: "a-1" }, p_settle: null });
     expect(state.visits[0]).toMatchObject({ assigned_membership_id: "m-doctor", visit_type: "follow_up" });
   });
 

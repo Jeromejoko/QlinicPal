@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
 import { chooseLanguage } from "./menu";
+import { continueUnpaid } from "./today";
 
 // The first demo visit (docs/feature-specs/demo-visit-fixes.md, ADR 0016): one check-in for a walk-in, "Pay later" that stays
 // so without a price and is found again in Finance, a colleague's unsigned note, Settings tabs in reach. Synthetic data only.
@@ -47,14 +48,15 @@ test("someone expected today, found in the Check in window, is checked in on the
   await page.goto("/today");
   await expect(page.getByTestId("booked-card")).toHaveCount(1);
   await checkIn(page, "Achu", /ACHU Kevin/);
-  await expect(col(page, "payment").getByTestId("queue-card")).toContainText("Achu Kevin");
+  await continueUnpaid(page, "Payer plus tard");
+  await expect(col(page, "waiting").getByTestId("queue-card")).toContainText("Achu Kevin");
   await expect(page.getByTestId("booked-card")).toHaveCount(0);
   await expect(page.getByTestId("queue-card")).toHaveCount(1);
   expect(state.appointments[0]!.status).toBe("checked_in");
   expect(state.rpcCalls.some((c) => c.name === "add_walk_in_card")).toBe(false);
 });
 
-test("no price linked: Emergency from the same window, Pay later on the ticket, then found and billed in Finance", async ({ page }) => {
+test("no price linked: Emergency from the same window, checked in at once, then found and billed in Finance", async ({ page }) => {
   const state = freshState();
   seed(state, DESK, false);
   await signIn(page, state, "en");
@@ -63,21 +65,18 @@ test("no price linked: Emergency from the same window, Pay later on the ticket, 
   const ask = page.getByTestId("no-price-dialog");
   await expect(ask).toContainText("No price linked to Consultation");
   await ask.getByTestId("no-price-free").click();
-  const why = page.getByTestId("emergency-dialog");
-  await why.getByTestId("reason-text").fill("Hand injury");
-  await why.getByTestId("reason-confirm").click();
   const ticket = col(page, "waiting").getByTestId("queue-card");
   await expect(ticket).toContainText("Bello Fictif");
-  await expect(ticket.getByTestId("gate-badge")).toHaveText("Pay later");
+  await expect(ticket.getByTestId("badge-urgent")).toHaveText("Urgent");
 
   await page.goto("/finance/invoices?view=unpaid");
   const row = page.getByTestId("unbilled-visit");
   await expect(page.getByRole("heading", { name: "No bill yet (1)" })).toBeVisible();
   await expect(row).toContainText("BELLO Fictif");
-  await expect(row).toContainText("Reason: Hand injury");
+  await expect(row).toContainText("Reason: Urgent");
   await row.getByRole("link", { name: /^Open the bill/ }).click();
   await expect(page.getByTestId("gate-decision")).toContainText("Emergency, pay later");
-  await expect(page.getByTestId("gate-reason")).toContainText("Hand injury");
+  await expect(page.getByTestId("gate-reason")).toContainText("Urgent");
 });
 
 test("closing the No price message leaves the walk-in in Expected", async ({ page }) => {
@@ -92,9 +91,10 @@ test("closing the No price message leaves the walk-in in Expected", async ({ pag
   await expect(col(page, "expected").getByTestId("booked-card")).toContainText("Bello Fictif");
 });
 
-test("nothing due and nothing received reads Nothing to pay; paid in advance reads Paid", async ({ page }) => {
+test("before ADR 0019: nothing due and nothing received reads Nothing to pay; paid in advance reads Paid", async ({ page }) => {
   const state = freshState();
   seed(state, DESK);
+  state.oldTodayCheckIn = true;
   for (const [i, prepaid] of [[1, false], [2, true]] as const) {
     state.visits.push({ id: `v-${i}`, patient_id: `p-${i}`, ticket_number: i, visit_type: "follow_up", priority: "normal", status: "checked_in",
       waiting_for: "doctor", checked_in_at: at(-20), called_at: null, row_version: 1, with_name: null, department_id: null,

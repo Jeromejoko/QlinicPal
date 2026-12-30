@@ -245,8 +245,8 @@ describe("payments and receipts (04.05-04.08, 04.12)", () => {
   });
 });
 
-describe("D12: paying before the doctor", () => {
-  it("a doctor cannot call a normal patient with money due; can once paid; reception sees the tag", async () => {
+describe("payment never holds the doctor (ADR 0019)", () => {
+  it("a doctor calls a patient with money due; reception sees the tag", async () => {
     const c = await clinic("D12-Before");
     const queue = () => asUser<{ pay_tag: string | null; due_minor: string; payment_required: boolean }>(c.reception.user,
       "select pay_tag, due_minor, payment_required from public.list_queue($1, $2)", [c.org, c.facility]).then((r) => r.rows);
@@ -255,13 +255,11 @@ describe("D12: paying before the doctor", () => {
     let inv = await start(c.cashier.user, c.org, c.visit);
     inv = await addItem(c.cashier.user, c.org, inv, c.consult);
     // A draft with a line is money due at the desk.
-    expect(await queue()).toEqual([{ pay_tag: "to_pay", due_minor: "5000", payment_required: true }]);
-    await expect(move(c.doctor.user, c.org, c.visit, "call")).rejects.toThrow("PAYMENT_REQUIRED");
+    expect(await queue()).toEqual([{ pay_tag: "to_pay", due_minor: "5000", payment_required: false }]);
     inv = await issue(c.cashier.user, c.org, inv);
-    await expect(move(c.doctor.user, c.org, c.visit, "call")).rejects.toThrow("PAYMENT_REQUIRED");
-    await pay(c.cashier.user, c.org, inv, [{ method: "cash", amount_minor: 5000 }]);
-    expect(await queue()).toEqual([{ pay_tag: "paid", due_minor: "0", payment_required: false }]);
     await expect(move(c.doctor.user, c.org, c.visit, "call")).resolves.toBeTruthy();
+    await pay(c.cashier.user, c.org, inv, [{ method: "cash", amount_minor: 5000 }]);
+    expect((await asSuperuser<{ status: string }>("select status from invoices where id = $1", [inv.id])).rows).toEqual([{ status: "paid" }]);
   });
 
   it("urgent patients are never held, and triage is never held", async () => {

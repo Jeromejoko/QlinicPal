@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
-import { openTicket, ticketAction } from "./today";
+import { continueUnpaid, openTicket, ticketAction } from "./today";
 import { chooseLanguage } from "./menu";
 
 // Today and Laboratory (docs/feature-specs/screen-standard-phase-2.md, 03.08d-payment-gate-and-boards.md): one board for
@@ -72,9 +72,10 @@ async function openRegister(dialog: Locator) {
   await dialog.getByRole("button", { name: "Ouvrir la caisse" }).click();
 }
 
-test("one board for the day; Check in stops at To pay; Take payment with a receipt; Start; nothing skips payment", async ({ page }) => {
+test("before ADR 0019 (old database): Check in stops at To pay; Take payment with a receipt; Start; nothing skips payment", async ({ page }) => {
   const state = freshState();
   seed(state, [...CASHIER, "visit.close_clinical"]);
+  state.oldTodayCheckIn = true;
   await signIn(page, state);
   await page.goto("/today");
   await expect(page.getByTestId("today-board").getByTestId("board-columns").locator("h2 > span:first-child"))
@@ -124,9 +125,10 @@ test("one board for the day; Check in stops at To pay; Take payment with a recei
   expect(state.rpcCalls.filter((c) => c.name === "move_visit_to").map((c) => c.body.p_to)).toEqual(["with_doctor"]);
 });
 
-test("a doctor reads Waiting for payment; the ticket's page only lets them send an emergency on, with a reason", async ({ page }) => {
+test("before ADR 0019: a doctor reads Waiting for payment; the ticket's page only lets them send an emergency on, with a reason", async ({ page }) => {
   const state = freshState();
   seed(state, DOCTOR);
+  state.oldTodayCheckIn = true;
   state.appointments = [];
   visit(state, 2, { gate_outcome: null });
   state.invoices.push({ id: "inv-1", visit_id: "v-2", invoice_number: null, status: "draft", total_minor: 5000, paid_minor: 0,
@@ -151,40 +153,30 @@ test("a doctor reads Waiting for payment; the ticket's page only lets them send 
   expect(state.rpcCalls.filter((c) => ["start_visit", "move_visit_to"].includes(c.name))).toEqual([]);
 });
 
-test("Finance shows how a visit passed the gate: Pay later with its reason, who decided and when", async ({ page }) => {
+test("Finance shows why a visit is unpaid, who accepted it and when", async ({ page }) => {
   const state = freshState();
   seed(state, [...ADMIN, "payment.record"]);
-  state.appointments = [];
-  visit(state, 2, { gate_outcome: null });
-  state.invoices.push({ id: "inv-1", visit_id: "v-2", invoice_number: "F-2026-0001", status: "issued", total_minor: 5000, paid_minor: 0,
-    created_at: ago(20), issued_at: ago(20), row_version: 1, items: [{ id: "it-1", service_id: "svc-1", description: "Consultation",
-      unit_price_minor: 5000, quantity: 1, line_total_minor: 5000 }] });
   await signIn(page, state);
   await page.goto("/today");
-  await card(col(page, "payment"), "Mballa").getByTestId("card-main").click();
-  const gate = page.getByTestId("gate-dialog");
-  await gate.getByTestId("gate-pay_later").click();
-  await gate.getByTestId("gate-reason").fill("Crise d'asthme");
-  await gate.getByTestId("gate-confirm").click();
-  await expect(card(col(page, "waiting"), "Mballa").getByTestId("gate-badge")).toHaveText("Payer plus tard");
+  await col(page, "expected").getByTestId("booked-next").click();
+  await continueUnpaid(page, "Assurance");
+  await expect(card(col(page, "waiting"), "Achu").getByTestId("badge-unpaid")).toHaveText("Impayé");
 
-  // Finance → Unpaid: the bill is open, marked Pay later, with the reason.
+  // Finance → Unpaid: the bill is open, with the reason and who accepted it.
   await page.goto("/finance/invoices?view=unpaid");
-  const row = page.getByTestId("unpaid-invoice").filter({ hasText: "MBALLA" });
-  await expect(row.getByTestId("unpaid-pay-later")).toHaveText("Payer plus tard Motif : Crise d'asthme");
-  await expect(row.getByTestId("unpaid-payer")).toHaveCount(0);
+  const row = page.getByTestId("unpaid-invoice").filter({ hasText: "ACHU" });
+  await expect(row.getByTestId("unpaid-approved")).toHaveText("Motif : Assurance · accepté par Aline Mbarga");
 
   // The visit's bill page: the decision, who made it and when.
-  await page.goto("/finance/invoices/visits/v-2");
+  await page.goto("/finance/invoices/visits/v-1");
   const decision = page.getByTestId("gate-decisions").getByTestId("gate-decision");
   await expect(page.getByRole("heading", { name: "Passage au paiement" })).toBeVisible();
   await expect(decision).toContainText("Visite");
   await expect(decision).toContainText("Urgence, payer plus tard");
-  await expect(decision.getByTestId("gate-reason")).toHaveText("Motif : Crise d'asthme");
   await expect(decision).toContainText("Décidé par Aline Mbarga");
 });
 
-test("an emergency reaches the doctor at once, urgent first, to pay later", async ({ page }) => {
+test("an emergency is urgent and first; the sheet has Urgent selected, and nothing has to be typed", async ({ page }) => {
   const state = freshState();
   seed(state, DESK);
   visit(state, 2, { checked_in_at: ago(40) });
@@ -192,29 +184,23 @@ test("an emergency reaches the doctor at once, urgent first, to pay later", asyn
   await page.goto("/today");
   const achu = col(page, "expected").getByTestId("booked-card").filter({ hasText: "Achu" });
   await ticketAction(page, achu, "emergency");
-  const dialog = page.getByTestId("emergency-dialog");
-  await dialog.getByTestId("reason-confirm").click();
-  await expect(dialog).toBeVisible();
-  expect(state.rpcCalls.some((c) => c.name === "arrive_visit")).toBe(false);
-  await dialog.getByTestId("reason-text").fill("Douleur thoracique");
-  await dialog.getByTestId("reason-confirm").click();
-  await expect(dialog).toHaveCount(0);
-  expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({
-    p_settle: "emergency", p_urgent: true, p_waive_reason: "Douleur thoracique" });
-  // Past Payment without paying: Pay later, urgent and first, ahead of a patient waiting longer.
+  await continueUnpaid(page);
+  expect(state.rpcCalls.filter((c) => c.name === "check_in_visit").at(-1)!.body).toMatchObject({
+    p_urgent: true, p_settle: { how: "unpaid", reason_code: "urgent" } });
+  // Urgent and first, ahead of a patient waiting longer.
   const cards = col(page, "waiting").getByTestId("queue-card");
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("Achu Kevin");
   await expect(cards.first().getByTestId("badge-urgent")).toHaveText("Urgent");
-  await expect(cards.first().getByTestId("gate-badge")).toHaveText("Payer plus tard");
-  await expect(page.getByTestId("board-count-payment")).toHaveText("0");
+  await expect(cards.first().getByTestId("badge-unpaid")).toHaveText("Impayé");
   // The bill waits under the patient's name in Finance.
   expect(state.invoices.find((i) => i.visit_id === "v-3")).toMatchObject({ payer_kind: "patient", status: "issued" });
 });
 
-test("Free asks an approver and waits; Billed to invoice creates the unpaid invoice; back one step needs a reason", async ({ page }) => {
+test("before ADR 0019: Free asks an approver and waits; Billed to invoice creates the unpaid invoice; back one step needs a reason", async ({ page }) => {
   const state = freshState();
   seed(state, ADMIN);
+  state.oldTodayCheckIn = true;
   state.appointments.push({ id: "a-2", patient_id: "p-2", membership_id: "m-doctor", starts_at: inMinutes(60), ends_at: inMinutes(80),
     appointment_type: "consultation", note: null, status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 });
   visit(state, 3, { status: "in_care", called_at: ago(5), with_membership_id: "m-doctor", with_name: "Daniel Tchoua" });
@@ -323,7 +309,7 @@ test("Finish: Done at once, a lab request to pay on Laboratory and a follow-up t
   expect(state.followUps[0]!.due_on).toBe(new Date(NOW_MS + 3_600_000 + 7 * 86_400_000).toISOString().slice(0, 10));
 });
 
-test("a follow-up due today is Expected on the same board; free of charge it passes To pay as covered", async ({ page }) => {
+test("a follow-up due today is Expected on the same board; free of charge, it is checked in with one tap", async ({ page }) => {
   const state = freshState();
   seed(state, DESK);
   state.appointments = [];
@@ -345,12 +331,11 @@ test("a follow-up due today is Expected on the same board; free of charge it pas
   await expect(page.getByTestId("ticket-sheet")).toContainText("Contrôle tension");
   await page.goBack();
   await due.getByTestId("booked-next").click();
-  // No fee for a follow-up here: the gate passes by itself (Already covered). Nothing was received, so it is not Paid (ADR 0016).
+  // No fee for a follow-up here: nothing is asked, and nothing is said about payment.
   const mballa = card(col(page, "waiting"), "Mballa");
-  await expect(mballa.getByTestId("gate-badge")).toHaveText("Rien à payer");
-  await expect(page.getByTestId("board-count-payment")).toHaveText("0");
-  expect(state.rpcCalls.map((c) => c.name).filter((n) => ["add_follow_up_card", "arrive_visit", "record_payment_decision"].includes(n)))
-    .toEqual(["add_follow_up_card", "arrive_visit"]);
+  await expect(mballa.getByTestId("card-badges")).toHaveCount(0);
+  expect(state.rpcCalls.map((c) => c.name).filter((n) => ["check_in_visit", "add_follow_up_card", "arrive_visit", "record_payment_decision"].includes(n)))
+    .toEqual(["check_in_visit"]);
   // Still a follow-up, written as the visit type on the ticket.
   await expect(mballa.getByTestId("card-meta")).toContainText("Suivi");
 });

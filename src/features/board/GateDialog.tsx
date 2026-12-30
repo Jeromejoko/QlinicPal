@@ -22,24 +22,26 @@ const DONE: FlowState = { journey: "waiting_doctor", payTag: null, dueMinor: 0, 
  * Billed to invoice (who pays: an unpaid invoice in Finance) or Emergency, pay later (a reason). The server records
  * who decided and when, checks who may choose each, and never charges twice.
  */
-export function GateDialog({ name, target, organizationId, siteId, timeZone, dueMinor, currency, has, only, onClose, onDecided }: {
-  name: string; target: { visitId?: string | null; labOrderId?: string | null }; organizationId: string; siteId: string;
+export function GateDialog({ name, target, organizationId, siteId, timeZone, dueMinor, currency, has, only, decide: other, onClose, onDecided }: {
+  /** The visit or lab request decided on; null when `decide` does it (a patient not checked in yet). */
+  name: string; target: { visitId?: string | null; labOrderId?: string | null } | null; organizationId: string; siteId: string;
   timeZone: string; dueMinor: number; currency: string; has: (p: string) => boolean;
-  /** Offer these only: the lab takes payment and goes on unpaid at check-in (ADR 0018). */
-  only?: readonly ChosenOutcome[]; onClose: () => void;
+  /** Offer these only: payment is taken, or left unpaid, at check-in (ADR 0018, 0019). */
+  only?: readonly ChosenOutcome[];
+  decide?: (c: GateChoice, idempotencyKey: string) => Promise<GateResult>; onClose: () => void;
   onDecided: (r: GateResult) => void;
 }) {
   const { t } = useI18n();
   const billing = useI18nArea("billing");
   useI18nArea("queue");
   const money = useMoney();
-  const lab = !!target.labOrderId;
+  const lab = !!target?.labOrderId;
   const allowed = allowedOutcomes(has, lab);
   const [step, setStep] = useState<ChosenOutcome | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
   const decide = async (c: GateChoice, key: string) => {
-    const r = await recordPaymentDecision(organizationId, target, c, key);
+    const r = await (other ? other(c, key) : recordPaymentDecision(organizationId, target ?? {}, c, key));
     onDecided(r);
     return DONE;
   };

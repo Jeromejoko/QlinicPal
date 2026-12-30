@@ -36,7 +36,7 @@ async function clinic(label: string) {
        values ($1, $2, $3, $4, now(), now() + interval '20 minutes', 'consultation') returning id, row_version`,
       [c.org, c.facility, p, doctor.membership]);
     const v = await call<{ id: string }>(reception.user,
-      "select public.arrive_visit($1, $2, $3, $4, null, false, 'none', null, null, null, null, null, null, $5) as r",
+      "select test_support.arrive_visit($1, $2, $3, $4, null, false, 'none', null, null, null, null, null, null, $5) as r",
       [c.org, c.facility, rows[0]!.id, rows[0]!.row_version, key()]);
     return v.id;
   };

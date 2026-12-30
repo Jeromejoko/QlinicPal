@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
+import type { CheckInChoice } from "@/features/board/check-in-choice";
+import { CheckInSheetSlot } from "@/features/board/CheckInSheetSlot";
 import { titleCaseName } from "@/features/patients/format";
 import type { Toast } from "@/features/today/use-today";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n/context";
 import { newIdempotencyKey } from "@/lib/supabase";
-import { checkInLabOrder, firstReason, mayTakeLabPayment, owedMinor, payLabOrder, undoLabStep, type CheckInChoice } from "./check-in";
-import { CheckInSheetSlot } from "./CheckInSheetSlot";
+import { checkInLabOrder, firstReason, mayTakeLabPayment, owedMinor, payLabOrder, undoLabStep } from "./check-in";
 import { collectLabSamples, getLabOrder, type LabOrder, type LabPatient } from "./orders-api";
 
 export type LabCard = LabOrder & LabPatient;
@@ -91,7 +92,7 @@ export function useLabSteps({ organizationId, siteId, currency, has, say, onChan
 
   const a = asked?.order;
   const sheet = a ? (
-    <CheckInSheetSlot name={titleCaseName(a)} tests={a.items.filter((i) => i.status !== "cancelled").map((i) => i.testName).join(", ")}
+    <CheckInSheetSlot name={titleCaseName(a)} what={{ label: t("checkIn.test"), text: a.items.filter((i) => i.status !== "cancelled").map((i) => i.testName).join(", ") }}
       dueMinor={owedMinor(a)} currency={a.bill?.currency ?? currency} organizationId={organizationId} siteId={a.facilityId ?? siteId}
       mayPay={mayTakeLabPayment(has)} freeAsked={a.waiver === "pending"} reason={firstReason(a)} onlyPay={asked.onlyPay}
       onClose={() => { setAsked(null); onChanged(); }}

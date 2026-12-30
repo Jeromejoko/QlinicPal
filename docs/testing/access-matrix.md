@@ -56,6 +56,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `check_in_lab_order` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `check_in_patient` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `check_in_service` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `check_in_visit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `check_patient_import` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `claim_import_page` |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `close_cash_session` |  |  |  | ✓ |  |  |  |  |  |  |  |  |  |
@@ -215,6 +216,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `pay_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `pay_lab_order` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `pay_supplier_bill` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `pay_visit` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `place_purchase_order` | ✓ |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `possible_duplicate_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `prepare_health_report` |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -327,6 +329,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `undo_import_batch` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `undo_lab_step` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `undo_message_sent` |  |  |  |  |  |  |  |  |  |  |  |  | Needs a reminder marked today; the day has none. Reception, nurses and doctors: `message-sending.test.ts`. |
+| `undo_visit_check_in` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `update_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `update_chronic` |  |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `update_clinic_profile` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |

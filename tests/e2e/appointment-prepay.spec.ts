@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CLINIC_MORNING_MS, fixClinicClock, freshState, mockSupabase, type MockState } from "./mock-supabase";
-import { ticketAction } from "./today";
+import { continueUnpaid, ticketAction } from "./today";
 
 // Paying a future appointment early (docs/feature-specs/appointment-prepay.md): Take payment on the calendar card,
 // the Paid tag, Cancel with Refund or Keep as credit, and the Booked card preselected on the day. Synthetic patients only.
@@ -126,7 +126,7 @@ test("cancel with Refund sends a request to Finance", async ({ page }) => {
   expect(state.rpcCalls.find((c) => c.name === "cancel_appointment")!.body).toMatchObject({ p_money: "refund" });
 });
 
-test("on the day, a paid appointment passes Payment by itself at Check in: never charged twice", async ({ page }) => {
+test("on the day, a paid appointment is checked in with one tap: never asked to pay, never charged twice", async ({ page }) => {
   const state = freshState();
   const soon = new Date(NOW_MS + 30 * 60_000).toISOString();
   seed(state, RECEPTION, soon, { pay_choice: "paid", paid_minor: 5000, money: "held" });
@@ -139,16 +139,17 @@ test("on the day, a paid appointment passes Payment by itself at Check in: never
   await page.goto("/today");
   const booked = page.getByTestId("board-col-expected").getByTestId("booked-card");
   await booked.getByTestId("booked-next").click();
-  // Already paid: the gate passes as covered, straight to Waiting for doctor.
+  // Already paid: straight to Waiting, and nothing is said about it (ADR 0019).
   const achu = page.getByTestId("board-col-waiting").getByTestId("queue-card").filter({ hasText: "Achu Kevin" });
-  await expect(achu.getByTestId("gate-badge")).toHaveText("Payé");
-  await expect(page.getByTestId("board-col-payment").getByTestId("queue-card")).toHaveCount(0);
+  await expect(achu).toBeVisible();
+  await expect(achu.getByTestId("badge-unpaid")).toHaveCount(0);
+  await expect(page.getByTestId("check-in-sheet")).toHaveCount(0);
   // Nothing to pay was sent: the server uses the money paid in advance (a receptionist cannot take money).
-  expect(state.rpcCalls.find((c) => c.name === "arrive_visit")!.body).toMatchObject({ p_appointment_id: "a-1", p_settle: "none" });
+  expect(state.rpcCalls.find((c) => c.name === "check_in_visit")!.body).toMatchObject({ p_target: { appointment_id: "a-1" }, p_settle: null });
   expect(state.rpcCalls.some((c) => c.name === "record_payment_decision")).toBe(false);
 });
 
-test("on the day, a stored Free waits at Payment, where Free is asked of an approver; a smaller credit is not used", async ({ page }) => {
+test("on the day, a stored Free is no decision: it is asked of an approver at check-in; a smaller credit is not used", async ({ page }) => {
   const state = freshState();
   const soon = new Date(NOW_MS + 30 * 60_000).toISOString();
   seed(state, RECEPTION, soon, { pay_choice: "free" });
@@ -161,19 +162,21 @@ test("on the day, a stored Free waits at Payment, where Free is asked of an appr
       note: null, status: "booked", cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 });
   await signIn(page, state);
   await page.goto("/today");
-  // A credit smaller than the fee is not used: Mballa stops at Payment.
+  // A credit smaller than the fee is not used: the whole amount is asked for.
   await page.getByTestId("booked-card").filter({ hasText: "Mballa" }).getByTestId("booked-next").click();
-  await expect(page.getByTestId("board-col-payment").getByTestId("queue-card").filter({ hasText: "Mballa" })).toBeVisible();
-  // The stored Free is not a decision: Achu stops at Payment too, and Free there needs a reason and an approver.
-  await page.getByTestId("booked-card").filter({ hasText: "Achu" }).getByTestId("booked-next").click();
-  const achu = page.getByTestId("board-col-payment").getByTestId("queue-card").filter({ hasText: "Achu" });
-  await ticketAction(page, achu, "gate");
+  await expect(page.getByTestId("check-in-sheet").getByTestId("sheet-due")).toHaveText(/^5\s000\sFCFA/);
+  await continueUnpaid(page, "Payer plus tard");
+  await expect(page.getByTestId("board-col-waiting").getByTestId("queue-card").filter({ hasText: "Mballa" }).getByTestId("badge-unpaid")).toBeVisible();
+  // The stored Free is not a decision either: Free needs a reason and an approver, and checks the patient in.
+  await ticketAction(page, page.getByTestId("booked-card").filter({ hasText: "Achu" }), "gate");
+  const achu = page.getByTestId("board-col-waiting").getByTestId("queue-card").filter({ hasText: "Achu" });
   const gate = page.getByTestId("gate-dialog");
   await gate.getByTestId("gate-free").click();
   await gate.getByTestId("gate-reason").fill("Geste commercial");
   await gate.getByTestId("gate-approver").selectOption("44444444-4444-4444-8444-444444444444");
   await gate.getByTestId("gate-confirm").click();
   await expect(achu.getByTestId("gate-badge")).toHaveText("Gratuité demandée");
-  expect(state.rpcCalls.find((c) => c.name === "record_payment_decision")!.body).toMatchObject({ p_outcome: "free",
-    p_reason: "Geste commercial" });
+  expect(state.rpcCalls.find((c) => c.name === "check_in_visit" && c.body.p_settle)!.body).toMatchObject({ p_settle: { how: "unpaid" } });
+  expect(state.rpcCalls.filter((c) => c.name === "check_in_visit").at(-1)!.body).toMatchObject({ p_settle: { how: "free",
+    note: "Geste commercial" } });
 });

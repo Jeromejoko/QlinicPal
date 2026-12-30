@@ -13,6 +13,7 @@ const DB = "qlinicpal_upgrade";
 const GATE = "20270319000001";
 const STANDARD = "20270323000001";
 const CHECK_IN = "20270328000001";
+const TODAY = "20270329000001";
 const DIR = "supabase/migrations";
 const admin = new URL(process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres@127.0.0.1:54329/postgres");
 const target = new URL(admin);
@@ -175,7 +176,7 @@ describe("updating a clinic whose lab requests are already under way", () => {
     const wasStages = await stages();
     const wasVersions = await versions();
     expect(wasStages).toMatchObject({ [unpaid.id]: "payment", [waiting.id]: "payment", [later.id]: "payment", [settled.id]: "take_sample" });
-    await migrate(files.filter((f) => f >= CHECK_IN));
+    await migrate(files.filter((f) => f >= CHECK_IN && f < TODAY));
     expect(await records()).toEqual(wasRecords);
     expect(await versions()).toEqual(wasVersions);
     // To pay is now Requested, still unpaid; every other request is where it was.
@@ -207,11 +208,61 @@ describe("updating a clinic whose lab requests are already under way", () => {
 
     // And forward again.
     const beforeAgain = await records();
-    await migrate(files.filter((f) => f >= CHECK_IN));
+    await migrate(files.filter((f) => f >= CHECK_IN && f < TODAY));
     expect(await records()).toEqual(beforeAgain);
     now = await listed();
     expect(now[unpaid.id]).toMatchObject({ board_stage: "requested" });
     expect(now[waiting.id]).toMatchObject({ board_stage: "take_sample", unpaid_minor: 2500 });
     expect(now[later.id]).toMatchObject({ board_stage: "take_sample" });
+
+    // ── ADR 0019: Today has no To pay either ──────────────────────────────────────────────────────────────────────
+    const fee = await call<{ id: string }>(owner, "create_service", [org, "Consultation", null, "consultation", 5000, key()]);
+    await call(owner, "set_visit_type_service", [org, "consultation", fee.id, key()]);
+    type Visit = { id: string; row_version: number; stage: string };
+    const card = async () => {
+      const p = await call<{ patient_id: string }>(reception, "register_patient", [org, site, `Visite${++n}`, "Test", "female", null, 30 + n,
+        null, null, null, null, null, null, "[]", key()]);
+      return (await call<{ walk_in_id: string }>(reception, "add_walk_in_card", [org, site, p.patient_id, key()])).walk_in_id;
+    };
+    const arrive = async (settle: string, reason: string | null = null) => call<Visit>(reception, "arrive_visit", [org, site, null, null, await card(),
+      false, settle, null, null, null, null, null, null, key(), reason, null]);
+    const owing = await arrive("none");
+    const owing2 = await arrive("none");
+    const going = await arrive("emergency", "Douleur thoracique");
+    const visitStages = async () => Object.fromEntries((await db.query<{ id: string; s: string }>(
+      "select v.id, private.visit_stage(v) as s from visits v where v.id = any ($1)", [[owing.id, owing2.id, going.id]])).rows.map((r) => [r.id, r.s]));
+    const visitRows = async () => (await db.query("select to_jsonb(v) as v from visits v order by id")).rows;
+    expect(await visitStages()).toEqual({ [owing.id]: "payment", [owing2.id]: "payment", [going.id]: "waiting" });
+    const wasVisits = await visitRows();
+    const beforeToday = await records();
+    await migrate(files.filter((f) => f >= TODAY));
+    // In Waiting, still unpaid; no visit, payment, bill or audit record changed.
+    expect(await records()).toEqual(beforeToday);
+    expect(await visitRows()).toEqual(wasVisits);
+    expect(await visitStages()).toEqual({ [owing.id]: "waiting", [owing2.id]: "waiting", [going.id]: "waiting" });
+    type Board = { check_in?: boolean; visits: { visit_id: string; unpaid_minor?: number }[] };
+    const board = await call<Board>(reception, "reception_board", [org, site]);
+    expect(board.check_in).toBe(true);
+    for (const v of [owing, owing2, going]) expect(board.visits.find((x) => x.visit_id === v.id)).toMatchObject({ unpaid_minor: 5000 });
+    // Used, then taken back.
+    await call(cash, "pay_visit", [org, owing.id, JSON.stringify({ amount_minor: 5000, method: "mobile_money", provider: "mtn", reference: "MM-TEST-2" }), key()]);
+    await call(reception, "check_in_visit", [org, site, JSON.stringify({ walk_in_id: await card() }), false,
+      JSON.stringify({ how: "unpaid", reason_code: "insurance" }), key()]);
+    const log = async () => (await db.query("select * from visit_check_ins order by id")).rows;
+    const wasLog = await log();
+    expect(wasLog).toMatchObject([{ how: "unpaid", reason_code: "insurance", unpaid_minor: "5000" }]);
+    const usedToday = await records();
+    await db.query(readFileSync("supabase/rollbacks/20270329000001_today_check_in_rollback.sql", "utf8"));
+    await kept(usedToday);
+    expect(await log()).toEqual(wasLog);
+    expect(await visitStages()).toEqual({ [owing.id]: "waiting", [owing2.id]: "payment", [going.id]: "waiting" });
+    expect((await call<Board>(reception, "reception_board", [org, site])).check_in).toBeUndefined();
+    expect((await arrive("none")).stage).toBe("payment");
+    // And forward again.
+    const againToday = await records();
+    await migrate(files.filter((f) => f >= TODAY));
+    expect(await records()).toEqual(againToday);
+    expect(await log()).toEqual(wasLog);
+    expect(await visitStages()).toEqual({ [owing.id]: "waiting", [owing2.id]: "waiting", [going.id]: "waiting" });
   }, 60_000);
 });

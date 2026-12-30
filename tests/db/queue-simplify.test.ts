@@ -35,7 +35,7 @@ async function clinic(label: string) {
   const arrive = async (family: string, urgent = false) => {
     const card = await walkIn(await patient(family));
     return call<{ id: string; service_label: string; waiting_for: string }>(reception.user,
-      "select public.arrive_visit($1, $2, null, null, $3, $4, 'none', null, null, null, null, null, null, $5) as r",
+      "select test_support.arrive_visit($1, $2, null, null, $3, $4, 'none', null, null, null, null, null, null, $5) as r",
       [c.org, c.facility, card.walk_in_id, urgent, key()]);
   };
   const lab1 = async (family: string) => call<{ id: string; service_label: string }>(reception.user,
@@ -87,7 +87,7 @@ describe("one column per visit, one card per patient", () => {
     expect(b.booked.map((x) => x.family_name)).toEqual(["Achu"]);
     const card = await c.walkIn(p);
     await call(c.reception.user,
-      "select public.arrive_visit($1, $2, null, null, $3, false, 'none', null, null, null, null, null, null, $4) as r",
+      "select test_support.arrive_visit($1, $2, null, null, $3, false, 'none', null, null, null, null, null, null, $4) as r",
       [c.org, c.facility, card.walk_in_id, key()]);
     const other = await c.arrive("Bravo");
     await c.moveTo(c.reception.user, other.id, "with_doctor", c.doctor.membership);

@@ -58,7 +58,7 @@ test("an unpaid patient opens the sheet; the payment, once, checks in by itself"
   await col(page, "requested").nth(1).getByTestId("card-main").click();
   await expect(sheet(page)).toHaveAccessibleName("Paiement non reçu");
   await expect(sheet(page).getByTestId("sheet-patient")).toHaveText("Abena Fictive");
-  await expect(sheet(page).getByTestId("sheet-test")).toHaveText("NFS");
+  await expect(sheet(page).getByTestId("sheet-what")).toHaveText("NFS");
   await expect(sheet(page).getByTestId("sheet-due")).toHaveText(/^3\s000\sFCFA/);
   await expect(sheet(page).getByRole("button").filter({ hasText: /Encaisser|Continuer|Annuler/ })).toHaveText(["Encaisser", "Continuer sans paiement", "Annuler"]);
   await sheet(page).getByTestId("sheet-pay").click();

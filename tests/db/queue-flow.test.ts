@@ -44,7 +44,7 @@ async function clinic(label: string, fee = true) {
     await asUser(c.owner, "select public.set_visit_type_service($1, 'consultation', $2, $3)", [c.org, service.id, key()]);
   }
   const arrive = async (family: string, o: { urgent?: boolean; waiting?: string } = {}) =>
-    call<{ id: string }>(reception.user, "select public.check_in_patient($1, $2, $3, 'consultation', $4, $5, null, null, $6) as r",
+    call<{ id: string }>(reception.user, "select test_support.check_in_patient($1, $2, $3, 'consultation', $4, $5, null, null, $6) as r",
       [c.org, c.facility, await patient(reception.user, c.org, c.facility, family), o.urgent ? "urgent" : "normal",
         o.waiting ?? "triage", key()]).then((v) => v.id);
   return { ...c, reception, cashier, doctor, nurse, admin, lab, service: service.id, arrive };

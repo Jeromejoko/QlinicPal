@@ -57,7 +57,8 @@ export function UnbilledVisits({ organizationId }: { organizationId: string }) {
               </span>
               <span className="block text-[13px] text-muted">
                 <Badge tone="warning">{t("unpaid.payLater")}</Badge>
-                {r.reason && <> {t("gateInfo.reason", { reason: r.reason })}</>}
+                {(r.unpaidReason ?? r.reason) && <> {t("gateInfo.reason", {
+                  reason: r.unpaidReason && r.unpaidReason !== "other" ? t(`checkIn.reason.${r.unpaidReason}`) : r.reason ?? "" })}</>}
               </span>
             </div>
             <Link to={`/finance/invoices/visits/${r.visitId}`} className={buttonClass("secondary", "sm")}

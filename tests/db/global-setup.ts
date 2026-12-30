@@ -24,5 +24,6 @@ export default async function setup(): Promise<void> {
     await db.query(readFileSync(join(dir, file), "utf8"));
     await db.query("commit");
   }
+  await db.query(readFileSync("tests/db/undecided-visits.sql", "utf8"));
   await db.end();
 }

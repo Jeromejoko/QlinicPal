@@ -639,6 +639,8 @@ export const opsFr: Record<OpsKey, string> = {
   "board.showDone": "Voir qui est parti aujourd'hui",
   "board.hideDone": "Masquer",
   "board.ticketGiven": "{name} a le ticket {ticket}.",
+  "board.paidTicketGiven": "Paiement reçu. {name} a le ticket {ticket}.",
+  "board.checkInUndone": "{name} est de nouveau dans Attendus.",
   "board.choice.waived": "Exonérer",
   "board.choiceHelp.waived": "Gratuit. Il faut un motif et une autre personne qui approuve les remises.",
   "board.stop.lab": "Laboratoire",

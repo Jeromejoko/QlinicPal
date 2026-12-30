@@ -325,6 +325,8 @@ export interface UnbilledVisit {
   visitId: string; ticketDate: string; serviceLabel: string; facilityId: string; facilityName: string; visitType: string;
   patient: { id: string; patientNumber: string; familyName: string; givenNames: string };
   reason: string | null;
+  /** Why it went on unpaid (ADR 0019). */
+  unpaidReason: UnpaidReason | null;
 }
 export const UNBILLED_LIMIT = 200;
 
@@ -336,6 +338,7 @@ export async function listUnbilledVisits(organizationId: string): Promise<Unbill
   return ((data ?? []) as Record<string, string | null>[]).map((r) => ({
     visitId: String(r.visit_id), ticketDate: String(r.ticket_date), serviceLabel: r.service_label ?? "", facilityId: String(r.facility_id),
     facilityName: r.facility_name ?? "", visitType: r.visit_type ?? "consultation", reason: r.gate_reason ?? null,
+    unpaidReason: oneOf(UNPAID_REASONS, r.unpaid_reason),
     patient: { id: String(r.patient_id), patientNumber: r.patient_number ?? "", familyName: r.family_name ?? "", givenNames: r.given_names ?? "" },
   }));
 }

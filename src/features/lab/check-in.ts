@@ -1,5 +1,6 @@
 import { recordPaymentDecision, openLabGate } from "@/features/board/api";
 import { labStageOf, UNPAID_REASONS, type UnpaidReason } from "@/features/board/stages";
+import type { CheckInChoice, TakenPayment } from "@/features/board/check-in-choice";
 import { getSupabase } from "@/lib/supabase";
 import { toOrder, type LabOrder, type OrderJson } from "./orders-api";
 
@@ -7,9 +8,6 @@ import { toOrder, type LabOrder, type OrderJson } from "./orders-api";
  * Check-in of a lab request, and its payment, a status and no longer a step (docs/feature-specs/06.05-lab-check-in.md, ADR 0018).
  * The server decides: an unpaid request needs the payment or a reason, or it stays at Requested.
  */
-export interface LabPayment { amountMinor: number; method: string; provider: string | null; reference: string | null }
-export interface CheckInChoice { payment?: LabPayment; reason?: UnpaidReason; note?: string | null }
-
 type Moved = Pick<LabOrder, "id" | "rowVersion"> & { receiptIds: string[]; canUndo: boolean };
 
 /** What is left to pay. A database older than this app does not say: there, a request still to pay shows what is due. */
@@ -24,7 +22,7 @@ export const mayTakeLabPayment = (has: (p: string) => boolean) => has("payment.r
 
 /** TD-330: the database is older than this app (the function is not there). */
 const missing = (error: unknown) => (error as { code?: unknown } | null)?.code === "PGRST202";
-const paymentJson = (p: LabPayment | undefined) =>
+const paymentJson = (p: TakenPayment | undefined) =>
   p ? { amount_minor: p.amountMinor, method: p.method, provider: p.provider, reference: p.reference } : null;
 const moved = (r: OrderJson & { receipt_ids?: string[] }): Moved => {
   const o = toOrder(r);
@@ -56,7 +54,7 @@ export async function checkInLabOrder(organizationId: string, order: LabOrder, c
 }
 
 /** The payment on its own, at any step; the request does not move. */
-export async function payLabOrder(organizationId: string, order: LabOrder, payment: LabPayment, idempotencyKey: string): Promise<Moved> {
+export async function payLabOrder(organizationId: string, order: LabOrder, payment: TakenPayment, idempotencyKey: string): Promise<Moved> {
   try {
     return moved(await rpc("pay_lab_order", { p_organization_id: organizationId, p_order_id: order.id, p_payment: paymentJson(payment),
       p_idempotency_key: idempotencyKey }));

@@ -244,7 +244,7 @@ test("a request of an earlier day not checked in is in Backlog only, is paid and
   await expect(page.getByTestId("backlog-lab")).toContainText("Rien ici.");
 });
 
-test("Today: Urgent is a red word on the first line, Nothing to pay is grey text", async ({ page }) => {
+test("Today: Urgent is a red word on the first line; nothing to pay is not said", async ({ page }) => {
   const state = freshState();
   clinic(state, 2);
   const live = { status: "checked_in", outcome: null, closed_at: null, left_queue_at: null, left_reason: null, gate_outcome: "covered" } as const;
@@ -255,7 +255,8 @@ test("Today: Urgent is a red word on the first line, Nothing to pay is grey text
   const first = page.getByTestId("queue-card").first();
   await expect(first.getByTestId("badge-urgent")).toHaveText("Urgent");
   await expect(first.locator('[class*="rounded-full"]')).toHaveCount(0);
-  await expect(page.getByTestId("gate-badge")).toHaveText(["Rien à payer", "Rien à payer"]);
+  await expect(page.getByTestId("board-col-waiting").getByTestId("card-badges")).toHaveCount(0);
+  await expect(page.getByTestId("today-board")).not.toContainText(/Rien à payer|Payé/);
 });
 
 test("rights are unchanged: without the right to plan there is no Schedule", async ({ page }) => {

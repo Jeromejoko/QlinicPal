@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { BacklogItem } from "@/features/board/api";
 import type { TicketLabel, TicketSignal } from "@/features/board/Board";
 import type { InRoom } from "@/features/visits/board";
+import type { UndoCheckIn } from "@/features/visits/check-in";
 
 /** What a ticket on Today needs from its page: who is looking, where, and how to answer. */
 export interface TicketContext {
@@ -10,11 +11,13 @@ export interface TicketContext {
   /** A short toast at the bottom of the page (~3 seconds). Tickets never show error text themselves. */
   say: (text: string, tone?: "ok" | "warn") => void;
   reasonOf: (caught: unknown) => string;
+  /** Payment is checked at check-in; false on a database older than ADR 0019 (TD-334). */
+  checkIn: boolean;
 }
 
 /** After any change; `conflict` when a colleague changed the patient first (the board is read again). `stay`: the
- *  ticket's page stays open (vital signs, assignment); otherwise it goes back to Today. */
-export type OnChanged = (conflict: boolean, notice?: string, stay?: boolean) => void;
+ *  ticket's page stays open (vital signs, assignment); otherwise it goes back to Today. `undo`: a check-in to take back. */
+export type OnChanged = (conflict: boolean, notice?: string, stay?: boolean, undo?: UndoCheckIn) => void;
 
 export interface TicketAction { key: string; label: string; danger?: boolean; onClick?: () => void; to?: string }
 

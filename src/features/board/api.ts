@@ -27,7 +27,7 @@ export interface GateChoice {
 
 export interface GateResult {
   outcome: GateOutcome | null;
-  /** A Free asked of an approver: the card stays at Payment until it is decided. */
+  /** A Free asked of an approver: the card stays unpaid until it is decided. */
   requested: "free" | null;
   stage: string | null;
   receiptIds: string[];

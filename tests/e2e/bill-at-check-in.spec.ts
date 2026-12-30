@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freshState, mockSupabase, type MockState } from "./mock-supabase";
 import { chooseLanguage } from "./menu";
+import { continueUnpaid } from "./today";
 
 // Backlog 14 Dec 2026, task 8: the bill starts at check-in. Synthetic patients only.
 const OWNER = ["service.catalog.manage", "price.manage", "invoice.read", "invoice.create", "payment.record", "clinic.settings.manage",
@@ -54,6 +55,7 @@ test("the owner chooses what each type of visit bills; checking in opens the bil
   await page.getByRole("button", { name: "Enregistrer l'arrivée" }).click();
   await page.getByLabel("Motif de venue").selectOption("consultation");
   await page.getByRole("button", { name: "Enregistrer et donner un ticket" }).click();
+  await continueUnpaid(page, "Payer plus tard");
   await expect(page.getByTestId("active-visit")).toContainText("Ticket 1");
   await page.goto("/finance/invoices");
   await page.getByRole("link", { name: "Ouvrir NGO TESTA Hélène" }).click();

@@ -1,5 +1,6 @@
 import type { Sex } from "@/features/patients/api";
 import { getSupabase } from "@/lib/supabase";
+import { toVisit, type Visit } from "./api";
 import { toPayTag, type PayTag } from "./journey";
 import type { FlowState } from "./flow";
 import { DEFAULT_SERVICES, toServices, type ServiceSetting } from "./services";
@@ -100,6 +101,8 @@ export interface VisitCard {
   medsDone: boolean;
   payTag: PayTag | null;
   dueMinor: number;
+  /** What is left to pay for the consultation, at any step (ADR 0019); null on a database older than that (TD-334). */
+  unpaidMinor: number | null;
   currency: string;
   feeMissing: boolean;
   hasVitals: boolean;
@@ -162,6 +165,8 @@ export interface EarlierVisit {
 }
 
 export interface ReceptionBoard {
+  /** Payment is checked at check-in and is no step of its own (ADR 0019). False on a database older than that (TD-334). */
+  checkIn: boolean;
   today: string;
   timezone: string;
   currency: string;
@@ -384,6 +389,7 @@ function toVisitCard(v: Raw): VisitCard {
     department: v.department_id ? { id: String(v.department_id), name: String(v.department_name ?? "") } : null,
     withName: s(v.with_name), afterLab: v.after_lab === true, afterPharmacy: v.after_pharmacy === true,
     labOrderId: s(v.lab_order_id), payTag: toPayTag(v.pay_tag), dueMinor: n(v.due_minor), currency: String(v.currency ?? ""),
+    unpaidMinor: v.unpaid_minor === null || v.unpaid_minor === undefined ? null : n(v.unpaid_minor),
     feeMissing: v.fee_missing === true, hasVitals: v.has_vitals === true, paymentRequired: v.payment_required === true,
     vitalsAt: s(v.vitals_at), serviceLabel: String(v.service_label ?? ""), service: String(v.service ?? "consultation"),
     billTag: oneOf(BILL_TAGS, v.bill_tag) ?? "none", paidMinor: n(v.paid_minor), stale: v.stale === true,
@@ -402,6 +408,7 @@ function toVisitCard(v: Raw): VisitCard {
 
 export function toReceptionBoard(r: Raw): ReceptionBoard {
   return {
+    checkIn: r.check_in === true,
     today: String(r.today ?? ""), timezone: String(r.timezone ?? "UTC"), currency: String(r.currency ?? ""),
     closesAt: s(r.closes_at), walkInPayFirst: r.walk_in_pay_first === true,
     services: (r.services === undefined ? DEFAULT_SERVICES : toServices(r.services).filter((x) => x.enabled)).map((x) => ({
@@ -456,7 +463,7 @@ export interface Arrival {
 
 /** Check in: the visit opens waiting for the doctor with its line number, and is paid, invoiced, free or unpaid, in one step. */
 export async function arriveVisit(organizationId: string, a: Arrival, idempotencyKey: string):
-  Promise<FlowState & { visitId: string; serviceLabel: string | null; stage: VisitStage }> {
+  Promise<{ visit: Visit; serviceLabel: string | null; stage: Exclude<VisitStage, "expected"> }> {
   const data = await rpc<Raw & { flow: Raw }>("arrive_visit", {
     p_organization_id: organizationId, p_facility_id: a.facilityId, p_appointment_id: a.appointment?.id ?? null,
     p_appointment_row_version: a.appointment?.rowVersion ?? null, p_walk_in_id: a.walkInId ?? null, p_urgent: a.urgent,
@@ -464,9 +471,7 @@ export async function arriveVisit(organizationId: string, a: Arrival, idempotenc
     p_payer_kind: a.payerKind ?? null, p_payer_name: a.payerName ?? null, p_due_on: a.dueOn ?? null,
     p_idempotency_key: idempotencyKey, p_waive_reason: a.waiveReason ?? null, p_waive_approver: a.waiveApprover ?? null,
   });
-  return { visitId: String(data.id), journey: "waiting_doctor", payTag: toPayTag(data.flow?.pay_tag),
-    dueMinor: n(data.flow?.due_minor), hasVitals: data.flow?.has_vitals === true, paymentRequired: data.flow?.payment_required === true,
-    serviceLabel: s(data.service_label), stage: visitStageOf(data.stage) };
+  return { visit: toVisit(data as unknown as Parameters<typeof toVisit>[0]), serviceLabel: s(data.service_label), stage: visitStageOf(data.stage) };
 }
 
 /**

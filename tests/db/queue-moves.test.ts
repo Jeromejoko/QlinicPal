@@ -37,7 +37,7 @@ async function clinic(label: string) {
     const card = appointment ? null : await call<{ walk_in_id: string }>(reception.user,
       "select public.add_walk_in_card($1, $2, $3, $4) as r", [c.org, c.facility, await patient(family), key()]);
     return call<{ id: string; service_label: string }>(reception.user,
-      "select public.arrive_visit($1, $2, $3, $4, $5, false, 'none', null, null, null, null, null, null, $6) as r",
+      "select test_support.arrive_visit($1, $2, $3, $4, $5, false, 'none', null, null, null, null, null, null, $6) as r",
       [c.org, c.facility, appointment?.id ?? null, appointment?.version ?? null, card?.walk_in_id ?? null, key()]);
   };
   const moveTo = async (user: string, visit: string, to: string, via = "menu", doctorMembership: string | null = null) =>
@@ -210,7 +210,7 @@ describe("one ticket format", () => {
     labels.push((await oldPharmacyVisit(c.org, c.facility, await c.patient("S-pharmacy"), c.reception.user)).label);
     // The older check-in command and the lab's own walk-in request.
     const old = await call<{ id: string }>(c.owner,
-      "select public.check_in_patient($1, $2, $3, 'consultation', 'normal', 'doctor', null, null, $4) as r",
+      "select test_support.check_in_patient($1, $2, $3, 'consultation', 'normal', 'doctor', null, null, $4) as r",
       [c.org, c.facility, await c.patient("Old"), key()]);
     const test = await call<{ id: string }>(c.lab.user, "select public.create_lab_test($1, $2, $3) as r",
       [c.org, JSON.stringify({ name: "Test A", section: "other", sample_type: "urine", parameters: [{ key: "x", name: "X", kind: "text" }] }),

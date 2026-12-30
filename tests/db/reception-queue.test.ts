@@ -38,7 +38,7 @@ const arrive = async (user: string, org: string, facility: string, a: Arrival) =
   const walkIn = a.walkIn ?? (a.patient ? await addWalkIn(user, org, facility, a.patient) : null);
   return call<{ id: string; status: string; waiting_for: string; flow: { pay_tag: string | null }; appointment_id: string | null;
     line_number: number; pay_choice: string; stage: string; gate_outcome: string | null }>(user,
-    "select public.arrive_visit($1, $2, $3, $4, $5, $6, $7, $8, null, null, $9, $10, null, $11, $12, $13) as r",
+    "select test_support.arrive_visit($1, $2, $3, $4, $5, $6, $7, $8, null, null, $9, $10, null, $11, $12, $13) as r",
     [org, facility, a.appointment?.id ?? null, a.appointment?.version ?? null, walkIn, a.urgent ?? false, a.settle,
       a.method ?? (a.settle === "pay" ? "cash" : null), a.payerKind ?? null, a.payerName ?? null, key(),
       a.waiveReason ?? null, a.approver ?? null]);

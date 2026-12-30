@@ -107,6 +107,50 @@ test("after 15 minutes without activity the person is warned, then signed out", 
   await expect(page.getByLabel("Mot de passe")).toBeVisible();
 });
 
+/** The session is renewed by itself, as it is about once an hour. Waits until the app holds the new one. */
+async function renewSession(page: Page) {
+  const renewed = page.waitForResponse((r) => r.url().includes("grant_type=refresh_token"));
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith("-auth-token"))!;
+    const session = JSON.parse(localStorage.getItem(key)!) as { expires_at: number };
+    localStorage.setItem(key, JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) + 5 }));
+  });
+  await page.clock.fastForward("00:31"); // Supabase looks every 30 seconds whether to renew
+  await renewed;
+  await expect.poll(() => page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith("-auth-token"))!;
+    return (JSON.parse(localStorage.getItem(key)!) as { expires_at: number }).expires_at - Date.now() / 1000;
+  })).toBeGreaterThan(600);
+}
+
+test("renewing the session does not count as activity: an unattended computer still signs out after 15 minutes", async ({ page }) => {
+  await page.clock.install();
+  const state = freshState();
+  state.hasClinic = true;
+  await signIn(page, state);
+  await dashboard(page);
+
+  await page.clock.fastForward("10:00");
+  await renewSession(page);
+  await page.clock.fastForward("03:40");
+  await expect(page.getByRole("alertdialog")).toContainText("Vous serez déconnecté dans");
+  await page.clock.fastForward("01:00");
+  await expect(page.getByText("Vous avez été déconnecté après 15 minutes sans activité.")).toBeVisible();
+});
+
+test("without a connection, an unattended computer still signs out after 15 minutes", async ({ page }) => {
+  await page.clock.install();
+  const state = freshState();
+  state.hasClinic = true;
+  await signIn(page, state);
+  await dashboard(page);
+
+  await page.route("**/auth/v1/logout**", (route) => route.abort("internetdisconnected"));
+  await page.clock.fastForward("15:05");
+  await expect(page.getByText("Vous avez été déconnecté après 15 minutes sans activité.")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.endsWith("-auth-token")))).toEqual([]);
+});
+
 test("anyone can turn the authenticator app on in My account; sign-in then asks for the code; it can be turned off", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;

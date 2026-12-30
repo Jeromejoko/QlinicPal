@@ -17,15 +17,16 @@ const noteActivity = () => localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.n
 /**
  * Shared computers at reception or in a consultation room must not stay open on someone's account. Activity in any tab
  * counts for all tabs (the time of the last activity is shared through local storage). Consultation drafts save as they
- * are typed, so signing out does not lose a note.
+ * are typed, so signing out does not lose a note. Renewing the session (about once an hour) is not activity (TD-336).
  */
 export function IdleSignOut() {
   const { t } = useI18n();
   const { signOut } = useAuth();
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
+  useEffect(() => noteActivity(), []); // opening the app, once
+
   useEffect(() => {
-    noteActivity();
     let lastWrite = Date.now();
     const onActivity = () => {
       // Writing on every key or scroll is wasteful; once every few seconds is enough.

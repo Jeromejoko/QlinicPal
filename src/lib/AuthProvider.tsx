@@ -16,6 +16,16 @@ function assuranceLevel(session: Session | null): string | null {
   }
 }
 
+/**
+ * Signs the person out everywhere; when the server cannot be reached, at least on this computer (Supabase keeps the
+ * session otherwise). One function for the life of the app: a renewed session must not look like a change to whoever
+ * depends on it (TD-336).
+ */
+async function signOut() {
+  const { error } = await getSupabase().auth.signOut();
+  if (error) await getSupabase().auth.signOut({ scope: "local" });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,9 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       loading,
-      signOut: async () => {
-        await getSupabase().auth.signOut();
-      },
+      signOut,
       secondFactorConfirmed: assuranceLevel(session) === "aal2",
       secondFactorEnrolled: session?.user.factors?.some((f) => f.status === "verified") ?? false,
       reloadSession: async () => {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { chooseLanguage } from "./menu";
-import { CLINIC_MORNING_MS, freshState, type MockState } from "./mock-supabase";
-import { clinic, signIn } from "./many-patients";
+import { freshState, type MockState } from "./mock-supabase";
+import { clinic, NOW, signIn } from "./many-patients";
 import { continueUnpaid, openTicket, takePayment, ticketAction } from "./today";
 
 // Check-in on Today (docs/feature-specs/03.08e-today-check-in.md, ADR 0019): four lists, payment as a status, the sheet, the
@@ -15,7 +15,8 @@ const expected = (page: Page, name: string) => col(page, "expected").getByTestId
 const ticket = (page: Page, key: string, name: string) => col(page, key).getByTestId("queue-card").filter({ hasText: name });
 const sheet = (page: Page) => page.getByTestId("check-in-sheet");
 const checkIns = (state: MockState) => state.rpcCalls.filter((c) => c.name === "check_in_visit");
-const at = (minutes: number) => new Date(CLINIC_MORNING_MS + minutes * 60_000).toISOString();
+// From NOW, the instant signIn of many-patients freezes the clock at, never the real day: Today shows only bookings of its own day.
+const at = (minutes: number) => new Date(Date.parse(NOW) + minutes * 60_000).toISOString();
 const PAY = /^Enregistrer 5\s000/;
 
 /** Abena owes 5 000 for a consultation, Bella has a follow-up that costs nothing, Chia's fee was paid in advance. */

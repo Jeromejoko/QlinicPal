@@ -6,8 +6,8 @@ import type { CashSession } from "@/features/finance/cash-api";
 import type { Bill } from "@/features/finance/payables-api";
 import type { WorklistOrder } from "@/features/lab/orders-api";
 import { isMine } from "@/features/today/my-day";
-import { homeRole } from "@/features/home/roles";
-import { NUMBERS, SETUPS, splitActions, type ActionKey } from "@/features/home/setups";
+import { homeRoles } from "@/features/home/roles";
+import { NUMBERS, SETUPS, setupFor, splitActions, type ActionKey } from "@/features/home/setups";
 import { dayCounts, type Day } from "@/features/today/day";
 import type { FollowUpToBook } from "@/features/visits/closure";
 
@@ -71,9 +71,40 @@ describe("the clinic's clock", () => {
 });
 
 describe("setups", () => {
-  it("a Home for one known role only", () => {
-    for (const role of Object.keys(SETUPS)) expect(homeRole([role])).toBe(role);
-    for (const roles of [undefined, [], ["something_else"], ["receptionist", "cashier"]]) expect(homeRole(roles)).toBeNull();
+  it("a Home for whoever holds a known role: in the usual order, the main role first", () => {
+    for (const role of Object.keys(SETUPS)) expect(homeRoles([role])).toEqual([role]);
+    for (const roles of [undefined, [], ["something_else"]]) expect(homeRoles(roles)).toEqual([]);
+    expect(homeRoles(["cashier", "owner", "receptionist", "doctor"])).toEqual(["doctor", "receptionist", "cashier", "owner"]);
+    expect(homeRoles(["cashier", "owner", "receptionist"], "owner")).toEqual(["owner", "receptionist", "cashier"]);
+    // A main role the person does not hold (any more) changes nothing.
+    expect(homeRoles(["cashier", "receptionist"], "owner")).toEqual(["receptionist", "cashier"]);
+  });
+  it("several roles: three numbers led by the main role, every action and follow-up once", () => {
+    const of = (roles: string[], main?: string) => setupFor(homeRoles(roles, main))!;
+    expect(of(["receptionist", "cashier"])).toEqual({ numbers: ["expected", "waiting", "to_collect"],
+      actions: ["check_in", "payment", "book", "expense"], followUps: ["missed", "to_book", "register", "bill"] });
+    expect(of(["receptionist", "cashier"], "cashier")).toEqual({ numbers: ["to_collect", "payments", "expected"],
+      actions: ["payment", "check_in", "expense", "book"], followUps: ["register", "bill", "missed", "to_book"] });
+    expect(of(["doctor", "owner"]).numbers).toEqual(["waiting_for_me", "to_review", "patients_today"]);
+    expect(of(["doctor", "owner"], "owner").numbers).toEqual(["patients_today", "money_in", "waiting_for_me"]);
+    // The next role gives its first number that is not there yet.
+    expect(of(["pharmacist", "inventory_officer"]).numbers).toEqual(["to_dispense", "low_stock", "open_orders"]);
+    // A role that is only added gives its action, never a number.
+    expect(of(["cashier", "discount_approver"])).toMatchObject({ numbers: SETUPS.cashier.numbers, actions: ["payment", "approvals", "expense"] });
+    const all = of(Object.keys(SETUPS));
+    expect(all.numbers).toEqual(["waiting_for_me", "to_review", "waiting"]);
+    for (const s of Object.values(SETUPS)) {
+      expect(all.actions).toEqual(expect.arrayContaining([...s.actions]));
+      expect(all.followUps).toEqual(expect.arrayContaining([...s.followUps]));
+    }
+    expect([new Set(all.actions).size, new Set(all.followUps).size]).toEqual([all.actions.length, all.followUps.length]);
+    // The main role changes the order, never what is there.
+    for (const main of Object.keys(SETUPS)) {
+      const other = of(Object.keys(SETUPS), main);
+      expect([...other.actions].sort()).toEqual([...all.actions].sort());
+      expect([...other.followUps].sort()).toEqual([...all.followUps].sort());
+    }
+    expect(setupFor([])).toBeNull();
   });
   it("three different numbers, each with its page; none for a role that is only added to another", () => {
     const at = { siteId: "site-1", today: TODAY };

@@ -52,10 +52,10 @@ language, sign out. Staff is in Settings.
 
 ## Accueil de l'application (tous) / Home (everyone)
 La page qui s'ouvre montre trois chiffres, votre action principale et **À suivre**. Touchez un chiffre ou une ligne pour l'ouvrir ; le logo
-y ramène. Une page ouverte depuis un chiffre peut être filtrée : **Tout afficher** montre le reste. Avec plusieurs rôles, vous commencez
-encore sur la première page du menu. / The page that opens shows three numbers, your main action and **To follow up**. Tap a number or a
+y ramène. Une page ouverte depuis un chiffre peut être filtrée : **Tout afficher** montre le reste. Avec plusieurs rôles, une seule
+page réunit tout ; votre rôle principal vient en premier. / The page that opens shows three numbers, your main action and **To follow up**. Tap a number or a
 line to open it; the logo brings you back. A page opened from a number may be filtered: **Show all** shows the rest. With several roles,
-you still start on the first page of the menu.
+one page brings everything together, your main role first.
 
 ## Infirmier / Nurse
 1. **Aujourd'hui** : appelez le patient, saisissez les constantes, puis envoyez-le au médecin.
@@ -141,7 +141,9 @@ you still start on the first page of the menu.
 
 ## Propriétaire / Owner
 1. **Paramètres → Personnel** : invitez chaque personne avec son rôle ; suspendez un compte dès qu'une personne part.
+   Plusieurs rôles : **Modifier les rôles → Rôle principal** choisit ce qui vient en premier sur son Accueil ; ses droits ne changent pas.
    / Invite each person with their role; suspend an account as soon as someone leaves.
+   Several roles: **Edit roles → Main role** chooses what comes first on their Home; what they may do does not change.
 2. **Les chiffres du menu** : à côté de **Finances** et de **Stock**, ce qui attend votre accord (remises, remboursements, dépenses,
    ajustements) ; le même chiffre est sur l'onglet. / **The numbers in the menu**: beside Finance and Stock, what waits for your
    approval (discounts, refunds, expenses, adjustments); the same number is on the tab.

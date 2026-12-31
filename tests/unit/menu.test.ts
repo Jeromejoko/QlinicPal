@@ -32,8 +32,8 @@ describe("who sees what in the menu", () => {
     const all = MENU.flatMap((g) => g.items).filter((i) => i.show(of("receptionist"), ["receptionist"])).map((i) => i.path);
     expect(all).toEqual(["/home", "/today", "/appointments", "/patients"]);
     for (const r of Object.keys(ROLES) as (keyof typeof ROLES)[]) expect(homeFor(of(r), [r])).toBe("/home");
-    expect(homeFor(of("receptionist", "cashier"), ["receptionist", "cashier"])).toBe("/today");
-    expect(homeFor(of("pharmacist", "inventory_officer"), ["pharmacist", "inventory_officer"])).toBe("/pharmacy");
+    expect(homeFor(of("receptionist", "cashier"), ["receptionist", "cashier"])).toBe("/home");
+    expect(homeFor(of("pharmacist", "inventory_officer"), ["pharmacist", "inventory_officer"])).toBe("/home");
     expect(homeFor(of("lab_technician"), ["something_else"])).toBe("/lab");
     expect(homeFor(new Set(), [])).toBe("/today");
   });

@@ -8,7 +8,7 @@ This expands 02-Software-Architecture.md §7. The database side is in 03-Databas
 
 ### 1. In plain words
 - **A role is a job.** Examples: receptionist, doctor, cashier. Each role comes with a fixed set of permissions.
-- **One person can hold several roles.** An owner who also consults patients gets *Owner* **and** *Doctor*. A receptionist who also takes payments gets *Receptionist* **and** *Cashier*.
+- **One person can hold several roles.** An owner who also consults patients gets *Owner* **and** *Doctor*. A receptionist who also takes payments gets *Receptionist* **and** *Cashier*. One of them can be their *main role*: it orders their Home page and changes nothing they may do.
 - **Medical and money access are separate.** Being the owner or the administrator does **not** automatically let you read consultation notes. Taking payments does not let you read diagnoses.
 - **Risky money actions need a second person.** Large discounts, refunds, cancelled invoices, cash shortfalls and expenses are approved by someone other than the person who asked.
 - **The database enforces all of this.** Hiding a button is not enough; the server refuses the action.
@@ -418,8 +418,8 @@ no longer see Today. The "Needs action" line is replaced by numbers in the menu 
 the permission that handles it, without the person's own requests. **Settings** (with Staff) is in the menu for whoever can change
 something there; the others open the price list, the lab tests and the staff list, read-only, from under their name.
 
-**Since ADR 0020 (`09.15-home.md`)** a person with one role lands on **Home**; someone with several starts on the first page of their menu as
-above. Home reads the functions of the pages it links to, each with its own checks. No permission key changed. Home offers Record
+**Since ADR 0020 (`09.15-home.md`)** everyone lands on **Home**, one page for all their roles. The **main role**, set in Staff with
+`staff.manage` and logged, only decides what comes first there; it gives and takes no permission. Home reads the functions of the pages it links to, each with its own checks. No permission key changed. Home offers Record
 expense to the cashier and the owner; `expense.create` is unchanged. The photo of a receipt is added only by the person who recorded the
 expense, and opened by whoever may see that expense, each opening logged. `my_clinical_day` gives a doctor or nurse their own unsigned
 notes and finished visits, never what a note says. A cashier's Home counts payments and never says how much (07.05).

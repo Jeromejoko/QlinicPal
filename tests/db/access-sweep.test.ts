@@ -436,7 +436,7 @@ describe("each role of the clinic (10.02)", () => {
       "finance_statement", "transaction_register", "export_finance", "update_discount_settings"]);
     only(["owner", "discount_approver", "refund_approver"], ["decide_adjustment"]);
     // Staff and settings: owner and clinic admin.
-    only(["owner", "clinic_admin"], ["add_staff_member", "invite_staff_member", "set_member_roles", "update_clinic_profile",
+    only(["owner", "clinic_admin"], ["add_staff_member", "invite_staff_member", "set_member_roles", "set_member_main_role", "update_clinic_profile",
       "update_security_settings", "setup_progress", "dismiss_setup_checklist"]);
     // No role reaches everything. The owner does all non-clinical work (ADR 0006), so reaches more than the others,
     // but none of the medical or lab commands above.

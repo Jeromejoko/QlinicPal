@@ -112,6 +112,24 @@ export const SETUPS: Record<HomeRole, HomeSetup> = {
   register_import: { numbers: [], actions: ["import"], followUps: [] },
 };
 
+const unique = <T,>(list: readonly T[]) => [...new Set(list)];
+/** What comes first in each list, then what comes second, and so on. */
+const inTurn = <T,>(lists: readonly (readonly T[])[]) =>
+  unique(Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l.slice(i, i + 1))).flat());
+
+/**
+ * One Home for someone with several roles, the main role first. Three numbers still: the main role's first two, then the first new one
+ * of the next role. The main action is the main role's; then comes the main action of each other role. Everything to follow up is kept.
+ */
+export function setupFor(roles: readonly HomeRole[]): HomeSetup | null {
+  const setups = roles.map((r) => SETUPS[r]);
+  if (setups.length === 0) return null;
+  const [lead = [], ...others] = setups.map((s) => s.numbers).filter((n) => n.length > 0);
+  const first = lead.slice(0, 2);
+  const other = others.flat().find((n) => !lead.includes(n));
+  return { numbers: other ? [...first, other] : lead, actions: inTurn(setups.map((s) => s.actions)), followUps: unique(setups.flatMap((s) => s.followUps)) };
+}
+
 /** The actions this person may use, split as they are shown. */
 export function splitActions(keys: readonly ActionKey[], has: Has) {
   const [main, ...others] = keys.filter((k) => ACTIONS[k].show(has));

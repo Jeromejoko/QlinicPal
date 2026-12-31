@@ -293,6 +293,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `set_lab_test_reagents` | ✓ | ✓ |  |  |  |  | ✓ |  | ✓ |  |  |  |  |
 | `set_lapsed_after_months` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_medicine_price` | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |  |
+| `set_member_main_role` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_member_roles` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_member_specialties` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `set_member_status` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |

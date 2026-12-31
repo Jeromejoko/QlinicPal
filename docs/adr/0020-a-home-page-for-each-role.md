@@ -20,6 +20,8 @@
   Until its step, a role starts where it did.
 - **Added with the other roles (pull request 2):** a doctor's "waiting for me" includes patients with no doctor yet, because a clinic
   that does not assign patients would always read 0. "Paid from" on an expense is what was announced; the payment records what was done.
+- **Several roles (pull request 3):** one merged Home. The main role gives the first two numbers and the next role the third, so that no
+  role disappears. The main role is kept on the membership, as an order: nothing that decides a permission reads it.
 - **Consequences:**
   - One more tap to reach the board, less searching for what was forgotten.
   - A new role or a new number is a row in `src/features/home/setups.ts`, in English and French.

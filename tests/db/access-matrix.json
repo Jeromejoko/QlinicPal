@@ -1430,6 +1430,10 @@
   "clinic_admin",
   "pharmacist"
  ],
+ "set_member_main_role": [
+  "owner",
+  "clinic_admin"
+ ],
  "set_member_roles": [
   "owner",
   "clinic_admin"

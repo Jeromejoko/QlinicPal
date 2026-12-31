@@ -134,26 +134,6 @@ test("without the right to book: no Book button", async ({ page }) => {
   await expect(page.getByTestId("home-actions").getByRole("link")).toHaveText(["Enregistrer l'arrivée"]);
 });
 
-test("someone with several roles still lands where they did, also from /home, and has no Home in the menu", async ({ page }) => {
-  const state = reception();
-  state.roleKeys = ["receptionist", "cashier"];
-  await signIn(page, state);
-  await expect(page).toHaveURL(/\/today$/);
-  for (const [roles, permissions, url] of [
-    [["doctor", "owner"], ["patient.read", "queue.manage", "visit.close_clinical"], /\/today$/],
-    [["lab_technician", "lab_payments"], ["lab.worklist.read"], /\/lab$/],
-    [["pharmacist", "inventory_officer"], ["pharmacy.dispense", "stock.read"], /\/pharmacy$/],
-  ] as const) {
-    state.roleKeys = [...roles];
-    state.permissions = [...permissions];
-    for (const from of ["/home", "/home/follow-ups", "/"]) {
-      await page.goto(from);
-      await expect(page).toHaveURL(url);
-    }
-    await expect(page.getByRole("link", { name: "Accueil" })).toHaveCount(0);
-  }
-});
-
 for (const [name, size] of Object.entries(SIZES)) {
   test(`${name}: everything fits, and what can be tapped is at least 44 px high`, async ({ page }) => {
     await page.setViewportSize(size);

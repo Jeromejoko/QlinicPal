@@ -283,6 +283,8 @@ export interface MockState {
   oldMenu?: boolean; toGive?: number;
   /** 09.15: a database older than Home for every role: no record_expense, no my_clinical_day. */
   oldHome?: boolean;
+  /** Main role per membership. */
+  mainRoles?: Record<string, string | null>;
   /** my_clinical_day: the person's unsigned notes; the visits seen come from closed_by_me. */
   myNotes?: { note_id: string; visit_id: string; day: string; family_name: string; given_names: string }[];
   /** The next upload to storage fails. */
@@ -435,6 +437,12 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       return json(route, { id: USER.id, aud: "authenticated", email: USER.email, user_metadata: { full_name: USER.fullName }, app_metadata: {} });
     }
 
+    // 09.15: the main role, asked for apart; an older database has no such column.
+    if (path === "/rest/v1/memberships" && url.searchParams.get("select") === "main_role_key") {
+      if (state.oldHome) return json(route, { code: "42703", message: "column memberships.main_role_key does not exist", details: null, hint: null }, 400);
+      const id = url.searchParams.get("id")!.replace("eq.", "");
+      return json(route, [{ main_role_key: state.mainRoles?.[id] ?? null }]);
+    }
     if (path === "/rest/v1/memberships" && url.searchParams.has("user_id")) {
       const rows: unknown[] = [];
       if (state.hasClinic) rows.push({
@@ -2858,6 +2866,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         item.archived_at = body.p_archived ? (item.archived_at ?? new Date(nowMs()).toISOString()) : null;
         item.row_version += 1;
         return json(route, { row_version: item.row_version });
+      }
+      if (name === "set_member_main_role") {
+        (state.mainRoles ??= {})[String(body.p_membership_id)] = body.p_role_key as string | null;
+        return json(route, { membership_id: body.p_membership_id, main_role: body.p_role_key });
       }
       if (name === "set_member_specialties") {
         state.memberSpecialties[String(body.p_membership_id)] = body.p_specialty_ids as string[];

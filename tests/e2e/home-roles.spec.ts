@@ -33,6 +33,12 @@ function as(role: keyof typeof ROLES) {
 type Visit = MockState["visits"][number];
 const waiting = (state: MockState, i: number, over: Partial<Visit> = {}) => visit(state, i, 0, { status: "checked_in", outcome: null, closed_at: null,
   left_queue_at: null, left_reason: null, gate_outcome: "covered", checked_in_at: `${day(0)}T07:${10 + i}:00.000Z`, assigned_membership_id: null, ...over } as Partial<Visit>);
+/** The same person with several roles: all their permissions, in the order the database gives the roles. */
+function together(state: MockState, ...roles: (keyof typeof ROLES)[]) {
+  state.roleKeys = [...roles];
+  state.permissions = [...new Set(roles.flatMap((r) => ROLES[r].split(" ")))];
+  return state;
+}
 /** Four waiting (one urgent, one for another doctor), one with a doctor, three finished. */
 function board(state: MockState) {
   waiting(state, 1, { assigned_membership_id: ME });
@@ -314,6 +320,142 @@ test("a role that only approves or only adds a right: no numbers, its own action
   await expect(page.getByTestId("home-menu")).toBeVisible();
 });
 
+/** Reception and cashier: three waiting who owe, one expected, one missed, two bills due and the register left open. */
+function desk() {
+  const state = together(cashier(), "cashier", "receptionist");
+  for (const [i, n, status] of [[11, 0, "booked"], [12, -2, "no_show"]] as const) {
+    state.appointments.push({ id: `b-${i}`, patient_id: `p-${i}`, membership_id: "m-doctor", starts_at: `${day(n)}T10:00:00.000Z`, ends_at: `${day(n)}T10:20:00.000Z`,
+      appointment_type: "consultation", note: null, status, cancel_reason: null, visit_id: null, reschedule_count: 0, row_version: 1 } as MockState["appointments"][number]);
+  }
+  return state;
+}
+/** A doctor who also runs the clinic. */
+function doctorOwner() {
+  const state = together(Object.assign(owner(), { notices: doctor().notices, myNotes: doctor().myNotes }), "owner", "doctor");
+  labRequest(state, 20, -1, "resulted", ["Potassium:critical"]);
+  labRequest(state, 21, -1, "resulted", ["NFS:abnormal"]);
+  return state;
+}
+const actions = (page: Page) => page.getByTestId("home-actions").getByRole("link");
+
+test("reception and cashier: one Home, reception first; both roles' actions and follow-ups", async ({ page }) => {
+  await signIn(page, desk());
+  await numbers(page, { expected: "1", waiting: "3", to_collect: "3" });
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(actions(page)).toHaveText(["Enregistrer l'arrivée", "Encaisser", "Prendre rendez-vous"]);
+  await expect(page.getByRole("main").locator("a.bg-brand, button.bg-brand")).toHaveCount(1);
+  await page.getByTestId("home-actions").getByRole("button", { name: "Plus" }).click();
+  await page.getByRole("menuitem", { name: "Enregistrer une dépense" }).click();
+  await expect(page).toHaveURL(/\/finance\/expenses\/new$/);
+  await page.goto("/home");
+  // The oldest first, whichever role it comes from.
+  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page).nth(0)).toContainText("Fournisseur Fictif 1");
+  await expect(rows(page).nth(1)).toContainText("Rendez-vous manqué");
+  await expect(rows(page).nth(2)).toContainText("Votre caisse");
+  await open(page, "to_collect");
+  await expect(page.getByTestId("unpaid-invoice")).toHaveCount(3);
+});
+
+test("the main role leads: its numbers and its button first, the same actions and follow-ups", async ({ page }) => {
+  const state = desk();
+  state.mainRoles = { [ME]: "cashier" };
+  await signIn(page, state);
+  await numbers(page, { to_collect: "3", payments: "7", expected: "1" });
+  await expect(page.getByTestId("home-numbers").getByRole("link").first()).toHaveAttribute("data-testid", "home-number-to_collect");
+  await expect(actions(page)).toHaveText(["Encaisser", "Enregistrer l'arrivée", "Enregistrer une dépense"]);
+  await expect(rows(page)).toHaveCount(4);
+});
+
+test("several roles on a database older than the app, or when the main role cannot be read: the usual order", async ({ page }) => {
+  const state = desk();
+  state.oldHome = true;
+  await signIn(page, state);
+  await numbers(page, { expected: "1", waiting: "3", to_collect: "3" });
+});
+
+test("doctor and manager: the doctor's day first, then the clinic; as main role the manager's money leads", async ({ page }) => {
+  const state = doctorOwner();
+  await signIn(page, state);
+  await numbers(page, { waiting_for_me: "3", to_review: "2", patients_today: "8" });
+  await expect(actions(page)).toHaveText(["Commencer la consultation", "Enregistrer une dépense"]);
+  await expect(rows(page).nth(0)).toContainText("Haman Fictive");
+  await expect(page.getByTestId("home-see-all")).toBeVisible();
+  state.mainRoles = { [ME]: "owner" };
+  await page.goto("/home");
+  await numbers(page, { patients_today: "8", money_in: /185\s000/, waiting_for_me: "3" });
+  await expect(actions(page)).toHaveText(["Enregistrer une dépense", "Commencer la consultation"]);
+});
+
+test("all roles together: three numbers, one main button, nothing twice", async ({ page }) => {
+  const state = together(Object.assign(doctorOwner(), { cashSessions: [session("cs-1", { mine: true, cashier_name: "Aline Mbarga" })] }),
+    ...(Object.keys(ROLES) as (keyof typeof ROLES)[]));
+  await signIn(page, state);
+  await numbers(page, { waiting_for_me: "3", to_review: "2", waiting: "4" });
+  await expect(actions(page)).toHaveCount(3);
+  await expect(page.getByRole("main").locator("a.bg-brand, button.bg-brand")).toHaveCount(1);
+  await page.getByTestId("home-see-all").click();
+  await expect(page).toHaveURL(/\/home\/follow-ups$/);
+  await expect(page.getByTestId("home-date")).toHaveCount(0);
+  await expect.poll(() => rows(page).count()).toBeGreaterThan(5);
+  const links = await rows(page).evaluateAll((all) => all.map((a) => `${a.getAttribute("href")} ${a.textContent}`));
+  expect(new Set(links).size).toBe(links.length);
+  // My own register is in the cashier's and in the manager's list: once, and with the page that closes it.
+  expect(links.filter((l) => l.includes("Caisse restée ouverte"))).toHaveLength(1);
+  expect(links.find((l) => l.includes("Caisse restée ouverte"))).toContain("/finance/cash ");
+});
+
+test("Staff: the main role is offered with two jobs or more, saved apart from the roles, and orders Home", async ({ page }) => {
+  const state = as("owner");
+  await signIn(page, state);
+  await page.goto("/staff");
+  const edit = async (name: string) => {
+    await page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: "Modifier les rôles" }).click();
+    return page.getByRole("dialog");
+  };
+  let dialog = await edit("Grâce Fotso");
+  const main = dialog.getByLabel("Rôle principal");
+  await expect(main).toHaveCount(0);
+  // A role added to a job is not a second job.
+  await dialog.getByLabel("Approbation des remises").check();
+  await expect(main).toHaveCount(0);
+  await dialog.getByLabel("Caissier").check();
+  await expect(main.locator("option")).toHaveText(["Ordre habituel (Réceptionniste en premier)", "Réceptionniste", "Caissier"]);
+  expect((await main.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await main.selectOption("Caissier");
+  if (SHOTS) {
+    await main.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/main-role-fr.png` });
+  }
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const calls = () => state.rpcCalls.filter((c) => c.name === "set_member_main_role").map((c) => c.body.p_role_key);
+  expect(calls()).toEqual(["cashier"]);
+
+  // Kept when nothing else changes; cleared when that role is taken away.
+  dialog = await edit("Grâce Fotso");
+  await expect(dialog.getByLabel("Rôle principal")).toHaveValue("cashier");
+  await dialog.getByLabel("Caissier").uncheck();
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(calls()).toEqual(["cashier", null]);
+});
+
+test("Staff on a database older than the app: the roles are edited as before, without a main role", async ({ page }) => {
+  const state = as("owner");
+  state.oldHome = true;
+  await signIn(page, state);
+  await page.goto("/staff");
+  await page.getByRole("row", { name: /Grâce Fotso/ }).getByRole("button", { name: "Modifier les rôles" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Caissier").check();
+  await expect(dialog.getByLabel("Rôle principal")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.rpcCalls.some((c) => c.name === "set_member_roles")).toBe(true);
+  expect(state.rpcCalls.some((c) => c.name === "set_member_main_role")).toBe(false);
+});
+
 const PHOTO = { name: "recu.png", mimeType: "image/png",
   buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
 
@@ -371,7 +513,7 @@ test("Record expense is only for who may record one", async ({ page }) => {
   await expect(page).not.toHaveURL(/expenses\/new/);
 });
 
-const PICTURES = { doctor, lab_technician: laboratory, pharmacist: pharmacy, cashier, owner } as const;
+const PICTURES = { doctor, lab_technician: laboratory, pharmacist: pharmacy, cashier, owner, "reception-cashier": desk, "doctor-owner": doctorOwner } as const;
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 for (const [name, size] of Object.entries(SIZES)) {
   for (const [role, make] of Object.entries(PICTURES)) {

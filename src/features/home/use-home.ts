@@ -8,8 +8,9 @@ import type { TranslationKey } from "@/lib/i18n";
 import { useRefresh } from "@/lib/use-refresh";
 import { FOLLOW_UPS, loadFollowUps, type HomeItem } from "./follow-ups";
 import { homeReader } from "./reader";
-import { homeRole } from "./roles";
-import { ACTIONS, NUMBERS, SETUPS, splitActions, type ActionKey, type HomeValue, type NumberKey } from "./setups";
+import { loadMainRole } from "./main-role";
+import { homeRoles } from "./roles";
+import { ACTIONS, NUMBERS, setupFor, splitActions, type ActionKey, type HomeValue, type NumberKey } from "./setups";
 
 /** As often as the numbers of the menu; and at once when the page is shown again. */
 const REFRESH_MS = 30_000;
@@ -19,9 +20,20 @@ export function useHome() {
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId ?? "";
   const has = useCallback((p: string) => clinic?.permissions.has(p) ?? false, [clinic]);
-  const role = homeRole(clinic?.roleKeys);
-  const setup = role ? SETUPS[role] : null;
+  const roleKeys = clinic?.roleKeys;
   const me = clinic?.membershipId ?? "";
+  const several = homeRoles(roleKeys).length > 1;
+  /** Only someone with several roles has one; Home waits for it, so that nothing changes place. */
+  const [mainRole, setMainRole] = useState<{ of: string; key: string | null } | null>(null);
+  useEffect(() => {
+    if (!several || !organizationId) return;
+    let live = true;
+    const known = (key: string | null | undefined) => { if (live) setMainRole({ of: me, key: key ?? null }); };
+    loadMainRole(organizationId, me).then(known, () => known(null));
+    return () => { live = false; };
+  }, [several, organizationId, me]);
+  const ready = !several || mainRole?.of === me;
+  const setup = useMemo(() => (ready ? setupFor(homeRoles(roleKeys, mainRole?.key)) : null), [ready, roleKeys, mainRole]);
   const kinds = useMemo(() => setup?.followUps.filter((k) => FOLLOW_UPS[k].show(has)) ?? [], [setup, has]);
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");

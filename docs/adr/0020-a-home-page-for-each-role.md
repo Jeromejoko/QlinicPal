@@ -18,6 +18,8 @@
   - "Manager" means the Owner. A Clinic admin has a setup without money totals.
 - **In steps:** Reception first; then the other roles; then people with several roles, with a main role that only changes the order.
   Until its step, a role starts where it did.
+- **Added with the other roles (pull request 2):** a doctor's "waiting for me" includes patients with no doctor yet, because a clinic
+  that does not assign patients would always read 0. "Paid from" on an expense is what was announced; the payment records what was done.
 - **Consequences:**
   - One more tap to reach the board, less searching for what was forgotten.
   - A new role or a new number is a row in `src/features/home/setups.ts`, in English and French.

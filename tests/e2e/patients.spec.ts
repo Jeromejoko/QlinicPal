@@ -143,7 +143,7 @@ test("people without patient access do not see Patients", async ({ page }) => {
   await expect(page.getByTestId("name-menu")).toBeVisible();
   await expect(page.getByRole("link", { name: "Patients", exact: true })).toHaveCount(0);
   await page.goto("/patients/new");
-  await expect(page).toHaveURL(/\/staff$/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 // 02.03 / 02.04: directory and search. Synthetic patients only.

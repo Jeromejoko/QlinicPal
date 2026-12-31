@@ -141,11 +141,12 @@ test("if a colleague moved the patient first, the board refreshes and says so", 
   await expect(page.getByTestId("board-col-waiting").getByTestId("queue-card")).toHaveCount(1);
 });
 
-test("people without visit access start on their own page", async ({ page }) => {
+test("people without visit access are sent away from Today", async ({ page }) => {
   const state = freshState();
   seed(state, ["staff.manage"]);
   await signIn(page, state);
-  await expect(page).toHaveURL(/\/staff$/);
+  await page.goto("/today");
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByTestId("today-board")).toHaveCount(0);
 });
 

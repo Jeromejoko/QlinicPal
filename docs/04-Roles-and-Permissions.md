@@ -418,9 +418,11 @@ no longer see Today. The "Needs action" line is replaced by numbers in the menu 
 the permission that handles it, without the person's own requests. **Settings** (with Staff) is in the menu for whoever can change
 something there; the others open the price list, the lab tests and the staff list, read-only, from under their name.
 
-**Since ADR 0020 (`09.15-home.md`)** a person lands on **Home**, for now only someone whose single role is Receptionist; the others
-start on the first page of their menu as above. Home reads the functions of the pages it links to, each with its own checks. No
-permission key changed.
+**Since ADR 0020 (`09.15-home.md`)** a person with one role lands on **Home**; someone with several starts on the first page of their menu as
+above. Home reads the functions of the pages it links to, each with its own checks. No permission key changed. Home offers Record
+expense to the cashier and the owner; `expense.create` is unchanged. The photo of a receipt is added only by the person who recorded the
+expense, and opened by whoever may see that expense, each opening logged. `my_clinical_day` gives a doctor or nurse their own unsigned
+notes and finished visits, never what a note says. A cashier's Home counts payments and never says how much (07.05).
 
 ### 5s. Reports and date-range filters (09.06-09.13)
 **Rapports** shows figures for a period (at most one year, each site's own days) and one site or all the sites the

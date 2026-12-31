@@ -16,7 +16,7 @@ async function signIn(page: Page, state: MockState) {
 test("losing the connection is said at once, and a screen that cannot be downloaded offers a reload", async ({ page, context }) => {
   const state = freshState();
   await signIn(page, state);
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("home-date")).toBeVisible();
   const banner = page.getByText("Pas de connexion Internet. Rien ne peut être enregistré avant son retour.", { exact: false });
   await expect(banner).toHaveCount(0);
 

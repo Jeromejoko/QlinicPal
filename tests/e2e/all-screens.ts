@@ -13,7 +13,7 @@ export const ALL = ["appointment.manage", "audit.read", "billing.adjustment.requ
 
 export const ROUTES = ["/home", "/today", "/patients", "/patients/new", "/patients/duplicates", "/today?view=backlog", "/patients/chronic", "/lab", "/lab?view=backlog",
   "/finance/lab-revenue", "/settings/lab-tests", "/settings/lab-tests/new", "/appointments", "/appointments/book", "/finance/invoices", "/settings/services",
-  "/finance", "/finance/cash", "/finance/sessions", "/finance/discrepancies", "/finance/expenses",
+  "/finance", "/finance/cash", "/finance/sessions", "/finance/discrepancies", "/finance/expenses", "/finance/expenses/new",
   "/finance/expenses/categories", "/finance/transactions", "/finance/suppliers", "/finance/reports", "/pharmacy", "/stock",
   "/stock/move", "/stock/movements", "/stock/adjustments", "/stock/counts", "/stock/consumption", "/stock/reagents",
   "/stock/alerts", "/stock/orders", "/stock/value", "/stock/setup", "/reports", "/staff", "/staff/roles", "/settings",

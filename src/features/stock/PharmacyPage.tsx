@@ -130,6 +130,7 @@ function Board({ organizationId, facilityId, backlog, onEarlier }: {
 }) {
   const { t } = useI18n();
   const { clinic } = useClinic();
+  const column = useSearchParams()[0].get("column");
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
   const [board, setBoard] = useState<{ query: string; data: PharmacyBoard } | null>(null);
@@ -166,7 +167,7 @@ function Board({ organizationId, facilityId, backlog, onEarlier }: {
       {!backlog && <ServiceLists organizationId={organizationId} siteId={facilityId} has={has} only={["pharmacy"]} hideEmpty />}
       {!board && !error && <p className="text-muted">{t("common.loading")}</p>}
       {board && (board.query && tickets.length === 0 ? <NoMatch>{t("pharmacy.noMatch")}</NoMatch> : (
-        <StageBoard label={t("nav.pharmacy")} testId="pharmacy-board" stages={stages.map((s) => {
+        <StageBoard label={t("nav.pharmacy")} testId="pharmacy-board" initial={column} stages={stages.map((s) => {
           const list = tickets.filter((x) => x.stage === s);
           // Waiting work: urgent, then the oldest. Done: the latest first.
           const cards = s === "done" ? [...list].sort((a, b) => b.at.localeCompare(a.at)) : urgentFirst(list, (x) => x.urgent, (x) => x.at);

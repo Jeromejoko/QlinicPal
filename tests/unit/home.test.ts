@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { RangeAppointment, WalkIn } from "@/features/appointments/api";
-import { missedItems, mostUrgentFirst, toBookItems } from "@/features/home/follow-ups";
+import { billItems, cashItems, labWaitingItems, missedItems, mostUrgentFirst, noteItems, registerItems, reorderItems, resultItems, toBookItems, urgentItems } from "@/features/home/follow-ups";
 import { greetingKey, longDate } from "@/features/home/greeting";
+import type { CashSession } from "@/features/finance/cash-api";
+import type { Bill } from "@/features/finance/payables-api";
+import type { WorklistOrder } from "@/features/lab/orders-api";
+import { isMine } from "@/features/today/my-day";
 import { homeRole } from "@/features/home/roles";
 import { NUMBERS, SETUPS, splitActions, type ActionKey } from "@/features/home/setups";
 import { dayCounts, type Day } from "@/features/today/day";
@@ -68,14 +72,20 @@ describe("the clinic's clock", () => {
 
 describe("setups", () => {
   it("a Home for one known role only", () => {
-    expect(homeRole(["receptionist"])).toBe("receptionist");
-    for (const roles of [undefined, [], ["doctor"], ["receptionist", "cashier"]]) expect(homeRole(roles)).toBeNull();
+    for (const role of Object.keys(SETUPS)) expect(homeRole([role])).toBe(role);
+    for (const roles of [undefined, [], ["something_else"], ["receptionist", "cashier"]]) expect(homeRole(roles)).toBeNull();
   });
-  it("three different numbers, each with its page", () => {
-    for (const s of Object.values(SETUPS)) {
-      expect(new Set(s.numbers).size).toBe(3);
-      expect(s.numbers.every((n) => NUMBERS[n].to.startsWith("/"))).toBe(true);
+  it("three different numbers, each with its page; none for a role that is only added to another", () => {
+    const at = { siteId: "site-1", today: TODAY };
+    const addOns = ["discount_approver", "refund_approver", "lab_payments", "lab_prices", "register_import"];
+    for (const [role, s] of Object.entries(SETUPS)) {
+      expect(new Set(s.numbers).size, role).toBe(addOns.includes(role) ? 0 : 3);
+      for (const n of s.numbers) { const { to } = NUMBERS[n]; expect(typeof to === "string" ? to : to(at)).toMatch(/^\//); }
     }
+  });
+  it("Record expense is for the cashier and the owner only; the cashier is never shown an amount", () => {
+    expect(Object.entries(SETUPS).filter(([, s]) => s.actions.includes("expense")).map(([r]) => r).sort()).toEqual(["cashier", "owner"]);
+    expect(Object.entries(SETUPS).filter(([, s]) => s.numbers.some((n) => n.startsWith("money"))).map(([r]) => r)).toEqual(["owner"]);
   });
   it("only the actions a person may use: the next one leads; two beside, the rest under More", () => {
     const keys: ActionKey[] = ["check_in", "book"];
@@ -84,4 +94,53 @@ describe("setups", () => {
     expect(splitActions(keys, () => false)).toEqual({ main: null, beside: [], more: [] });
     expect(splitActions(["check_in", "book", "book", "book"], () => true).more).toEqual(["book"]);
   });
+});
+
+describe("the other follow-ups", () => {
+  it("a supplier's bill once approved, late or due within a week", () => {
+    const bill = (id: string, status: string, dueDate: string) => ({ id, status, dueDate, dueMinor: 40000, currency: "XAF", supplierName: id, facilityId: "s" }) as unknown as Bill;
+    const items = billItems([bill("late", "approved", "2026-12-20"), bill("part", "partially_paid", "2027-01-05"), bill("later", "approved", "2027-01-06"),
+      bill("asked", "pending", "2026-12-20"), bill("done", "paid", "2026-12-20")], TODAY);
+    expect(items.map((i) => [i.name, i.daysLate])).toEqual([["late", 9], ["part", 0]]);
+  });
+  it("a register is left open once the clinic's day has changed", () => {
+    const open = (id: string, openedAt: string, mine = true) => ({ id, openedAt, mine, cashierName: "Carl", timezone: TZ }) as CashSession;
+    // 23:30 UTC on the 28th is the 29th in Douala: today.
+    expect(registerItems([open("a", "2026-12-28T23:30:00Z"), open("b", "2026-12-28T08:00:00Z")], TODAY, () => "/finance/cash").map((i) => i.key)).toEqual(["register-b"]);
+    expect(registerItems([open("c", "2026-12-27T08:00:00Z", false)], TODAY, () => "/x")[0]).toMatchObject({ name: "Carl", daysLate: 2 });
+  });
+  it("a cash difference until someone has checked it", () => {
+    const s = (id: string, status: string, differenceMinor: number | null) => ({ id, status, differenceMinor, currency: "XAF", closedAt: "2026-12-28T17:00:00Z", timezone: TZ, cashierName: "Carl" }) as CashSession;
+    expect(cashItems([s("short", "closed", -500), s("even", "closed", 0), s("checked", "reconciled", -500)]).map((i) => i.key)).toEqual(["cash-short"]);
+  });
+  it("what is on order is not to reorder; what has run out comes first", () => {
+    const low = (itemId: string, usable: number, onOrder: number) => ({ itemId, itemName: itemId, facilityId: "s", siteName: "Akwa", usable, onOrder, minLevel: 10, unit: "boîte" }) as Parameters<typeof reorderItems>[0][number];
+    expect(mostUrgentFirst(reorderItems([low("a", 4, 0), low("z", 0, 0), low("b", 0, 20)], "/stock/alerts", false)).map((i) => i.name)).toEqual(["z", "a"]);
+  });
+  it("critical, then urgent, then the oldest", () => {
+    const order = (id: string, createdAt: string, urgent = false, flag: string | null = null) => ({ id, createdAt, urgent, familyName: id, givenNames: "",
+      items: [{ status: "requested", testName: "NFS", resultFlag: flag }, { status: "cancelled", testName: "CRP", resultFlag: null }] }) as unknown as WorklistOrder;
+    const items = mostUrgentFirst(labWaitingItems([order("new", "2026-12-29T09:00:00Z"), order("old", "2026-12-29T07:00:00Z"), order("urgent", "2026-12-29T08:00:00Z", true),
+      order("critical", "2026-12-29T08:30:00Z", false, "critical")], TZ));
+    expect(items.map((i) => i.key)).toEqual(["order-critical", "order-urgent", "order-old", "order-new"]);
+    expect(items[0]!.detail).toBe("NFS");
+  });
+  it("a doctor's new results and unsigned notes; what was seen is not repeated", () => {
+    const n = (orderId: string, isNew: boolean) => ({ orderId, orderNumber: "L-1", at: "2026-12-29T07:00:00Z", flag: "abnormal" as const, allDone: true, patientName: "Testa Fictive", isNew });
+    expect(resultItems([n("a", true), n("b", false)], TZ).map((i) => i.to)).toEqual(["/lab/orders/a/report"]);
+    expect(noteItems([{ noteId: "n", visitId: "v", day: "2026-12-28", familyName: "TESTA", givenNames: "Fictive" }], TODAY)[0])
+      .toMatchObject({ name: "Testa Fictive", daysLate: 1, to: "/visits/v/notes" });
+  });
+  it("urgent patients, only while they wait", () => {
+    const v = (id: string, stage: string, priority: string) => ({ id, stage, priority, checkedInAt: "2026-12-29T07:00:00Z", patient: patient(1) }) as unknown as Parameters<typeof urgentItems>[0][number];
+    expect(urgentItems([v("a", "waiting", "urgent"), v("b", "waiting", "normal"), v("c", "done", "urgent")], TZ).map((i) => i.to)).toEqual(["/today/tickets/a"]);
+  });
+});
+
+it("a doctor's own patients: waiting for them or for no one yet, with them, seen by them", () => {
+  const v = (stage: string, assigned: string | null, withId: string | null = null) =>
+    ({ id: "v", stage, assigned: assigned ? { membershipId: assigned, name: "" } : null, withMembershipId: withId }) as Parameters<typeof isMine>[0];
+  expect([isMine(v("waiting", "me"), "me", null), isMine(v("waiting", null), "me", null), isMine(v("waiting", "other"), "me", null)]).toEqual([true, true, false]);
+  expect([isMine(v("with_doctor", null, "me"), "me", null), isMine(v("with_doctor", "me", "other"), "me", null)]).toEqual([true, false]);
+  expect([isMine(v("done", null), "me", ["v"]), isMine(v("done", "me"), "me", []), isMine(v("done", "me"), "me", null)]).toEqual([true, false, true]);
 });

@@ -50,6 +50,13 @@ language, sign out. Staff is in Settings.
    jusqu'au paiement ; il n'arrête jamais le médecin. / When money is owed, check-in asks: **Take payment**, or **Continue unpaid** with a
    reason. "Unpaid" stays on the ticket until it is paid; it never stops the doctor.
 
+## Accueil de l'application (tous) / Home (everyone)
+La page qui s'ouvre montre trois chiffres, votre action principale et **À suivre**. Touchez un chiffre ou une ligne pour l'ouvrir ; le logo
+y ramène. Une page ouverte depuis un chiffre peut être filtrée : **Tout afficher** montre le reste. Avec plusieurs rôles, vous commencez
+encore sur la première page du menu. / The page that opens shows three numbers, your main action and **To follow up**. Tap a number or a
+line to open it; the logo brings you back. A page opened from a number may be filtered: **Show all** shows the rest. With several roles,
+you still start on the first page of the menu.
+
 ## Infirmier / Nurse
 1. **Aujourd'hui** : appelez le patient, saisissez les constantes, puis envoyez-le au médecin.
    / Call the patient, record vital signs, then send them to the doctor.
@@ -116,7 +123,9 @@ language, sign out. Staff is in Settings.
 3. Remise ou remboursement : demandez-le avec un motif ; au-dessus du seuil, le propriétaire approuve.
    / Discount or refund: request it with a reason; above the limit, the owner approves.
 4. **Finances → Dépenses et factures** (Expenses & bills) : une dépense payée en espèces sort de votre caisse après approbation.
-   / A cash expense leaves your register once approved.
+   / A cash expense leaves your register once it is approved and paid.
+   Plus vite : **Accueil → Enregistrer une dépense** (montant, pour quoi, payé avec, photo du reçu). Quelqu'un d'autre l'approuve.
+   / Faster: **Home → Record expense** (amount, what for, paid from, photo of the receipt). Someone else approves it.
 5. Clôture : **comptez sans regarder le montant attendu**, saisissez le compté. L'écart est expliqué dans la note.
    / Closing: **count without looking at the expected amount**, enter what you counted. Explain any difference.
 

@@ -172,10 +172,10 @@ test("the lab has no reports since task 23", async ({ page }) => {
   state.hasClinic = true;
   state.permissions = LAB;
   await signIn(page, state);
-  // The roles grid gives the lab no reports: no menu, and the address sends it back to its own page.
+  // The roles grid gives the lab no reports: no menu, and the address sends it back to Home.
   await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Rapports", exact: true })).toHaveCount(0);
   await page.goto("/reports");
-  await expect(page).toHaveURL(/\/lab$/);
+  await expect(page).toHaveURL(/\/home$/);
   expect(state.rpcCalls.some((c) => c.name.startsWith("report_"))).toBe(false);
 });
 
@@ -186,5 +186,5 @@ test("people without reports have no Reports menu", async ({ page }) => {
   await signIn(page, state);
   await expect(page.getByRole("link", { name: "Rapports", exact: true })).toHaveCount(0);
   await page.goto("/reports");
-  await expect(page).toHaveURL(/\/finance\/cash$/);
+  await expect(page).toHaveURL(/\/home$/);
 });

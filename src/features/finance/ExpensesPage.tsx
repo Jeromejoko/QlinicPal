@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
+import { FilterLine } from "@/components/FilterLine";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -15,7 +16,7 @@ import type { TranslationKey } from "@/lib/i18n";
 import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import {
-  cancelExpense, canUseExpenses, createExpense, decideExpense, listCategories, listExpenses, METHOD_ACCOUNTS, payExpense,
+  cancelExpense, canUseExpenses, createExpense, decideExpense, isMyExpenseOf, listCategories, listExpenses, METHOD_ACCOUNTS, openExpenseReceipt, payExpense,
   type Category, type Expense, type ExpenseStatus, type Method,
 } from "./expenses-api";
 import { FinanceTabs } from "./FinanceTabs";
@@ -26,8 +27,13 @@ const STATUS_TONE: Record<ExpenseStatus, "brand" | "danger" | "success" | "neutr
   pending: "danger", approved: "brand", paid: "success", rejected: "neutral", cancelled: "neutral",
 };
 
-/** 07.03 / 07.04: record an expense, approve or reject it (someone else), then pay it. */
+/** 07.03 / 07.04: record an expense, approve or reject it (someone else), then pay it. `?mine=1&from=<day>`: what I recorded that day. */
 export function ExpensesPage() {
+  // "Show all" starts the page again, with its own period.
+  return <Expenses key={useLocation().search} />;
+}
+
+function Expenses() {
   const { t } = useI18n();
   const { clinic } = useClinic();
   const organizationId = clinic?.organizationId;
@@ -35,10 +41,12 @@ export function ExpensesPage() {
   const canCreate = clinic?.permissions.has("expense.create") ?? false;
   const period = usePeriod(allowed ? organizationId : undefined);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [expenses, setExpenses] = useState<Expense[] | null>(null);
+  const mine = useSearchParams()[0].get("mine") === "1";
+  const [read, setExpenses] = useState<Expense[] | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
   const { from, to, siteId } = period;
+  const expenses = mine ? read?.filter((e) => isMyExpenseOf(e, from)) ?? null : read;
 
   const load = useCallback(async (event?: FormEvent) => {
     event?.preventDefault();
@@ -84,7 +92,8 @@ export function ExpensesPage() {
           currency={(clinic?.defaultCurrency ?? "XAF") as CurrencyCode}
           onCreated={(e) => setExpenses((list) => [e, ...(list ?? [])])} />
       )}
-      <PeriodForm period={period} busy={busy} onSubmit={(e) => void load(e)} />
+      {mine ? <FilterLine text="home.only.expenses" all="/finance/expenses" />
+        : <PeriodForm period={period} busy={busy} onSubmit={(e) => void load(e)} />}
       {error && <Alert>{t(error)}</Alert>}
       {expenses && groups.map(([title, list]) => (
         <section key={title} className="flex flex-col gap-2" aria-label={t(title)}>
@@ -176,7 +185,7 @@ function ExpenseCard({ organizationId, expense: e, onChange }: {
   const when = useWhen();
   const [mode, setMode] = useState<"reject" | "pay" | null>(null);
   const [note, setNote] = useState("");
-  const [method, setMethod] = useState<Method>("cash");
+  const [method, setMethod] = useState<Method>(e.paidFrom ?? "cash");
   const [provider, setProvider] = useState("mtn");
   const [reference, setReference] = useState("");
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -199,6 +208,18 @@ function ExpenseCard({ organizationId, expense: e, onChange }: {
     }
   }
 
+  async function openReceipt() {
+    // Open the tab now, while the click still counts, then send it to the photo.
+    const tab = window.open("", "_blank");
+    try {
+      const url = await openExpenseReceipt(organizationId, e.id);
+      if (tab) { tab.opener = null; tab.location.href = url; } else window.location.assign(url);
+    } catch (caught) {
+      tab?.close();
+      setError(errorMessageKey(caught));
+    }
+  }
+
   return (
     <Card className="flex flex-col gap-2 p-4" role="article" aria-label={e.expenseNumber}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -214,6 +235,15 @@ function ExpenseCard({ organizationId, expense: e, onChange }: {
         {e.payee && ` · ${t("expense.paidTo", { name: e.payee })}`}
         {" · "}{t("expense.askedBy", { name: e.requestedByName, date: when(e.requestedAt, e.timezone) })}
       </p>
+      {(e.paidFrom || e.hasReceipt) && (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted">
+          {e.paidFrom && e.status !== "paid" && <span data-testid="expense-paid-from">{t("record.from", { method: t(`paymentMethod.${e.paidFrom}`) })}</span>}
+          {e.hasReceipt && (
+            <button type="button" onClick={() => void openReceipt()} data-testid="expense-receipt"
+              className="inline-flex min-h-11 items-center font-semibold text-brand hover:underline">{t("record.openReceipt")}</button>
+          )}
+        </p>
+      )}
       {e.decidedAt && e.status !== "cancelled" && (
         <p className="text-sm">
           {t(e.status === "rejected" ? "expense.rejectedBy" : "expense.approvedBy", { name: e.decidedByName ?? "—" })}

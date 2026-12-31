@@ -17,6 +17,7 @@ import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { closeCashSession, getMyCashSession, openCashSession, XAF_DENOMINATIONS, type CashSession } from "./cash-api";
 import { FinanceTabs } from "./FinanceTabs";
+import { paymentsToday } from "./trends";
 import { useWhen } from "./helpers";
 import { SessionFigures } from "./SessionFigures";
 
@@ -30,6 +31,7 @@ export function CashRegisterPage() {
   const [siteId, setSiteId] = useState("");
   const [state, setState] = useState<{ open: CashSession | null; last: CashSession | null } | null>(null);
   const [justClosed, setJustClosed] = useState<CashSession | null>(null);
+  const [payments, setPayments] = useState<number | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
 
   useEffect(() => {
@@ -42,6 +44,8 @@ export function CashRegisterPage() {
 
   const refresh = useCallback(async () => {
     if (!organizationId || !siteId) return;
+    // How many, the same number as on Home (09.15); never how much before the count.
+    paymentsToday(organizationId, siteId).then(setPayments, () => setPayments(null));
     try {
       setState(await getMyCashSession(organizationId, siteId));
       setError(null);
@@ -83,6 +87,7 @@ export function CashRegisterPage() {
           <p className="text-sm text-muted">{t("cash.closedHint")}</p>
         </Card>
       )}
+      {payments !== null && <p className="text-[15px] text-muted" data-testid="cash-payments-today">{t("cash.paymentsToday", { n: payments })}</p>}
       {state && organizationId && (state.open
         ? <OpenRegister organizationId={organizationId} session={state.open} currency={currency}
             onClosed={(s) => { setJustClosed(s); void refresh(); }} />

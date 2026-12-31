@@ -1532,6 +1532,7 @@ export const en = {
   "cash.tabMine": "My cash register",
   "cash.tabSessions": "Registers",
   "cash.tabDiscrepancies": "Discrepancies",
+  "cash.paymentsToday": "Payments today: {n}",
   "cash.balanced": "Balanced",
   "cash.short": "Short {amount}",
   "cash.over": "Over {amount}",

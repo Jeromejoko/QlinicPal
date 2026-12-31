@@ -29,6 +29,8 @@ export const loadAlerts = (organizationId: string, days: number) =>
 
 // Purchase orders --------------------------------------------------------------------------------------------------
 export type OrderStatus = "draft" | "ordered" | "partially_received" | "received" | "cancelled" | "closed";
+/** Still to order or to receive. */
+export const isOpenOrder = (status: OrderStatus) => ["draft", "ordered", "partially_received"].includes(status);
 export interface OrderLine {
   id: string; itemId: string; itemName: string; unit: string; tracksBatches: boolean; quantity: number; unitCostMinor: number;
   lineTotalMinor: number; receivedQuantity: number;

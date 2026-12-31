@@ -63,7 +63,7 @@ test("reception: Today is the board of the day, with Check in as the one solid b
   day(state);
   await fixClock(page, state);
   await signIn(page, state);
-  await expect(page).toHaveURL(/\/today$/);
+  await page.goto("/today");
   await expect(names(page, "expected")).toHaveText(["Ekani Fictif Test"]);
   // Urgent first, then in order of arrival.
   await expect(names(page, "waiting")).toHaveText(["Essomba Fictif Test", "Atangana Fictif Test", "Bello Fictive Test"]);
@@ -86,21 +86,23 @@ test("a doctor: Finish and Start on the board, and no line of counts", async ({ 
   day(state);
   await fixClock(page, state);
   await signIn(page, state);
+  await page.goto("/today");
   await expect(page.getByTestId("board-col-with_doctor").getByTestId("card-main")).toHaveText("Terminer");
   await expect(page.getByTestId("board-col-waiting").getByTestId("card-main").first()).toHaveText("Commencer");
   await expect(page.getByTestId("board-check-in")).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText("À traiter");
 });
 
-test("the laboratory and the storekeeper start on their own page; Today sends them there (ADR 0015)", async ({ page }) => {
+test("the laboratory and the storekeeper have no Today: it sends them to Home (ADR 0015, 0020)", async ({ page }) => {
   const state = as(LAB);
   await fixClock(page, state);
   await signIn(page, state);
-  await expect(page).toHaveURL(/\/lab$/);
+  await page.goto("/today");
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Aujourd'hui" })).toHaveCount(0);
   state.permissions = ["stock.read"];
   await page.goto("/today");
-  await expect(page).toHaveURL(/\/stock$/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("phone (375 px): one step at a time, no sideways scrolling, on the board and on a ticket's page", async ({ page }) => {
@@ -109,6 +111,7 @@ test("phone (375 px): one step at a time, no sideways scrolling, on the board an
   day(state);
   await fixClock(page, state);
   await signIn(page, state);
+  await page.goto("/today");
   await page.getByTestId("board-tab-waiting").click();
   await expect(names(page, "waiting").first()).toBeVisible();
   const width = () => page.evaluate(() => document.documentElement.scrollWidth);
@@ -175,6 +178,8 @@ test("01.02: the setup list is hidden once everything is done", async ({ page })
 test("01.02: the setup list is never shown to roles that cannot manage the clinic", async ({ page }) => {
   await signIn(page, as(RECEPTION, { reception: { waiting_triage: 0, waiting_doctor: 0, urgent_waiting: 0, in_care: 0, new_patients: 0,
     appointments: { to_come: 0, late: 0, arrived: 0, no_show: 0, cancelled: 0 } } }));
+  await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
+  await page.goto("/today");
   await expect(page.getByTestId("today-board")).toBeVisible();
   await expect(page.getByTestId("setup-checklist")).toHaveCount(0);
 });

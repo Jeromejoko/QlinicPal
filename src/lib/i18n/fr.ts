@@ -1534,6 +1534,7 @@ export const fr: Record<TranslationKey, string> = {
   "cash.tabMine": "Ma caisse",
   "cash.tabSessions": "Caisses",
   "cash.tabDiscrepancies": "Écarts",
+  "cash.paymentsToday": "Paiements du jour : {n}",
   "cash.balanced": "Juste",
   "cash.short": "Manque {amount}",
   "cash.over": "Excédent {amount}",

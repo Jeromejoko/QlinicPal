@@ -9,6 +9,9 @@
   "nurse",
   "doctor"
  ],
+ "add_expense_receipt": [
+  "cashier"
+ ],
  "add_follow_up_card": [
   "owner",
   "clinic_admin",
@@ -1034,6 +1037,10 @@
   "lab_technician",
   "pharmacist"
  ],
+ "my_clinical_day": [
+  "nurse",
+  "doctor"
+ ],
  "next_appointments": [
   "owner",
   "clinic_admin",
@@ -1044,6 +1051,10 @@
   "register_import"
  ],
  "open_cash_session": [
+  "owner",
+  "cashier"
+ ],
+ "open_expense_receipt": [
   "owner",
   "cashier"
  ],
@@ -1128,6 +1139,12 @@
  ],
  "reconcile_cash_session": [
   "owner"
+ ],
+ "record_expense": [
+  "owner",
+  "clinic_admin",
+  "cashier",
+  "inventory_officer"
  ],
  "record_health_report_export": [
   "owner",

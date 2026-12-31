@@ -14,6 +14,7 @@ const GATE = "20270319000001";
 const STANDARD = "20270323000001";
 const CHECK_IN = "20270328000001";
 const TODAY = "20270329000001";
+const HOME = "20270330000001";
 const DIR = "supabase/migrations";
 const admin = new URL(process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres@127.0.0.1:54329/postgres");
 const target = new URL(admin);
@@ -264,5 +265,26 @@ describe("updating a clinic whose lab requests are already under way", () => {
     expect(await records()).toEqual(againToday);
     expect(await log()).toEqual(wasLog);
     expect(await visitStages()).toEqual({ [owing.id]: "waiting", [owing2.id]: "waiting", [going.id]: "waiting" });
+
+    // ── Home, part 2: Record expense ──────────────────────────────────────────────────────────────────────────────
+    const category = (await call<{ id: string }[]>(cash, "list_expense_categories", [org]))[0]!.id;
+    const short = await call<{ id: string }>(cash, "record_expense", [org, site, category, "Carburant du groupe", 15000, "mobile_money", key()]);
+    const expenses = async () => (await db.query("select to_jsonb(e) as e from expenses e order by id")).rows;
+    const wasExpenses = await expenses();
+    expect(wasExpenses).toMatchObject([{ e: { id: short.id, paid_from: "mobile_money", status: "pending" } }]);
+    await db.query(readFileSync("supabase/rollbacks/20270330000001_home_record_expense_rollback.sql", "utf8"));
+    expect(await expenses()).toEqual(wasExpenses);
+    await expect(call(cash, "record_expense", [org, site, category, "Carburant du groupe", 15000, "cash", key()])).rejects.toThrow("does not exist");
+    await expect(call(cash, "my_clinical_day", [org, site])).rejects.toThrow("does not exist");
+    // The long form works as before, and what was asked is still protected.
+    const long = await call<{ status: string; paid_from?: string }>(cash, "create_expense", [org, site, category, "Loyer du mois", 90000, new Date().toISOString().slice(0, 10), null, key()]);
+    expect(long.status).toBe("pending");
+    expect("paid_from" in long).toBe(false);
+    await expect(db.query("update expenses set paid_from = 'cash' where id = $1", [short.id])).rejects.toThrow("IMMUTABLE_RECORD");
+    // And forward again.
+    const beforeHome = await expenses();
+    await migrate(files.filter((f) => f >= HOME));
+    expect(await expenses()).toEqual(beforeHome);
+    await call(cash, "record_expense", [org, site, category, "Transport du matériel", 2000, "cash", key()]);
   }, 60_000);
 });

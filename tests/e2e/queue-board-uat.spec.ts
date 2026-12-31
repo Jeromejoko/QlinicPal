@@ -98,6 +98,7 @@ test("UAT-18: the doctor sees their own visits to close on Today, and closes one
   const state = freshState();
   seed(state, DOCTOR);
   await signIn(page, state);
+  await page.goto("/today");
   // Its number is on the Backlog tab (ADR 0017).
   const backlog = page.getByTestId("today-backlog");
   await expect(backlog).toHaveText("À venir1 à traiter");

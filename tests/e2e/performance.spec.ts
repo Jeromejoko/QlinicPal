@@ -58,8 +58,9 @@ test("on slow 3G, each screen is fetched when first opened, and English only whe
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByTestId("name-menu")).toBeVisible({ timeout: 30000 });
   expect((Date.now() - start) / 1000).toBeLessThan(10);
-  await expect(page.getByRole("heading", { name: "Aujourd'hui", level: 1 })).toBeVisible({ timeout: 30000 });
-  expect(fetched).toContain("TodayPage");
+  await expect(page.getByTestId("home-date")).toBeVisible({ timeout: 30000 });
+  expect(fetched).toContain("HomePage");
+  expect(fetched).not.toContain("TodayPage");
   expect(fetched).not.toContain("PatientsPage");
 
   await page.getByRole("navigation", { name: "QlinicPal" }).getByRole("link", { name: "Patients", exact: true }).click();

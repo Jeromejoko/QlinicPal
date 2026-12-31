@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
+import { FilterLine } from "@/components/FilterLine";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +19,7 @@ import type { CurrencyCode } from "@/lib/money";
 import { newIdempotencyKey } from "@/lib/supabase";
 import { loadSetup, parseQuantity, type Setup } from "./api";
 import { canReadProcurement, useDay, useQuantity } from "./helpers";
-import { endOrder, listOrders, placeOrder, receiveOrder, saveOrder, type OrderStatus, type PurchaseOrder } from "./purchasing-api";
+import { endOrder, isOpenOrder, listOrders, placeOrder, receiveOrder, saveOrder, type OrderStatus, type PurchaseOrder } from "./purchasing-api";
 import { StockTabs } from "./StockTabs";
 
 const ORDER_TONE: Record<OrderStatus, "brand" | "success" | "neutral" | "danger"> = {
@@ -36,7 +37,9 @@ export function OrdersPage() {
   const today = new Date();
   const [from] = useState(isoDay(new Date(today.getFullYear(), today.getMonth() - 2, 1)));
   const [to] = useState(isoDay(today));
-  const [orders, setOrders] = useState<PurchaseOrder[] | null>(null);
+  const onlyOpen = useSearchParams()[0].get("show") === "open";
+  const [read, setOrders] = useState<PurchaseOrder[] | null>(null);
+  const orders = onlyOpen ? read?.filter((o) => isOpenOrder(o.status)) ?? null : read;
   const [setup, setSetup] = useState<Setup | null>(null);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [editing, setEditing] = useState<PurchaseOrder | "new" | null>(null);
@@ -81,6 +84,7 @@ export function OrdersPage() {
           order={editing === "new" ? null : editing} onCancel={() => setEditing(null)}
           onSaved={() => { setEditing(null); void refresh(); }} />
       )}
+      {onlyOpen && <FilterLine text="home.only.open" all="/stock/orders" />}
       {orders && orders.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("orders.none")}</p>}
       {organizationId && orders?.map((o) => (
         <OrderCard key={`${o.id}-${o.rowVersion}`} organizationId={organizationId} order={o} setup={setup} currency={currency}

@@ -4,7 +4,7 @@ import {
 import { canSeeAppointments } from "@/features/appointments/access";
 import { canChangeSettings, canSeeLabTests, canSeePrices, settingsHome } from "@/features/finance/access";
 import { financeHome } from "@/features/finance/sections";
-import { homeRole } from "@/features/home/roles";
+import { homeRoles } from "@/features/home/roles";
 import { canOpenReportsMenu } from "@/features/reports/access";
 import type { TranslationKey } from "@/lib/i18n";
 import { financeCount, stockCount, type MenuCounts } from "./menu-counts";
@@ -33,8 +33,7 @@ export interface MenuItem {
  */
 export const MENU: { key: TranslationKey; items: MenuItem[] }[] = [
   { key: "menu.group.patients", items: [
-    // 09.15: for the roles that have a Home; the others start on their first page below.
-    { key: "nav.home", path: "/home", icon: House, show: (_p, roles) => homeRole(roles) !== null },
+    { key: "nav.home", path: "/home", icon: House, show: (_p, roles) => homeRoles(roles).length > 0 },
     { key: "nav.today", path: "/today", icon: LayoutDashboard, show: canSeeToday },
     { key: "nav.appointments", path: "/appointments", icon: CalendarDays, show: canSeeAppointments },
     { key: "nav.patients", path: "/patients", icon: Users, show: any("patient.read", "patient.create") },

@@ -121,7 +121,7 @@ A profile is not tenant-owned: one person can work at two clinics. What they can
 | `permissions (key text pk, description, category)` | Fixed list defined by us, e.g. `patient.read`, `invoice.void`. Global, not per clinic. |
 | `roles (id, organization_id null, key, name, is_system)` | `organization_id` is null for the standard roles we ship (doctor, nurse and so on). Clinics may get custom roles later. |
 | `role_permissions (role_id, permission_key)` | Which permissions each role has |
-| `membership_roles (organization_id, membership_id, role_id)` | A person can hold several roles, e.g. owner **and** doctor |
+| `membership_roles (organization_id, membership_id, role_id)` | A person can hold several roles, e.g. owner **and** doctor. `memberships.main_role_key` says which one leads on Home: an order, never a permission |
 
 #### 4.5b `app_errors` (TD-016)
 Cleaned error reports, one row per fingerprint per day with a counter. A platform table with no clinic and no person:

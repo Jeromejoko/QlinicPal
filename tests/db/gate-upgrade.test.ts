@@ -15,6 +15,7 @@ const STANDARD = "20270323000001";
 const CHECK_IN = "20270328000001";
 const TODAY = "20270329000001";
 const HOME = "20270330000001";
+const MAIN_ROLE = "20270331000001";
 const DIR = "supabase/migrations";
 const admin = new URL(process.env.TEST_DATABASE_ADMIN_URL ?? "postgres://postgres@127.0.0.1:54329/postgres");
 const target = new URL(admin);
@@ -286,5 +287,20 @@ describe("updating a clinic whose lab requests are already under way", () => {
     await migrate(files.filter((f) => f >= HOME));
     expect(await expenses()).toEqual(beforeHome);
     await call(cash, "record_expense", [org, site, category, "Transport du matériel", 2000, "cash", key()]);
+
+    // ── Home, part 3: the main role ───────────────────────────────────────────────────────────────────────────────
+    const members = async () => (await db.query("select to_jsonb(m) as m from memberships m order by id")).rows as { m: { id: string; main_role_key: string | null } }[];
+    expect((await members()).every((x) => x.m.main_role_key === null)).toBe(true);
+    const held = (await db.query<{ membership_id: string; key: string; owner: string }>(`select mr.membership_id, r.key, m.user_id as owner
+      from membership_roles mr join roles r on r.id = mr.role_id join memberships m on m.id = mr.membership_id where mr.organization_id = $1 and r.key = 'owner'`, [org])).rows[0]!;
+    await call(held.owner, "set_member_main_role", [org, held.membership_id, "owner", key()]);
+    const wasMembers = await members();
+    expect(wasMembers.find((x) => x.m.id === held.membership_id)!.m.main_role_key).toBe("owner");
+    await db.query(readFileSync("supabase/rollbacks/20270331000001_main_role_rollback.sql", "utf8"));
+    expect(await members()).toEqual(wasMembers);
+    await expect(call(held.owner, "set_member_main_role", [org, held.membership_id, null, key()])).rejects.toThrow("does not exist");
+    await migrate(files.filter((f) => f >= MAIN_ROLE));
+    expect(await members()).toEqual(wasMembers);
+    await call(held.owner, "set_member_main_role", [org, held.membership_id, null, key()]);
   }, 60_000);
 });

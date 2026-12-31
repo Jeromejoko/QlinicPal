@@ -146,7 +146,7 @@ export const FOLLOW_UPS: Record<FollowUpKind, FollowUpList> = {
   register: { show: (has) => has("cash_session.open"), read: (r) => r.register().then((s) => registerItems(s ? [s] : [], r.today, () => "/finance/cash")) },
   bill: { show: (has) => has("expense.create"), read: (r) => r.bills().then((b) => billItems(b, r.today)) },
   cash: { show: (has) => has("cash_session.reconcile"), read: (r) => r.discrepancies(addDays(r.today, -CASH_DAYS)).then((d) =>
-    [...cashItems(d.differences), ...registerItems(d.leftOpen, r.today, (s) => `/finance/sessions/${s.id}`)]) },
+    [...cashItems(d.differences), ...registerItems(d.leftOpen, r.today, (s) => (s.mine ? "/finance/cash" : `/finance/sessions/${s.id}`))]) },
   approvals: { show: () => true, read: (r) => r.approvals().then((n) => (n > 0 ? [{ key: "approvals", kind: "approvals", name: "", day: null, daysLate: 0, count: n,
     to: "/finance/invoices?view=approvals" } satisfies HomeItem] : [])) },
 };
@@ -154,5 +154,7 @@ export const FOLLOW_UPS: Record<FollowUpKind, FollowUpList> = {
 /** All the lists together, or an error: half a list would read as "all caught up". `partial`: the database cannot give one of them yet. */
 export async function loadFollowUps(kinds: readonly FollowUpKind[], r: HomeReader): Promise<{ items: HomeItem[]; partial: boolean }> {
   const lists = await Promise.all(kinds.map((k) => FOLLOW_UPS[k].read(r)));
-  return { items: mostUrgentFirst(lists.flatMap((l) => l ?? [])), partial: lists.includes(null) };
+  // The same thing can be in the lists of two roles, such as an owner's own register: once is enough.
+  const items = new Map(lists.flatMap((l) => l ?? []).reverse().map((i) => [i.key, i]));
+  return { items: mostUrgentFirst([...items.values()]), partial: lists.includes(null) };
 }

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { AreaTexts } from "@/components/AreaTexts";
+import { FilterLine } from "@/components/FilterLine";
 import { Alert } from "@/components/ui/Alert";
 import { SelectField } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -14,10 +15,12 @@ import type { UndoCheckIn } from "@/features/visits/check-in";
 import { mayCheckIn } from "@/features/visits/services";
 import { Count } from "@/components/ui/Count";
 import { useMenuCounts } from "@/features/shell/menu-counts";
+import { useClinic } from "@/lib/clinic-context";
 import { useI18n } from "@/lib/i18n/context";
 import { EarlierVisits } from "./EarlierVisits";
 import { dueKey, ticketPath, type OnChanged, type TicketView } from "./ticket-view";
 import { isUnpaid, visitsOfDay } from "./day";
+import { isMine, loadMyDay } from "./my-day";
 import { DueTicket, ExpectedTicket, VisitTicket } from "./tickets";
 import { ToastBar } from "./ToastBar";
 import { useToday } from "./use-today";
@@ -32,7 +35,8 @@ const LEGACY_COLUMN: Record<string, VisitStage> = { checked_in: "waiting", after
  * board, Expected → Waiting → With doctor → Done; payment is checked at check-in (ADR 0019). A follow-up is a visit type written on its ticket. Lab-only
  * patients are on Laboratory. A ticket has one button; tapping it opens its page with every other action. The server
  * checks the order of the steps and who may move a ticket. `?view=backlog` shows what is not for today;
- * `?arrive=walk-in`, `?focus=<appointment id>`, `?column=<step>` (a phone) and `?owing=unpaid` (the filter of Waiting) are read once.
+ * `?arrive=walk-in`, `?focus=<appointment id>`, `?column=<step>` (a phone) and `?owing=unpaid` (the filter of Waiting) are read once;
+ * `?mine=1` keeps a doctor's own patients (09.15), until Show all.
  */
 export function TodayPage() {
   return <AreaTexts areas={TODAY_AREAS}><Today /></AreaTexts>;
@@ -52,6 +56,9 @@ function Today() {
     return LEGACY_COLUMN[c] ?? oneOf(OLD_VISIT_STAGES, c);
   });
   const [owing, setOwing] = useState<"all" | "unpaid">(() => (params.get("owing") === "unpaid" ? "unpaid" : "all"));
+  const me = useClinic().clinic?.membershipId ?? "";
+  const mine = params.get("mine") === "1";
+  const [seen, setSeen] = useState<string[] | null>(null);
   const { counts, refresh: recount } = useMenuCounts();
   const [walkIn, setWalkIn] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
@@ -93,7 +100,17 @@ function Today() {
   const mayAdd = !!siteId && (mayArrive(has) || (board?.services ?? []).some((s) => s.service !== "consultation" && mayCheckIn(s.service, has)));
   const show = (v: TicketView) => <BoardTicket view={v} focused={focused === v.key} />;
 
-  const visits = visitsOfDay(board);
+  const all = visitsOfDay(board);
+  const visits = mine ? all.filter((v) => isMine(v, me, seen)) : all;
+  // Which finished visits are mine: asked again when one more is finished.
+  const finished = mine ? all.filter((v) => v.stage === "done").length : 0;
+  const mayWrite = has("clinical.write");
+  useEffect(() => {
+    if (!mine || !mayWrite || !organizationId || !siteId) return;
+    let live = true;
+    loadMyDay(organizationId, siteId).then((d) => { if (live) setSeen(d?.seen ?? null); }, () => undefined);
+    return () => { live = false; };
+  }, [mine, mayWrite, organizationId, siteId, finished]);
   const at = (s: VisitStage) => urgentFirst(visits.filter((v) => v.stage === s), (v) => v.priority === "urgent",
     (v) => (s === "done" ? v.leftAt ?? v.checkedInAt : v.checkedInAt));
   const cards = (list: VisitCard[]) => list.map((card) => (
@@ -126,6 +143,7 @@ function Today() {
           </SelectField>
         </div>
       )}
+      {mine && !backlog && <FilterLine text="home.only.mine" all="/today" />}
       {error && <Alert>{t(error)}</Alert>}
       {!canSee ? <p className="text-muted" data-testid="today-no-board">{t("today.noBoard")}</p>
         : !board && !error && <p className="text-muted">{t("common.loading")}</p>}

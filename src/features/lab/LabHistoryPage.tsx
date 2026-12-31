@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
@@ -24,8 +24,10 @@ export function LabHistoryPage() {
   const allowed = clinic?.permissions.has("lab.worklist.read") ?? false;
   const { sites, siteId, choose, timezone, error: siteError } = useLabSite();
   const [query, setQuery] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  // Home opens it on today (09.15).
+  const [params] = useSearchParams();
+  const [from, setFrom] = useState(() => params.get("from") ?? "");
+  const [to, setTo] = useState(() => params.get("to") ?? "");
   const [rows, setRows] = useState<WorklistOrder[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<TranslationKey | null>(null);

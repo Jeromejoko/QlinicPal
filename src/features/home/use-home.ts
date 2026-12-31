@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { canSeeAppointments } from "@/features/appointments/access";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { siteToday } from "@/features/appointments/api";
-import { dayCounts, loadDay } from "@/features/today/day";
 import { loadSites, type Site } from "@/features/visits/api";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useClinic } from "@/lib/clinic-context";
 import { errorMessageKey } from "@/lib/errors";
 import type { TranslationKey } from "@/lib/i18n";
 import { useRefresh } from "@/lib/use-refresh";
-import { loadFollowUps, type HomeItem } from "./follow-ups";
+import { FOLLOW_UPS, loadFollowUps, type HomeItem } from "./follow-ups";
+import { homeReader } from "./reader";
 import { homeRole } from "./roles";
-import { SETUPS } from "./setups";
+import { ACTIONS, NUMBERS, SETUPS, splitActions, type ActionKey, type HomeValue, type NumberKey } from "./setups";
 
 /** As often as the numbers of the menu; and at once when the page is shown again. */
 const REFRESH_MS = 30_000;
@@ -22,12 +21,15 @@ export function useHome() {
   const has = useCallback((p: string) => clinic?.permissions.has(p) ?? false, [clinic]);
   const role = homeRole(clinic?.roleKeys);
   const setup = role ? SETUPS[role] : null;
-  const mayPlan = has("appointment.manage") || has("visit.assign");
-  const mayFollowUp = canSeeAppointments(clinic?.permissions);
+  const me = clinic?.membershipId ?? "";
+  const kinds = useMemo(() => setup?.followUps.filter((k) => FOLLOW_UPS[k].show(has)) ?? [], [setup, has]);
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");
-  const [counts, setCounts] = useState<ReturnType<typeof dayCounts> | null>(null);
+  const [values, setValues] = useState<Partial<Record<NumberKey, HomeValue>>>({});
+  /** Where an action starts today: the next patient, request or ticket. */
+  const [next, setNext] = useState<Partial<Record<ActionKey, string>>>({});
   const [items, setItems] = useState<HomeItem[] | null>(null);
+  const [partial, setPartial] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [itemsError, setItemsError] = useState<TranslationKey | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -35,6 +37,7 @@ export function useHome() {
   const latest = useRef(0);
   const site = sites?.find((s) => s.id === siteId);
   const timeZone = site?.timezone;
+  const severalSites = (sites?.length ?? 0) > 1;
 
   useEffect(() => {
     if (!organizationId) return;
@@ -48,24 +51,34 @@ export function useHome() {
     const current = () => request === latest.current;
     const at = new Date();
     setNow(at);
-    loadDay(organizationId, siteId, mayPlan).then((d) => { if (current()) { setCounts(dayCounts(d)); setError(null); } },
+    const reader = homeReader({ organizationId, siteId, severalSites, timeZone, today: siteToday(timeZone, at), has, me });
+    void Promise.allSettled(setup.numbers.map((key) => NUMBERS[key].read(reader))).then((results) => {
+      if (!current()) return;
       // A number that can no longer be checked is not shown.
-      (caught: unknown) => { if (current()) { setCounts(null); setError(errorMessageKey(caught)); } });
-    if (!mayFollowUp) return;
-    loadFollowUps(setup.followUps, organizationId, siteId, timeZone, siteToday(timeZone, at)).then(
-      (list) => { if (current()) { setItems(list); setItemsError(null); } },
+      setValues(Object.fromEntries(results.flatMap((r, i) => (r.status === "fulfilled" ? [[setup.numbers[i]!, r.value]] : []))));
+      const failed = results.find((r) => r.status === "rejected");
+      setError(failed ? errorMessageKey(failed.reason) : null);
+    });
+    const { main } = splitActions(setup.actions, has);
+    const find = main && (ACTIONS[main] as { next?: (r: typeof reader) => Promise<string | null> }).next;
+    // Without it the action opens the list.
+    if (main && find) find(reader).then((to) => { if (current()) setNext(to ? { [main]: to } : {}); }, () => { if (current()) setNext({}); });
+    if (kinds.length === 0) return;
+    loadFollowUps(kinds, reader).then(
+      (r) => { if (current()) { setItems(r.items); setPartial(r.partial); setItemsError(null); } },
       (caught: unknown) => { if (current()) { setItems(null); setItemsError(errorMessageKey(caught)); } });
-  }, [organizationId, siteId, timeZone, setup, mayPlan, mayFollowUp]);
+  }, [organizationId, siteId, severalSites, timeZone, setup, kinds, has, me]);
   useRefresh(refresh, REFRESH_MS, !!siteId);
 
   const chooseSite = (id: string) => {
     setSiteId(id);
-    setCounts(null);
+    setValues({});
+    setNext({});
     setItems(null);
     rememberSite(organizationId, id);
   };
   /** After a failure: the sites too, when they are what is missing. */
   const retry = () => (sites ? refresh() : setTries((n) => n + 1));
 
-  return { setup, has, sites, siteId, chooseSite, timeZone, now, counts, items, error, itemsError, mayFollowUp, retry };
+  return { setup, has, sites, siteId, chooseSite, timeZone, now, values, next, items, partial, error, itemsError, mayFollowUp: kinds.length > 0, retry };
 }

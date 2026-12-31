@@ -281,6 +281,12 @@ export interface MockState {
   board?: Record<string, unknown>;
   /** menu_counts: the database is older than the app (TD-321); tickets at "To give". */
   oldMenu?: boolean; toGive?: number;
+  /** 09.15: a database older than Home for every role: no record_expense, no my_clinical_day. */
+  oldHome?: boolean;
+  /** my_clinical_day: the person's unsigned notes; the visits seen come from closed_by_me. */
+  myNotes?: { note_id: string; visit_id: string; day: string; family_name: string; given_names: string }[];
+  /** The next upload to storage fails. */
+  failNextUpload?: boolean;
   /** Fixed "now" for today_board (ISO), when the test also fixes the browser clock. */
   clockNow?: string;
   /** today_trends figures ({ today, yesterday } per key); zeros unless set. */
@@ -478,6 +484,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       return route.fulfill({ status: 200, contentType: "image/png", body: png });
     }
     if (path.startsWith("/storage/v1/object/clinic-files/") && request.method() === "POST") {
+      if (state.failNextUpload) {
+        state.failNextUpload = false;
+        return json(route, { statusCode: "500", error: "Internal", message: "down" }, 500);
+      }
       const file = path.replace("/storage/v1/object/", "");
       state.uploads.push(file.replace("clinic-files/", ""));
       return json(route, { Key: file, Id: "obj-1" });
@@ -591,6 +601,13 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       const body = request.postDataJSON() as Record<string, unknown>;
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
       if (name === "today_trends") return json(route, todayTrends(state));
+      if (name === "my_clinical_day") {
+        if (state.oldHome) return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
+        if (!(state.permissions ?? []).includes("clinical.write")) {
+          return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
+        }
+        return json(route, { notes: state.myNotes ?? [], seen: state.visits.filter((v) => v.closed_by_me).map((v) => v.id) });
+      }
       if (name === "today_board") return json(route, todayBoard(state));
       if (name === "menu_counts") {
         if (state.oldMenu) return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
@@ -4124,11 +4141,22 @@ function expenseRpc(route: Route, state: MockState, name: string, body: Record<s
     else cats.push(c = { id: `cat-${cats.length + 1}`, name: n, archived: false, row_version: 1 });
     return json(route, c);
   }
-  if (name === "create_expense") {
+  if (name === "add_expense_receipt") {
+    const e = find();
+    if (!e) return fail("NOT_FOUND");
+    e.has_receipt = true;
+    return json(route, view(e));
+  }
+  if (name === "open_expense_receipt") return json(route, { storage_path: `org/org-1/expenses/${String(body.p_expense_id)}/r-1.jpg` });
+  if (name === "record_expense" && state.oldHome) {
+    return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
+  }
+  if (name === "create_expense" || name === "record_expense") {
     const e = { id: `ex-${list.length + 1}`, expense_number: `ESP-EXP-2026-${String(list.length + 1).padStart(6, "0")}`,
       facility_id: state.facility.id, site_name: state.facility.name, timezone: state.facility.timezone, category_id: body.p_category_id,
       category_name: cats.find((c) => c.id === body.p_category_id)?.name, description: body.p_description, amount_minor: body.p_amount_minor,
-      currency: state.org.default_currency, spent_on: body.p_spent_on, payee: body.p_payee, status: "pending", mine: true,
+      currency: state.org.default_currency, spent_on: body.p_spent_on ?? now.slice(0, 10), payee: body.p_payee ?? null, status: "pending", mine: true,
+      ...(state.oldHome ? {} : { paid_from: body.p_paid_from ?? null, has_receipt: false }),
       requested_by_name: "Aline Mbarga", requested_at: now, decided_by_name: null, decided_at: null, decision_note: null,
       paid_by_name: null, paid_at: null, method: null, provider: null, reference: null, in_register: false, row_version: 1 };
     list.unshift(e);

@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
+import { FilterLine } from "@/components/FilterLine";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { SelectField } from "@/components/ui/Field";
@@ -20,6 +21,7 @@ export function AlertsPage() {
   const allowed = canSeeStock(clinic?.permissions);
   const qty = useQuantity();
   const day = useDay();
+  const only = useSearchParams()[0].get("show");
   const [days, setDays] = useState<number>(90);
   const [data, setData] = useState<{ low: LowStock[]; expiring: Expiring[] } | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
@@ -36,8 +38,9 @@ export function AlertsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title={t("nav.stock")}><StockTabs /></PageHeader>
+      {(only === "low" || only === "expiring") && <FilterLine text={`home.only.${only}`} all="/stock/alerts" />}
       {error && <Alert>{t(error)}</Alert>}
-      <section className="flex flex-col gap-2" aria-label={t("alerts.low")}>
+      {only !== "expiring" && <section className="flex flex-col gap-2" aria-label={t("alerts.low")}>
         <h2 className="text-lg font-bold">{t("alerts.low")}</h2>
         <p className="text-sm text-muted">{t("alerts.lowIntro")}</p>
         {data && data.low.length === 0 && <p className="rounded-lg border border-dashed border-line p-4 text-muted">{t("alerts.noLow")}</p>}
@@ -69,8 +72,8 @@ export function AlertsPage() {
             </table>
           </div>
         )}
-      </section>
-      <section className="flex flex-col gap-2" aria-label={t("alerts.expiry")}>
+      </section>}
+      {only !== "low" && <section className="flex flex-col gap-2" aria-label={t("alerts.expiry")}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold">{t("alerts.expiry")}</h2>
@@ -110,7 +113,7 @@ export function AlertsPage() {
             </table>
           </div>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

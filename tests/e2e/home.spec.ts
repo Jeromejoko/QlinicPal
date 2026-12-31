@@ -134,16 +134,15 @@ test("without the right to book: no Book button", async ({ page }) => {
   await expect(page.getByTestId("home-actions").getByRole("link")).toHaveText(["Enregistrer l'arrivée"]);
 });
 
-test("everyone else still lands where they did, also from /home, and has no Home in the menu", async ({ page }) => {
+test("someone with several roles still lands where they did, also from /home, and has no Home in the menu", async ({ page }) => {
   const state = reception();
   state.roleKeys = ["receptionist", "cashier"];
   await signIn(page, state);
   await expect(page).toHaveURL(/\/today$/);
   for (const [roles, permissions, url] of [
-    [["doctor"], ["patient.read", "queue.manage", "visit.close_clinical"], /\/today$/],
-    [["lab_technician"], ["lab.worklist.read"], /\/lab$/],
-    [["pharmacist"], ["pharmacy.dispense"], /\/pharmacy$/],
-    [["inventory_officer"], ["stock.read"], /\/stock$/],
+    [["doctor", "owner"], ["patient.read", "queue.manage", "visit.close_clinical"], /\/today$/],
+    [["lab_technician", "lab_payments"], ["lab.worklist.read"], /\/lab$/],
+    [["pharmacist", "inventory_officer"], ["pharmacy.dispense", "stock.read"], /\/pharmacy$/],
   ] as const) {
     state.roleKeys = [...roles];
     state.permissions = [...permissions];

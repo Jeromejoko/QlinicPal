@@ -68,7 +68,7 @@ test("a new owner creates their clinic, then manages staff roles", async ({ page
   await expect(grace.getByRole("button", { name: "Réactiver" })).toBeVisible();
 });
 
-test("people land on the dashboard; on a phone the menu is one compact row", async ({ page }) => {
+test("people land on Home; on a phone the menu is one compact row", async ({ page }) => {
   const state = freshState();
   state.hasClinic = true;
   state.permissions = ["clinic.settings.manage", "staff.manage", "queue.manage"];
@@ -78,13 +78,13 @@ test("people land on the dashboard; on a phone the menu is one compact row", asy
   await page.getByLabel("Mot de passe").fill("correct-horse");
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByTestId("name-menu")).toBeVisible();
-  await expect(page).toHaveURL(/\/today$/);
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("group", { name: "Clinique" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Aujourd'hui", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Accueil", exact: true })).toHaveAttribute("aria-current", "page");
 
   // On a phone the menu is one compact row, so the page itself starts on the first screen.
   await page.setViewportSize({ width: 390, height: 844 });
-  const heading = await page.getByRole("heading", { name: "Aujourd'hui", level: 1 }).boundingBox();
+  const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
   expect(heading && heading.y + heading.height).toBeLessThan(844);
 });
 

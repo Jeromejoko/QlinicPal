@@ -132,7 +132,7 @@ test("in English", async ({ page }) => {
   await page.getByLabel("Email", { exact: true }).fill("aline@example.test");
   await page.getByLabel("Password", { exact: true }).fill("correct-horse");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("name-menu")).toBeVisible();
   await page.goto("/appointments");
   await page.getByTestId("search-open").click();
   const search = page.getByTestId("appointment-search");

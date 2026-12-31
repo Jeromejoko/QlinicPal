@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { siteDate, siteToday } from "@/features/appointments/api";
 import { owedMinor } from "@/features/lab/check-in";
@@ -34,6 +34,7 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
   waiting?: (list: Worklist, refresh: () => void) => ReactNode;
 }) {
   const { t } = useI18n();
+  const column = useSearchParams()[0].get("column");
   const [list, setList] = useState<Worklist | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -87,7 +88,7 @@ export function LabBoard({ organizationId, siteId, timeZone, currency, has, say,
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{unknown.map(ticket)}</div>
         </section>
       )}
-      <StageBoard label={t("lab.board.title")} testId="lab-board" stages={(["requested", "in_lab", "ready"] as const).map((key) => ({
+      <StageBoard label={t("lab.board.title")} testId="lab-board" initial={column} stages={(["requested", "in_lab", "ready"] as const).map((key) => ({
         key, title: t(`lab.list.${key}`), count: lists[key].all.length,
         tools: key === "requested" ? (
           <Filters testId="filter-requested" label={t("lab.filter.payment")} value={requested} onChange={setRequested}

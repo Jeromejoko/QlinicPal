@@ -92,6 +92,7 @@ const AppointmentSettingsPage = lazy(() => import("@/features/settings/SettingsP
 const RolesPage = lazy(() => import("@/features/staff/RolesPage").then((m) => ({ default: m.RolesPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
 const StaffPersonPage = lazy(() => import("@/features/staff/StaffPersonPage").then((m) => ({ default: m.StaffPersonPage })));
+const RecordExpensePage = lazy(() => import("@/features/finance/RecordExpensePage").then((m) => ({ default: m.RecordExpensePage })));
 const HomePage = lazy(() => import("@/features/home/HomePage").then((m) => ({ default: m.HomePage })));
 const HomeFollowUpsPage = lazy(() => import("@/features/home/HomePage").then((m) => ({ default: m.HomeFollowUpsPage })));
 const TodayPage = lazy(() => import("@/features/today/TodayPage").then((m) => ({ default: m.TodayPage })));
@@ -175,6 +176,7 @@ export default function App() {
                   <Route path="/finance/sessions/:sessionId" element={<CashSessionPage />} />
                   <Route path="/finance/discrepancies" element={<DiscrepanciesPage />} />
                   <Route path="/finance/expenses" element={<AreaTexts areas="finance"><ExpensesPage /></AreaTexts>} />
+                  <Route path="/finance/expenses/new" element={<AreaTexts areas="finance"><RecordExpensePage /></AreaTexts>} />
                   <Route path="/finance/expenses/categories" element={<AreaTexts areas="finance"><CategoriesPage /></AreaTexts>} />
                   <Route path="/finance/transactions" element={<TransactionsPage />} />
                   <Route path="/finance/suppliers" element={<AreaTexts areas="finance"><SuppliersPage /></AreaTexts>} />

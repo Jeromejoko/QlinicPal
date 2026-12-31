@@ -28,11 +28,11 @@ test("the owner sees two groups, Patients and Clinic; Staff is a part of Setting
   await expect(page.getByTestId("shell-clinic")).toHaveText("Clinique Espoir");
   // No clinic logo yet: the QlinicPal mark is shown instead.
   await expect(menu.getByTestId("brand-mark")).toBeVisible();
-  await expect(menu.getByRole("group", { name: "Patients" }).getByRole("link")).toHaveText(["Aujourd'hui", "Rendez-vous", "Patients",
-    "Laboratoire", "Pharmacie"]);
+  await expect(menu.getByRole("group", { name: "Patients" }).getByRole("link")).toHaveText(["Accueil", "Aujourd'hui", "Rendez-vous",
+    "Patients", "Laboratoire", "Pharmacie"]);
   await expect(menu.getByRole("group", { name: "Clinique" }).getByRole("link")).toHaveText(["Stock", "Finances", "Rapports", "Paramètres"]);
   // The page you are on is marked.
-  await expect(menu.getByRole("link", { name: "Aujourd'hui" })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("link", { name: "Accueil" })).toHaveAttribute("aria-current", "page");
   await expect(menu.locator("[aria-current=page]")).toHaveCount(1);
 
   await menu.getByRole("link", { name: "Paramètres" }).click();
@@ -59,7 +59,7 @@ test("the owner sees two groups, Patients and Clinic; Staff is a part of Setting
 test("each role sees only its items", async ({ page }) => {
   await signIn(page, as(["patient.read", "patient.create", "queue.manage", "appointment.manage", "invoice.read"]));
   const menu = page.getByRole("navigation", { name: "QlinicPal" });
-  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Aujourd'hui", "Rendez-vous", "Patients"]);
+  await expect(menu.getByRole("link")).toHaveText(["Clinique Espoir", "Accueil", "Aujourd'hui", "Rendez-vous", "Patients"]);
   // A receptionist changes nothing in Settings: the price list and the staff list, read-only, are under their name.
   await page.getByTestId("name-menu").click();
   const mine = page.locator("#name-menu");

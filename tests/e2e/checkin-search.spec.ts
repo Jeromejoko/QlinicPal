@@ -24,7 +24,7 @@ async function signIn(page: Page, state: MockState, language: "fr" | "en" = "fr"
     await page.getByLabel("Email", { exact: true }).fill("aline@example.test");
     await page.getByLabel("Password", { exact: true }).fill("correct-horse");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("name-menu")).toBeVisible();
     return;
   }
   await page.getByLabel("Adresse e-mail").fill("aline@example.test");

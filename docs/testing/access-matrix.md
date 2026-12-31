@@ -18,6 +18,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `accounts_payable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `accounts_receivable` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
 | `add_background_item` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
+| `add_expense_receipt` |  |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `add_follow_up_card` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `add_import_page` | ✓ | ✓ |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `add_invoice_item` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
@@ -206,8 +207,10 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `merge_patients` | ✓ |  |  |  |  | ✓ |  |  |  |  |  |  |  |
 | `move_visit` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `move_visit_to` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `my_clinical_day` |  |  |  |  | ✓ | ✓ |  |  |  |  |  |  |  |
 | `next_appointments` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `open_cash_session` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
+| `open_expense_receipt` | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `open_import_page` |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | `open_patient_document` |  |  |  |  |  |  |  |  |  |  |  |  | Needs an uploaded file; covered in `patient-documents-merge.test.ts`. |
 | `open_patient_record` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |  |
@@ -225,6 +228,7 @@ The rules behind this table are in `docs/04-Roles-and-Permissions.md`.
 | `receive_stock` | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |  |  |  |
 | `reception_board` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `reconcile_cash_session` | ✓ |  |  |  |  |  |  |  |  |  |  |  |  |
+| `record_expense` | ✓ | ✓ |  | ✓ |  |  |  |  | ✓ |  |  |  |  |
 | `record_health_report_export` | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `record_lab_delivery` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |
 | `record_lab_extra_use` |  |  |  |  |  |  | ✓ |  |  |  |  |  |  |

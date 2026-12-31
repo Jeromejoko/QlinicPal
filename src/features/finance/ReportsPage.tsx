@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Navigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -32,7 +32,8 @@ export function ReportsPage() {
   const canRead = clinic?.permissions.has("finance.reports.read") ?? false;
   const canExport = clinic?.permissions.has("data.export") ?? false;
   const period = usePeriod(canRead || canExport ? organizationId : undefined);
-  const [view, setView] = useState<View>("receivables");
+  const asked = useSearchParams()[0].get("view");
+  const [view, setView] = useState<View>(() => VIEWS.find((v) => v === asked) ?? "receivables");
   const [data, setData] = useState<Data>({});
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);

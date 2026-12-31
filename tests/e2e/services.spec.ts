@@ -132,5 +132,5 @@ test("staff without billing permissions see no billing menu and are sent away fr
   await expect(page.getByRole("link", { name: "Finances", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Paramètres", exact: true })).toHaveCount(0);
   await page.goto("/settings/services");
-  await expect(page).toHaveURL(/\/patients$/);
+  await expect(page).toHaveURL(/\/home$/);
 });

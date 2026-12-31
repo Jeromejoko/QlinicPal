@@ -25,6 +25,8 @@ Record these in a new ADR and update the documents they touch, in the pull reque
   solid button per screen, a soft selected menu item, two menu groups.
 - `docs/feature-specs/ux-restructure.md` and `today-v2.md`: Queue merges into Today; the number cards go.
 
+Since ADR 0020 a **Home** page (`docs/feature-specs/09.15-home.md`) holds the greeting and three numbers; they stay off every work page.
+
 ## What stays as documented
 Where a picture differs from these, the document wins.
 - **Permissions** (`docs/04-Roles-and-Permissions.md`): no permission changes. Only show each role its own pages.

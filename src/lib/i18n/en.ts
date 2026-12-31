@@ -92,6 +92,7 @@ export const en = {
   "onboarding.facilityCode": "Site code",
   "onboarding.submit": "Create clinic",
 
+  "nav.home": "Home",
   "nav.today": "Today",
   "nav.patients": "Patients",
   "nav.lab": "Laboratory",

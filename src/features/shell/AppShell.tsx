@@ -39,14 +39,14 @@ function Menu({ pathname }: { pathname: string }) {
   const { clinic } = useClinic();
   const { counts } = useMenuCounts();
   const logoUrl = useLogoUrl(clinic?.logoPath);
-  const groups = MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.show(clinic?.permissions)) })).filter((g) => g.items.length > 0);
+  const groups = MENU.map((g) => ({ ...g, items: g.items.filter((i) => i.show(clinic?.permissions, clinic?.roleKeys)) })).filter((g) => g.items.length > 0);
   return (
     <nav
       aria-label={t("app.name")}
       className="flex w-full flex-col gap-1 border-b border-line bg-menu px-4 pt-4 md:sticky md:top-0 md:h-screen md:w-60 md:overflow-y-auto md:border-r md:border-b-0 md:py-5 print:hidden"
     >
       {/* The clinic first: its logo (or the QlinicPal mark) and its name. */}
-      <Link to={homeFor(clinic?.permissions)} className="flex min-h-11 min-w-0 items-center gap-2.5 px-2 pb-2 md:pb-4">
+      <Link to={homeFor(clinic?.permissions, clinic?.roleKeys)} className="flex min-h-11 min-w-0 items-center gap-2.5 px-2 pb-2 md:pb-4">
         {logoUrl ? <img src={logoUrl} alt="" className="size-8 shrink-0 rounded object-contain" />
           : <BrandMark />}
         {/* Long clinic names wrap to two lines; the full name shows on hover. */}

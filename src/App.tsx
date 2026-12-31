@@ -7,7 +7,7 @@ import { Logo } from "@/components/ui/Logo";
 import { IdleSignOut } from "@/features/auth/IdleSignOut";
 import { SignInPage } from "@/features/auth/SignInPage";
 import { AppShell } from "@/features/shell/AppShell";
-import { StartPage } from "@/features/shell/StartPage";
+import { HomeStart, StartPage } from "@/features/shell/StartPage";
 import { useAuth } from "@/lib/auth-context";
 import { AuthProvider } from "@/lib/AuthProvider";
 import { useClinic } from "@/lib/clinic-context";
@@ -92,6 +92,8 @@ const AppointmentSettingsPage = lazy(() => import("@/features/settings/SettingsP
 const RolesPage = lazy(() => import("@/features/staff/RolesPage").then((m) => ({ default: m.RolesPage })));
 const StaffPage = lazy(() => import("@/features/staff/StaffPage").then((m) => ({ default: m.StaffPage })));
 const StaffPersonPage = lazy(() => import("@/features/staff/StaffPersonPage").then((m) => ({ default: m.StaffPersonPage })));
+const HomePage = lazy(() => import("@/features/home/HomePage").then((m) => ({ default: m.HomePage })));
+const HomeFollowUpsPage = lazy(() => import("@/features/home/HomePage").then((m) => ({ default: m.HomeFollowUpsPage })));
 const TodayPage = lazy(() => import("@/features/today/TodayPage").then((m) => ({ default: m.TodayPage })));
 const TicketPage = lazy(() => import("@/features/today/TicketPage").then((m) => ({ default: m.TicketPage })));
 const SecondFactorPage = lazy(() => import("@/features/auth/SecondFactorPage").then((m) => ({ default: m.SecondFactorPage })));
@@ -120,9 +122,11 @@ export default function App() {
               <Route path="/create-clinic" element={<CreateClinicPage />} />
               <Route element={<WithClinic />}>
                 <Route element={<AppShell />}>
+                  <Route path="/home" element={<HomeStart><HomePage /></HomeStart>} />
+                  <Route path="/home/follow-ups" element={<HomeStart><HomeFollowUpsPage /></HomeStart>} />
                   <Route path="/today" element={<StartPage><TodayPage /></StartPage>} />
                   <Route path="/today/tickets/:ticketKey" element={<TicketPage />} />
-                  <Route path="/dashboard" element={<Navigate to="/today" replace />} />
+                  <Route path="/dashboard" element={<Navigate to="/home" replace />} />
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
                   <Route path="/patients/new" element={<RegisterPatientPage />} />
@@ -210,7 +214,7 @@ export default function App() {
                 </Route>
               </Route>
             </Route>
-            <Route path="*" element={<Navigate to="/today" replace />} />
+            <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
         </Suspense>
       </ClinicProvider>
@@ -227,7 +231,7 @@ function KeepSearch({ to }: { to: string }) {
 function SignedOutOnly() {
   const { session, loading } = useAuth();
   if (loading) return <FullPageLoading />;
-  return session ? <Navigate to="/today" replace /> : <Outlet />;
+  return session ? <Navigate to="/home" replace /> : <Outlet />;
 }
 
 function SignedInOnly() {

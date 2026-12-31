@@ -94,6 +94,7 @@ export const fr: Record<TranslationKey, string> = {
   "onboarding.facilityCode": "Code du site",
   "onboarding.submit": "Créer la clinique",
 
+  "nav.home": "Accueil",
   "nav.today": "Aujourd'hui",
   "nav.patients": "Patients",
   "nav.lab": "Laboratoire",

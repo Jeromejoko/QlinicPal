@@ -200,6 +200,7 @@ Priority: P0 | Depends on: 02–08
 - **09.12** — Inventory reports
 - **09.13** — Date-range filters
 - **09.14** — PDF and Excel exports
+- **09.15** — Home: the day in short and quick actions for each role
 
 Exit criterion: Authorized dashboards reconcile with underlying records and date filters.
 

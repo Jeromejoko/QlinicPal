@@ -19,6 +19,8 @@ import { dhis2En } from "@/lib/i18n/dhis2.en";
 import { dhis2Fr } from "@/lib/i18n/dhis2.fr";
 import { financeEn } from "@/lib/i18n/finance.en";
 import { financeFr } from "@/lib/i18n/finance.fr";
+import { homeEn } from "@/lib/i18n/home.en";
+import { homeFr } from "@/lib/i18n/home.fr";
 import { errorsEn } from "@/lib/i18n/errors.en";
 import { errorsFr } from "@/lib/i18n/errors.fr";
 
@@ -72,6 +74,11 @@ describe("translations", () => {
       expect([en, messagesEn, billingEn, opsEn, queueEn, stockEn, importsEn, fhirEn, dhis2En].some((file) => Object.hasOwn(file, key)), key).toBe(false);
     }
     expect(Object.keys(financeFr).sort()).toEqual(Object.keys(financeEn).sort());
+    for (const key of Object.keys(homeEn) as (keyof typeof homeEn)[]) {
+      expect(homeFr[key], key).toBeTruthy();
+      expect([en, messagesEn, billingEn, opsEn, queueEn, stockEn, importsEn, fhirEn, dhis2En, financeEn, errorsEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);
+    }
+    expect(Object.keys(homeFr).sort()).toEqual(Object.keys(homeEn).sort());
     for (const key of Object.keys(errorsEn) as (keyof typeof errorsEn)[]) {
       expect(errorsFr[key], key).toBeTruthy();
       expect([en, messagesEn, billingEn, opsEn, queueEn, stockEn, importsEn, fhirEn, dhis2En, financeEn].some((file) => Object.hasOwn(file, key)), key).toBe(false);

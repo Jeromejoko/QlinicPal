@@ -17,6 +17,7 @@ import { useMenuCounts } from "@/features/shell/menu-counts";
 import { useI18n } from "@/lib/i18n/context";
 import { EarlierVisits } from "./EarlierVisits";
 import { dueKey, ticketPath, type OnChanged, type TicketView } from "./ticket-view";
+import { isUnpaid, visitsOfDay } from "./day";
 import { DueTicket, ExpectedTicket, VisitTicket } from "./tickets";
 import { ToastBar } from "./ToastBar";
 import { useToday } from "./use-today";
@@ -31,7 +32,7 @@ const LEGACY_COLUMN: Record<string, VisitStage> = { checked_in: "waiting", after
  * board, Expected → Waiting → With doctor → Done; payment is checked at check-in (ADR 0019). A follow-up is a visit type written on its ticket. Lab-only
  * patients are on Laboratory. A ticket has one button; tapping it opens its page with every other action. The server
  * checks the order of the steps and who may move a ticket. `?view=backlog` shows what is not for today;
- * `?arrive=walk-in`, `?focus=<appointment id>` and `?column=<step>` (a phone) are read once.
+ * `?arrive=walk-in`, `?focus=<appointment id>`, `?column=<step>` (a phone) and `?owing=unpaid` (the filter of Waiting) are read once.
  */
 export function TodayPage() {
   return <AreaTexts areas={TODAY_AREAS}><Today /></AreaTexts>;
@@ -50,7 +51,7 @@ function Today() {
     const c = params.get("column") ?? "";
     return LEGACY_COLUMN[c] ?? oneOf(OLD_VISIT_STAGES, c);
   });
-  const [owing, setOwing] = useState<"all" | "unpaid">("all");
+  const [owing, setOwing] = useState<"all" | "unpaid">(() => (params.get("owing") === "unpaid" ? "unpaid" : "all"));
   const { counts, refresh: recount } = useMenuCounts();
   const [walkIn, setWalkIn] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
@@ -79,8 +80,8 @@ function Today() {
     setParams((p) => { p.delete("arrive"); p.delete("focus"); return p; }, { replace: true });
   }, [wanted, board, setParams]);
   useEffect(() => {
-    if (!params.has("column")) return;
-    setParams((p) => { p.delete("column"); return p; }, { replace: true });
+    if (!params.has("column") && !params.has("owing")) return;
+    setParams((p) => { p.delete("column"); p.delete("owing"); return p; }, { replace: true });
   }, [params, setParams]);
 
   const changed = useCallback<OnChanged>((conflict, text, _stay, back) => {
@@ -92,8 +93,7 @@ function Today() {
   const mayAdd = !!siteId && (mayArrive(has) || (board?.services ?? []).some((s) => s.service !== "consultation" && mayCheckIn(s.service, has)));
   const show = (v: TicketView) => <BoardTicket view={v} focused={focused === v.key} />;
 
-  // Lab-only patients are followed on Laboratory: nobody is on both.
-  const visits = [...(board?.visits ?? []), ...(board?.done ?? [])].filter((v) => v.board !== "lab");
+  const visits = visitsOfDay(board);
   const at = (s: VisitStage) => urgentFirst(visits.filter((v) => v.stage === s), (v) => v.priority === "urgent",
     (v) => (s === "done" ? v.leftAt ?? v.checkedInAt : v.checkedInAt));
   const cards = (list: VisitCard[]) => list.map((card) => (
@@ -102,7 +102,7 @@ function Today() {
   // An older link or tab may still ask for To pay: those patients are in Waiting now.
   const stages: readonly VisitStage[] = board?.checkIn ? VISIT_STAGES : OLD_VISIT_STAGES;
   const waiting = at("waiting");
-  const unpaid = waiting.filter((v) => (v.unpaidMinor ?? 0) > 0);
+  const unpaid = waiting.filter(isUnpaid);
   const waitingShown = owing === "unpaid" && board?.checkIn ? unpaid : waiting;
   const booked = urgentFirst(board?.booked ?? [], () => false, (b) => b.startsAt);
 

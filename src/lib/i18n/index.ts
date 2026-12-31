@@ -4,6 +4,7 @@ import type { Dhis2Key } from "./dhis2.en";
 import type { FhirKey } from "./fhir.en";
 import type { FinanceKey } from "./finance.en";
 import type { ErrorsKey } from "./errors.en";
+import type { HomeKey } from "./home.en";
 import type { ImportsKey } from "./imports.en";
 import type { MessagesKey } from "./messages.en";
 import type { OpsKey } from "./ops.en";
@@ -12,7 +13,7 @@ import type { StockKey } from "./stock.en";
 
 export type Locale = "en" | "fr";
 /** Keys of the main language file and of the area files (downloaded with their screens). */
-export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey | ImportsKey | FhirKey | Dhis2Key | FinanceKey | ErrorsKey;
+export type TranslationKey = MainKey | MessagesKey | BillingKey | OpsKey | QueueKey | StockKey | ImportsKey | FhirKey | Dhis2Key | FinanceKey | ErrorsKey | HomeKey;
 export type Dictionary = Record<MainKey, string>;
 
 export const LOCALE_STORAGE_KEY = "qlinicpal.locale";
@@ -55,9 +56,9 @@ export const isLocaleLoaded = (locale: Locale): boolean => Boolean(loaded[locale
  * screens), "imports" (02.12 phase 2: Settings → Import patients), "fhir" (11.13: the FHIR export and API setting) and
  * "dhis2" (11.12: government reporting forms and monthly reports) and "finance" (TD-299: expenses, expense categories,
  * suppliers and finance reports) and "errors" (TD-201: the texts of the error codes, downloaded in the background as soon as
- * the language is ready, see I18nProvider).
+ * the language is ready, see I18nProvider) and "home" (09.15).
  */
-export type Area = "messages" | "billing" | "ops" | "queue" | "stock" | "imports" | "fhir" | "dhis2" | "finance" | "errors";
+export type Area = "messages" | "billing" | "ops" | "queue" | "stock" | "imports" | "fhir" | "dhis2" | "finance" | "errors" | "home";
 const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, string>>>> = {
   messages: {
     en: () => import("./messages.en").then((m) => m.messagesEn),
@@ -94,6 +95,10 @@ const areaLoaders: Record<Area, Record<Locale, () => Promise<Record<string, stri
   finance: {
     en: () => import("./finance.en").then((m) => m.financeEn),
     fr: () => import("./finance.fr").then((m) => m.financeFr),
+  },
+  home: {
+    en: () => import("./home.en").then((m) => m.homeEn),
+    fr: () => import("./home.fr").then((m) => m.homeFr),
   },
   errors: {
     en: () => import("./errors.en").then((m) => m.errorsEn),

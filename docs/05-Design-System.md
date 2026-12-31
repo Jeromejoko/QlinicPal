@@ -78,9 +78,11 @@ bandwidth and avoids a third party. Page and section titles are set slightly tig
   used nowhere else, and the rule "tokens, never raw colours" applies to everything but the logo.
 - Always shown with the name "QlinicPal" next to it (sign-in pages; the menu when the clinic has no logo of its own),
   at 32px. The mark is decorative (`aria-hidden`); the name is the text.
-- **The menu** (ADR 0015) has two groups. **Patients**: Today · Appointments · Patients · Laboratory · Pharmacy. **Clinic**: Stock ·
+- **The menu** (ADR 0015) has two groups. **Patients**: Home (ADR 0020, so far for Reception) · Today · Appointments · Patients · Laboratory · Pharmacy. **Clinic**: Stock ·
   Finance · Reports · Settings (with Staff). Each person sees only their own pages and starts on the first. The selected item is
   `menu-selected` with the same dark text. A small `Count` beside an item or a tab says how many wait for this person; zero is not shown.
+- **Home** (ADR 0020): greeting and date, three number cards, the actions (one solid, two `quiet`, the rest under "More"), then "To follow
+  up", at most five lines, each a link to its fix. Greeting and number cards are only on Home.
 - **Today**: the title, **Check in** (the one solid button), the text tabs Queue and Backlog (with a doctor's consultations of earlier
   days; `TextTabs`, as on Laboratory), then the board: Expected · Waiting · With doctor · Done (ADR 0019), Waiting with an Unpaid filter. **Laboratory** has the same board with
   three lists: Requested · In lab · Ready (ADR 0018), the first two with a filter (`Filters`: words with a count, underlined when on).

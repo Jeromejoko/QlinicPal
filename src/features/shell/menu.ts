@@ -1,14 +1,16 @@
 import {
-  CalendarDays, ChartColumn, FlaskConical, LayoutDashboard, Package, Pill, Settings, Users, Wallet, type LucideIcon,
+  CalendarDays, ChartColumn, FlaskConical, House, LayoutDashboard, Package, Pill, Settings, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { canSeeAppointments } from "@/features/appointments/access";
 import { canChangeSettings, canSeeLabTests, canSeePrices, settingsHome } from "@/features/finance/access";
 import { financeHome } from "@/features/finance/sections";
+import { homeRole } from "@/features/home/roles";
 import { canOpenReportsMenu } from "@/features/reports/access";
 import type { TranslationKey } from "@/lib/i18n";
 import { financeCount, stockCount, type MenuCounts } from "./menu-counts";
 
 type Permissions = Set<string> | undefined;
+type Roles = readonly string[] | undefined;
 const any = (...keys: string[]) => (p: Permissions) => keys.some((k) => p?.has(k));
 
 /** Who works with the day's patients: reception, cashier, nurse, doctor, manager. The laboratory and the pharmacy have
@@ -16,7 +18,7 @@ const any = (...keys: string[]) => (p: Permissions) => keys.some((k) => p?.has(k
 export const canSeeToday = any("queue.manage", "visit.assign", "visit.checkin", "payment.record", "invoice.bill_later", "visit.close_clinical");
 
 export interface MenuItem {
-  key: TranslationKey; path: string; icon: LucideIcon; show: (p: Permissions) => boolean;
+  key: TranslationKey; path: string; icon: LucideIcon; show: (p: Permissions, roles?: Roles) => boolean;
   /** The page it opens, when that depends on the person: straight there, since a second hop could undo a quick click. */
   to?: (p: Permissions) => string | null;
   /** Other addresses that belong to this item. */
@@ -31,6 +33,8 @@ export interface MenuItem {
  */
 export const MENU: { key: TranslationKey; items: MenuItem[] }[] = [
   { key: "menu.group.patients", items: [
+    // 09.15: for the roles that have a Home; the others start on their first page below.
+    { key: "nav.home", path: "/home", icon: House, show: (_p, roles) => homeRole(roles) !== null },
     { key: "nav.today", path: "/today", icon: LayoutDashboard, show: canSeeToday },
     { key: "nav.appointments", path: "/appointments", icon: CalendarDays, show: canSeeAppointments },
     { key: "nav.patients", path: "/patients", icon: Users, show: any("patient.read", "patient.create") },
@@ -52,9 +56,9 @@ export const MENU: { key: TranslationKey; items: MenuItem[] }[] = [
 
 export const linkOf = (i: MenuItem, p: Permissions) => i.to?.(p) ?? i.path;
 
-/** Where a person starts, and where a page they may not open sends them: the first item of their menu. */
-export function homeFor(p: Permissions): string {
-  const first = MENU.flatMap((g) => g.items).find((i) => i.show(p));
+/** Where a person starts: the first item of their menu, Home for the roles that have one. */
+export function homeFor(p: Permissions, roles?: Roles): string {
+  const first = MENU.flatMap((g) => g.items).find((i) => i.show(p, roles));
   return first ? linkOf(first, p) : "/today";
 }
 

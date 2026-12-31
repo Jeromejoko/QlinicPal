@@ -35,6 +35,8 @@ export interface MockState {
   hasClinic: boolean;
   /** The signed-in person's role (default owner). Backlog task 19: "doctor" shows the bell. */
   roleKey?: string;
+  /** Several roles at once; the permissions are still those of the state. */
+  roleKeys?: string[];
   /** Backlog task 19: what list_my_notices returns, and the morning summary choice. */
   notices?: Record<string, unknown>;
   daySummary?: { morning_summary: boolean; whatsapp_phone: string | null; auto_send: boolean };
@@ -434,8 +436,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale,
           default_currency: state.org.default_currency, require_second_factor: state.org.require_second_factor ?? false,
           country_code: (state.org as { country_code?: string }).country_code ?? "CM" },
-        membership_roles: [{ roles: { key: state.roleKey ?? "owner", role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({
-          permission_key, permissions: { requires_second_factor: SENSITIVE_PERMISSIONS.includes(permission_key) } })) } }],
+        membership_roles: (state.roleKeys ?? [state.roleKey ?? "owner"]).map((key) => ({ roles: { key, role_permissions: (state.permissions ?? ["staff.manage", "audit.read", "clinic.settings.manage"]).map((permission_key) => ({
+          permission_key, permissions: { requires_second_factor: SENSITIVE_PERMISSIONS.includes(permission_key) } })) } })),
       });
       if (state.suspended) rows.push({
         id: "m-suspended", organization_id: "org-old", status: "suspended",

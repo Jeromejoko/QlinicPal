@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { listBacklog, type BacklogItem } from "@/features/board/api";
+import type { BacklogItem } from "@/features/board/api";
 import { titleCaseName } from "@/features/patients/format";
 import { canSeeToday } from "@/features/shell/menu";
 import { loadSites, type Site } from "@/features/visits/api";
 import { undoVisitCheckIn, type UndoCheckIn } from "@/features/visits/check-in";
-import { busyDetail, loadReceptionBoard, type ReceptionBoard } from "@/features/visits/board";
+import { busyDetail, type ReceptionBoard } from "@/features/visits/board";
 import { rememberedSite, rememberSite } from "@/features/visits/site";
 import { useClinic } from "@/lib/clinic-context";
 import { drName } from "@/lib/doctor";
@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
 import { useRefresh } from "@/lib/use-refresh";
 import { newIdempotencyKey } from "@/lib/supabase";
+import { loadDay } from "./day";
 import type { TicketContext } from "./ticket-view";
 import { useToast } from "./use-toast";
 
@@ -49,8 +50,7 @@ export function useToday() {
     if (!organizationId || !siteId || !canSee) return;
     const request = ++latest.current;
     try {
-      const [b, due] = await Promise.all([loadReceptionBoard(organizationId, siteId),
-        mayPlan ? listBacklog(organizationId, siteId, "follow_up").then((x) => x.dueToday, () => []) : Promise.resolve([] as BacklogItem[])]);
+      const { board: b, dueToday: due } = await loadDay(organizationId, siteId, mayPlan);
       if (request !== latest.current) return;
       setBoard(b);
       setDueToday(due);

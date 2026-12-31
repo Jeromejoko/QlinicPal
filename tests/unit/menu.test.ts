@@ -56,6 +56,14 @@ describe("who sees what in the menu", () => {
     expect(homeFor(of("pharmacist", "receptionist"))).toBe("/today");
     expect(homeFor(new Set())).toBe("/today");
   });
+  it("09.15: Home comes first for a receptionist only; every other role and every pair of roles starts where it did", () => {
+    const all = MENU.flatMap((g) => g.items).filter((i) => i.show(of("receptionist"), ["receptionist"])).map((i) => i.path);
+    expect(all).toEqual(["/home", "/today", "/appointments", "/patients"]);
+    expect(homeFor(of("receptionist"), ["receptionist"])).toBe("/home");
+    for (const r of Object.keys(ROLES).filter((k) => k !== "receptionist") as (keyof typeof ROLES)[]) expect(homeFor(of(r), [r])).toBe(homeFor(of(r)));
+    expect(homeFor(of("receptionist", "cashier"), ["receptionist", "cashier"])).toBe("/today");
+    expect(homeFor(new Set(), [])).toBe("/today");
+  });
   it("a menu link goes straight to the person's own page, without a second hop", () => {
     const link = (path: string, p: Set<string>) => linkOf(MENU.flatMap((g) => g.items).find((i) => i.path === path)!, p);
     expect(link("/lab", of("lab_technician"))).toBe("/lab");

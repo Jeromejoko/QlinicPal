@@ -38,6 +38,9 @@ language, sign out. Staff is in Settings.
    WhatsApp a été fermé sans envoyer, **Annuler**. / **Appointments → Reminders to send** (several times a day):
    **Send on WhatsApp** opens WhatsApp with the message written, send it; for patients without WhatsApp, call, then
    **Called** or **No answer**. If WhatsApp was closed without sending, **Undo**.
+3c. **Accueil** (la page qui s'ouvre) : les attendus, les patients en attente, les impayés, et **À suivre** (rendez-vous manqués,
+   suivis à programmer). Touchez un chiffre ou une ligne pour l'ouvrir. / **Home** (the page that opens): expected, waiting, unpaid,
+   and **To follow up** (missed appointments, follow-ups to book). Tap a number or a line to open it.
 4. Sans rendez-vous : **Aujourd'hui → Enregistrer l'arrivée** ou depuis la fiche patient, **Enregistrer l'arrivée** ; priorité
    *urgent* si besoin.
    / Walk-in: from the patient record, check in; priority *urgent* when needed.

@@ -418,6 +418,10 @@ no longer see Today. The "Needs action" line is replaced by numbers in the menu 
 the permission that handles it, without the person's own requests. **Settings** (with Staff) is in the menu for whoever can change
 something there; the others open the price list, the lab tests and the staff list, read-only, from under their name.
 
+**Since ADR 0020 (`09.15-home.md`)** a person lands on **Home**, for now only someone whose single role is Receptionist; the others
+start on the first page of their menu as above. Home reads the functions of the pages it links to, each with its own checks. No
+permission key changed.
+
 ### 5s. Reports and date-range filters (09.06-09.13)
 **Rapports** shows figures for a period (at most one year, each site's own days) and one site or all the sites the
 person can access. Owners and clinic admins (`reports.operational.read` with `clinic.settings.manage`) read every

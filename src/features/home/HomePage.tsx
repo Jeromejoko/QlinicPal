@@ -121,7 +121,7 @@ function More({ keys }: { keys: ActionKey[] }) {
 /** What to follow up, the most urgent first. It never says "all caught up" when the list could not be read. */
 function FollowUps({ home, limit, heading }: { home: ReturnType<typeof useHome>; limit?: number; heading?: ReactNode }) {
   const { t } = useI18n();
-  const { items, partial, itemsError, mayFollowUp, retry, timeZone, now } = home;
+  const { items, itemsError, mayFollowUp, retry, timeZone, now } = home;
   if (!mayFollowUp) return null;
   const more = limit !== undefined && (items?.length ?? 0) > limit;
   return (
@@ -138,8 +138,8 @@ function FollowUps({ home, limit, heading }: { home: ReturnType<typeof useHome>;
       )}
       {itemsError ? <Failed text={t(itemsError)} onRetry={retry} />
         : !items || !timeZone ? <p className="text-muted" role="status">{t("common.loading")}</p>
-          : items.length === 0 ? <p className={`${panelClass} p-5 text-[15px] text-muted`} data-testid={partial ? "home-partial" : "home-caught-up"}>
-            {t(partial ? "home.partial" : "home.caughtUp")}</p>
+          : items.length === 0 ? <p className={`${panelClass} p-5 text-[15px] text-muted`} data-testid="home-caught-up">
+            {t("home.caughtUp")}</p>
             : (
               <ul className={`${panelClass} divide-y divide-line-soft overflow-hidden`}>
                 {items.slice(0, limit).map((item) => <Row key={item.key} item={item} timeZone={timeZone} today={siteToday(timeZone, now)} />)}

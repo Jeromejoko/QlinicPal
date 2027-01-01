@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { SelectField } from "@/components/ui/Field";
-import { loadMainRole, setMainRole } from "@/features/home/main-role";
 import { homeRoles } from "@/features/home/roles";
 import { errorMessageKey } from "@/lib/errors";
 import { useI18n, useI18nArea } from "@/lib/i18n/context";
 import type { TranslationKey } from "@/lib/i18n";
-import { ROLE_KEYS, setMemberRoles, setMemberSpecialties, sortRoles, type Specialty, type StaffMember } from "./api";
+import { ROLE_KEYS, setMemberMainRole, setMemberRoles, setMemberSpecialties, sortRoles, type Specialty, type StaffMember } from "./api";
 import { hasHint, roleLabel } from "./roleLabel";
 import { RoleSummary } from "./RoleSummary";
 
@@ -34,9 +33,7 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
 
-  /** The main role as it is kept; undefined: not known (yet), so not offered. */
-  const [savedMain, setSavedMain] = useState<string | null | undefined>(undefined);
-  const [chosenMain, setChosenMain] = useState("");
+  const [chosenMain, setChosenMain] = useState(member.mainRole ?? "");
   // A role added to a job is never the main one.
   const jobs = homeRoles([...selected]).filter((r) => !hasHint(r));
   const main = jobs.length > 1 ? (jobs.find((r) => r === chosenMain) ?? "") : "";
@@ -44,11 +41,6 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
-  useEffect(() => {
-    let live = true;
-    loadMainRole(organizationId, member.id).then((key) => { if (live) { setSavedMain(key); setChosenMain(key ?? ""); } }, () => undefined);
-    return () => { live = false; };
-  }, [organizationId, member.id]);
 
   function toggle(key: string) {
     setSelected((current) => {
@@ -80,7 +72,7 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
       const specialtyIds = [...chosenSpecialties].sort();
       const specialtiesChanged = specialtyIds.join() !== [...member.specialtyIds].sort().join();
       if (rolesChanged) await setMemberRoles(organizationId, member.id, sortRoles([...selected]));
-      if (savedMain !== undefined && (savedMain ?? "") !== main) await setMainRole(organizationId, member.id, main || null);
+      if ((member.mainRole ?? "") !== main) await setMemberMainRole(organizationId, member.id, main || null);
       if (specialtiesChanged) await setMemberSpecialties(organizationId, member.id, specialtyIds);
       onSaved();
     } catch (caught) {
@@ -128,7 +120,7 @@ export function EditRolesDialog({ organizationId, member, actorIsOwner, specialt
             );
           })}
         </fieldset>
-        {savedMain !== undefined && jobs.length > 1 && opsReady && (
+        {jobs.length > 1 && opsReady && (
           <div className="flex flex-col gap-1.5 border-t border-line-soft pt-4">
             <SelectField label={t("staffp.mainRole")} value={main} disabled={busy} onChange={(e) => setChosenMain(e.target.value)} aria-describedby="main-role-hint">
               <option value="">{t("staffp.mainRoleAuto", { role: roleLabel(t, jobs[0]!) })}</option>

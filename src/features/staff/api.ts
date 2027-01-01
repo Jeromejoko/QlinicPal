@@ -28,6 +28,8 @@ export interface StaffMember {
   jobTitle: string | null;
   status: MemberStatus;
   roleKeys: string[];
+  /** Leads on their Home; null: the usual order. Never a permission. */
+  mainRole: string | null;
   specialtyIds: string[];
 }
 
@@ -42,6 +44,7 @@ interface Row {
   user_id: string;
   status: MemberStatus;
   job_title: string | null;
+  main_role_key: string | null;
   profiles: { full_name: string } | null;
   membership_roles: { roles: { key: string } | null }[];
   membership_specialties: { specialty_id: string }[];
@@ -55,7 +58,7 @@ export async function loadStaff(
     supabase
       .from("memberships")
       .select(
-        "id, user_id, status, job_title, profiles!memberships_user_id_fkey(full_name), membership_roles(roles(key)), membership_specialties(specialty_id)",
+        "id, user_id, status, job_title, main_role_key, profiles!memberships_user_id_fkey(full_name), membership_roles(roles(key)), membership_specialties(specialty_id)",
       )
       .eq("organization_id", organizationId)
       .neq("status", "removed")
@@ -78,6 +81,7 @@ export async function loadStaff(
       fullName: row.profiles?.full_name ?? "",
       jobTitle: row.job_title,
       status: row.status,
+      mainRole: row.main_role_key,
       roleKeys: sortRoles(row.membership_roles.flatMap((mr) => (mr.roles ? [mr.roles.key] : []))),
       specialtyIds: (row.membership_specialties ?? []).map((ms) => ms.specialty_id),
     })),
@@ -99,6 +103,13 @@ export async function setMemberRoles(organizationId: string, membershipId: strin
     p_role_keys: roleKeys,
     p_idempotency_key: newIdempotencyKey(),
   });
+  if (error) throw error;
+}
+
+/** One of the person's roles; null: the usual order. Each change is logged. */
+export async function setMemberMainRole(organizationId: string, membershipId: string, roleKey: string | null) {
+  const { error } = await getSupabase().rpc("set_member_main_role", { p_organization_id: organizationId, p_membership_id: membershipId,
+    p_role_key: roleKey, p_idempotency_key: newIdempotencyKey() });
   if (error) throw error;
 }
 

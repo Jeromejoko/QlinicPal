@@ -9,6 +9,7 @@ import { setClinicCountry } from "./clinic-country";
 interface MembershipRow {
   id: string;
   organization_id: string;
+  main_role_key?: string | null;
   status: "active" | "invited" | "suspended";
   organizations: { name: string; slug: string; logo_path: string | null; default_locale: "fr-CM" | "en-CM"; default_currency?: string;
     require_second_factor?: boolean; country_code?: string | null } | null;
@@ -39,6 +40,7 @@ function toClinic(row: MembershipRow | undefined): CurrentClinic | null {
     defaultCurrency: (row.organizations?.default_currency ?? "XAF") as CurrencyCode,
     countryCode: row.organizations?.country_code ?? "CM",
     roleKeys: roleKeys(row),
+    mainRole: row.main_role_key ?? null,
     permissions: new Set(
       row.membership_roles.flatMap((mr) => mr.roles?.role_permissions.map((p) => p.permission_key) ?? []),
     ),
@@ -70,7 +72,7 @@ export function ClinicProvider({ children }: { children: ReactNode }) {
     getSupabase()
       .from("memberships")
       .select(
-        "id, organization_id, status, organizations(name, slug, logo_path, default_locale, default_currency, require_second_factor, country_code), membership_roles(roles(key, role_permissions(permission_key, permissions(requires_second_factor))))",
+        "id, organization_id, status, main_role_key, organizations(name, slug, logo_path, default_locale, default_currency, require_second_factor, country_code), membership_roles(roles(key, role_permissions(permission_key, permissions(requires_second_factor))))",
       )
       .eq("user_id", userId)
       .in("status", ["active", "invited", "suspended"])

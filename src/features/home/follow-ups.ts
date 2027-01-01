@@ -124,7 +124,7 @@ export const mostUrgentFirst = (items: readonly HomeItem[]): HomeItem[] =>
     || Number(b.alert === "out") - Number(a.alert === "out") || a.name.localeCompare(b.name));
 
 type Has = (permission: string) => boolean;
-interface FollowUpList { show: (has: Has) => boolean; /** Null: this database cannot say yet. */ read: (r: HomeReader) => Promise<HomeItem[] | null> }
+interface FollowUpList { show: (has: Has) => boolean; read: (r: HomeReader) => Promise<HomeItem[]> }
 const appointments = (has: Has) => has("appointment.manage") || has("visit.assign");
 const toBook = (r: HomeReader) => listFollowUps(r.organizationId, r.siteId);
 
@@ -136,7 +136,7 @@ export const FOLLOW_UPS: Record<FollowUpKind, FollowUpList> = {
     return missedItems(range, followUps, r.timeZone, r.today);
   } },
   to_book: { show: appointments, read: (r) => toBook(r).then((list) => toBookItems(list, r.today)) },
-  note: { show: (has) => has("clinical.write"), read: (r) => r.myDay().then((d) => d && noteItems(d.notes, r.today)) },
+  note: { show: (has) => has("clinical.write"), read: (r) => r.myDay().then((d) => noteItems(d.notes, r.today)) },
   lab_result: { show: (has) => has("lab.result.read"), read: (r) => r.notices().then((n) => resultItems(n?.lab ?? [], r.timeZone)) },
   urgent: { show: () => true, read: (r) => r.day().then((d) => urgentItems(visitsOfDay(d.board), r.timeZone)) },
   lab_waiting: { show: (has) => has("lab.worklist.read"),
@@ -151,10 +151,10 @@ export const FOLLOW_UPS: Record<FollowUpKind, FollowUpList> = {
     to: "/finance/invoices?view=approvals" } satisfies HomeItem] : [])) },
 };
 
-/** All the lists together, or an error: half a list would read as "all caught up". `partial`: the database cannot give one of them yet. */
-export async function loadFollowUps(kinds: readonly FollowUpKind[], r: HomeReader): Promise<{ items: HomeItem[]; partial: boolean }> {
+/** All the lists together, or an error: half a list would read as "all caught up". */
+export async function loadFollowUps(kinds: readonly FollowUpKind[], r: HomeReader): Promise<HomeItem[]> {
   const lists = await Promise.all(kinds.map((k) => FOLLOW_UPS[k].read(r)));
   // The same thing can be in the lists of two roles, such as an owner's own register: once is enough.
-  const items = new Map(lists.flatMap((l) => l ?? []).reverse().map((i) => [i.key, i]));
-  return { items: mostUrgentFirst([...items.values()]), partial: lists.includes(null) };
+  const items = new Map(lists.flat().reverse().map((i) => [i.key, i]));
+  return mostUrgentFirst([...items.values()]);
 }

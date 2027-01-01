@@ -8,7 +8,6 @@ import type { TranslationKey } from "@/lib/i18n";
 import { useRefresh } from "@/lib/use-refresh";
 import { FOLLOW_UPS, loadFollowUps, type HomeItem } from "./follow-ups";
 import { homeReader } from "./reader";
-import { loadMainRole } from "./main-role";
 import { homeRoles } from "./roles";
 import { ACTIONS, NUMBERS, setupFor, splitActions, type ActionKey, type HomeValue, type NumberKey } from "./setups";
 
@@ -22,18 +21,8 @@ export function useHome() {
   const has = useCallback((p: string) => clinic?.permissions.has(p) ?? false, [clinic]);
   const roleKeys = clinic?.roleKeys;
   const me = clinic?.membershipId ?? "";
-  const several = homeRoles(roleKeys).length > 1;
-  /** Only someone with several roles has one; Home waits for it, so that nothing changes place. */
-  const [mainRole, setMainRole] = useState<{ of: string; key: string | null } | null>(null);
-  useEffect(() => {
-    if (!several || !organizationId) return;
-    let live = true;
-    const known = (key: string | null | undefined) => { if (live) setMainRole({ of: me, key: key ?? null }); };
-    loadMainRole(organizationId, me).then(known, () => known(null));
-    return () => { live = false; };
-  }, [several, organizationId, me]);
-  const ready = !several || mainRole?.of === me;
-  const setup = useMemo(() => (ready ? setupFor(homeRoles(roleKeys, mainRole?.key)) : null), [ready, roleKeys, mainRole]);
+  const mainRole = clinic?.mainRole;
+  const setup = useMemo(() => setupFor(homeRoles(roleKeys, mainRole)), [roleKeys, mainRole]);
   const kinds = useMemo(() => setup?.followUps.filter((k) => FOLLOW_UPS[k].show(has)) ?? [], [setup, has]);
   const [sites, setSites] = useState<Site[] | null>(null);
   const [siteId, setSiteId] = useState("");
@@ -41,7 +30,6 @@ export function useHome() {
   /** Where an action starts today: the next patient, request or ticket. */
   const [next, setNext] = useState<Partial<Record<ActionKey, string>>>({});
   const [items, setItems] = useState<HomeItem[] | null>(null);
-  const [partial, setPartial] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [itemsError, setItemsError] = useState<TranslationKey | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -77,7 +65,7 @@ export function useHome() {
     if (main && find) find(reader).then((to) => { if (current()) setNext(to ? { [main]: to } : {}); }, () => { if (current()) setNext({}); });
     if (kinds.length === 0) return;
     loadFollowUps(kinds, reader).then(
-      (r) => { if (current()) { setItems(r.items); setPartial(r.partial); setItemsError(null); } },
+      (list) => { if (current()) { setItems(list); setItemsError(null); } },
       (caught: unknown) => { if (current()) { setItems(null); setItemsError(errorMessageKey(caught)); } });
   }, [organizationId, siteId, severalSites, timeZone, setup, kinds, has, me]);
   useRefresh(refresh, REFRESH_MS, !!siteId);
@@ -92,5 +80,5 @@ export function useHome() {
   /** After a failure: the sites too, when they are what is missing. */
   const retry = () => (sites ? refresh() : setTries((n) => n + 1));
 
-  return { setup, has, sites, siteId, chooseSite, timeZone, now, values, next, items, partial, error, itemsError, mayFollowUp: kinds.length > 0, retry };
+  return { setup, has, sites, siteId, chooseSite, timeZone, now, values, next, items, error, itemsError, mayFollowUp: kinds.length > 0, retry };
 }

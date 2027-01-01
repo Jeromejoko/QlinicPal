@@ -95,7 +95,6 @@ export const financeFr: Record<FinanceKey, string> = {
   "record.sent": "{number} envoyée pour approbation : {amount}.",
   "record.photoFailed": "La dépense est enregistrée, mais sa photo n'est pas partie. Réessayez.",
   "record.retryPhoto": "Renvoyer la photo",
-  "record.notKept": "Le moyen de paiement et la photo ne sont pas encore gardés : la mise à jour de la clinique n'est pas terminée. La dépense, elle, est enregistrée.",
   "record.another": "En enregistrer une autre",
   "record.noCategory": "Votre clinique n'a pas encore de catégorie de dépense.",
   "record.openReceipt": "Ouvrir le reçu",

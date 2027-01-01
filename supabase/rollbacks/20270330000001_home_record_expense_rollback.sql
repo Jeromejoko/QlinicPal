@@ -2,6 +2,7 @@
 -- NOT a migration: run by hand, in one transaction, only to undo that release. Tested by tests/db/gate-upgrade.test.ts.
 -- What was recorded meanwhile stays: the expenses with how they are paid, the receipts and their files, and the audit. Receipts can
 -- no longer be opened or added until the migration is run again. private.protect_expense stays: it also protects paid_from.
+-- Put back a version of the app from before the clean-up of TD-340 first: later ones need these functions.
 begin;
 
 drop policy if exists expense_files_insert on storage.objects;

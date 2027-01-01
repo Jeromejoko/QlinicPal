@@ -10,7 +10,7 @@ and things the roadmap does not cover.
 - Anyone (person or AI agent) who skips, simplifies or notices something adds a row, with the next ID.
 - A pull request that fixes an item removes its row and says "Fixes TD-0xx" in its description.
 - Review this list at the end of each epic and pick the 🔴 items into the next work.
-- Next free ID: **TD-340** (IDs are never reused).
+- Next free ID: **TD-345** (IDs are never reused).
 
 ## Product gaps in built features
 
@@ -242,9 +242,7 @@ and things the roadmap does not cover.
 | TD-335 | A browser tab opened before the update of the database cannot check in a patient who owes money until it is reloaded: its older command is refused | Only on the day of the update; urgent patients still go in. Ask staff to reload | `arrive_visit` | 🟢 |
 | TD-338 | Home looks for a patient's new appointment only 35 days ahead: someone who missed one and is booked again later than that stays in "To follow up" until 7 days after the missed day | The server gives at most 42 days at once. A small server function could answer "missed and not booked again" exactly | `src/features/home/follow-ups.ts`, `list_calendar_range` | 🟢 |
 | TD-339 | A missed appointment has no "Not needed" on Home: it goes by itself after 7 days | Only worth it if reception asks for it in the pilot | `src/features/home/` | 🟢 |
-| TD-340 | The app still accepts a database from before `20270330000001`: Record expense falls back to `create_expense` (how it is paid and the photo are not kept, and it says so), Home leaves out unsigned notes, and Seen today counts the visits assigned to the doctor | Only until the migration is run on production. Remove the fallbacks once it is | `src/features/finance/expenses-api.ts`, `src/features/today/my-day.ts`, `src/features/home/` | 🟡 |
 | TD-341 | A receipt photo can be added only from the page that recorded the expense: once that page is closed, a photo that was not sent cannot be added, although the server would take it until the expense is paid | A button on the expense's card would do. PDF receipts are not taken either | `src/features/finance/ExpensesPage.tsx`, `add_expense_receipt` | 🟢 |
 | TD-342 | An expense photo that was uploaded but never recorded (the connection was lost in between) stays in storage, unreadable by anyone | Same as the other private files: nothing cleans them up. Small, and never shown | `clinic-files`, `org/<clinic>/expenses/` | 🟢 |
 | TD-343 | On Home, Low stock, Expiring soon, To collect and Open orders count all the sites, because the pages they open do | With several sites the other numbers are for the chosen site only. Those pages have no site filter yet | `src/features/home/reader.ts`, Stock alerts, Unpaid | 🟢 |
-| TD-344 | The app still accepts a database from before `20270331000001`: when the main role cannot be read, Home uses the usual order and Staff does not offer it | Only until the migration is run on production. The main role is asked for apart from the clinic, which costs one small request for people with several roles; it can join that request once every database has the column | `src/features/home/main-role.ts` | 🟢 |
 | TD-337 | Opening the app counts as activity, even hours after the last use: closing the browser does not sign out, and reopening it starts a new 15 minutes without a password | On a shared computer, the next person who opens the browser gets the previous person's access. Compare with the time of the last activity when the app opens, and sign out when it is over 15 minutes old (first decide with the clinic: staff would sign in again each time they return) | `src/features/auth/IdleSignOut.tsx` | 🟠 |

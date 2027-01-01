@@ -98,7 +98,6 @@ export const financeEn = {
   "record.sent": "{number} sent for approval: {amount}.",
   "record.photoFailed": "The expense is recorded, but its photo was not sent. Try again.",
   "record.retryPhoto": "Send the photo again",
-  "record.notKept": "How it is paid and the photo are not kept yet: the clinic's update is not finished. The expense itself is recorded.",
   "record.another": "Record another",
   "record.noCategory": "Your clinic has no expense category yet.",
   "record.openReceipt": "Open the receipt",

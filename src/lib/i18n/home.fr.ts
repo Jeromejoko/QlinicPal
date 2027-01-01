@@ -17,7 +17,6 @@ export const homeFr: Record<HomeKey, string> = {
   "home.bookAgain": "Reprogrammer",
   "home.showAll": "Tout afficher",
   "home.useMenu": "Utilisez le menu pour votre travail.",
-  "home.partial": "Rien d'autre à suivre. Les notes non signées apparaîtront bientôt ici.",
   "home.n.patients_today": "Patients du jour",
   "home.n.waiting_for_me": "M'attendent",
   "home.n.to_review": "Résultats à revoir",

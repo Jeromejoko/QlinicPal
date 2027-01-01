@@ -157,19 +157,6 @@ test("doctor: mine and nobody's, results to review, seen today; Start opens the 
   await expect(page.getByTestId("lab-confirm-list").getByRole("listitem").filter({ has: page.getByTestId("lab-order") })).toHaveCount(2);
 });
 
-test("doctor on a database older than the app: the finished visits assigned to me, and never \"all caught up\"", async ({ page }) => {
-  const state = doctor();
-  state.oldHome = true;
-  state.notices = { clinician: true, timezone: "Africa/Douala", unseen: 0, latest_id: null, morning_summary: true, appointments: [], notices: [], lab: [], lab_to_confirm: 0 };
-  state.visits.find((v) => v.id === "v-8")!.assigned_membership_id = ME;
-  await signIn(page, state);
-  await numbers(page, { waiting_for_me: "3", to_review: "0", seen: "1" });
-  await expect(page.getByTestId("home-partial")).toBeVisible();
-  await expect(page.getByTestId("home-caught-up")).toHaveCount(0);
-  await open(page, "seen");
-  await expect(page.getByTestId("board-col-done").getByTestId("queue-card")).toHaveCount(1);
-});
-
 test("nurse: the board in three numbers, urgent patients, and vital signs for the next patient", async ({ page }) => {
   const state = as("nurse");
   board(state);
@@ -367,13 +354,6 @@ test("the main role leads: its numbers and its button first, the same actions an
   await expect(rows(page)).toHaveCount(4);
 });
 
-test("several roles on a database older than the app, or when the main role cannot be read: the usual order", async ({ page }) => {
-  const state = desk();
-  state.oldHome = true;
-  await signIn(page, state);
-  await numbers(page, { expected: "1", waiting: "3", to_collect: "3" });
-});
-
 test("doctor and manager: the doctor's day first, then the clinic; as main role the manager's money leads", async ({ page }) => {
   const state = doctorOwner();
   await signIn(page, state);
@@ -441,19 +421,21 @@ test("Staff: the main role is offered with two jobs or more, saved apart from th
   expect(calls()).toEqual(["cashier", null]);
 });
 
-test("Staff on a database older than the app: the roles are edited as before, without a main role", async ({ page }) => {
-  const state = as("owner");
-  state.oldHome = true;
+test("Staff: changing my own main role changes my Home at once", async ({ page }) => {
+  const state = desk();
+  state.permissions!.push("staff.manage");
+  state.roleKeys = ["receptionist", "cashier", "owner"];
+  state.members.find((m) => m.id === ME)!.roles = ["receptionist", "cashier", "owner"];
   await signIn(page, state);
+  await expect(page.getByTestId("home-numbers").getByRole("link").first()).toHaveAttribute("data-testid", "home-number-expected");
   await page.goto("/staff");
-  await page.getByRole("row", { name: /Grâce Fotso/ }).getByRole("button", { name: "Modifier les rôles" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Caissier").check();
-  await expect(dialog.getByLabel("Rôle principal")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(dialog).toHaveCount(0);
-  expect(state.rpcCalls.some((c) => c.name === "set_member_roles")).toBe(true);
-  expect(state.rpcCalls.some((c) => c.name === "set_member_main_role")).toBe(false);
+  await page.getByRole("row", { name: /Aline Mbarga/ }).getByRole("button", { name: "Modifier les rôles" }).click();
+  await page.getByRole("dialog").getByLabel("Rôle principal").selectOption("Caissier");
+  await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Without loading the app again.
+  await page.getByRole("link", { name: "Accueil" }).first().click();
+  await expect(page.getByTestId("home-numbers").getByRole("link").first()).toHaveAttribute("data-testid", "home-number-to_collect");
 });
 
 const PHOTO = { name: "recu.png", mimeType: "image/png",
@@ -491,20 +473,6 @@ test("Record expense: short, waits for approval; a photo that fails is sent agai
   const card = page.getByRole("article", { name: "ESP-EXP-2026-000004" });
   await expect(card.getByTestId("expense-paid-from")).toContainText("À payer avec");
   await expect(card.getByTestId("expense-receipt")).toBeVisible();
-});
-
-test("Record expense on a database older than the app: recorded, and it says what was not kept", async ({ page }) => {
-  const state = cashier();
-  state.oldHome = true;
-  await signIn(page, state);
-  await page.goto("/finance/expenses/new");
-  await page.getByLabel("Montant").fill("4500");
-  await page.getByLabel("Pour quoi").selectOption("Transport");
-  await page.getByTestId("receipt-photo").setInputFiles(PHOTO);
-  await page.getByRole("button", { name: "Envoyer pour approbation" }).click();
-  await expect(page.getByTestId("expense-sent")).toContainText("ne sont pas encore gardés");
-  expect(state.uploads).toHaveLength(0);
-  expect(state.rpcCalls.find((c) => c.name === "create_expense")!.body).toMatchObject({ p_spent_on: day(0), p_amount_minor: 4500 });
 });
 
 test("Record expense is only for who may record one", async ({ page }) => {

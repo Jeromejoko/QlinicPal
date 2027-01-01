@@ -31,7 +31,7 @@ export const NUMBERS = {
     read: (r) => onToday(r, "waiting").then((l) => l.filter((v) => isMine(v, r.me, null)).length) },
   to_review: { label: "home.n.to_review", to: "/lab/confirm", read: (r) => r.notices().then((n) => n?.labToConfirm ?? 0) },
   seen: { label: "home.n.seen", to: "/today?column=done&mine=1",
-    read: async (r) => { const [list, mine] = await Promise.all([onToday(r, "done"), r.myDay()]); return list.filter((v) => isMine(v, r.me, mine?.seen ?? null)).length; } },
+    read: async (r) => { const [list, mine] = await Promise.all([onToday(r, "done"), r.myDay()]); return list.filter((v) => isMine(v, r.me, mine.seen)).length; } },
   // Laboratory
   lab_to_do: { label: "home.n.lab_to_do", to: "/lab?column=requested", read: (r) => r.labList("requested").then((l) => l.length) },
   lab_in_progress: { label: "home.n.lab_in_progress", to: "/lab?column=in_lab", read: (r) => r.labList("in_lab").then((l) => l.length) },

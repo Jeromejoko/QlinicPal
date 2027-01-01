@@ -29,7 +29,8 @@ async function clinicWithPatients(label: string) {
   await register(reception, c.org, c.facility, { family: "Ngo Bilong", given: "Hélène", dob: `${year - 34}-01-01`, phone: "+237699000001",
     ids: [{ type: "national_id", value: "CM-1234-567" }] });
   await register(reception, c.org, c.facility, { family: "Testo", given: "Paul Éric", sex: "male", age: 8, phone: "+237677112233" });
-  await register(reception, c.org, c.facility, { family: "Mbarga", given: "Hélène", dob: `${year - 61}-06-01` });
+  // Over 60 on any day of the year.
+  await register(reception, c.org, c.facility, { family: "Mbarga", given: "Hélène", dob: `${year - 62}-06-01` });
   await register(reception, c.org, c.facility, { family: "Zang", given: "Aline", sex: "female" });
   const code = (await asSuperuser<{ code: string }>("select code from facilities where id = $1", [c.facility])).rows[0]!.code;
   return { ...c, reception, code };

@@ -22,6 +22,7 @@ let d: Day;
 let admin: { user: string; membership: string };
 let thisMonth: string;
 let lastMonth: string;
+let lastMonthEnd: string;
 let monthEnd: string;
 
 const count = async (org: string, facility: string, from: string, to: string, rule: unknown) =>
@@ -34,11 +35,12 @@ const lineOf = (r: Report, pick: (l: Line) => boolean) => r.version.lines.find(p
 beforeAll(async () => {
   d = await runClinicDay("Health");
   admin = await addStaff(d.owner, d.org, ["clinic_admin"], "Adèle Admin");
-  const m = await asSuperuser<{ this: string; last: string; end: string }>(`select
+  const m = await asSuperuser<{ this: string; last: string; last_end: string; end: string }>(`select
       to_char(date_trunc('month', (now() at time zone 'Africa/Douala')::date), 'YYYY-MM-DD') as this,
       to_char(date_trunc('month', (now() at time zone 'Africa/Douala')::date) - interval '1 month', 'YYYY-MM-DD') as last,
+      to_char(date_trunc('month', (now() at time zone 'Africa/Douala')::date) - interval '1 day', 'YYYY-MM-DD') as last_end,
       to_char(date_trunc('month', (now() at time zone 'Africa/Douala')::date) + interval '1 month' - interval '1 day', 'YYYY-MM-DD') as end`);
-  ({ this: thisMonth, last: lastMonth, end: monthEnd } = m.rows[0]!);
+  ({ this: thisMonth, last: lastMonth, last_end: lastMonthEnd, end: monthEnd } = m.rows[0]!);
 });
 
 describe("counters (11.12)", () => {
@@ -61,7 +63,7 @@ describe("counters (11.12)", () => {
     const outcome = (await asSuperuser<{ o: string | null }>("select outcome as o from visits where id = $1", [d.visitId])).rows[0]!.o;
     expect(await c({ counter: "referrals" })).toBe(outcome === "referred" || outcome === "transferred" ? 1 : 0);
     // Nothing is counted for another month or another clinic's site.
-    expect(await count(d.org, d.facility, lastMonth, thisMonth, { counter: "diagnoses", icd10: ["B54"] })).toBe(0);
+    expect(await count(d.org, d.facility, lastMonth, lastMonthEnd, { counter: "diagnoses", icd10: ["B54"] })).toBe(0);
     const other = await createClinic("HealthOther");
     expect(await count(d.org, other.facility, thisMonth, monthEnd, { counter: "visits" })).toBe(0);
   });
@@ -98,7 +100,7 @@ describe("counters (11.12)", () => {
     await checkIn(d.facility, seenBefore).catch(() => undefined);
     expect(await count(d.org, d.facility, thisMonth, monthEnd, rule)).toBe(before.a);
     expect(await count(d.org, siteB, thisMonth, monthEnd, rule)).toBe(before.b + 1);
-    expect(await count(d.org, d.facility, lastMonth, thisMonth, rule)).toBeGreaterThanOrEqual(1);
+    expect(await count(d.org, d.facility, lastMonth, lastMonthEnd, rule)).toBeGreaterThanOrEqual(1);
     // An imported record seen this month is not new; it shows as imported.
     const imp = await call<{ patient_id: string }>(d.owner, "select public.import_patient($1, $2, $3, 'create', null, null, $4) as r",
       [d.org, siteB, JSON.stringify({ family_name: "Importe", given_names: "Test", sex: "male", date_of_birth: "2024-01-10",

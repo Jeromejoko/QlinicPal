@@ -108,7 +108,7 @@ function Today() {
   useEffect(() => {
     if (!mine || !mayWrite || !organizationId || !siteId) return;
     let live = true;
-    loadMyDay(organizationId, siteId).then((d) => { if (live) setSeen(d?.seen ?? null); }, () => undefined);
+    loadMyDay(organizationId, siteId).then((d) => { if (live) setSeen(d.seen); }, () => undefined);
     return () => { live = false; };
   }, [mine, mayWrite, organizationId, siteId, finished]);
   const at = (s: VisitStage) => urgentFirst(visits.filter((v) => v.stage === s), (v) => v.priority === "urgent",

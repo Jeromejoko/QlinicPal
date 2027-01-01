@@ -281,8 +281,6 @@ export interface MockState {
   board?: Record<string, unknown>;
   /** menu_counts: the database is older than the app (TD-321); tickets at "To give". */
   oldMenu?: boolean; toGive?: number;
-  /** 09.15: a database older than Home for every role: no record_expense, no my_clinical_day. */
-  oldHome?: boolean;
   /** Main role per membership. */
   mainRoles?: Record<string, string | null>;
   /** my_clinical_day: the person's unsigned notes; the visits seen come from closed_by_me. */
@@ -437,16 +435,10 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       return json(route, { id: USER.id, aud: "authenticated", email: USER.email, user_metadata: { full_name: USER.fullName }, app_metadata: {} });
     }
 
-    // 09.15: the main role, asked for apart; an older database has no such column.
-    if (path === "/rest/v1/memberships" && url.searchParams.get("select") === "main_role_key") {
-      if (state.oldHome) return json(route, { code: "42703", message: "column memberships.main_role_key does not exist", details: null, hint: null }, 400);
-      const id = url.searchParams.get("id")!.replace("eq.", "");
-      return json(route, [{ main_role_key: state.mainRoles?.[id] ?? null }]);
-    }
     if (path === "/rest/v1/memberships" && url.searchParams.has("user_id")) {
       const rows: unknown[] = [];
       if (state.hasClinic) rows.push({
-        id: "m-owner", organization_id: ORG_ID, status: "active",
+        id: "m-owner", organization_id: ORG_ID, status: "active", main_role_key: state.mainRoles?.["m-owner"] ?? null,
         organizations: { name: state.org.name, slug: state.org.slug, logo_path: state.org.logo_path, default_locale: state.org.default_locale,
           default_currency: state.org.default_currency, require_second_factor: state.org.require_second_factor ?? false,
           country_code: (state.org as { country_code?: string }).country_code ?? "CM" },
@@ -466,7 +458,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     }
     if (path === "/rest/v1/memberships") {
       return json(route, state.members.filter((m) => m.status !== "removed").map((m) => ({
-        id: m.id, user_id: m.user_id, status: m.status, job_title: m.job_title,
+        id: m.id, user_id: m.user_id, status: m.status, job_title: m.job_title, main_role_key: state.mainRoles?.[m.id] ?? null,
         profiles: { full_name: m.full_name },
         membership_roles: m.roles.map((key) => ({ roles: { key } })),
         membership_specialties: (state.memberSpecialties[m.id] ?? []).map((specialty_id) => ({ specialty_id })),
@@ -610,7 +602,6 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       if (name === "dashboard_summary") return json(route, dashboardSummary(state));
       if (name === "today_trends") return json(route, todayTrends(state));
       if (name === "my_clinical_day") {
-        if (state.oldHome) return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
         if (!(state.permissions ?? []).includes("clinical.write")) {
           return json(route, { code: "P0001", message: "PERMISSION_DENIED", details: null, hint: null }, 400);
         }
@@ -4160,15 +4151,12 @@ function expenseRpc(route: Route, state: MockState, name: string, body: Record<s
     return json(route, view(e));
   }
   if (name === "open_expense_receipt") return json(route, { storage_path: `org/org-1/expenses/${String(body.p_expense_id)}/r-1.jpg` });
-  if (name === "record_expense" && state.oldHome) {
-    return json(route, { code: "PGRST202", message: "Could not find the function", details: null, hint: null }, 404);
-  }
   if (name === "create_expense" || name === "record_expense") {
     const e = { id: `ex-${list.length + 1}`, expense_number: `ESP-EXP-2026-${String(list.length + 1).padStart(6, "0")}`,
       facility_id: state.facility.id, site_name: state.facility.name, timezone: state.facility.timezone, category_id: body.p_category_id,
       category_name: cats.find((c) => c.id === body.p_category_id)?.name, description: body.p_description, amount_minor: body.p_amount_minor,
       currency: state.org.default_currency, spent_on: body.p_spent_on ?? now.slice(0, 10), payee: body.p_payee ?? null, status: "pending", mine: true,
-      ...(state.oldHome ? {} : { paid_from: body.p_paid_from ?? null, has_receipt: false }),
+      paid_from: body.p_paid_from ?? null, has_receipt: false,
       requested_by_name: "Aline Mbarga", requested_at: now, decided_by_name: null, decided_at: null, decision_note: null,
       paid_by_name: null, paid_at: null, method: null, provider: null, reference: null, in_register: false, row_version: 1 };
     list.unshift(e);

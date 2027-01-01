@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { SelectField, TextField } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { siteToday } from "@/features/appointments/api";
 import { parseAmount } from "@/features/billing/amount";
 import { useMoney } from "@/features/billing/format";
 import { loadSites, type Site } from "@/features/visits/api";
@@ -65,7 +64,7 @@ export function RecordExpensePage() {
 
   /** The expense stands whatever happens to its photo. */
   async function sendPhoto(expense: Expense) {
-    if (!photo || expense.paidFrom === undefined) return setSaved({ expense, photo: "none" });
+    if (!photo) return setSaved({ expense, photo: "none" });
     try {
       setSaved({ expense: await addExpenseReceipt(organizationId!, expense.id, photo, { receiptId: attempt.receiptId, idempotencyKey: attempt.receipt }), photo: "sent" });
     } catch {
@@ -87,8 +86,7 @@ export function RecordExpensePage() {
     setBusy(true);
     setError(null);
     try {
-      await sendPhoto(await recordExpense(organizationId, { facilityId: site.id, categoryId, description, amountMinor: value, paidFrom,
-        today: siteToday(site.timezone) }, attempt.expense));
+      await sendPhoto(await recordExpense(organizationId, { facilityId: site.id, categoryId, description, amountMinor: value, paidFrom }, attempt.expense));
     } catch (caught) {
       setError(errorMessageKey(caught));
     } finally {
@@ -173,7 +171,6 @@ function Saved({ saved: { expense, photo }, busy, onPhoto, onAnother }: {
   return (
     <Card className="flex flex-col gap-4 p-5" role="status" data-testid="expense-sent">
       <p className="text-[15px] font-semibold">{t("record.sent", { number: expense.expenseNumber, amount: money(expense.amountMinor, expense.currency) })}</p>
-      {expense.paidFrom === undefined && <Alert tone="info">{t("record.notKept")}</Alert>}
       {photo === "failed" && <Alert>{t("record.photoFailed")}</Alert>}
       <div className="flex flex-wrap gap-3">
         {photo === "failed" && <Button disabled={busy} onClick={onPhoto}>{t("record.retryPhoto")}</Button>}

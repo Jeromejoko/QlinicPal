@@ -23,7 +23,7 @@ export function StaffPage() {
   const { t } = useI18n();
   const opsReady = useI18nArea("ops");
   const { session } = useAuth();
-  const { clinic } = useClinic();
+  const { clinic, reload } = useClinic();
   const [members, setMembers] = useState<StaffMember[] | null>(null);
   const [siteCount, setSiteCount] = useState(0);
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
@@ -213,6 +213,8 @@ export function StaffPage() {
           onSaved={() => {
             setEditing(null);
             void refresh();
+            // My own roles: the menu and Home follow at once.
+            if (editing.id === clinic?.membershipId) reload();
           }}
         />
       )}

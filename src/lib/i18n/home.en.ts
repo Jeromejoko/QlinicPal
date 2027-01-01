@@ -16,7 +16,6 @@ export const homeEn = {
   "home.bookAgain": "Book again",
   "home.showAll": "Show all",
   "home.useMenu": "Use the menu for your work.",
-  "home.partial": "Nothing else to follow up. Unsigned notes will appear here soon.",
   "home.n.patients_today": "Patients today",
   "home.n.waiting_for_me": "Waiting for me",
   "home.n.to_review": "Results to review",

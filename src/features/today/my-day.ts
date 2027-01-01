@@ -10,10 +10,8 @@ export interface MyDay {
 }
 interface MyDayJson { notes: { note_id: string; visit_id: string; day: string; family_name: string | null; given_names: string | null }[]; seen: string[] }
 
-/** Null on a database older than this app (TD-340). */
-export async function loadMyDay(organizationId: string, siteId: string): Promise<MyDay | null> {
+export async function loadMyDay(organizationId: string, siteId: string): Promise<MyDay> {
   const { data, error } = await getSupabase().rpc("my_clinical_day", { p_organization_id: organizationId, p_facility_id: siteId });
-  if (error?.code === "PGRST202") return null;
   if (error) throw error;
   const r = data as MyDayJson;
   return { seen: r.seen, notes: r.notes.map((n) => ({ noteId: n.note_id, visitId: n.visit_id, day: n.day, familyName: n.family_name, givenNames: n.given_names })) };
@@ -21,7 +19,7 @@ export async function loadMyDay(organizationId: string, siteId: string): Promise
 
 /**
  * "Only mine", the same on Home and on Today (`?mine=1`): waiting for me, or for no doctor yet; with me; seen by me.
- * Without `seen` (an older database), a finished visit is mine when it was assigned to me.
+ * Null: `seen` is not read yet, or could not be; a finished visit is then mine when it was assigned to me.
  */
 export function isMine(v: Pick<VisitCard, "id" | "stage" | "assigned" | "withMembershipId">, me: string, seen: readonly string[] | null): boolean {
   switch (v.stage) {

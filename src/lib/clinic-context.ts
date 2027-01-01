@@ -13,6 +13,8 @@ export interface CurrentClinic {
   /** ISO 3166 country; local phone numbers get its calling code (src/lib/phone.ts). */
   countryCode: string;
   roleKeys: string[];
+  /** Which role leads on Home, when one was chosen in Staff: an order, never a permission. */
+  mainRole: string | null;
   /** Used only to show or hide buttons. The database checks every action again. */
   permissions: Set<string>;
   /** The clinic requires the authenticator app for sensitive permissions (Settings, ADR 0004). */
